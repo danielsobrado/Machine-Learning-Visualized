@@ -109,6 +109,7 @@ export function attentionRow({
   causal = false,
   temperature = 1,
   queryFeatureOffset = 0,
+  useScaling = true,
 }) {
   if (!Array.isArray(projections) || projections.length === 0) throw new TypeError('projections are required');
   if (!Number.isInteger(queryIndex) || queryIndex < 0 || queryIndex >= projections.length) {
@@ -119,13 +120,15 @@ export function attentionRow({
   const scale = Math.sqrt(query.length);
   const blocked = projections.map((_, index) => causal && index > queryIndex);
   const dotProducts = projections.map(({ k }) => dotProduct(query, k));
-  const scaledScores = dotProducts.map((value) => value / scale);
+  const effectiveScale = useScaling ? scale : 1;
+  const scaledScores = dotProducts.map((value) => value / effectiveScale);
   const weights = maskedSoftmax(scaledScores, blocked, temperature);
   const output = weightedSum(weights, projections.map(({ v }) => v));
   const winnerIndex = weights.reduce((best, value, index) => (value > weights[best] ? index : best), 0);
   return {
     query,
     scale,
+    effectiveScale,
     blocked,
     dotProducts,
     scaledScores,
@@ -141,12 +144,14 @@ export function attentionMatrix({
   temperature = 1,
   selectedQueryIndex = null,
   queryFeatureOffset = 0,
+  useScaling = true,
 }) {
   return projections.map((_, queryIndex) => attentionRow({
     projections,
     queryIndex,
     causal,
     temperature,
+    useScaling,
     queryFeatureOffset: queryIndex === selectedQueryIndex ? queryFeatureOffset : 0,
   }));
 }
@@ -156,4 +161,62 @@ export function entropy(probabilities) {
   return -probabilities.reduce((sum, probability) => (
     sum + (probability > 0 ? probability * Math.log(probability) : 0)
   ), 0);
+}
+
+function standardDeviation(values) {
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
+}
+
+// Deterministic PRNG so the scaling demo shows the same vectors on every load.
+function mulberry32(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gaussian(random) {
+  // Box-Muller; clamp away from 0 so log stays finite.
+  const u = Math.max(random(), Number.EPSILON);
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * random());
+}
+
+/**
+ * Why divide by sqrt(d_k)? With q and k components ~ N(0, 1), a dot product
+ * over d_k dimensions has variance d_k, so raw scores grow like sqrt(d_k)
+ * and softmax saturates. Dividing by sqrt(d_k) keeps score variance ~1 at
+ * any head dimension. This simulates one query against `keyCount` keys.
+ */
+export function scalingSimulation({ dimension, keyCount = 8, seed = 42 } = {}) {
+  if (!Number.isInteger(dimension) || dimension < 1) throw new RangeError('dimension must be a positive integer');
+  if (!Number.isInteger(keyCount) || keyCount < 2) throw new RangeError('keyCount must be an integer >= 2');
+  const random = mulberry32(seed);
+  const query = Array.from({ length: dimension }, () => gaussian(random));
+  const keys = Array.from({ length: keyCount }, () => (
+    Array.from({ length: dimension }, () => gaussian(random))
+  ));
+  const rawScores = keys.map((key) => dotProduct(query, key));
+  const scale = Math.sqrt(dimension);
+  const scaledScores = rawScores.map((value) => value / scale);
+  const rawWeights = softmax(rawScores);
+  const scaledWeights = softmax(scaledScores);
+  return {
+    dimension,
+    scale,
+    rawScores,
+    scaledScores,
+    rawWeights,
+    scaledWeights,
+    rawStdDev: standardDeviation(rawScores),
+    scaledStdDev: standardDeviation(scaledScores),
+    rawEntropy: entropy(rawWeights),
+    scaledEntropy: entropy(scaledWeights),
+    rawMaxWeight: Math.max(...rawWeights),
+    scaledMaxWeight: Math.max(...scaledWeights),
+  };
 }

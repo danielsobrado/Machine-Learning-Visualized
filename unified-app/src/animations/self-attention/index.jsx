@@ -13,7 +13,11 @@ import {
   attentionMatrix,
   attentionRow,
   buildTokenProjections,
+  entropy,
+  scalingSimulation,
 } from './selfAttentionModel.js';
+
+const SCALING_DIMENSIONS = [4, 8, 16, 32, 64, 128, 256];
 
 function fmtVector(vector) {
   return `[${vector.map((value) => value.toFixed(2)).join(', ')}]`;
@@ -45,16 +49,38 @@ function VectorCard({ label, value, detail, tone = 'slate' }) {
   );
 }
 
-function MatrixCell({ value, active, blocked }) {
-  const opacity = blocked ? 1 : Math.max(0.18, value);
+function MatrixCell({ value, active, blocked, label }) {
+  // Light cells get dark text so small weights stay readable; opacity alone
+  // made white text on a pale cell fail contrast.
+  const strong = value >= 0.45;
   return (
     <div
-      className={`flex aspect-square items-center justify-center rounded-lg text-xs font-black ${active ? 'ring-2 ring-slate-950 ring-offset-1' : ''} ${
-        blocked ? 'bg-slate-200 text-slate-400' : 'bg-cyan-600 text-white'
+      role="img"
+      aria-label={label}
+      title={label}
+      className={`flex aspect-square items-center justify-center rounded-lg text-[11px] font-black sm:text-xs ${active ? 'ring-2 ring-slate-950 ring-offset-1' : ''} ${
+        blocked ? 'bg-slate-200 text-slate-500' : strong ? 'bg-cyan-700 text-white' : 'text-slate-900'
       }`}
-      style={{ opacity }}
+      style={blocked || strong ? undefined : { backgroundColor: `rgba(8, 145, 178, ${0.12 + value * 0.55})` }}
     >
       {blocked ? '×' : Math.round(value * 100)}
+    </div>
+  );
+}
+
+function WeightBars({ title, weights, detail }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <p className="text-xs font-black uppercase tracking-wide text-slate-600">{title}</p>
+      <div className="mt-3 flex h-24 items-end gap-1" role="img" aria-label={`${title}: largest weight ${(Math.max(...weights) * 100).toFixed(1)} percent`}>
+        {weights.map((weight, index) => (
+          <div key={index} className="flex flex-1 flex-col items-center gap-1">
+            <span className="text-[10px] font-bold text-slate-500">{Math.round(weight * 100)}</span>
+            <div className="w-full rounded-t bg-cyan-600" style={{ height: `${Math.max(2, weight * 72)}px` }} />
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs leading-5 text-slate-600">{detail}</p>
     </div>
   );
 }
@@ -64,6 +90,8 @@ export default function SelfAttentionAnimation() {
   const [queryIndex, setQueryIndex] = useState(4);
   const [temperature, setTemperature] = useState(1);
   const [causalMask, setCausalMask] = useState(false);
+  const [useScaling, setUseScaling] = useState(true);
+  const [dimensionIndex, setDimensionIndex] = useState(4); // d_k = 64
   const [queryFeatureOffset, setQueryFeatureOffset] = useState(0);
 
   const selected = projections[queryIndex];
@@ -73,7 +101,13 @@ export default function SelfAttentionAnimation() {
     causal: causalMask,
     temperature,
     queryFeatureOffset,
-  }), [causalMask, projections, queryFeatureOffset, queryIndex, temperature]);
+    useScaling,
+  }), [causalMask, projections, queryFeatureOffset, queryIndex, temperature, useScaling]);
+
+  const simulation = useMemo(
+    () => scalingSimulation({ dimension: SCALING_DIMENSIONS[dimensionIndex] }),
+    [dimensionIndex],
+  );
 
   const matrix = useMemo(() => attentionMatrix({
     projections,
@@ -81,12 +115,15 @@ export default function SelfAttentionAnimation() {
     temperature,
     selectedQueryIndex: queryIndex,
     queryFeatureOffset,
-  }), [causalMask, projections, queryFeatureOffset, queryIndex, temperature]);
+    useScaling,
+  }), [causalMask, projections, queryFeatureOffset, queryIndex, temperature, useScaling]);
 
   const reset = () => {
     setQueryIndex(4);
     setTemperature(1);
     setCausalMask(false);
+    setUseScaling(true);
+    setDimensionIndex(4);
     setQueryFeatureOffset(0);
   };
 
@@ -111,7 +148,7 @@ export default function SelfAttentionAnimation() {
         <div className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
           <SlidersHorizontal size={16} /> Experiment controls
         </div>
-        <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
           <div>
             <span className="text-sm font-bold text-slate-700">Query token</span>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -138,6 +175,13 @@ export default function SelfAttentionAnimation() {
             <span className="text-xs font-semibold leading-5 text-slate-500">1.0 is the normal lesson path; lower values sharpen the same scores.</span>
           </label>
           <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm font-bold text-slate-700">
+            <input type="checkbox" checked={useScaling} onChange={(event) => setUseScaling(event.target.checked)} className="mt-1" />
+            <span>
+              Divide by √dₖ
+              <small className="mt-1 block font-semibold leading-5 text-slate-500">Turn it off and watch this row sharpen. The effect is small at dₖ = 3 and severe at real head sizes — see the scaling lab below.</small>
+            </span>
+          </label>
+          <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm font-bold text-slate-700">
             <input type="checkbox" checked={causalMask} onChange={(event) => setCausalMask(event.target.checked)} className="mt-1" />
             <span>
               Causal attention
@@ -159,10 +203,11 @@ export default function SelfAttentionAnimation() {
         </div>
       </section>
 
-      <section className="grid gap-3 md:grid-cols-4">
-        <Stat label="dₖ" value={row.query.length} detail={`Scale = √dₖ = ${row.scale.toFixed(3)}`} />
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <Stat label="dₖ" value={row.query.length} detail={useScaling ? `Scale = √dₖ = ${row.scale.toFixed(3)}` : 'Scaling off: scores enter softmax raw.'} />
         <Stat label="Strongest key" value={projections[row.winnerIndex].token} detail={`${(row.weights[row.winnerIndex] * 100).toFixed(1)}% of this row's probability.`} />
         <Stat label="Visible keys" value={row.blocked.filter((value) => !value).length} detail={causalMask ? 'Future tokens are excluded.' : 'Bidirectional: every token is visible.'} />
+        <Stat label="Row entropy" value={`${entropy(row.weights).toFixed(2)} nats`} detail={`0 = one key takes all; ln(${row.blocked.filter((value) => !value).length}) = ${(Math.log(row.blocked.filter((value) => !value).length)).toFixed(2)} is uniform.`} />
         <Stat label="Context output" value={fmtVector(row.output)} detail="Σ attentionᵢ · Vᵢ" />
       </section>
 
@@ -177,7 +222,7 @@ export default function SelfAttentionAnimation() {
                 <tr>
                   <th className="px-3 py-2 text-left">Key token</th>
                   <th className="px-3 py-2 text-right">q · k</th>
-                  <th className="px-3 py-2 text-right">/ √dₖ</th>
+                  <th className="px-3 py-2 text-right">{useScaling ? '/ √dₖ' : 'unscaled'}</th>
                   <th className="px-3 py-2 text-right">softmax</th>
                   <th className="px-3 py-2 text-left">Value routed</th>
                 </tr>
@@ -197,7 +242,7 @@ export default function SelfAttentionAnimation() {
           </div>
           <div className="mt-4 rounded-xl bg-slate-950 p-4 font-mono text-sm leading-7 text-cyan-100">
             Q = XWq · K = XWk · V = XWv<br />
-            scores = QKᵀ / √dₖ<br />
+            {useScaling ? 'scores = QKᵀ / √dₖ' : 'scores = QKᵀ  (scaling off)'}<br />
             weights = softmax(mask(scores))<br />
             context = weights · V
           </div>
@@ -223,7 +268,7 @@ export default function SelfAttentionAnimation() {
         <div className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
           <BarChart3 size={16} /> Full attention matrix · rows are queries, columns are keys
         </div>
-        <div className="grid grid-cols-[96px_repeat(5,minmax(48px,1fr))] gap-2">
+        <div className="grid grid-cols-[64px_repeat(5,minmax(40px,1fr))] gap-1.5 sm:grid-cols-[96px_repeat(5,minmax(48px,1fr))] sm:gap-2">
           <div />
           {projections.map((token) => <div key={token.token} className="truncate text-center text-xs font-black uppercase text-slate-500">{token.token}</div>)}
           {matrix.map((matrixRow, rowIndex) => (
@@ -235,11 +280,58 @@ export default function SelfAttentionAnimation() {
                   value={value}
                   active={rowIndex === queryIndex && colIndex === row.winnerIndex}
                   blocked={matrixRow.blocked[colIndex]}
+                  label={matrixRow.blocked[colIndex]
+                    ? `${projections[rowIndex].token} cannot attend to ${projections[colIndex].token}: masked`
+                    : `${projections[rowIndex].token} attends to ${projections[colIndex].token} with weight ${(value * 100).toFixed(1)} percent`}
                 />
               ))}
             </React.Fragment>
           ))}
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
+          <BarChart3 size={16} /> Scaling lab · why divide by √dₖ?
+        </div>
+        <p className="max-w-4xl text-sm leading-6 text-slate-700">
+          If q and k components are roughly unit-variance, a dot product over dₖ dimensions has
+          variance dₖ, so raw scores grow like √dₖ. Softmax then saturates: one key takes nearly
+          all the weight and the gradient factor p(1 − p) collapses toward zero. Dividing by √dₖ
+          keeps score variance near 1 at any head size. This simulation draws one query and eight
+          keys with Gaussian components at the dimension you choose; the same seed is reused, so
+          only dₖ changes.
+        </p>
+        <label className="mt-4 grid max-w-xl gap-2 text-sm font-bold text-slate-700">
+          Head dimension dₖ: {simulation.dimension}
+          <input
+            min="0"
+            max={SCALING_DIMENSIONS.length - 1}
+            step="1"
+            type="range"
+            value={dimensionIndex}
+            onChange={(event) => setDimensionIndex(Number(event.target.value))}
+          />
+          <span className="flex justify-between text-xs font-semibold text-slate-500">
+            {SCALING_DIMENSIONS.map((dimension) => <span key={dimension}>{dimension}</span>)}
+          </span>
+        </label>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <WeightBars
+            title="Softmax of raw q · k"
+            weights={simulation.rawWeights}
+            detail={`Score std dev ${simulation.rawStdDev.toFixed(2)} · entropy ${simulation.rawEntropy.toFixed(2)} nats · largest weight ${(simulation.rawMaxWeight * 100).toFixed(1)}%`}
+          />
+          <WeightBars
+            title={`Softmax of q · k / √${simulation.dimension}`}
+            weights={simulation.scaledWeights}
+            detail={`Score std dev ${simulation.scaledStdDev.toFixed(2)} · entropy ${simulation.scaledEntropy.toFixed(2)} nats · largest weight ${(simulation.scaledMaxWeight * 100).toFixed(1)}%`}
+          />
+        </div>
+        <p className="mt-4 text-sm leading-6 text-slate-700">
+          At dₖ = 256 the raw row is effectively one-hot before training has learned anything.
+          The scaled row stays a distribution the model can still move with gradients.
+        </p>
       </section>
 
       <AssessmentPanel lessonId="self-attention" title="Self-attention check" />

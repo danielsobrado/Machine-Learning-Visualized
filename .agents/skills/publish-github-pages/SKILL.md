@@ -1,6 +1,6 @@
 ---
 name: publish-github-pages
-description: Publish this repository's Vite unified app to GitHub Pages through the local manual deploy script. Use when the user asks to publish, deploy, update, refresh, or verify GitHub Pages for ml-animations without GitHub workflows.
+description: Publish this repository's Vite unified app to GitHub Pages. Automated via .github/workflows/deploy-github-pages.yml on push to main; the local deploy script remains for manual publishes.
 ---
 
 # Publish GitHub Pages
@@ -9,7 +9,7 @@ description: Publish this repository's Vite unified app to GitHub Pages through 
 
 Use this skill only inside `F:\Development\workspace\GitHub\ml-animations`.
 
-This repo intentionally uses a manual GitHub Pages deploy flow instead of a GitHub Actions Pages workflow.
+Automated publishing is allowed (Daniel, 2026-12-19): `.github/workflows/deploy-github-pages.yml` runs the deploy script in CI on push to main. The manual flow below still works.
 
 ## Quick Start
 
@@ -51,7 +51,6 @@ The live site may be cached by GitHub Pages for several minutes. If the `Last-Mo
 
 ## Guardrails
 
-- Do not restore `.github/workflows/deploy.yml` unless the user explicitly asks to return to workflow-based publishing.
 - Do not commit `reference/`.
 - Do not commit `.deploy/`.
 - If `unified-app/dist` changes in the feature branch after publishing, treat it as build output from the deploy run unless the user explicitly wants generated dist committed there.

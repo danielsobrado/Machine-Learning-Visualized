@@ -6,6 +6,7 @@ import {
   attentionRow,
   buildTokenProjections,
   entropy,
+  scalingSimulation,
 } from './selfAttentionModel.js';
 
 const projections = buildTokenProjections();
@@ -42,4 +43,32 @@ test('query feature intervention changes only the selected matrix row', () => {
   assert.deepEqual(changed[0].weights, base[0].weights);
   assert.notDeepEqual(changed[2].weights, base[2].weights);
   assert.deepEqual(changed[4].weights, base[4].weights);
+});
+
+test('disabling sqrt(d_k) scaling sharpens the row and reports effectiveScale 1', () => {
+  const scaled = attentionRow({ projections, queryIndex: 4 });
+  const unscaled = attentionRow({ projections, queryIndex: 4, useScaling: false });
+  assert.equal(unscaled.effectiveScale, 1);
+  assert.deepEqual(unscaled.scaledScores, unscaled.dotProducts);
+  assert.ok(entropy(unscaled.weights) < entropy(scaled.weights));
+  assert.ok(Math.abs(unscaled.weights.reduce((sum, value) => sum + value, 0) - 1) < 1e-12);
+});
+
+test('scaling simulation keeps scaled score spread near 1 as dimension grows', () => {
+  for (const dimension of [4, 16, 64, 256]) {
+    const sim = scalingSimulation({ dimension });
+    assert.ok(sim.scaledStdDev > 0.5 && sim.scaledStdDev < 1.6, `d=${dimension} scaled std ${sim.scaledStdDev}`);
+    assert.ok(Math.abs(sim.scaledWeights.reduce((sum, value) => sum + value, 0) - 1) < 1e-12);
+    assert.ok(Math.abs(sim.rawWeights.reduce((sum, value) => sum + value, 0) - 1) < 1e-12);
+  }
+  const small = scalingSimulation({ dimension: 4 });
+  const large = scalingSimulation({ dimension: 256 });
+  assert.ok(large.rawStdDev > small.rawStdDev * 3);
+  // Without scaling, softmax saturates at large d_k: one key takes ~all weight.
+  assert.ok(large.rawMaxWeight > 0.99);
+  assert.ok(large.rawEntropy < large.scaledEntropy);
+});
+
+test('scaling simulation is deterministic for a fixed seed', () => {
+  assert.deepEqual(scalingSimulation({ dimension: 64 }), scalingSimulation({ dimension: 64 }));
 });
