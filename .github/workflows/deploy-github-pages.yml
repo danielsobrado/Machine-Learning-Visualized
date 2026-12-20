@@ -1,0 +1,51 @@
+name: Deploy GitHub Pages
+
+# Automated publishing (allowed by Daniel, 2026-12-19): every push to main
+# that touches the app rebuilds unified-app and publishes it to the gh-pages
+# branch via the repo's existing deploy script, which is the branch GitHub
+# Pages serves (Settings > Pages > Deploy from a branch > gh-pages).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'unified-app/**'
+      - 'scripts/deploy-github-pages.mjs'
+      - '.github/workflows/deploy-github-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Full history: the deploy script retains hashed assets from
+          # recent gh-pages commits and pushes back to that branch.
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: unified-app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: unified-app
+        run: npm ci
+
+      - name: Configure git identity for the gh-pages commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Build and publish to gh-pages
+        run: node scripts/deploy-github-pages.mjs
