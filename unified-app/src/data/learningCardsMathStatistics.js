@@ -44,9 +44,9 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
   'projection-matrices': cardSet(
     'A projection matrix maps every vector onto a chosen subspace and leaves already-projected vectors unchanged.',
     'Think of shining a light so vectors cast shadows onto a line or plane.',
-    'Projection satisfies P^2=P; an orthogonal projection also satisfies P^T=P.',
-    'Project a vector twice and compare the second result with the first, then tilt the projection direction to contrast orthogonal and oblique projection.',
-    'Mistake to avoid: idempotence defines projection behavior, but symmetry is what makes the projection orthogonal in Euclidean space.',
+    'P = A(A^T A)^-1 A^T onto col(A) (uu^T/|u|^2 for one direction); P^2=P, and orthogonal projections also satisfy P^T=P, with eigenvalues 0/1 and trace = rank.',
+    'Drag b, rotate the subspace, and verify P^2=P, P^T=P and |b|^2=|p|^2+|e|^2 live; then tilt the residual direction for oblique projection and sweep the PCA line angle against residual sum of squares.',
+    'Mistake to avoid: idempotence alone does not make a projection orthogonal — oblique projections satisfy P^2=P but lose symmetry, the perpendicular residual and the closest-point property, and can lengthen vectors. Forming A^T A also squares the condition number.',
     'Try it: predict whether a vector already inside the target subspace moves after applying P.',
   ),
   'low-rank-approximation': cardSet(
