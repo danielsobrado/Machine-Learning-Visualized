@@ -7713,10 +7713,10 @@ export const CONCEPT_MAPS = {
       tooltip: tip({
         short: 'Diffusion models learn to reverse a forward noising process: gradually corrupt data with noise, then train a network to predict and remove that noise step by step.',
         intuition: 'Generation starts from pure noise and walks backward through many denoising steps, each guided by the model’s noise prediction.',
-        formula: 'x_t=\\sqrt{1-t}\\,x_0+\\sqrt{t}\\,\\epsilon,\\quad \\hat{x}_0\\leftarrow x_t-\\hat{\\epsilon}',
+        formula: 'x_t=\\sqrt{\\bar{\\alpha}_t}\\,x_0+\\sqrt{1-\\bar{\\alpha}_t}\\,\\epsilon,\\quad \\hat{x}_0=(x_t-\\sqrt{1-\\bar{\\alpha}_t}\\,\\hat{\\epsilon}_\\theta)/\\sqrt{\\bar{\\alpha}_t}',
         why: 'Diffusion is the generative backbone for image models, audio, video, and discrete text diffusion variants.',
         trap: 'The model is not asked to invent the whole sample in one step—it learns many small denoising corrections.',
-        example: 'At t=0.5, a clean cat image mixes with noise; the network predicts ε; subtracting ε estimate recovers a sharper x̂₀.',
+        example: 'At t=500 (cosine), ᾱ≈0.49 so x_t is about 0.70·x₀ + 0.71·ε; the network predicts ε and x̂₀ is recovered by un-mixing.',
       }),
     },
     branches: [
@@ -7803,7 +7803,7 @@ export const CONCEPT_MAPS = {
             tooltip: tip({
               short: 'Mix clean x_0 with noise ε at level t.',
               intuition: 'Signal coefficient shrinks as noise coefficient grows.',
-              formula: 'x_t=\\sqrt{1-t}\\,x_0+\\sqrt{t}\\,\\epsilon',
+              formula: 'x_t=\\sqrt{\\bar{\\alpha}_t}\\,x_0+\\sqrt{1-\\bar{\\alpha}_t}\\,\\epsilon',
               example: 'Small t → mostly clean; large t → mostly noise.',
               trap: 'Schedule notation varies (ᾱ_t products vs sqrt form).',
             }),
@@ -7923,7 +7923,7 @@ export const CONCEPT_MAPS = {
             tooltip: tip({
               short: 'x_t = √(1−t) x_0 + √t ε.',
               intuition: 'Variance-preserving style mixing (lesson notation).',
-              formula: 'x_t=\\sqrt{1-t}\\,x_0+\\sqrt{t}\\,\\epsilon',
+              formula: 'x_t=\\sqrt{\\bar{\\alpha}_t}\\,x_0+\\sqrt{1-\\bar{\\alpha}_t}\\,\\epsilon',
               example: 'Sample t~U(0,1), ε~N(0,I), build x_t on the fly.',
               trap: 'DDPM papers use ᾱ_t—map symbols carefully.',
             }),
