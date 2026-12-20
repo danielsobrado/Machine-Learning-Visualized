@@ -28,9 +28,9 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
   'condition-number': cardSet(
     'The condition number measures how strongly a problem can amplify small input or numerical errors.',
     'Imagine stretching a rubber sheet enormously in one direction and barely in another; recovering the original point becomes fragile.',
-    'For the 2-norm, κ(A)=σ_max/σ_min, so a tiny smallest singular value makes inverse-like operations sensitive.',
-    'Drag the smallest singular value toward zero and watch the estimated error amplification grow even before the matrix becomes exactly singular.',
-    'Mistake to avoid: ill-conditioned is not the same as singular; a matrix can be invertible and still produce unreliable numerical answers.',
+    'For the 2-norm, κ(A)=σ_max/σ_min=‖A‖·‖A⁻¹‖; solving Ax=b, ‖δx‖/‖x‖ ≤ κ·‖δb‖/‖b‖, and digits lost ≈ log₁₀κ. κ(AᵀA)=κ(A)², so normal equations square the damage.',
+    'Edit A or slide log₁₀κ and watch the unit circle flatten into an ellipse; run the perturbation lab from best to worst direction, then trade ridge λ against shrinkage and sweep Hessian κ in the gradient-descent valley.',
+    'Mistake to avoid: ill-conditioned is not the same as singular, and determinant is not conditioning — diag(100, 0.01) has det=1 but κ=10⁴, while diag(1000, 1000) has det=10⁶ but κ=1.',
     'Try it: compare κ=10 and κ=10^8 and predict which solution keeps more trustworthy digits after a tiny perturbation.',
   ),
   'determinant-volume': cardSet(
