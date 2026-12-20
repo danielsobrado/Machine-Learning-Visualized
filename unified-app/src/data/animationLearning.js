@@ -1014,9 +1014,9 @@ export const LEARNING_CARD_OVERRIDES = {
     'MDP formalism solves the problem of describing sequential decisions with one consistent vocabulary.',
     'A state says where the agent is, an action says what it tries, and the environment samples what happens next.',
     'The math is M=(S,A,P,R,gamma): states, actions, transition probabilities, rewards, and discounted future value.',
-    'Manipulate the action choice and discount factor to see how immediate and delayed rewards change value.',
-    'Mistake to avoid: treating a transition as deterministic when the action really creates a probability distribution.',
-    'Check understanding by predicting which action has higher expected return before changing gamma.',
+    'Manipulate state, action and gamma to read the transition distribution, sample it until the mean matches the expectation, run rollouts, and compare exact policy evaluation with the optimality backup.',
+    'Mistake to avoid: treating one sampled transition or episode return as the value; values are expectations over the distribution, and gamma sets an effective horizon of 1/(1-gamma) steps.',
+    'Check understanding by predicting which action has higher expected return before changing gamma, and what happens to the optimal policy at gamma = 0.99.',
   ),
   'value-iteration': cardSet(
     'Value iteration solves the planning problem of choosing actions when the transition model and rewards are known.',
