@@ -1005,10 +1005,10 @@ export const LEARNING_CARD_OVERRIDES = {
   'rl-foundations': cardSet(
     'RL foundations solve the problem of describing learning as repeated interaction with an environment.',
     'An agent acts, the environment responds, and reward tells the agent which outcomes the designer made valuable.',
-    'The math collects future rewards into return, often discounting delayed rewards by powers of gamma.',
-    'Move the agent, edit rewards, and change gamma to see how local feedback and delayed goals shape behavior.',
-    'Mistake to avoid: the reward number is not the same as the real goal unless the reward function encodes the goal well.',
-    'Check understanding by naming the state, action, reward, next state, and return in one move.',
+    'The math collects future rewards into discounted return; values predict that return, and TD errors assign credit one step at a time.',
+    'Change gamma to flip the best action, compare Monte Carlo against TD(0) on a random walk with known exact values, and watch SARSA earn more online than Q-learning on the cliff while Q-learning learns the optimal path.',
+    'Mistake to avoid: off-policy targets ignore exploration risk, so the best learned policy can come with the worst behaviour while learning; also, reward is not the real goal unless the reward function encodes it well.',
+    'Check understanding by naming state, action, reward, next state and return in one move, and explaining why SARSA and Q-learning targets differ.',
   ),
   'mdp-formalism': cardSet(
     'MDP formalism solves the problem of describing sequential decisions with one consistent vocabulary.',
