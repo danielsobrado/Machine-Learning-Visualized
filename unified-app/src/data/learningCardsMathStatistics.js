@@ -4,10 +4,10 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
   'least-squares-projection': cardSet(
     'Least squares finds the point in a model subspace that is closest to the observed target.',
     'Picture the target vector floating above a flat plane. The best prediction is its perpendicular shadow on that plane.',
-    'The residual r=b-Ax is orthogonal to every column of A at the optimum, giving A^T(Ax-b)=0.',
-    'Move b while keeping the column space fixed and watch the fitted point slide along the subspace while the residual stays perpendicular.',
-    'Mistake to avoid: least squares does not make every residual zero unless the target already lies inside the column space.',
-    'Try it: predict whether adding a new independent column to A can increase the minimum squared error.',
+    'The residual r=b-Ax̂ is orthogonal to col(A), giving the normal equations AᵀAx̂=Aᵀb. Leverage h_ii (hat-matrix diagonal) sums to p; TSS=ESS+RSS and R² need an intercept. Solving via QR/SVD avoids κ(AᵀA)=κ(A)².',
+    'Drag the points and watch leverage rings and R²; run the Vandermonde solver lab to degree 12, sweep polynomial degree against test error, then shrink coefficients along the ridge path.',
+    'Mistake to avoid: a tiny residual does not certify accurate coefficients — normal equations at κ(A)=10⁷ lose ~14 digits while the residual stays ~10⁻⁹. Training RSS also never rises when columns are added, so it cannot choose model size.',
+    'Try it: with κ(A)=10⁷, predict digits lost by normal equations vs QR before checking the solver table.',
   ),
   pseudoinverse: cardSet(
     'The pseudoinverse extends inverse-like solving to rectangular, rank-deficient, and underdetermined systems: x⁺=A⁺b is the minimum-norm least-squares solution.',
