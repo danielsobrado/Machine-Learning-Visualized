@@ -52,10 +52,10 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
   'low-rank-approximation': cardSet(
     'Low-rank approximation compresses a matrix by keeping only its strongest independent patterns.',
     'Think of an image built from layers of structure: broad shapes matter first, tiny detail comes later.',
-    'Truncated SVD keeps the top k singular triplets, A_k=sum_{i=1}^k σ_i u_i v_i^T, and minimizes Frobenius reconstruction error among rank-k matrices.',
-    'Increase k one component at a time and watch reconstruction error fall as progressively weaker singular directions are restored.',
-    'Mistake to avoid: low rank is not the same as small matrix entries; rank counts independent structure, not magnitude.',
-    'Try it: remove the smallest singular component and predict whether reconstruction error changes more or less than removing the largest one.',
+    'A_k=sum_{i=1}^k σ_i u_i v_i^T. Eckart–Young: no rank-k matrix is closer, with Frobenius error √(Σ_{i>k} σ_i²) and spectral error σ_{k+1}. Storage is k(m+n+1) numbers vs mn.',
+    'Drag k on a real SVD and watch A, A_k and the residual; compare fast vs slow spectrum decay, find the cliff in the signal+noise preset, then count LoRA parameters r(d_out+d_in) against full fine-tuning.',
+    'Mistake to avoid: past the true rank of a noisy matrix, extra components fit noise — error against the data keeps falling while error against the signal rises. And once k passes mn/(m+n+1), the factors store more than the matrix.',
+    'Try it: for a 1000×1000 matrix at k=10, predict the storage saving before checking k(m+n+1).',
   ),
   'conditional-probability': cardSet(
     'Conditional probability asks how likely an event is after restricting attention to cases where another event is known to have happened.',
