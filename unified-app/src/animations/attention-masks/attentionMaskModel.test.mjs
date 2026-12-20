@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  additiveMask,
+  applyAdditiveMask,
   buildMaskMatrix,
+  fullyMaskedRowExperiment,
   maskBeforeSoftmax,
+  maskBroadcastShapes,
   maskOrderExperiment,
+  renormalize,
   softmax,
   zeroAfterSoftmax,
 } from './attentionMaskModel.js';
@@ -59,4 +64,82 @@ test('invalid mask inputs fail explicitly', () => {
   assert.throws(() => buildMaskMatrix({ mode: 'magic' }), RangeError);
   assert.throws(() => maskBeforeSoftmax({ scores: [1], allowed: [] }), RangeError);
   assert.throws(() => softmax([]), TypeError);
+});
+
+test('sliding window allows only the last W keys including self', () => {
+  const matrix = buildMaskMatrix({ mode: 'sliding', windowSize: 2, maskPadding: false, selfTokens: ['a', 'b', 'c', 'd'] });
+  matrix.rows.forEach((row) => {
+    row.cells.forEach((cell) => {
+      const expected = cell.col <= row.row && cell.col > row.row - 2;
+      assert.equal(cell.allowed, expected, `row ${row.row} col ${cell.col}`);
+      if (!expected) assert.equal(cell.probability, 0);
+    });
+    close(row.probabilitySum, 1);
+  });
+  assert.throws(() => buildMaskMatrix({ mode: 'sliding', windowSize: 0 }), RangeError);
+});
+
+test('padding key columns are exactly zero in every mode that masks padding', () => {
+  for (const mode of ['bidirectional', 'causal', 'padding', 'sliding', 'cross']) {
+    const matrix = buildMaskMatrix({ mode, maskPadding: true });
+    matrix.cells.filter((cell) => cell.keyToken === '[PAD]').forEach((cell) => {
+      assert.equal(cell.probability, 0, mode);
+      assert.equal(cell.maskedScore, -Infinity, mode);
+    });
+  }
+});
+
+test('editable sequence: turning every key to PAD fully masks real query rows', () => {
+  const matrix = buildMaskMatrix({ mode: 'bidirectional', maskPadding: true, selfTokens: ['The', '[PAD]', '[PAD]'] });
+  close(matrix.rows[0].probabilitySum, 1);
+  assert.equal(matrix.rows[0].cells[0].probability, 1);
+  close(matrix.rows[1].probabilitySum, 0);
+});
+
+test('additive mask: 0 for allowed, -Infinity blocked; finite stand-in underflows to 0', () => {
+  assert.deepEqual(additiveMask([true, false]), [0, -Infinity]);
+  assert.deepEqual(applyAdditiveMask([2, 5], [true, false]), [2, -Infinity]);
+  const weights = maskBeforeSoftmax({ scores: applyAdditiveMask([2, 5], [true, false], -1e9), allowed: [true, true] });
+  assert.equal(weights[1], 0);
+  close(weights[0], 1);
+});
+
+test('after-softmax zeroing leaks mass; renormalising recovers the correct weights', () => {
+  const result = maskOrderExperiment();
+  close(result.leakedMass, 1 - result.naiveWeightSum);
+  assert.ok(result.leakedMass > 0.8);
+  result.renormalizedWeights.forEach((weight, i) => close(weight, result.correctWeights[i]));
+  assert.deepEqual(renormalize([0, 0]), [0, 0]);
+});
+
+test('fully masked row: naive softmax is NaN, guarded weights are zero, uniform sums to 1', () => {
+  const result = fullyMaskedRowExperiment();
+  assert.ok(result.naiveWeights.every((w) => Number.isNaN(w)));
+  assert.deepEqual(result.guardedWeights, [0, 0, 0]);
+  close(result.uniformWeights.reduce((a, b) => a + b, 0), 1);
+});
+
+test('mask broadcast shapes: causal shared, padding per-sequence, combined full', () => {
+  const shapes = maskBroadcastShapes({ batch: 2, heads: 8, queryLen: 3, keyLen: 4 });
+  assert.deepEqual(shapes.scores, [2, 8, 3, 4]);
+  assert.deepEqual(shapes.causal, [1, 1, 3, 4]);
+  assert.deepEqual(shapes.padding, [2, 1, 1, 4]);
+  assert.deepEqual(shapes.combined, [2, 8, 3, 4]);
+  assert.equal(shapes.causalElements, 12);
+  assert.equal(shapes.combinedElements, 192);
+  assert.throws(() => maskBroadcastShapes({ queryLen: 0, keyLen: 4 }), RangeError);
+});
+
+test('cross-attention matrix is queryLen x keyLen and rows renormalise', () => {
+  const matrix = buildMaskMatrix({ mode: 'cross', maskPadding: true });
+  assert.equal(matrix.rows.length, 3);
+  matrix.rows.forEach((row) => {
+    assert.equal(row.cells.length, 4);
+    close(row.probabilitySum, 1);
+  });
+});
+
+test('model is deterministic across calls', () => {
+  assert.deepEqual(buildMaskMatrix({ mode: 'sliding', windowSize: 3 }), buildMaskMatrix({ mode: 'sliding', windowSize: 3 }));
+  assert.deepEqual(fullyMaskedRowExperiment(), fullyMaskedRowExperiment());
 });

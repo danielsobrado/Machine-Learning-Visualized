@@ -710,7 +710,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'Attention masks solve the problem of enforcing which tokens are legally visible before attention weights are formed.',
     'A mask is a gate on the score matrix: keep allowed query-key pairs and push blocked pairs toward zero probability.',
     'The math adds M to scaled scores before softmax, where blocked cells receive a very negative value.',
-    'Manipulate mask type and query row to compare causal, padding, bidirectional, and cross-attention visibility.',
+    'Manipulate mask type, window size, [PAD] tokens and query row to compare causal, sliding-window, padding, bidirectional, and cross-attention visibility; drag the blocked score to see leaked softmax mass.',
     'Mistake to avoid: attention masks are visibility rules, not the same thing as replacing input tokens with [MASK].',
     'Check understanding by predicting which keys a decoder query can read before revealing the selected row.',
   ),

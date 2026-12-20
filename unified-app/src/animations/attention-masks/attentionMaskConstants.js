@@ -15,6 +15,10 @@ export const ATTENTION_MASK_MODES = {
     label: 'Padding',
     detail: 'Padding masks remove artificial [PAD] keys from attention.',
   },
+  sliding: {
+    label: 'Sliding window',
+    detail: 'Local attention (Mistral-style): each query reads only the last W keys, future still hidden. Stacked layers widen the effective receptive field.',
+  },
   cross: {
     label: 'Cross-attention',
     detail: 'Decoder queries read encoder keys and values while source padding stays masked.',
