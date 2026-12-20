@@ -10,12 +10,12 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: predict whether adding a new independent column to A can increase the minimum squared error.',
   ),
   pseudoinverse: cardSet(
-    'The pseudoinverse extends inverse-like solving to rectangular, rank-deficient, and underdetermined systems.',
+    'The pseudoinverse extends inverse-like solving to rectangular, rank-deficient, and underdetermined systems: x⁺=A⁺b is the minimum-norm least-squares solution.',
     'Think of it as “invert only the directions the matrix actually supports, and ignore directions it cannot see.”',
-    'Using A=UΣV^T, the pseudoinverse is A^+=VΣ^+U^T, where nonzero singular values are reciprocated.',
-    'For an underdetermined system with many exact solutions, compare their lengths and watch A^+b select the minimum-norm one.',
-    'Mistake to avoid: the pseudoinverse is not a magical exact inverse; unsupported singular directions cannot be recovered from the data.',
-    'Try it: shrink one singular value toward zero and predict what happens to the corresponding reciprocal and numerical sensitivity.',
+    'A⁺=VΣ⁺Uᵀ reciprocates nonzero singular values and leaves zeros at zero. AA⁺ projects onto col(A), A⁺A onto the row space; tall full rank gives (AᵀA)⁻¹Aᵀ, wide full rank Aᵀ(AAᵀ)⁻¹. The four Penrose conditions pin A⁺ down uniquely.',
+    'Switch between tall, wide and rank-deficient cases, add a null-space vector and watch ‖x‖ grow while Ax stays fixed, then slide σ₄ toward zero in the filter lab.',
+    'Mistake to avoid: tiny σ is worse than zero σ — 1/σ amplifies noise without bound, then drops to 0 at σ=0 exactly. Truncate (rcond) or ridge-filter σ/(σ²+λ) instead of trusting raw A⁺.',
+    'Try it: with σ=10⁻⁴ and noise 0.01 along that direction, predict the noise in x⁺ before checking the filter table.',
   ),
   'change-of-basis': cardSet(
     'Change of basis rewrites the same vector using a different set of coordinate axes.',
