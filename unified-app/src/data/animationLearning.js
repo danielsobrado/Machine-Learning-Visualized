@@ -1022,9 +1022,9 @@ export const LEARNING_CARD_OVERRIDES = {
     'Value iteration solves the planning problem of choosing actions when the transition model and rewards are known.',
     'Each sweep asks every state what its best one-step lookahead would be if neighboring values were trusted.',
     'The math is a Bellman optimality backup: reward plus discounted next-state value, then max over actions.',
-    'Manipulate discount and sweep count to watch values propagate backward from terminal rewards.',
-    'Mistake to avoid: value iteration is not sample-based trial and error; it uses the model to plan before acting.',
-    'Check understanding by predicting which state changes after one more Bellman sweep.',
+    'Manipulate discount and sweep count to watch values propagate backward, compare synchronous with in-place sweeps, and read the residual error bound.',
+    'Mistake to avoid: a small residual is not a small error when gamma is near 1; the guarantee is residual divided by (1 - gamma).',
+    'Check understanding by predicting which state changes after one more Bellman sweep, and when the greedy policy stops changing.',
   ),
   'policy-iteration': cardSet(
     'Policy iteration solves planning by repeatedly evaluating a policy and then improving that policy.',
