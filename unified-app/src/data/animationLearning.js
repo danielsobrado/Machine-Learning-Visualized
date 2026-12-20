@@ -989,10 +989,10 @@ export const LEARNING_CARD_OVERRIDES = {
   'classifier-free-guidance': cardSet(
     'Classifier-free guidance solves prompt steering without training or running a separate image classifier.',
     'The denoiser predicts noise once with the prompt and once without it, then amplifies the difference between those predictions.',
-    'The math is eps_uncond plus guidance scale times the conditional-minus-unconditional direction.',
-    'Manipulate guidance scale and both predictions to see prompt match rise while diversity can fall.',
-    'Mistake to avoid: higher guidance is not always better because extreme scale can overshoot and create artifacts.',
-    'Check understanding by predicting what happens when conditional and unconditional predictions are nearly identical.',
+    'The math is eps_uncond plus w times the conditional-minus-unconditional direction: w = 0 unconditional, w = 1 conditional, w > 1 extrapolation, sampling the tilted density p_cond^w p_uncond^(1-w).',
+    'Manipulate w on an exact 2D Gaussian-mixture toy to watch samples concentrate on the prompt mode, then overshoot past it as diversity falls.',
+    'Mistake to avoid: comparing guidance scales across papers without checking the convention; the (1 + s) form differs by exactly 1, and higher w is not always better.',
+    'Check understanding by converting s = 6 in the (1 + s) convention to w here, and explaining why the sample centroid passes the mode.',
   ),
   'unet-vs-dit': cardSet(
     'U-Net vs DiT solves the architectural bridge between classic diffusion backbones and newer transformer diffusion systems.',
