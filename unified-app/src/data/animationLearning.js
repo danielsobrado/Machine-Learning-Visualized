@@ -853,9 +853,9 @@ export const LEARNING_CARD_OVERRIDES = {
   'dapo-reasoning-rl': cardSet(
     'DAPO makes GRPO-style reasoning RL train reliably at long chain-of-thought scale.',
     'Think of DAPO as a batch factory with quality control: keep useful comparisons, preserve exploration, grade token by token, and smooth length penalties.',
-    'The objective uses group-relative advantages with separated clip bounds and token-level aggregation across long responses.',
-    'Move difficulty, group size, upper clip, loss granularity, max response length, and shaping mode to see which bottleneck dominates the batch.',
-    'Mistake to avoid: large nominal batches are not useful if most prompt groups are all correct, all wrong, overlong, or entropy-collapsed.',
+    'The objective uses group-relative advantages with separated clip bounds (epsilon_low=0.20, epsilon_high=0.28 in the paper), token-level aggregation, and no KL penalty.',
+    'Move prompt success p, group size, clip bounds, response lengths, generation cap, cache, and selected length to see sampling cost, gradient-active regions, loss weights, and total length reward.',
+    'Mistake to avoid: Dynamic Sampling is not free, and Clip-Higher only extends positive-advantage updates; neither creates contrast or guarantees exploration.',
     'Check understanding by explaining why Dynamic Sampling, Clip-Higher, Token-Level Loss, and Overlong Reward Shaping work together.'
   ),
   'coconut-latent-reasoning': cardSet(
