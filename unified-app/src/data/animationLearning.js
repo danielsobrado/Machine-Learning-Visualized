@@ -147,7 +147,7 @@ const EQUATION_OVERRIDES = {
   'model-debugging': '\\text{localize}(data,train,eval,serve)\\rightarrow \\text{one intervention}',
   'model-monitoring': '\\Delta_{data},\\Delta_{score},\\text{error budget},\\; y_{delayed}',
   'model-interpretability': '\\phi(x)\\mid background,\\quad \\text{stable if }x+\\varepsilon\\text{ agrees}',
-  'spearman-correlation': '\\rho_s=1-\\frac{6\\sum_i d_i^2}{n(n^2-1)}',
+  'spearman-correlation': '\\rho_s=\\operatorname{corr}(\\operatorname{rank}X,\\operatorname{rank}Y)',
   'maximum-likelihood-estimation': '\\hat{\\theta}=\\arg\\max_\\theta P(D\\mid\\theta)',
   'loss-functions-likelihoods': '\\mathcal{L}(\\theta)=-\\log P(y\\mid x,\\theta)',
   'expected-value-variance': '\\operatorname{Var}(X)=\\mathbb{E}[(X-\\mu)^2]',
@@ -429,7 +429,7 @@ export const LEARNING_CARD_OVERRIDES = {
   'spearman-correlation': cardSet(
     'Spearman correlation solves the problem of measuring whether two variables move in the same order, even when the curve is not linear.',
     'Replace raw values with ranks, then ask whether high-ranked X values tend to pair with high-ranked Y values.',
-    'The no-tie formula subtracts a penalty based on squared rank differences from a perfect score of one.',
+    'Spearman is Pearson correlation of average ranks; the squared-rank-difference formula is only the no-ties shortcut, and one discordant point can still move rho a lot at small n.',
     'Step through the rank table and predict rho before the formula uses the sum of squared rank gaps.',
     'Mistake to avoid: Spearman measures monotonic order, not causation and not necessarily straight-line fit.',
     'Check understanding by changing an outlier and deciding whether its rank order actually changed.',
