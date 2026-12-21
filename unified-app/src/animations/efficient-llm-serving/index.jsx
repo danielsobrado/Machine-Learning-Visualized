@@ -1,8 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { Boxes, Clock, Database, MemoryStick, Server, Zap } from 'lucide-react';
+import { Boxes, Clock, Database, Gauge, MemoryStick, Server, Zap } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
-import { MODEL_PRESETS, SERVING_DEFAULTS, SERVING_REQUESTS } from './servingConfig';
-import { buildServingLab } from './servingModel';
+import { MODEL_PRESETS, QUANT_PRESETS, SERVING_DEFAULTS, SERVING_REQUESTS } from './servingConfig';
+import {
+  batchSweep,
+  buildServingLab,
+  crossoverBatchApprox,
+  decodeStep,
+  kvBytesPerToken,
+  kvCapacity,
+  prefillPass,
+  ridgeIntensity,
+  seededRequests,
+  simulateServingQueue,
+} from './servingModel';
 
 function Metric({ label, value, detail }) {
   return (
@@ -14,111 +25,275 @@ function Metric({ label, value, detail }) {
   );
 }
 
-function formatBytes(bytes) {
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GiB`;
-  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(2)} MiB`;
-  return `${(bytes / 1024).toFixed(1)} KiB`;
+function Slider({ label, value, min, max, step, onChange, format = (v) => v }) {
+  return (
+    <label className="grid gap-2 text-sm font-bold text-slate-700">
+      {label}: {format(value)}
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
 }
+
+function formatBytes(bytes) {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(2)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
+  return `${(bytes / 1024).toFixed(0)} KiB`;
+}
+
+const POLICY_LABELS = { static: 'Static batching', continuous: 'Continuous', chunked: 'Continuous + chunked prefill' };
 
 export default function EfficientLlmServingAnimation() {
   const [modelId, setModelId] = useState(SERVING_DEFAULTS.modelId);
+  const [quantId, setQuantId] = useState(SERVING_DEFAULTS.quantId);
+  const [kvBytes, setKvBytes] = useState(SERVING_DEFAULTS.kvBytesPerElement);
+  const [peakTflops, setPeakTflops] = useState(SERVING_DEFAULTS.peakTflops);
+  const [bandwidthGBs, setBandwidthGBs] = useState(SERVING_DEFAULTS.bandwidthGBs);
+  const [hbmGB, setHbmGB] = useState(SERVING_DEFAULTS.hbmGB);
+  const [batch, setBatch] = useState(SERVING_DEFAULTS.batch);
+  const [contextTokens, setContextTokens] = useState(SERVING_DEFAULTS.contextTokens);
+  const [promptTokens, setPromptTokens] = useState(SERVING_DEFAULTS.promptTokens);
   const [blockSize, setBlockSize] = useState(SERVING_DEFAULTS.blockSize);
   const [maxSequenceTokens, setMaxSequenceTokens] = useState(SERVING_DEFAULTS.maxSequenceTokens);
   const [maxBatchSize, setMaxBatchSize] = useState(SERVING_DEFAULTS.maxBatchSize);
   const [draftLength, setDraftLength] = useState(SERVING_DEFAULTS.speculativeDraftLength);
   const [acceptance, setAcceptance] = useState(SERVING_DEFAULTS.speculativeAcceptance);
-  const model = MODEL_PRESETS.find((item) => item.id === modelId);
+  const [draftCost, setDraftCost] = useState(SERVING_DEFAULTS.draftCostRatio);
+  const [arrivalRate, setArrivalRate] = useState(SERVING_DEFAULTS.arrivalRate);
+  const [promptMedian, setPromptMedian] = useState(1500);
+  const [queueBatch, setQueueBatch] = useState(SERVING_DEFAULTS.queueBatch);
+  const [chunkTokens, setChunkTokens] = useState(SERVING_DEFAULTS.chunkTokens);
+  const [ttftSlo, setTtftSlo] = useState(SERVING_DEFAULTS.ttftSloSeconds);
+  const [tpotSlo, setTpotSlo] = useState(SERVING_DEFAULTS.tpotSloMs);
+  const [revealed, setRevealed] = useState(false);
+
+  const preset = MODEL_PRESETS.find((item) => item.id === modelId);
+  const quant = QUANT_PRESETS.find((item) => item.id === quantId);
+  const model = useMemo(() => ({ ...preset, bytesPerElement: kvBytes }), [preset, kvBytes]);
+  const service = useMemo(() => ({
+    params: preset.paramsB * 1e9,
+    weightBytes: quant.weightBytes,
+    kvBytesPerToken: kvBytesPerToken(model),
+    layers: preset.layers,
+    kvHeads: preset.kvHeads,
+    headDim: preset.headDim,
+    peakFlops: peakTflops * 1e12,
+    bandwidthBytesPerSecond: bandwidthGBs * 1e9,
+  }), [preset, quant, model, peakTflops, bandwidthGBs]);
+
   const lab = useMemo(
     () => buildServingLab({ model, blockSize, maxSequenceTokens, maxBatchSize, speculativeDraftLength: draftLength, speculativeAcceptance: acceptance, requests: SERVING_REQUESTS }),
     [model, blockSize, maxSequenceTokens, maxBatchSize, draftLength, acceptance],
   );
+  const decode = useMemo(
+    () => decodeStep({ ...service, batch, totalContextTokens: batch * contextTokens }),
+    [service, batch, contextTokens],
+  );
+  const prefill = useMemo(() => prefillPass({ ...service, promptTokens }), [service, promptTokens]);
+  const sweep = useMemo(() => batchSweep({ ...service, contextTokens }), [service, contextTokens]);
+  const capacity = useMemo(() => kvCapacity({
+    hbmBytes: hbmGB * 1e9,
+    params: service.params,
+    weightBytes: quant.weightBytes,
+    contextTokens,
+    kvBytesPerToken: service.kvBytesPerToken,
+  }), [hbmGB, service, quant, contextTokens]);
+  const queue = useMemo(() => {
+    const requests = seededRequests({ arrivalRate, promptMedian });
+    return ['static', 'continuous', 'chunked'].map((policy) => simulateServingQueue(requests, {
+      policy, maxBatch: queueBatch, chunkTokens, service, ttftSloSeconds: ttftSlo, tpotSloMs: tpotSlo,
+    }));
+  }, [arrivalRate, promptMedian, queueBatch, chunkTokens, service, ttftSlo, tpotSlo]);
+
+  const ridge = ridgeIntensity(service.peakFlops, service.bandwidthBytesPerSecond);
+  const crossover = crossoverBatchApprox(service);
+  const speculativeSpeedup = lab.speculativeTokensPerPass / (1 + draftCost);
 
   return (
     <div className="space-y-6">
       <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <p className="text-xs font-black uppercase tracking-wide text-teal-700">Serving systems</p>
-        <h2 className="mt-1 text-2xl font-black text-slate-950">Efficient LLM serving: memory and scheduler accounting first</h2>
+        <p className="text-xs font-black uppercase tracking-wide text-orange-700">Serving systems</p>
+        <h2 className="mt-1 text-2xl font-black text-slate-950">Efficient LLM serving: FLOPS do not set decode speed</h2>
         <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-700">
-          Production throughput is workload- and hardware-dependent, so this lab does not invent GPU-utilization or P99 percentages.
-          It computes the pieces we can derive exactly: KV bytes, allocation waste, prefix reuse, decode-slot waste, and expected speculative acceptance.
+          Prefill reuses every weight across thousands of prompt tokens and is usually compute-bound. Decode reuses
+          each weight for one token per sequence and rereads the whole KV cache every step, so it is usually
+          memory-bound. This lab computes roofline lower bounds under stated, editable hardware assumptions —
+          dense work ≈ 2 FLOPs per parameter per token, attention approximated at KV width, a decode step reads
+          all weights plus all live KV — then runs the same service model through a seeded request queue.
+          Real kernels, launch overhead and sampling only add time.
+        </p>
+        <p className="mt-3 text-sm text-slate-600">
+          Cluster:{' '}
+          <a className="font-bold underline" href="/animation/kv-cache">KV cache</a> ·{' '}
+          <a className="font-bold underline" href="/animation/grouped-query-attention">Grouped-query attention</a> ·{' '}
+          <a className="font-bold underline" href="/animation/flash-attention">FlashAttention</a> ·{' '}
+          <a className="font-bold underline" href="/animation/eagle-3-1-speculative-decoding">Speculative decoding</a> ·{' '}
+          <a className="font-bold underline" href="/animation/transformer-architecture-families">Architecture families</a>
         </p>
       </section>
 
       <section className="rounded-lg border border-slate-200 bg-white p-5">
         <div className="grid gap-2 md:grid-cols-3">
           {MODEL_PRESETS.map((item) => (
-            <button key={item.id} type="button" onClick={() => setModelId(item.id)} className={`rounded-lg border p-3 text-left ${modelId === item.id ? 'border-teal-500 bg-teal-50' : 'border-slate-200'}`}>
+            <button key={item.id} type="button" onClick={() => setModelId(item.id)} className={`rounded-lg border p-3 text-left ${modelId === item.id ? 'border-orange-500 bg-orange-50' : 'border-slate-200'}`}>
               <strong className="block text-sm text-slate-950">{item.label}</strong>
               <span className="text-xs text-slate-600">{item.layers} layers · {item.kvHeads} KV heads · {item.headDim} dim</span>
             </button>
           ))}
         </div>
-        <div className="mt-5 grid gap-4 md:grid-cols-5">
-          <label className="grid gap-2 text-sm font-bold text-slate-700">KV block: {blockSize}<input type="range" min="4" max="64" step="4" value={blockSize} onChange={(e) => setBlockSize(Number(e.target.value))} /></label>
-          <label className="grid gap-2 text-sm font-bold text-slate-700">Reserved max: {maxSequenceTokens}<input type="range" min="2048" max="16384" step="1024" value={maxSequenceTokens} onChange={(e) => setMaxSequenceTokens(Number(e.target.value))} /></label>
-          <label className="grid gap-2 text-sm font-bold text-slate-700">Batch slots: {maxBatchSize}<input type="range" min="1" max="6" step="1" value={maxBatchSize} onChange={(e) => setMaxBatchSize(Number(e.target.value))} /></label>
-          <label className="grid gap-2 text-sm font-bold text-slate-700">Draft length: {draftLength}<input type="range" min="1" max="16" step="1" value={draftLength} onChange={(e) => setDraftLength(Number(e.target.value))} /></label>
-          <label className="grid gap-2 text-sm font-bold text-slate-700">Accept p: {acceptance.toFixed(2)}<input type="range" min="0" max="1" step="0.05" value={acceptance} onChange={(e) => setAcceptance(Number(e.target.value))} /></label>
+        <div className="mt-3 grid gap-2 md:grid-cols-3">
+          {QUANT_PRESETS.map((item) => (
+            <button key={item.id} type="button" onClick={() => setQuantId(item.id)} className={`rounded-lg border p-3 text-left ${quantId === item.id ? 'border-orange-500 bg-orange-50' : 'border-slate-200'}`}>
+              <strong className="block text-sm text-slate-950">{item.label}</strong>
+              <span className="text-xs text-slate-600">{item.weightBytes} bytes/param · weights {formatBytes(preset.paramsB * 1e9 * item.weightBytes)}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-5 grid gap-4 md:grid-cols-4">
+          <Slider label="Peak TFLOP/s (effective)" value={peakTflops} min={50} max={2000} step={10} onChange={setPeakTflops} />
+          <Slider label="Memory bandwidth GB/s" value={bandwidthGBs} min={200} max={8000} step={100} onChange={setBandwidthGBs} />
+          <Slider label="HBM GB" value={hbmGB} min={16} max={320} step={8} onChange={setHbmGB} />
+          <Slider label="KV bytes/element" value={kvBytes} min={0.5} max={2} step={0.5} onChange={setKvBytes} />
+          <Slider label="Decode batch" value={batch} min={1} max={512} step={1} onChange={setBatch} />
+          <Slider label="Context tokens/seq" value={contextTokens} min={128} max={32768} step={128} onChange={setContextTokens} />
+          <Slider label="Prefill prompt tokens" value={promptTokens} min={128} max={32768} step={128} onChange={setPromptTokens} />
+          <Slider label="KV block tokens" value={blockSize} min={4} max={64} step={4} onChange={setBlockSize} />
         </div>
       </section>
 
       <div className="grid gap-3 md:grid-cols-5">
-        <Metric label="KV / token" value={`${lab.kibPerToken.toFixed(0)} KiB`} detail="K + V across all layers" />
-        <Metric label="Paged waste" value={formatBytes(lab.pagedWasteBytes)} detail={`${lab.pagedWasteTokens} padded tokens`} />
-        <Metric label="Reserved waste" value={formatBytes(lab.contiguousWasteBytes)} detail={`${lab.contiguousWasteTokens} unused tokens`} />
-        <Metric label="Prefix saved" value={lab.prefix.savedTokens.toLocaleString()} detail="prompt tokens not recomputed" />
-        <Metric label="Expected accepted" value={lab.expectedAcceptedDraftTokens.toFixed(2)} detail={`${draftLength}-token speculative prefix`} />
+        <Metric label="Roofline ridge" value={`${ridge.toFixed(0)} FLOP/B`} detail="intensity where compute and memory time meet" />
+        <Metric label="Decode bound" value={decode.bound} detail={`intensity ${decode.arithmeticIntensity.toFixed(1)} FLOP/B at batch ${batch}`} />
+        <Metric label="TPOT lower bound" value={`${decode.tpotMs.toFixed(1)} ms`} detail={`${Math.round(decode.tokensPerSecond).toLocaleString()} tok/s aggregate`} />
+        <Metric label="Prefill bound" value={prefill.bound} detail={`${(prefill.seconds * 1000).toFixed(0)} ms for ${promptTokens.toLocaleString()} tokens, intensity ${prefill.arithmeticIntensity.toFixed(0)}`} />
+        <Metric label="Max sequences in KV" value={capacity.fits ? capacity.maxSequences.toLocaleString() : 'does not fit'} detail={`${formatBytes(capacity.kvBudgetBytes)} KV budget after weights + 10% reserve`} />
       </div>
+
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><Gauge size={16} /> Batch sweep at {contextTokens.toLocaleString()} context tokens</h3>
+        <p className="mt-2 text-sm leading-6 text-slate-700">
+          Ignoring KV reads, decode would flip to compute-bound near batch {Math.round(crossover)} at this precision.
+          With KV reread every step, intensity saturates instead: throughput flattens while TPOT keeps rising.
+          Bigger batch buys throughput with per-user latency, and only until KV capacity
+          ({capacity.fits ? ` ${capacity.maxSequences} sequences here` : ' — this model does not fit at all'}) stops it.
+        </p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+              <tr><th className="py-2">Batch</th><th>Intensity FLOP/B</th><th>Bound</th><th>TPOT ms</th><th>Throughput tok/s</th><th>Weights read</th><th>KV read/step</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {sweep.map((row) => (
+                <tr key={row.batch} className={row.batch === batch ? 'bg-orange-50 font-bold' : ''}>
+                  <td className="py-2">{row.batch}{capacity.fits && row.batch > capacity.maxSequences ? ' (over KV capacity)' : ''}</td>
+                  <td>{row.arithmeticIntensity.toFixed(1)}</td><td>{row.bound}</td>
+                  <td>{row.tpotMs.toFixed(1)}</td><td>{Math.round(row.tokensPerSecond).toLocaleString()}</td>
+                  <td>{formatBytes(row.weightBytesTotal)}</td><td>{formatBytes(row.kvReadBytes)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <section className="grid gap-4 xl:grid-cols-[1fr_1fr]">
         <div className="rounded-lg border border-slate-200 bg-white p-5">
-          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><MemoryStick size={16} /> KV allocation</h3>
+          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><MemoryStick size={16} /> KV capacity, paging, prefix reuse</h3>
           <p className="mt-3 text-sm leading-6 text-slate-700">
-            Per token: <span className="font-mono">2 × layers × KV heads × head_dim × bytes</span> = {lab.bytesPerToken.toLocaleString()} bytes.
-            Paged allocation rounds each live request to {blockSize}-token blocks; naive contiguous reservation gives every request {maxSequenceTokens} tokens up front.
+            KV per token is <span className="font-mono">2 × layers × KV heads × head_dim × bytes</span> = {lab.bytesPerToken.toLocaleString()} bytes
+            ({lab.kibPerToken.toFixed(0)} KiB). GQA/MQA cut exactly this term; weight quantization does not.
+            At {contextTokens.toLocaleString()} tokens a sequence holds {formatBytes(capacity.bytesPerSequence)} of KV.
+            Paged allocation wastes at most {blockSize - 1} tokens per live request ({lab.pagedWasteTokens} tokens on the
+            six-request fixture) against {lab.contiguousWasteTokens.toLocaleString()} for reserving {maxSequenceTokens.toLocaleString()} up front.
+            The fixture shares an {lab.prefix.sharedPrefixTokens}-token prefix; caching it once saves {lab.prefix.savedTokens.toLocaleString()} prefill token positions.
           </p>
-          <div className="mt-4 grid gap-2 md:grid-cols-2">
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950"><strong>Paged waste:</strong> {lab.pagedWasteTokens} tokens</div>
-            <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-950"><strong>Reserved waste:</strong> {lab.contiguousWasteTokens} tokens</div>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <Slider label="Reserved max tokens" value={maxSequenceTokens} min={2048} max={16384} step={1024} onChange={setMaxSequenceTokens} />
+            <Slider label="Fixture batch slots" value={maxBatchSize} min={1} max={6} step={1} onChange={setMaxBatchSize} />
           </div>
+          <p className="mt-3 text-sm text-slate-700">
+            Six-request fixture: static makespan {lab.staticBatch.makespan} decode passes with {lab.staticBatch.wastedSlots} padded
+            sequence-slots; continuous {lab.continuousBatch.makespan} passes, {lab.continuousBatch.wastedSlots} padded slots.
+          </p>
         </div>
 
         <div className="rounded-lg border border-slate-200 bg-white p-5">
-          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><Database size={16} /> Shared-prefix reuse</h3>
+          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><Zap size={16} /> Speculative decoding break-even</h3>
           <p className="mt-3 text-sm leading-6 text-slate-700">
-            The six requests share {lab.prefix.sharedPrefixTokens} prompt tokens. Without reuse the scheduler prefills {lab.prefix.withoutCache.toLocaleString()} tokens;
-            storing the common prefix once reduces that to {lab.prefix.withCache.toLocaleString()}.
+            With independent per-token acceptance p, a {draftLength}-token draft yields {lab.expectedAcceptedDraftTokens.toFixed(2)} accepted
+            tokens plus the bonus token: <strong>{lab.speculativeTokensPerPass.toFixed(2)} tokens per target pass</strong>.
+            If drafting costs {(draftCost * 100).toFixed(0)}% of a target pass, the idealised speedup is {speculativeSpeedup.toFixed(2)}× —
+            it breaks even only while draft cost stays under {((lab.speculativeTokensPerPass - 1) * 100).toFixed(0)}% of a pass,
+            and acceptance usually falls exactly where the target is uncertain.
           </p>
-          <div className="mt-4 rounded-lg bg-teal-50 p-4 text-lg font-black text-teal-950">Saved prefill work: {lab.prefix.savedTokens.toLocaleString()} token positions</div>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <Slider label="Draft length" value={draftLength} min={1} max={16} step={1} onChange={setDraftLength} />
+            <Slider label="Accept p" value={acceptance} min={0} max={1} step={0.05} onChange={setAcceptance} format={(v) => v.toFixed(2)} />
+            <Slider label="Draft cost / pass" value={draftCost} min={0} max={1} step={0.05} onChange={setDraftCost} format={(v) => `${Math.round(v * 100)}%`} />
+          </div>
         </div>
       </section>
 
       <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><Server size={16} /> Static vs continuous decode scheduling</h3>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-            <strong className="text-amber-950">Static batches</strong>
-            <p className="mt-2 text-sm text-amber-900">Makespan {lab.staticBatch.makespan} decode passes · {lab.staticBatch.wastedSlots} padded sequence-slots.</p>
-          </div>
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-            <strong className="text-emerald-950">Continuous batching</strong>
-            <p className="mt-2 text-sm text-emerald-900">Makespan {lab.continuousBatch.makespan} decode passes · {lab.continuousBatch.wastedSlots} padded sequence-slots in this idealized scheduler.</p>
-          </div>
+        <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><Server size={16} /> Seeded queue: static vs continuous vs chunked prefill</h3>
+        <p className="mt-2 text-sm leading-6 text-slate-700">
+          200 requests, Poisson arrivals, lognormal prompt/output lengths (output median 200), identical requests and
+          roofline service times for every policy. Unchunked prefill stalls running decodes; chunked prefill interleaves
+          {' '}{chunkTokens}-token pieces with decode steps, smoothing token gaps at the cost of slower first tokens.
+          Goodput counts requests meeting both SLOs. Push arrival rate until the queue saturates: throughput caps,
+          TTFT explodes, TPOT barely moves — queueing, not the model, becomes the latency.
+        </p>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <Slider label="Arrival rate req/s" value={arrivalRate} min={0.5} max={20} step={0.5} onChange={setArrivalRate} />
+          <Slider label="Prompt median tokens" value={promptMedian} min={500} max={16000} step={500} onChange={setPromptMedian} />
+          <Slider label="Queue max batch" value={queueBatch} min={4} max={128} step={4} onChange={setQueueBatch} />
+          <Slider label="Prefill chunk tokens" value={chunkTokens} min={128} max={4096} step={128} onChange={setChunkTokens} />
+          <Slider label="TTFT SLO s" value={ttftSlo} min={0.2} max={5} step={0.2} onChange={setTtftSlo} format={(v) => v.toFixed(1)} />
+          <Slider label="TPOT SLO ms" value={tpotSlo} min={10} max={200} step={5} onChange={setTpotSlo} />
         </div>
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[620px] text-sm">
-            <thead className="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><tr><th className="py-2">Request</th><th>Arrival</th><th>Output</th><th>Static complete</th><th>Continuous complete</th></tr></thead>
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+              <tr><th className="py-2">Policy</th><th>Throughput tok/s</th><th>Mean TTFT s</th><th>p95 TTFT s</th><th>Mean TPOT ms</th><th>p95 worst gap ms</th><th>p95 latency s</th><th>SLO met</th><th>Goodput req/s</th></tr>
+            </thead>
             <tbody className="divide-y divide-slate-100">
-              {SERVING_REQUESTS.map((request) => <tr key={request.id}><td className="py-2 font-bold">{request.id}</td><td>{request.arrival}</td><td>{request.outputTokens}</td><td>{lab.staticBatch.completionTimes[request.id]}</td><td>{lab.continuousBatch.completionTimes[request.id]}</td></tr>)}
+              {queue.map((row) => (
+                <tr key={row.policy}>
+                  <td className="py-2 font-bold">{POLICY_LABELS[row.policy]}</td>
+                  <td>{Math.round(row.outputTokensPerSecond).toLocaleString()}</td>
+                  <td>{row.meanTtft.toFixed(2)}</td><td>{row.p95Ttft.toFixed(2)}</td>
+                  <td>{row.meanTpotMs.toFixed(1)}</td><td>{row.p95MaxGapMs.toFixed(0)}</td>
+                  <td>{row.p95Latency.toFixed(1)}</td><td>{(row.sloFraction * 100).toFixed(0)}%</td>
+                  <td>{row.goodputPerSecond.toFixed(2)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm leading-6 text-teal-950"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-teal-700"><Boxes size={15} /> Paging</strong> Block allocation limits internal KV waste to at most blockSize−1 tokens per live request; it does not make attention itself free.</div>
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-amber-700"><Clock size={15} /> Scheduling</strong> Continuous batching removes finished sequences and admits waiting requests between decode iterations instead of waiting for the longest sequence in a static batch.</div>
-        <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm leading-6 text-indigo-950"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-indigo-700"><Zap size={15} /> Speculation</strong> Expected accepted draft-prefix length assumes independent per-token acceptance. It is an acceptance statistic, not a claimed end-to-end speedup.</div>
+        <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm leading-6 text-orange-950"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-orange-700"><Boxes size={15} /> Quantization</strong> Halving weight bytes halves the dominant decode read and halves the crossover batch, since intensity reaches the ridge sooner; it does nothing for KV reads unless KV precision drops too. Peak FLOPS at the new precision is a separate, editable assumption above.</div>
+        <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-500"><Database size={15} /> Paging &amp; prefix cache</strong> Block allocation caps internal KV waste at blockSize−1 tokens per request and lets sequences share prefix blocks; neither makes attention compute free, and eviction under memory pressure can force recompute.</div>
+        <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-500"><Clock size={15} /> Fairness</strong> Chunked prefill is a fairness knob, not a throughput trick: it bounds how long running requests wait between tokens while delaying new arrivals' first token. Which side matters is an SLO decision.</div>
+      </section>
+
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Check the misconception</h3>
+        <p className="mt-2 text-sm leading-6 text-slate-700">
+          A GPU with twice the peak FLOPS and the same memory bandwidth is offered for a decode-heavy chat service
+          at batch 32. Roughly how much faster is decode?
+        </p>
+        <button type="button" onClick={() => setRevealed(!revealed)} className="mt-3 rounded-lg border border-orange-500 bg-orange-50 px-3 py-2 text-sm font-bold text-orange-950">
+          {revealed ? 'Hide answer' : 'Reveal answer'}
+        </button>
+        {revealed && (
+          <p className="mt-3 text-sm leading-6 text-slate-700">
+            Barely at all. At batch 32 the step above is {decode.bound}-bound at intensity {decode.arithmeticIntensity.toFixed(1)} FLOP/B
+            against a ridge of {ridge.toFixed(0)}: time is set by reading {formatBytes(decode.bytesMoved)} of weights and KV,
+            not by arithmetic. The FLOPS upgrade helps prefill and very large batches; bandwidth, quantization,
+            GQA and batching move decode. And raising batch to chase throughput raises TPOT for every user already in it.
+          </p>
+        )}
       </section>
 
       <AssessmentPanel lessonId="efficient-llm-serving" title="Efficient LLM serving check" />

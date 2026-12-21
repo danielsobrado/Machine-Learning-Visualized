@@ -101,7 +101,7 @@ const EQUATION_OVERRIDES = {
   'long-context-frontier-models': 'score = Q + \\lambda_g G - \\lambda_c C - \\lambda_l L - \\lambda_r R',
   'omni-multimodal-architectures': 'h = Thinker(x_{text}, x_{image}, x_{audio}, x_{video}) \\quad speech = Talker(h)',
   'diffusion-language-models': 'q(x_t|x_0)=\\operatorname{mask}(x_0,t) \\quad \\mathcal{L}=-\\mathbb{E}\\left[\\frac{1}{t}\\sum_{i:\\,x_t^i=[M]}\\log p_\\theta(x_0^i|x_t)\\right]',
-  'efficient-llm-serving': '\\text{goodput}=\\frac{\\text{requests within SLO}}{\\text{second}} \\quad TTFT=q+p+d_1',
+  'efficient-llm-serving': 't_{\\text{step}} \\ge \\max\\left(\\frac{\\text{FLOPs}}{\\text{peak}}, \\frac{\\text{weight+KV bytes}}{\\text{bandwidth}}\\right) \\quad \\text{goodput}=\\frac{\\text{requests within SLO}}{\\text{s}}',
   'frontier-evaluation-safety': '\\text{pass@}k=1-(1-p)^k,\\quad \\text{pass}^k=p^k,\\quad 0/n \\Rightarrow p \\lesssim 3/n\\ (95\\%)',
   'tool-using-reasoning-models': 'P(\\text{chain ok})=p^n,\\quad P(\\text{step ok})=\\frac{p(1-f)}{1-r}\\left(1-r^{A}\\right)',
   'agentic-coding-systems': '\\text{solved}=\\text{correct fix}\\land\\neg\\text{regression (hidden tests)},\\quad \\text{pass@}k=1-(1-p)^k',
@@ -907,12 +907,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by comparing AR, full-sequence diffusion, and block diffusion on continuation, infilling, and editing tasks.'
   ),
   'efficient-llm-serving': cardSet(
-    'Efficient LLM serving solves the problem of turning one expensive autoregressive model into a reliable multi-user service.',
-    'Think of the server as a scheduler plus memory manager: it must keep GPUs busy, allocate KV cache, interleave requests, and stream tokens under latency targets.',
-    'Prefill fills the KV cache; decode grows it one token at a time; PagedAttention manages cache in blocks; speculation tries to accept multiple tokens per target pass.',
-    'Run mixed requests through naive, paged, chunked, speculative, and quantized serving modes and watch throughput, memory, and tail latency change.',
-    'Mistake to avoid: maximizing throughput alone can hurt users if TTFT, TPOT, or P99 latency gets worse.',
-    'Check understanding by diagnosing whether a slowdown is caused by KV fragmentation, long prefill blocking, poor batching, rejected speculation, or communication overhead.'
+    'Efficient LLM serving turns one expensive autoregressive model into a multi-user service under TTFT and TPOT targets, where decode is usually memory-bound and queueing sets tail latency.',
+    'Think roofline plus scheduler: prefill reuses weights over thousands of tokens and is compute-bound; decode rereads all weights and KV per token, so bandwidth, batch and KV capacity set speed.',
+    'Decode intensity saturates as KV reads grow with batch and context, so throughput flattens while TPOT rises; continuous batching removes slot padding, chunked prefill bounds token gaps at a TTFT cost.',
+    'Sweep batch, context, quantization and hardware in the roofline calculator, then push arrival rate through static, continuous and chunked policies in the seeded queue and watch goodput.',
+    'Mistake to avoid: peak FLOPS do not set decode speed, and a bigger batch is not lower latency — it trades per-user TPOT for aggregate throughput until KV capacity or saturation stops it.',
+    'Check understanding by computing the ridge intensity, the batch where decode would flip compute-bound, and whether a slowdown is bandwidth, KV capacity, prefill stalls or queue saturation.'
   ),
   'frontier-evaluation-safety': cardSet(
     'Frontier evaluation measures a rate under specific elicitation, attempts, tools and time, with sampling uncertainty on top: capability, propensity and reliability are different quantities.',
