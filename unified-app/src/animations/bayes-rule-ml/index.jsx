@@ -2,6 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Calculator, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import BayesBoundaryLab from './BayesBoundaryLab.jsx';
+import {
+  BetaPriorLab,
+  CostThresholdLab,
+  GaussianGenerativeLab,
+  MisconceptionCheck,
+  SequentialEvidenceLab,
+} from './BayesLabs.jsx';
 import { BAYES_DEFAULTS, BAYES_LIMITS } from './bayesRuleConstants.js';
 import { computeBayes, populationCounts, posteriorAcrossPriors } from './bayesRuleModel.js';
 
@@ -64,7 +71,7 @@ export default function BayesRuleMLAnimation() {
       <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-4xl">
-            <div className="text-xs font-black uppercase tracking-wide text-cyan-700">Probability updates</div>
+            <div className="text-xs font-black uppercase tracking-wide text-orange-700">Probability updates</div>
             <h1 className="mt-2 text-2xl font-black text-slate-950 md:text-3xl">Bayes Rule for ML: evidence is not the posterior</h1>
             <p className="mt-2 text-sm leading-6 text-slate-700">
               A positive signal combines model evidence with the deployment prior. This lesson computes the posterior, likelihood ratio, population counts, and exact false-positive boundary required for an action threshold.
@@ -100,7 +107,7 @@ export default function BayesRuleMLAnimation() {
           <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
             <Calculator size={16} /> Bayes calculation
           </div>
-          <div className="mt-4 rounded-xl bg-slate-950 p-4 font-mono text-sm leading-7 text-cyan-100">
+          <div className="mt-4 rounded-xl bg-slate-950 p-4 font-mono text-sm leading-7 text-orange-100">
             numerator = sensitivity × prior<br />
             = {sensitivity.toFixed(2)} × {prior.toFixed(2)} = {stats.numerator.toFixed(4)}<br /><br />
             false-alarm mass = FPR × (1-prior)<br />
@@ -111,18 +118,31 @@ export default function BayesRuleMLAnimation() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-sm font-black uppercase tracking-wide text-slate-600">Odds form</h2>
-          <div className="mt-4 rounded-xl border border-cyan-200 bg-cyan-50 p-4">
-            <div className="font-mono text-sm text-cyan-950">posterior odds = prior odds × LR+</div>
+          <div className="mt-4 rounded-xl border border-orange-200 bg-orange-50 p-4">
+            <div className="font-mono text-sm text-slate-900">posterior odds = prior odds × LR+</div>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <Stat label="Prior odds" value={Number.isFinite(stats.priorOdds) ? stats.priorOdds.toFixed(3) : '∞'} detail="prior / (1-prior)" />
               <Stat label="LR+" value={Number.isFinite(stats.likelihoodRatioPositive) ? stats.likelihoodRatioPositive.toFixed(3) : '∞'} detail="evidence multiplier" />
               <Stat label="Posterior odds" value={Number.isFinite(stats.posteriorOdds) ? stats.posteriorOdds.toFixed(3) : '∞'} detail="after evidence" />
             </div>
+            <p className="mt-3 text-sm leading-6 text-slate-700">
+              A negative signal multiplies odds by LR− = {(stats.likelihoodRatioNegative ?? 0).toFixed(3)},
+              taking the posterior to {pct(stats.posteriorNegative ?? 0)}. In log-odds, evidence adds:
+              log posterior odds = log prior odds + log LR.
+            </p>
           </div>
         </div>
       </section>
 
       <BayesBoundaryLab prior={prior} sensitivity={sensitivity} threshold={threshold} />
+
+      <SequentialEvidenceLab prior={prior} sensitivity={sensitivity} falsePositive={falsePositive} />
+
+      <CostThresholdLab prior={prior} />
+
+      <GaussianGenerativeLab prior={prior} />
+
+      <BetaPriorLab prior={prior} />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-sm font-black uppercase tracking-wide text-slate-600">Prevalence shift: same test, different posterior</h2>
@@ -137,6 +157,16 @@ export default function BayesRuleMLAnimation() {
           ))}
         </div>
       </section>
+
+      <MisconceptionCheck sensitivity={sensitivity} posterior={stats.posterior ?? 0} />
+
+      <p className="text-sm text-slate-600">
+        Related:{' '}
+        <a className="font-bold underline" href="/animation/conditional-probability">Conditional probability</a> ·{' '}
+        <a className="font-bold underline" href="/animation/knn-naive-bayes-svm">kNN, naive Bayes and SVM</a> ·{' '}
+        <a className="font-bold underline" href="/animation/calibration">Calibration</a> ·{' '}
+        <a className="font-bold underline" href="/animation/uncertainty-estimation">Uncertainty estimation</a>
+      </p>
 
       <AssessmentPanel lessonId="bayes-rule-ml" title="Bayes Rule check" />
     </div>
