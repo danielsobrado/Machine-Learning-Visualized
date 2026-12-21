@@ -734,7 +734,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'LLM training objectives solve the problem of turning raw text, demonstrations, and preferences into different learning signals.',
     'Pretraining teaches prediction, supervised fine-tuning teaches response format, and preference optimization teaches chosen-over-rejected behavior.',
     'The math is usually log-probability loss, but the target changes from next token to masked token to reference answer or preferred answer.',
-    'Manipulate the objective and data quality to compare which behavior each training stage rewards.',
+    'Train CLM and MLM softmax tables on a known Markov chain and compare target counts, held-out loss and exact entropy floors; sweep mask rate and label smoothing.',
     'Mistake to avoid: alignment objectives do not simply add factual knowledge; they mostly change how the model responds.',
     'Check understanding by matching continuation, instruction following, and preference shaping to the right objective.',
   ),
