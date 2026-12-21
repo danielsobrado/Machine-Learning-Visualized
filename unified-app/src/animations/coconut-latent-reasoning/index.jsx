@@ -1,42 +1,37 @@
 import React, { useMemo, useState } from 'react';
-import { Brain, ExternalLink, GitBranch, Layers3, ShieldCheck } from 'lucide-react';
+import { Brain, ExternalLink } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import {
   COCONUT_BRANCHES,
   COCONUT_DEFAULTS,
+  COCONUT_PAPER_RESULTS,
   COCONUT_SOURCES,
   COCONUT_VOCABULARY,
 } from './coconutConfig';
-import { buildCoconutLab } from './coconutModel';
+import { buildCoconutLab, computeAccounting, searchLab } from './coconutModel';
 
-function Metric({ label, value, detail }) {
+function Stat({ label, value, detail }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p>
-      <strong className="mt-1 block text-2xl font-black text-slate-950">{value}</strong>
-      <span className="text-sm text-slate-600">{detail}</span>
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="mt-1 text-2xl font-black text-slate-950">{value}</div>
+      <div className="mt-1 text-xs leading-5 text-slate-600">{detail}</div>
     </div>
   );
 }
 
-function Vector({ label, vector }) {
-  return (
-    <div className="rounded border border-slate-200 bg-slate-50 p-3">
-      <p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p>
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        {vector.map((value, index) => (
-          <div key={index} className="rounded bg-white p-2 text-center font-mono text-sm text-slate-800">
-            {value.toFixed(3)}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+const pct = (x) => `${(x * 100).toFixed(1)}%`;
 
 export default function CoconutLatentReasoning() {
   const [branchWeight, setBranchWeight] = useState(COCONUT_DEFAULTS.branchWeight);
   const [latentSteps, setLatentSteps] = useState(COCONUT_DEFAULTS.latentSteps);
+  const [depth, setDepth] = useState(4);
+  const [branching, setBranching] = useState(3);
+  const [signal, setSignal] = useState(0.6);
+  const [noise, setNoise] = useState(0);
+  const [capacity, setCapacity] = useState(81);
+  const [evidence, setEvidence] = useState(20);
+  const [reveal, setReveal] = useState(false);
 
   const lab = useMemo(() => buildCoconutLab({
     branchA: COCONUT_BRANCHES[0],
@@ -48,130 +43,183 @@ export default function CoconutLatentReasoning() {
     answerTokens: COCONUT_DEFAULTS.answerTokens,
   }), [branchWeight, latentSteps]);
 
+  const cap = capacity >= 81 ? Infinity : capacity;
+  const search = useMemo(() => searchLab({
+    depth, branching, signal, noise, capacity: cap, terminalEvidence: evidence,
+  }), [depth, branching, signal, noise, cap, evidence]);
+  const noEvidence = useMemo(() => searchLab({
+    depth, branching, signal, noise, capacity: cap, terminalEvidence: 1,
+  }), [depth, branching, signal, noise, cap]);
+  const compute = useMemo(() => computeAccounting({ depth }), [depth]);
+
+  const slider = (label, value, set, min, max, step, format = (v) => v) => (
+    <label className="grid gap-2 text-sm font-bold text-slate-700">
+      {label}: {format(value)}
+      <input data-math-control type="range" min={min} max={max} step={step} value={value}
+        onChange={(e) => set(Number(e.target.value))} />
+    </label>
+  );
+
   return (
     <div className="space-y-6">
       <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <p className="text-xs font-black uppercase tracking-wide text-indigo-700">Latent reasoning</p>
-        <h2 className="mt-1 text-2xl font-black text-slate-950">Coconut: feed hidden state back before decoding a word</h2>
+        <p className="text-xs font-black uppercase tracking-wide text-orange-700">Latent reasoning</p>
+        <h2 className="mt-1 text-2xl font-black text-slate-950">Coconut: superposition is not free search</h2>
         <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-700">
-          Coconut&apos;s defining operation is mechanical: during the continuous-thought region, the previous last hidden state becomes the next input embedding directly.
-          A normal chain-of-thought step first projects that state through the vocabulary, chooses a discrete token, then feeds that token&apos;s embedding back.
+          Coconut feeds the last hidden state back as the next input embedding instead of decoding a token.
+          The claimed advantage is breadth: one continuous vector can carry several candidate next steps at once,
+          like a BFS frontier, instead of committing to one path. The exact toy below prices that claim.
+          Carrying every branch gives the correct leaf exactly the same mass greedy commitment succeeds with —
+          the gain appears only when late evidence can reweight branches that were never discarded.
         </p>
       </section>
 
       <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="grid gap-5 md:grid-cols-2">
-          <label className="grid gap-2 text-sm font-bold text-slate-700">
-            Toy branch-A weight: {(branchWeight * 100).toFixed(0)}%
-            <input
-              data-math-control
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value={branchWeight}
-              onChange={(event) => setBranchWeight(Number(event.target.value))}
-            />
-          </label>
-          <label className="grid gap-2 text-sm font-bold text-slate-700">
-            Curriculum latent steps: {latentSteps}/{COCONUT_DEFAULTS.reasoningSteps}
-            <input
-              data-math-control
-              type="range"
-              min="0"
-              max={COCONUT_DEFAULTS.reasoningSteps}
-              step="1"
-              value={latentSteps}
-              onChange={(event) => setLatentSteps(Number(event.target.value))}
-            />
-          </label>
+        <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Exact search toy: one correct path in a tree</h3>
+        <p className="mt-2 text-sm leading-6 text-slate-700">
+          Depth-{depth}, branching-{branching} tree ({search.leaves} leaves). On the correct path the value signal
+          weights the correct child q = {signal.toFixed(2)}; off it, the signal is uninformative. Discrete CoT commits
+          each step. The latent state propagates the full frontier distribution, truncated to the capacity and
+          mixed toward uniform by per-step noise. Terminal evidence (×{evidence}) is a verifier/consistency signal
+          that exists only at the end.
+        </p>
+        <div className="mt-4 grid gap-5 md:grid-cols-3">
+          {slider('Depth', depth, setDepth, 2, 7, 1)}
+          {slider('Branching', branching, setBranching, 2, 4, 1)}
+          {slider('Signal q (correct-child weight)', signal, setSignal, 0.2, 0.95, 0.01, (v) => v.toFixed(2))}
+          {slider('Per-step noise ε', noise, setNoise, 0, 0.4, 0.01, (v) => v.toFixed(2))}
+          {slider('Superposition capacity (components kept)', capacity, setCapacity, 2, 81, 1, (v) => (v >= 81 ? 'unbounded' : v))}
+          {slider('Terminal evidence ×L', evidence, setEvidence, 1, 50, 1)}
         </div>
-        <p className="mt-3 text-xs leading-5 text-slate-500">
-          The branch vectors below are an explicit geometry toy for understanding continuous versus discrete state. They are not benchmark accuracies or claimed model internals.
+        <div className="mt-4 grid gap-3 md:grid-cols-4">
+          <Stat label="Greedy CoT success" value={pct(search.greedySuccess)} detail={`q^depth = ${signal.toFixed(2)}^${depth}; commits every step`} />
+          <Stat label="Latent carried mass" value={pct(search.carriedMass)} detail={`correct leaf in frontier of ${search.frontierSize}; entropy ${search.entropyBits.toFixed(2)} of ${search.maxEntropyBits.toFixed(2)} bits`} />
+          <Stat label="Latent, no terminal evidence" value={pct(noEvidence.latentSuccess)} detail="superposition alone buys nothing over greedy" />
+          <Stat label="Latent + terminal evidence" value={pct(search.latentSuccess)} detail={search.correctDroppedAt ? `correct branch dropped at step ${search.correctDroppedAt} — evidence cannot resurrect it` : 'late evidence reweights branches never discarded'} />
+        </div>
+        <p className="mt-3 text-sm leading-6 text-slate-700">
+          Discrete alternative at explicit cost: sampling 8 independent CoT paths and keeping any verified-correct
+          one succeeds {pct(search.sampleK(8))} of the time, at 8× the positions. Latent breadth is cheaper than
+          sampling only if the vector really retains the frontier — capacity truncation concentrates mass
+          (pruning helps when the signal is good) but drops the correct branch entirely when q falls below chance
+          (try q = 0.25, capacity 8). Noise compounds per thought: ε mixes the frontier toward uniform every step,
+          and there is no token to inspect, correct, or restart from mid-thought.
         </p>
       </section>
 
-      <div className="grid gap-3 md:grid-cols-5">
-        <Metric label="Route A similarity" value={lab.routeASimilarity.toFixed(3)} detail="cosine to toy route A" />
-        <Metric label="Route B similarity" value={lab.routeBSimilarity.toFixed(3)} detail="cosine to toy route B" />
-        <Metric label="Branch entropy" value={`${lab.branchEntropyBits.toFixed(3)} bits`} detail="1 bit is maximally mixed" />
-        <Metric label="Nearest token" value={lab.decoded.token} detail={`cosine ${lab.decoded.similarity.toFixed(3)}`} />
-        <Metric label="Projection loss" value={lab.projectionError.toFixed(3)} detail="distance after forced token decode" />
-      </div>
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-slate-200 bg-white p-5">
-          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <Brain size={16} /> Continuous feedback
-          </h3>
-          <div className="mt-4 space-y-3">
-            <Vector label="hₜ fed directly into position t+1" vector={lab.latentFeedbackInput} />
-            <p className="text-sm leading-6 text-slate-700">
-              No vocabulary argmax is required inside latent mode. The continuous vector can retain components that do not correspond exactly to one token embedding.
-            </p>
-          </div>
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Compute accounting: fewer tokens, not fewer forwards</h3>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <th className="py-2 pr-4">Method</th><th className="py-2 pr-4">Positions (KV entries)</th><th className="py-2 pr-4">Generated tokens</th><th className="py-2">Serial steps</th>
+            </tr></thead>
+            <tbody>
+              {[['CoT (8 tokens/step)', compute.cot], ['Coconut (c=2 thoughts/step + <bot>/<eot>)', compute.latent], ['Sampled CoT ×8', compute.sampledCot]].map(([name, row]) => (
+                <tr key={name} className="border-b border-slate-100">
+                  <td className="py-2 pr-4 font-bold text-slate-800">{name}</td>
+                  <td className="py-2 pr-4">{row.positions}</td>
+                  <td className="py-2 pr-4">{row.generatedTokens}</td>
+                  <td className="py-2">{row.serialSteps}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-5">
-          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <GitBranch size={16} /> Discrete CoT feedback
-          </h3>
-          <div className="mt-4 space-y-3">
-            <Vector label={`embedding(${lab.decoded.token})`} vector={lab.decodedFeedbackInput} />
-            <p className="text-sm leading-6 text-slate-700">
-              Decoding chooses one vocabulary item. In this toy geometry, that projection moves the feedback state by {lab.projectionError.toFixed(3)} in normalized Euclidean distance.
-            </p>
-          </div>
-        </div>
+        <p className="mt-3 text-sm leading-6 text-slate-700">
+          Every continuous thought is still a full forward pass and a KV position, and thoughts cannot be
+          parallelised across steps — each consumes the previous hidden state. What Coconut saves is decoded
+          tokens and the vocabulary projection, plus whatever breadth the vector genuinely carries. It also
+          removes the audit trail: a CoT trace can be checked step by step; a latent frontier cannot, so
+          verifiability and faithfulness have to be probed indirectly.
+        </p>
       </section>
 
       <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-          <Layers3 size={16} /> Curriculum and loss mask
-        </h3>
+        <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Geometry toy and curriculum</h3>
+        <div className="mt-4 grid gap-5 md:grid-cols-2">
+          {slider('Toy branch-A weight', branchWeight, setBranchWeight, 0, 1, 0.01, (v) => `${(v * 100).toFixed(0)}%`)}
+          {slider(`Curriculum stage (steps replaced of ${COCONUT_DEFAULTS.reasoningSteps})`, latentSteps, setLatentSteps, 0, COCONUT_DEFAULTS.reasoningSteps, 1)}
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-4">
+          <Stat label="Branch entropy" value={`${lab.branchEntropyBits.toFixed(2)} bits`} detail="1 bit is maximally mixed" />
+          <Stat label="Nearest token" value={lab.decoded.token} detail={`cosine ${lab.decoded.similarity.toFixed(3)}`} />
+          <Stat label="Projection loss" value={lab.projectionError.toFixed(3)} detail="state movement if forced to decode now" />
+          <Stat label="Commitment" value={lab.delayedCommitment ? 'delayed' : 'committed'} detail="85% branch-weight threshold" />
+        </div>
         <div className="mt-4 flex flex-wrap gap-2">
           {lab.layout.positions.map((position, index) => (
-            <div
-              key={`${position.label}-${index}`}
-              className={`rounded border px-3 py-2 text-center ${position.type === 'latent' ? 'border-indigo-300 bg-indigo-50' : position.type === 'answer-token' ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'}`}
-            >
+            <div key={`${position.label}-${index}`}
+              className={`rounded border px-3 py-2 text-center ${position.type === 'latent' ? 'border-orange-300 bg-orange-50' : 'border-slate-200 bg-white'}`}>
               <strong className="block font-mono text-sm text-slate-900">{position.label}</strong>
               <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{position.supervised ? 'loss target' : 'no token target'}</span>
             </div>
           ))}
         </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <Metric label="Latent positions" value={lab.layout.latentCount} detail="hidden-state feedback steps" />
-          <Metric label="Visible reasoning" value={lab.layout.visibleReasoningCount} detail="remaining text reasoning targets" />
-          <Metric label="Supervised targets" value={lab.layout.supervisedCount} detail="remaining reasoning + answer tokens" />
-        </div>
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm leading-6 text-indigo-950">
-          <strong className="text-xs uppercase tracking-wide text-indigo-700">Delayed commitment</strong>
-          {lab.delayedCommitment
-            ? ' The toy state is still distributed across both branches; neither exceeds the 85% commitment threshold.'
-            : ' One toy branch exceeds the 85% threshold, so this state is already strongly committed.'}
-        </div>
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950">
-          <strong className="text-xs uppercase tracking-wide text-emerald-700">What is exact here</strong>
-          The vector projection, cosine similarities, entropy, curriculum layout, and loss-mask counts are deterministic calculations.
-        </div>
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-          <strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-amber-700"><ShieldCheck size={14} /> What is not claimed</strong>
-          This lesson does not turn latent-step count into a fictional accuracy score. Whether latent states are useful or faithful is an empirical question.
-        </div>
+        <p className="mt-3 text-sm leading-6 text-slate-700">
+          Curriculum: stage k replaces the first k written steps with k×c continuous thoughts (c = 2 in the paper),
+          wrapped in &lt;bot&gt;/&lt;eot&gt;; loss covers only remaining written steps and the answer. This is not
+          optional polish — without it the paper's model collapses (table below), because nothing supervises the
+          latent states directly and training must bootstrap them from language steps. {lab.layout.latentCount} latent
+          positions, {lab.layout.visibleReasoningCount} visible reasoning targets, {lab.layout.supervisedCount} supervised targets at this stage.
+        </p>
       </section>
 
       <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Source</h3>
+        <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Paper results (Hao et al. 2024, GPT-2 scale)</h3>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <th className="py-2 pr-4">Task</th><th className="py-2 pr-4">CoT acc / tokens</th><th className="py-2 pr-4">Coconut acc / tokens</th><th className="py-2">Coconut w/o curriculum</th>
+            </tr></thead>
+            <tbody>
+              {COCONUT_PAPER_RESULTS.map((row) => (
+                <tr key={row.task} className="border-b border-slate-100">
+                  <td className="py-2 pr-4 font-bold text-slate-800">{row.task}</td>
+                  <td className="py-2 pr-4">{row.cotAcc}% / {row.cotTokens}</td>
+                  <td className="py-2 pr-4">{row.coconutAcc}% / {row.coconutTokens}</td>
+                  <td className="py-2">{row.noCurriculumAcc}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-sm leading-6 text-slate-700">
+          Latent reasoning is not uniformly smarter: it wins big where planning/search dominates (ProsQA, the
+          paper's own DAG task) and loses on GSM8k arithmetic, where written intermediate results act as exact
+          scratchpad. Fewer generated tokens everywhere — but each thought is still a serial forward pass.
+        </p>
         {COCONUT_SOURCES.map((source) => (
-          <a key={source.href} href={source.href} target="_blank" rel="noreferrer" className="mt-3 block rounded border border-slate-200 p-3 text-sm hover:border-indigo-400">
+          <a key={source.href} href={source.href} target="_blank" rel="noreferrer" className="mt-3 block rounded border border-slate-200 p-3 text-sm hover:border-orange-400">
             <strong className="flex items-center gap-2 text-slate-950">{source.label}<ExternalLink size={14} /></strong>
             <span className="mt-1 block text-xs leading-5 text-slate-600">{source.note}</span>
           </a>
         ))}
+      </section>
+
+      <section className="rounded-lg border border-orange-200 bg-orange-50 p-5">
+        <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-orange-800"><Brain size={16} /> Check</h3>
+        <p className="mt-2 text-sm leading-6 text-slate-800">
+          A latent state carries all {search.leaves} leaves in superposition and no terminal evidence exists.
+          Is its success probability higher than greedy CoT's {pct(search.greedySuccess)}?
+        </p>
+        <button type="button" onClick={() => setReveal(!reveal)}
+          className="mt-3 rounded border border-orange-300 bg-white px-3 py-2 text-sm font-bold text-orange-800">
+          {reveal ? 'Hide answer' : 'Reveal answer'}
+        </button>
+        {reveal && (
+          <p className="mt-3 text-sm leading-6 text-slate-800">
+            No. The correct leaf's carried mass is exactly q^depth = {pct(search.carriedMass)} at zero noise and
+            unbounded capacity — superposition preserves the distribution, it does not improve it. The advantage
+            is delayed commitment: late evidence, pruning, or a better value signal can act on branches greedy
+            CoT already threw away. Without any of those, latent breadth is just an expensive way to hold the
+            same odds, minus the readable trace.
+          </p>
+        )}
+        <p className="mt-3 text-xs leading-5 text-slate-600">
+          Related: diffusion-language-models (parallel commitment), reasoning-rlvr-grpo (sampling many discrete
+          paths and verifying), tool-using-reasoning-models (error compounding over steps).
+        </p>
       </section>
 
       <AssessmentPanel lessonId="coconut-latent-reasoning" title="Coconut latent reasoning check" />

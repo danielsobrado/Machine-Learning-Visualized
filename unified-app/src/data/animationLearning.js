@@ -95,7 +95,7 @@ const EQUATION_OVERRIDES = {
   'native-sparse-attention': 'z=g_c z_c + g_s z_s + g_w z_w',
   'grpo-reasoning': 'A_i = \\frac{r_i - \\operatorname{mean}(r)}{\\operatorname{std}(r)}',
   'dapo-reasoning-rl': 'L=\\operatorname{mean}_{tokens}\\min(r_t A,\\operatorname{clip}(r_t,1-\\epsilon_{low},1+\\epsilon_{high})A)',
-  'coconut-latent-reasoning': 'x_{t+1}=h_t\\quad\\text{in latent mode}',
+  'coconut-latent-reasoning': 'x_{t+1}=h_t,\\quad \\text{mass(correct leaf)}=q^{d}\\ \\text{without late evidence}',
   'reasoning-rlvr-grpo': 'A_i = \\frac{r_i - \\mu}{\\sigma + \\epsilon} \\quad \\Delta \\theta \\propto \\mathbb{E}[\\nabla \\log \\pi_\\theta(y_i|x) A_i]',
   'test-time-compute-thinking-budgets': 'acc(N) \\approx 1 - (1 - p_{correct})^N \\quad cost(N) = N \\cdot L_{avg}',
   'long-context-frontier-models': 'score = Q + \\lambda_g G - \\lambda_c C - \\lambda_l L - \\lambda_r R',
@@ -862,9 +862,9 @@ export const LEARNING_CARD_OVERRIDES = {
     'Coconut separates reasoning from explanation by feeding hidden states back as continuous thoughts.',
     'Think of CoT as speaking each scratchpad step aloud and Coconut as taking silent vector scratchpad steps before answering.',
     'In language mode, hidden state goes through the LM head to a token; in latent mode, h_t becomes the next input embedding directly.',
-    'Move reasoning mode, latent steps, training stage, task type, and faithfulness test to compare visible tokens, branch entropy, and perturbation sensitivity.',
-    'Mistake to avoid: latent thoughts are not automatically faithful reasoning traces; they can be opaque or shortcut-like.',
-    'Check understanding by explaining why perturbing or removing a reasoning-critical latent state should change branch distributions or answers.'
+    'Sweep depth, branching, signal, noise and capacity in the exact search toy and compare carried mass against greedy q^depth.',
+    'Mistake to avoid: superposition alone does not beat greedy odds; without late evidence the correct leaf mass is exactly q^depth, and latent traces are not auditable.',
+    'Explain why terminal evidence helps a latent frontier but not a committed CoT path, and why capacity truncation can drop the correct branch.'
   ),
   'reasoning-rlvr-grpo': cardSet(
     'Reasoning post-training teaches a model to produce, check, and improve multi-step solution traces rather than only imitate next-token text.',
