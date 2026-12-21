@@ -62,8 +62,8 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Imagine filtering a dataset first, then recomputing proportions only inside the rows that survived the filter.',
     'P(A|B)=P(A∩B)/P(B), provided P(B)>0; the denominator restricts attention to cases where B occurred.',
     'Select a subgroup with event B and compare the rate of A inside that subgroup with the overall rate of A.',
-    'Mistake to avoid: P(A|B) and P(B|A) answer different questions and can differ dramatically.',
-    'Try it: hold P(A∩B) fixed while making B rarer and predict how P(A|B) changes.',
+    'Mistake to avoid: P(A|B) and P(B|A) answer different questions and can differ dramatically; and independence is not preserved by conditioning — selecting on a common effect (collider) creates dependence between independent causes.',
+    'Try it: with the Screening preset, predict P(condition | positive) at 1% prevalence before checking the sweep; then set collider strength to 1 and read corr(X,Y | C=1).',
   ),
   'expected-value-variance': cardSet(
     'Expected value describes the long-run center of a random quantity; variance describes how widely outcomes spread around that center.',
