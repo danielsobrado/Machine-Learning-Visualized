@@ -1,382 +1,332 @@
 import React, { useMemo, useState } from 'react';
+import { RotateCcw, Scale } from 'lucide-react';
+import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import {
-  BadgeCheck,
-  RefreshCw,
-  Scale,
-  ShieldCheck,
-  TrendingUp,
-  Users,
-} from 'lucide-react';
+  calibratedPosterior,
+  groupMetrics,
+  labelBias,
+  ppvFromRates,
+  selectiveLabels,
+  thresholdPolicies,
+  thresholdSweep,
+  tprGapUncertainty,
+} from './fairnessModel.js';
 
-const BASE = {
-  protected: {
-    label: 'Protected',
-    scores: [0.22, 0.31, 0.37, 0.55, 0.65, 0.71, 0.18, 0.24, 0.46, 0.39, 0.52, 0.68],
-    labels: [0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1],
-  },
-  unprotected: {
-    label: 'Unprotected',
-    scores: [0.17, 0.39, 0.43, 0.45, 0.51, 0.58, 0.62, 0.66, 0.47, 0.52, 0.59, 0.64],
-    labels: [0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1],
-  },
+const DEFAULTS = {
+  prevalenceA: 30, prevalenceB: 10, separationA: 1.5, separationB: 1.2,
+  threshold: 0.75, fnCost: 5, proxyShift: -0.4, recordRate: 50, subgroupN: 1000,
 };
 
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
+function pct(value, digits = 1) {
+  return value === null || value === undefined ? '—' : `${(value * 100).toFixed(digits)}%`;
+}
+function signedPct(value, digits = 1) {
+  if (value === null || value === undefined) return '—';
+  return `${value >= 0 ? '+' : ''}${(value * 100).toFixed(digits)} pts`;
 }
 
-function binaryStats(samples, threshold) {
-  const tp = samples.filter((sample) => sample.score >= threshold && sample.label === 1).length;
-  const fp = samples.filter((sample) => sample.score >= threshold && sample.label === 0).length;
-  const fn = samples.filter((sample) => sample.score < threshold && sample.label === 1).length;
-  const tn = samples.filter((sample) => sample.score < threshold && sample.label === 0).length;
-
-  const tpr = tp + fn === 0 ? 0 : tp / (tp + fn);
-  const fpr = fp + tn === 0 ? 0 : fp / (fp + tn);
-  const precision = tp + fp === 0 ? 0 : tp / (tp + fp);
-  const selectionRate = (tp + fp) / samples.length;
-  return {
-    tp,
-    fp,
-    fn,
-    tn,
-    tpr,
-    fpr,
-    precision,
-    recall: tpr,
-    selectionRate,
-    total: samples.length,
-    positiveRate: (tp + fn) / samples.length,
-  };
-}
-
-function buildRows(groupData) {
-  return {
-    protected: groupData.protected.scores.map((score, index) => ({
-      id: index,
-      group: 'protected',
-      score,
-      label: groupData.protected.labels[index],
-    })),
-    unprotected: groupData.unprotected.scores.map((score, index) => ({
-      id: index,
-      group: 'unprotected',
-      score,
-      label: groupData.unprotected.labels[index],
-    })),
-  };
-}
-
-function metricGap(a, b) {
-  return a - b;
-}
-
-function percent(value, digits = 1) {
-  return `${(value * 100).toFixed(digits)}%`;
-}
-
-function Stat({ label, value, tone = 'slate', detail }) {
-  const toneClass = {
-    slate: 'border-slate-200 bg-white text-slate-900',
-    amber: 'border-amber-200 bg-amber-50 text-amber-950',
-    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-950',
-    rose: 'border-rose-200 bg-rose-50 text-rose-950',
-  }[tone];
+function Stat({ label, value, detail }) {
   return (
-    <div className={`rounded-lg border p-4 ${toneClass}`}>
-      <p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p>
-      <strong className="mt-1 block text-2xl font-black">{value}</strong>
-      <span className="mt-2 block text-sm leading-6">{detail}</span>
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="mt-1 text-2xl font-black text-slate-950">{value}</div>
+      <div className="mt-1 text-sm text-slate-600">{detail}</div>
     </div>
   );
 }
 
-function GroupTable({ name, stats }) {
+function Control({ id, label, display, min, max, step, value, onChange }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4">
-      <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">{name}</h3>
-      <div className="mt-2 grid grid-cols-4 gap-2 text-xs">
-        {Object.entries({
-          TP: stats.tp,
-          FP: stats.fp,
-          FN: stats.fn,
-          TN: stats.tn,
-        }).map(([key, value]) => (
-          <div key={key} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-            <p className="text-slate-500 uppercase">{key}</p>
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="mt-3 text-sm leading-6 text-slate-700">
-        <p>Recall (TPR): <strong>{percent(stats.tpr)}</strong></p>
-        <p>FPR: <strong>{percent(stats.fpr)}</strong></p>
-        <p>Precision: <strong>{percent(stats.precision)}</strong></p>
-        <p>Selection rate: <strong>{percent(stats.selectionRate)}</strong></p>
-      </div>
+    <label htmlFor={id} className="grid gap-2 text-sm font-bold text-slate-700">
+      <span className="flex items-center justify-between gap-3">
+        <span>{label}</span><strong>{display}</strong>
+      </span>
+      <input id={id} type="range" min={min} max={max} step={step} value={value}
+        onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-orange-600" />
+    </label>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <h2 className="text-sm font-black uppercase tracking-wide text-slate-600">{title}</h2>
+      <div className="mt-3 space-y-3 text-sm leading-6 text-slate-700">{children}</div>
     </section>
   );
 }
 
-function recommendationForGap(gap, metricName) {
-  if (Math.abs(gap) < 0.04) {
-    return `Current ${metricName} gap is small.`;
-  }
-  return `Reduce by re-tuning thresholds by group before relaxing this constraint in production.`;
-}
-
 export default function ModelFairness() {
-  const [biasShift, setBiasShift] = useState(0);
-  const [thresholdMode, setThresholdMode] = useState('global');
-  const [globalThreshold, setGlobalThreshold] = useState(0.5);
-  const [protectedThreshold, setProtectedThreshold] = useState(0.5);
-  const [unprotectedThreshold, setUnprotectedThreshold] = useState(0.46);
-  const [objective, setObjective] = useState('selection-rate');
-  const [showCounterfactual, setShowCounterfactual] = useState(true);
+  const [s, setS] = useState(DEFAULTS);
+  const [constraint, setConstraint] = useState('demographic-parity');
+  const [revealed, setRevealed] = useState(false);
+  const set = (key) => (value) => setS((prev) => ({ ...prev, [key]: value }));
 
-  const rows = useMemo(() => buildRows(BASE), []);
+  const groupA = { prevalence: s.prevalenceA / 100, separation: s.separationA };
+  const groupB = { prevalence: s.prevalenceB / 100, separation: s.separationB };
 
-  function thresholdsForScores() {
-    return {
-      protected: clamp(globalThreshold + (thresholdMode === 'global' ? 0 : 0) + 0, 0.02, 0.98),
-      unprotected: clamp(globalThreshold + (thresholdMode === 'global' ? 0 : 0), 0.02, 0.98),
-    };
-  }
+  const policies = useMemo(() => thresholdPolicies({
+    groupA, groupB, referenceThreshold: s.threshold, fnCost: s.fnCost,
+  }), [s.prevalenceA, s.prevalenceB, s.separationA, s.separationB, s.threshold, s.fnCost]);
+  const shared = policies[0];
+  const chosen = policies.find((p) => p.id === constraint) ?? shared;
 
-  const protectedData = rows.protected.map((row) => ({
-    ...row,
-    score: clamp(row.score + biasShift * 0.08, 0, 1),
-  }));
-  const unprotectedData = rows.unprotected.map((row) => ({
-    ...row,
-    score: clamp(row.score - biasShift * 0.08, 0, 1),
-  }));
+  const sweep = useMemo(() => thresholdSweep({
+    groupA, groupB, referenceThreshold: s.threshold, points: 17,
+  }), [s.prevalenceA, s.prevalenceB, s.separationA, s.separationB, s.threshold]);
 
-  const effectiveProtectedThreshold = thresholdMode === 'global'
-    ? globalThreshold
-    : clamp(protectedThreshold, 0.02, 0.98);
-  const effectiveUnprotectedThreshold = thresholdMode === 'global'
-    ? globalThreshold
-    : clamp(unprotectedThreshold, 0.02, 0.98);
-
-  const protectedStats = binaryStats(
-    protectedData,
-    effectiveProtectedThreshold,
-  );
-  const unprotectedStats = binaryStats(
-    unprotectedData,
-    effectiveUnprotectedThreshold,
-  );
-
-  const gaps = {
-    selectionRate: metricGap(protectedStats.selectionRate, unprotectedStats.selectionRate),
-    fpr: metricGap(protectedStats.fpr, unprotectedStats.fpr),
-    tpr: metricGap(protectedStats.tpr, unprotectedStats.tpr),
-  };
-
-  const objectiveGap = {
-    'selection-rate': gaps.selectionRate,
-    'fpr-parity': gaps.fpr,
-    'tpr-parity': gaps.tpr,
-  }[objective];
-
-  const objectiveAligned = Math.abs(objectiveGap) < 0.04;
-  const fairnessTone = objectiveAligned ? 'emerald' : Math.abs(objectiveGap) < 0.08 ? 'amber' : 'rose';
-
-  const counterfactual = useMemo(() => {
-    if (!showCounterfactual) return null;
-    return {
-      protected: clamp(effectiveProtectedThreshold + 0.06, 0.02, 0.98),
-      unprotected: clamp(effectiveUnprotectedThreshold - 0.03, 0.02, 0.98),
-      note: recommendationForGap(objectiveGap, {
-        'selection-rate': 'selection rate',
-        'fpr-parity': 'false positive rate',
-        'tpr-parity': 'true positive rate',
-      }[objective]),
-    };
-  }, [showCounterfactual, objectiveGap, effectiveProtectedThreshold, effectiveUnprotectedThreshold, objective]);
-
-  const selectedRate = protectedThreshold < 0.3 || unprotectedThreshold < 0.3 ? 'Very permissive' : 'Moderate';
-  const selectedPrecision = objectiveAligned
-    ? 'Pareto region still requires trade-offs'
-    : 'Trade-off present across objectives';
+  // Equal-quality counterfactual: B with A's separation, shared threshold.
+  const equalQualityB = groupMetrics({
+    prevalence: groupB.prevalence, separation: s.separationA, threshold: s.threshold,
+  });
+  const proxyB = groupMetrics({
+    prevalence: groupA.prevalence, separation: s.separationA,
+    shift: s.proxyShift, threshold: s.threshold,
+  });
+  const bias = labelBias({
+    prevalence: groupB.prevalence, separation: s.separationB,
+    threshold: s.threshold, recordRate: s.recordRate / 100,
+  });
+  const selective = selectiveLabels(shared.b);
+  const uncertainty = tprGapUncertainty({
+    a: shared.a, b: shared.b, nA: s.subgroupN, nB: s.subgroupN,
+  });
+  const posteriorA = calibratedPosterior({ ...groupA, score: s.threshold });
+  const posteriorB = calibratedPosterior({ ...groupB, score: s.threshold });
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-black uppercase tracking-wide text-slate-500">Responsible ML</p>
             <h1 className="mt-1 text-2xl font-black text-slate-950">Model Fairness</h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
-              Compare group metrics and inspect how threshold strategy changes parity, error balance, and selection behavior.
+              All fairness metrics cannot hold at once when base rates differ and prediction is
+              imperfect — that is arithmetic, not a modelling failure. Exact Gaussian score toy:
+              in each group, scores are N(0, 1) for negatives and N(d, 1) for positives, selected
+              above a threshold. Every rate below is a closed form, so every gap is exact.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setBiasShift(0);
-              setThresholdMode('global');
-              setGlobalThreshold(0.5);
-              setProtectedThreshold(0.5);
-              setUnprotectedThreshold(0.46);
-              setObjective('selection-rate');
-              setShowCounterfactual(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800"
-          >
-            <RefreshCw size={16} />
-            Reset
+          <button type="button" onClick={() => setS(DEFAULTS)}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800">
+            <RotateCcw size={16} /> Reset
           </button>
         </div>
       </section>
 
       <section className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
-        <div className="rounded-lg border border-slate-200 bg-white p-5">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <Scale size={16} />
-            Group settings
+            <Scale size={16} /> Groups and decision
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-              Bias injection
-              <span className="ml-2 text-slate-500">{biasShift >= 0 ? `+${biasShift.toFixed(2)}` : biasShift.toFixed(2)}</span>
-              <input type="range" min={-0.7} max={0.7} step={0.05} value={biasShift} onChange={(event) => setBiasShift(Number(event.target.value))} className="mt-2 w-full accent-cyan-700" />
-              <p className="mt-1 text-xs text-slate-600">Shifts protected/unprotected scores in opposite directions.</p>
-            </label>
-            <label className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-              Threshold mode
-              <select value={thresholdMode} onChange={(event) => setThresholdMode(event.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-2 py-2">
-                <option value="global">Global threshold</option>
-                <option value="group">Group thresholds</option>
-              </select>
-            </label>
-            <label className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-              Threshold strategy
-              <span className="ml-2 text-slate-500">{thresholdMode === 'global' ? globalThreshold.toFixed(2) : `${protectedThreshold.toFixed(2)} / ${unprotectedThreshold.toFixed(2)}`}</span>
-              <input
-                type="range"
-                min={0.2}
-                max={0.8}
-                step={0.02}
-                value={globalThreshold}
-                onChange={(event) => setGlobalThreshold(Number(event.target.value))}
-                className="mt-2 w-full accent-cyan-700"
-                disabled={thresholdMode !== 'global'}
-              />
-              <input
-                type="range"
-                min={0.2}
-                max={0.8}
-                step={0.02}
-                value={protectedThreshold}
-                onChange={(event) => setProtectedThreshold(Number(event.target.value))}
-                className="mt-2 w-full accent-cyan-700"
-                disabled={thresholdMode === 'global'}
-              />
-              <input
-                type="range"
-                min={0.2}
-                max={0.8}
-                step={0.02}
-                value={unprotectedThreshold}
-                onChange={(event) => setUnprotectedThreshold(Number(event.target.value))}
-                className="mt-2 w-full accent-cyan-700"
-                disabled={thresholdMode === 'global'}
-              />
-            </label>
-            <label className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-              Fairness objective
-              <select value={objective} onChange={(event) => setObjective(event.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-2 py-2">
-                <option value="selection-rate">Selection rate parity</option>
-                <option value="fpr-parity">FPR parity</option>
-                <option value="tpr-parity">TPR parity</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-700">
-              Show counterfactual tuning hint
-              <input type="checkbox" checked={showCounterfactual} onChange={(event) => setShowCounterfactual(event.target.checked)} />
-            </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Control id="pa" label="Group A base rate" display={`${s.prevalenceA}%`} min={2} max={60} step={1} value={s.prevalenceA} onChange={set('prevalenceA')} />
+            <Control id="pb" label="Group B base rate" display={`${s.prevalenceB}%`} min={2} max={60} step={1} value={s.prevalenceB} onChange={set('prevalenceB')} />
+            <Control id="da" label="Score separation A (d)" display={s.separationA.toFixed(2)} min={0.2} max={3} step={0.1} value={s.separationA} onChange={set('separationA')} />
+            <Control id="db" label="Score separation B (d)" display={s.separationB.toFixed(2)} min={0.2} max={3} step={0.1} value={s.separationB} onChange={set('separationB')} />
+            <Control id="t" label="Reference threshold (A)" display={s.threshold.toFixed(2)} min={-1} max={2.5} step={0.05} value={s.threshold} onChange={set('threshold')} />
+            <Control id="fn" label="False-negative cost (FP = 1)" display={`${s.fnCost}×`} min={1} max={20} step={1} value={s.fnCost} onChange={set('fnCost')} />
           </div>
+          <p className="mt-3 text-xs leading-5 text-slate-500">
+            Separation d is score quality: d = 0 is chance, large d is near-perfect. Group A keeps
+            the reference threshold; each policy below solves group B&apos;s threshold to satisfy
+            one named constraint exactly. Accuracy and cost average the two groups equally.
+          </p>
         </div>
-
         <div className="grid gap-3">
-          <Stat
-            label="Objective gap"
-            value={percent(objectiveGap)}
-            tone={fairnessTone}
-            detail={`Current ${objective} imbalance`}
-          />
-          <Stat
-            label="Protected selection"
-            value={percent(protectedStats.selectionRate)}
-            tone="slate"
-            detail={`TPR ${percent(protectedStats.tpr)} · FPR ${percent(protectedStats.fpr)}`}
-          />
-          <Stat
-            label="Unprotected selection"
-            value={percent(unprotectedStats.selectionRate)}
-            tone="slate"
-            detail={`TPR ${percent(unprotectedStats.tpr)} · FPR ${percent(unprotectedStats.fpr)}`}
-          />
+          <Stat label="Group A at reference threshold"
+            value={`${pct(shared.a.selectionRate)} selected`}
+            detail={`TPR ${pct(shared.a.tpr)} · FPR ${pct(shared.a.fpr)} · PPV ${pct(shared.a.ppv)} · accuracy ${pct(shared.a.accuracy)}`} />
+          <Stat label="Group B, same threshold"
+            value={`${pct(shared.b.selectionRate)} selected`}
+            detail={`TPR ${pct(shared.b.tpr)} · FPR ${pct(shared.b.fpr)} · PPV ${pct(shared.b.ppv)} · accuracy ${pct(shared.b.accuracy)}`} />
+          <Stat label="Chosen constraint"
+            value={chosen.thresholdB === null ? 'unreachable' : `B threshold ${chosen.thresholdB.toFixed(2)}`}
+            detail={chosen.b
+              ? `accuracy ${pct(chosen.accuracy)} · expected cost ${chosen.cost.toFixed(3)} per person (shared: ${pct(shared.accuracy)}, ${shared.cost.toFixed(3)})`
+              : 'No threshold in B reaches this target.'} />
         </div>
       </section>
+
+      <Section title="Five policies: pick a constraint, pay somewhere else">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                <th className="py-2 pr-3">Policy for B</th><th className="py-2 pr-3">t_B</th>
+                <th className="py-2 pr-3">Selection gap</th><th className="py-2 pr-3">TPR gap</th>
+                <th className="py-2 pr-3">FPR gap</th><th className="py-2 pr-3">PPV gap</th>
+                <th className="py-2 pr-3">Accuracy</th><th className="py-2">Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              {policies.map((p) => (
+                <tr key={p.id}
+                  onClick={() => setConstraint(p.id)}
+                  className={`cursor-pointer border-b border-slate-100 ${p.id === constraint ? 'bg-orange-50 font-bold' : ''}`}>
+                  <td className="py-2 pr-3">{p.label}</td>
+                  <td className="py-2 pr-3">{p.thresholdB === null ? '—' : p.thresholdB.toFixed(2)}</td>
+                  <td className="py-2 pr-3">{signedPct(p.gaps?.selectionRate)}</td>
+                  <td className="py-2 pr-3">{signedPct(p.gaps?.tpr)}</td>
+                  <td className="py-2 pr-3">{signedPct(p.gaps?.fpr)}</td>
+                  <td className="py-2 pr-3">{signedPct(p.gaps?.ppv)}</td>
+                  <td className="py-2 pr-3">{p.b ? pct(p.accuracy) : '—'}</td>
+                  <td className="py-2">{p.b ? p.cost.toFixed(3) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Gaps are B minus A; click a row to choose that constraint. Each solved row zeroes its own
+          gap exactly and leaves the others where arithmetic puts them. Note predictive parity:
+          it can raise accuracy by rejecting almost everyone in the low-base-rate group while its
+          TPR collapses — accuracy rewards saying no to a rare positive. Equal opportunity and
+          equal FPR are the two halves of equalized odds; one threshold generally cannot deliver
+          both unless score quality matches.
+        </p>
+      </Section>
+
+      <Section title="Why: the base-rate identity">
+        <p>
+          PPV is not a free parameter. For any group,
+          PPV = 1 / (1 + ((1−p)/p)·(FPR/TPR)). Fix TPR and FPR equal across groups (equalized
+          odds) and PPV is forced to move with prevalence p. Give B the same score quality as A
+          (d = {s.separationA.toFixed(2)}) and the same threshold: TPR and FPR match A exactly
+          ({pct(shared.a.tpr)} and {pct(shared.a.fpr)}), yet PPV is {pct(equalQualityB.ppv)} in B
+          against {pct(shared.a.ppv)} in A, and selection is {pct(equalQualityB.selectionRate)}{' '}
+          against {pct(shared.a.selectionRate)}. The identity checks:{' '}
+          {pct(ppvFromRates({ prevalence: groupB.prevalence, tpr: equalQualityB.tpr, fpr: equalQualityB.fpr }))}.
+        </p>
+        <p>
+          The exceptions are exactly the degenerate ones: equal base rates, or perfect prediction
+          (try d = 3 in both groups and watch the gaps shrink toward zero; selection then tracks
+          prevalence itself). Demographic parity, equalized odds and predictive parity are three
+          different contracts; with different base rates you choose which to sign.
+        </p>
+        <p>
+          Calibration says the same thing per score: at score {s.threshold.toFixed(2)} the calibrated
+          probability of being positive is {pct(posteriorA)} in A but {pct(posteriorB)} in B.
+          One pooled calibration curve cannot be calibrated inside both groups at once.
+        </p>
+      </Section>
+
+      <Section title="Pareto sweep: B's threshold against every gap">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                <th className="py-2 pr-3">t_B</th><th className="py-2 pr-3">Selection gap</th>
+                <th className="py-2 pr-3">TPR gap</th><th className="py-2 pr-3">FPR gap</th>
+                <th className="py-2 pr-3">PPV gap</th><th className="py-2">Accuracy</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sweep.filter((_, i) => i % 2 === 0).map((r) => (
+                <tr key={r.thresholdB} className="border-b border-slate-100">
+                  <td className="py-1.5 pr-3">{r.thresholdB.toFixed(2)}</td>
+                  <td className="py-1.5 pr-3">{signedPct(r.selectionGap)}</td>
+                  <td className="py-1.5 pr-3">{signedPct(r.tprGap)}</td>
+                  <td className="py-1.5 pr-3">{signedPct(r.fprGap)}</td>
+                  <td className="py-1.5 pr-3">{signedPct(r.ppvGap)}</td>
+                  <td className="py-1.5">{pct(r.accuracy)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Each gap crosses zero at a different threshold. There is no row — and no threshold
+          between rows — where they cross together, unless the base rates match. Choosing a
+          threshold is choosing which gap to live with; the sweep is the price list.
+        </p>
+      </Section>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <GroupTable name="Protected group" stats={protectedStats} />
-        <GroupTable name="Unprotected group" stats={unprotectedStats} />
+        <Section title="Removing the group feature does not remove the gap">
+          <Control id="proxy" label="Proxy shift on B's scores" display={s.proxyShift.toFixed(2)}
+            min={-1} max={0.5} step={0.05} value={s.proxyShift} onChange={set('proxyShift')} />
+          <p>
+            Give B the same base rate and score quality as A, but let a correlated feature (postcode,
+            school, device) shift every B score by {s.proxyShift.toFixed(2)}. The group label is
+            never an input. At the shared threshold, B gets TPR {pct(proxyB.tpr)} against A&apos;s{' '}
+            {pct(shared.a.tpr)} and selection {pct(proxyB.selectionRate)} against{' '}
+            {pct(shared.a.selectionRate)} — while B&apos;s PPV rises to {pct(proxyB.ppv)}, so a
+            precision audit alone would call B better served. Fairness through unawareness fails
+            whenever a proxy carries the group signal.
+          </p>
+        </Section>
+
+        <Section title="Biased and selective labels corrupt the audit itself">
+          <Control id="record" label="B positives recorded" display={`${s.recordRate}%`}
+            min={10} max={100} step={5} value={s.recordRate} onChange={set('recordRate')} />
+          <p>
+            If only {s.recordRate}% of B&apos;s true positives are recorded as positive (arrests
+            versus offences, treated versus ill), recorded prevalence reads{' '}
+            {pct(bias.recordedPrevalence)} instead of {pct(groupB.prevalence)}, measured PPV reads{' '}
+            {pct(bias.measuredPpv)} instead of the true {pct(bias.truth.ppv)}, and measured FPR
+            reads {pct(bias.measuredFpr)} instead of {pct(bias.truth.fpr)}. The model did not
+            change; the ruler did.
+          </p>
+          <p>
+            Selective labels are worse: outcomes exist only for the selected. In B under the shared
+            threshold you would observe outcomes for {pct(selective.observedShare)} of people, see
+            a positive rate of {pct(selective.observedPositiveRate)} (that is PPV, not the{' '}
+            {pct(selective.truePrevalence)} prevalence), and never learn that{' '}
+            {pct(selective.hiddenPositiveRate)} of the rejected were positive. Retraining on that
+            data teaches the model its own past decisions — the feedback loop.
+          </p>
+        </Section>
       </div>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-          <Users size={16} />
-          Trade-off check
-        </div>
-        <div className="grid gap-2 text-sm text-slate-700">
-          <p>
-            Selection gap: <strong>{percent(gaps.selectionRate)}</strong>, FPR gap: <strong>{percent(gaps.fpr)}</strong>, TPR gap: <strong>{percent(gaps.tpr)}</strong>.
-          </p>
-          <p>
-            Current objective mode is <strong>{objective}</strong> and is currently <strong>{objectiveAligned ? 'better aligned' : 'misaligned'}</strong>.
-          </p>
-          <p>
-            Reminder: improving one fairness constraint can hurt another. Treat these metrics as operating constraints, not optimization maxima.
-          </p>
-          {counterfactual && (
-            <div className={`rounded-lg border p-3 ${objectiveAligned ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'}`}>
-              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-slate-600">
-                <BadgeCheck size={14} />
-                Counterfactual suggestion
-              </div>
-              <p className="mt-2 text-sm leading-6">
-                Try protected threshold <strong>{counterfactual.protected.toFixed(2)}</strong> and unprotected threshold <strong>{counterfactual.unprotected.toFixed(2)}</strong>. {counterfactual.note}
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="rounded-lg border border-cyan-200 bg-cyan-50 p-4 text-sm leading-6 text-cyan-950">
-        <div className="flex items-center gap-2 font-black uppercase tracking-wide text-cyan-700">
-          <ShieldCheck size={16} />
-          Decision guidance
-        </div>
-        <p className="mt-2">
-          {selectedRate} thresholds produce <strong>{selectedPrecision}</strong> for this toy data.
-          Use this exercise to force an explicit governance choice for which fairness property you enforce.
+      <Section title="Small subgroups: the gap estimate is mostly noise">
+        <Control id="n" label="People per group in the audit" display={s.subgroupN.toLocaleString()}
+          min={100} max={20000} step={100} value={s.subgroupN} onChange={set('subgroupN')} />
+        <p>
+          The true TPR gap under the shared threshold is {signedPct(uncertainty.gap)}. With{' '}
+          {s.subgroupN.toLocaleString()} people per group, the audit contains about{' '}
+          {Math.round(uncertainty.positivesA)} positives in A and {Math.round(uncertainty.positivesB)}{' '}
+          in B, so the estimated gap carries a 95% half-width of ±{pct(uncertainty.halfWidth95)}.
+          {uncertainty.halfWidth95 > Math.abs(uncertainty.gap)
+            ? ' The interval is wider than the gap itself: this audit cannot tell whether the gap exists.'
+            : ' The interval is narrower than the gap: this audit can detect it.'}{' '}
+          TPR denominators are positives, not people — a low base rate makes the effective sample
+          small even in a large audit.
         </p>
-      </section>
+      </Section>
 
-      <section className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-950">
-        <div className="flex items-center gap-2 font-black uppercase tracking-wide text-rose-700">
-          <TrendingUp size={16} />
-          Common trap
-        </div>
-        <p className="mt-2">
-          If one metric is perfectly matched, another often drifts.
-          A safe practice is to document the accepted objective set and monitor all of them each release.
+      <Section title="Check: two common claims">
+        <p>
+          Claim 1: “We removed the protected attribute, so the model cannot discriminate.”
+          Claim 2: “We will satisfy demographic parity, equalized odds and predictive parity
+          together.” Are either true here?
         </p>
-      </section>
+        <button type="button" onClick={() => setRevealed((v) => !v)}
+          className="rounded-lg border border-orange-300 bg-orange-50 px-4 py-2 font-bold text-orange-900">
+          {revealed ? 'Hide answer' : 'Reveal answer'}
+        </button>
+        {revealed && (
+          <p>
+            Neither. Claim 1 fails through the proxy shift above: identical base rates and score
+            quality still produced a TPR gap of {signedPct(proxyB.tpr - shared.a.tpr)} with no group
+            input. Claim 2 fails by the PPV identity whenever base rates differ and prediction is
+            imperfect; the sweep shows each gap crossing zero at a different threshold. The honest
+            deliverable is a chosen constraint, its measured price in the other gaps, accuracy and
+            cost — and an audit sample large enough to see the gap you claim to control.
+          </p>
+        )}
+        <p className="text-slate-600">
+          Related:{' '}
+          <a className="font-bold underline" href="/animation/conditional-probability">Conditional probability</a> ·{' '}
+          <a className="font-bold underline" href="/animation/calibration">Calibration</a> ·{' '}
+          <a className="font-bold underline" href="/animation/bayes-rule-ml">Bayes rule ML</a> ·{' '}
+          <a className="font-bold underline" href="/animation/confounding-simpsons-paradox">Confounding &amp; Simpson&apos;s paradox</a> ·{' '}
+          <a className="font-bold underline" href="/animation/model-monitoring">Model monitoring</a>
+        </p>
+      </Section>
+
+      <AssessmentPanel lessonId="model-fairness" title="Model Fairness check" />
     </div>
   );
 }

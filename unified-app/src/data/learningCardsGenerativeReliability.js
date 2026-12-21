@@ -28,9 +28,9 @@ export const GENERATIVE_RELIABILITY_LEARNING_CARD_OVERRIDES = Object.freeze({
   'model-fairness': cardSet(
     'Model fairness evaluates whether errors, opportunities, or decisions are distributed acceptably across groups for the real decision context.',
     'Think of fairness metrics as different contracts: equal error rates, equal positive rates, and calibrated probabilities answer different questions and can conflict.',
-    'Common criteria compare quantities such as TPR, FPR, positive prediction rate, or calibration conditional on group.',
+    'PPV = 1 / (1 + ((1-p)/p)(FPR/TPR)): with different base rates p, equal TPR and FPR (equalized odds) force PPV and selection rate apart; only equal base rates or perfect prediction satisfy demographic parity, equalized odds and predictive parity together.',
     'Change group base rates while keeping model score quality fixed and watch which fairness metrics move or become mutually incompatible.',
-    'Mistake to avoid: there is no universal fairness scalar; the right constraint depends on the decision, harms, legal context, and available interventions.',
+    'Mistake to avoid: removing the protected attribute does not remove the gap when a proxy carries the group signal, and no threshold satisfies all fairness criteria at once under different base rates; choose a constraint and measure its price in the other gaps.',
     'Try it: choose two fairness criteria and predict whether both can remain equal when group prevalences differ and predictions are imperfect.',
   ),
   'uncertainty-estimation': cardSet(
