@@ -181,6 +181,7 @@ export const PRIORITY_ASSESSMENT_LESSON_IDS = [
   'layer-normalization',
   'relu',
   'leaky-relu',
+  'softmax',
   'conv2d',
   'conv-relu',
   'max-pooling',

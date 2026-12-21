@@ -10,7 +10,7 @@ import {
 const activeLessonIds = new Set(allAnimations.map(({ id }) => id));
 
 test('named frontier case studies are versioned and review-dated', () => {
-  assert.match(FRONTIER_CASE_STUDY_REVIEW_DATE, /^\\d{4}-\\d{2}-\\d{2}$/);
+  assert.match(FRONTIER_CASE_STUDY_REVIEW_DATE, /^\d{4}-\d{2}-\d{2}$/);
 
   for (const [lessonId, metadata] of Object.entries(FRONTIER_CASE_STUDY_METADATA)) {
     assert.equal(activeLessonIds.has(lessonId), true, `${lessonId}: case-study metadata must reference an active lesson`);

@@ -85,8 +85,8 @@ export const P1_MATH_CLASSICAL_REVIEW_SCENARIOS_BY_LESSON = Object.freeze({
   'matrix-multiplication': lesson([{
     id: 'review-matmul-order-shape', level: 'calculation',
     relatedComparison: 'ab-defined-vs-ba-undefined',
-    scenario: 'Let A have shape 3×2 and B have shape 2×4.',
-    prompt: 'Which multiplication statement is correct?',
+    scenario: 'A data pipeline stores three examples with two features each in matrix A, so A has shape 3×2. A projection layer B maps the two features to four hidden units, so B has shape 2×4. A refactor proposes swapping the factors to B times A because multiplication of scalars commutes.',
+    prompt: 'Which multiplication statement is correct for this pipeline?',
     choices: ['AB exists and has shape 3×4, while BA is undefined because the inner dimensions 4 and 3 do not match', 'Both AB and BA exist and have the same shape', 'BA exists as 2×2 while AB is undefined'],
     answerIndex: 0,
     explanation: 'Matrix multiplication A_(m×n) B_(n×p) produces m×p. Thus 3×2 times 2×4 gives 3×4. Reversing the order would require multiplying 2×4 by 3×2, whose inner dimensions 4 and 3 disagree.',

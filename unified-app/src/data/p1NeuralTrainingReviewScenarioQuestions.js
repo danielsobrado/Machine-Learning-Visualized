@@ -15,7 +15,7 @@ export const P1_NEURAL_TRAINING_REVIEW_SCENARIOS_BY_LESSON = Object.freeze({
   'computation-graph-backprop': lesson([{
     id: 'review-backprop-shared-parameter-accumulation', level: 'calculation',
     relatedComparison: 'single-path-gradient-vs-shared-parameter-gradient-sum',
-    scenario: 'A scalar parameter w is reused in two branches: y = w*x1 + w*x2. The loss is L=y and x1=3, x2=5.',
+    scenario: 'A weight-tied layer reuses one scalar parameter w in two branches of the computation graph: y = w*x1 + w*x2. The loss is L=y, with inputs x1=3 and x2=5 for this example.',
     prompt: 'What gradient should backpropagation accumulate for dL/dw?',
     choices: ['8, because contributions from both uses of the shared parameter add: 3+5', '5, because only the last occurrence of w contributes', '15, because branch gradients must be multiplied together'],
     answerIndex: 0,
