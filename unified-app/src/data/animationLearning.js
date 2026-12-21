@@ -100,7 +100,7 @@ const EQUATION_OVERRIDES = {
   'test-time-compute-thinking-budgets': 'acc(N) \\approx 1 - (1 - p_{correct})^N \\quad cost(N) = N \\cdot L_{avg}',
   'long-context-frontier-models': 'score = Q + \\lambda_g G - \\lambda_c C - \\lambda_l L - \\lambda_r R',
   'omni-multimodal-architectures': 'h = Thinker(x_{text}, x_{image}, x_{audio}, x_{video}) \\quad speech = Talker(h)',
-  'diffusion-language-models': 'q(x_t|x_0)=\\operatorname{mask}(x_0,t) \\quad p_\\theta(x_i|x_t,t)',
+  'diffusion-language-models': 'q(x_t|x_0)=\\operatorname{mask}(x_0,t) \\quad \\mathcal{L}=-\\mathbb{E}\\left[\\frac{1}{t}\\sum_{i:\\,x_t^i=[M]}\\log p_\\theta(x_0^i|x_t)\\right]',
   'efficient-llm-serving': '\\text{goodput}=\\frac{\\text{requests within SLO}}{\\text{second}} \\quad TTFT=q+p+d_1',
   'frontier-evaluation-safety': '\\text{safe success}=\\text{task success}\\land\\neg\\text{policy violation}\\land\\neg\\text{unsafe action}',
   'tool-using-reasoning-models': 'P(\\text{chain ok})=p^n,\\quad P(\\text{step ok})=\\frac{p(1-f)}{1-r}\\left(1-r^{A}\\right)',
@@ -903,7 +903,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'Think of the response as a draft with blanks: the model fills confident blanks first, revises uncertain positions, and gradually turns a noisy sequence into text.',
     'AR factorizes text left-to-right; masked diffusion learns a reverse process that predicts clean tokens from corrupted token states.',
     'Start with a fully masked response, change denoising steps and confidence threshold, then watch multiple positions refine in parallel.',
-    'Mistake to avoid: diffusion LMs are not automatically faster or better than AR LMs; schedules, fluency, alignment, and serving stack still matter.',
+    'Mistake to avoid: parallel commits sample per-position marginals as if independent given context, so joint coherence can collapse while per-token accuracy looks fine; and fewer passes is not automatically less compute without a KV cache.',
     'Check understanding by comparing AR, full-sequence diffusion, and block diffusion on continuation, infilling, and editing tasks.'
   ),
   'efficient-llm-serving': cardSet(
