@@ -1,0 +1,1 @@
+import{k as t}from"./react-vendor-BeqvafmB.js";import o from"./QwenChapter-VzRW_uRf.js";import"./router-BOQIj1s7.js";import"./assessment-data-C6TSszic.js";import"./icons-BQHzJ7Tp.js";function n(){return t.jsx(o,{chapterId:"qwen-multimodal-moe"})}export{n as default};
