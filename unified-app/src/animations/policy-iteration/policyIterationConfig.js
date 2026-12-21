@@ -38,3 +38,9 @@ export const POLICY_ITERATION_DEFAULTS = Object.freeze({
     Trap: 'wait',
   },
 });
+
+export const INITIAL_POLICY_PRESETS = Object.freeze({
+  bad: Object.freeze({ label: 'Bad (risk / reset / wait)', policy: Object.freeze({ Start: 'risk', Bridge: 'reset', Trap: 'wait' }) }),
+  greedyZero: Object.freeze({ label: 'Greedy w.r.t. V=0 (risk / forward / recover)', policy: Object.freeze({ Start: 'risk', Bridge: 'forward', Trap: 'recover' }) }),
+  optimal: Object.freeze({ label: 'Optimal (safe / forward / recover)', policy: Object.freeze({ Start: 'safe', Bridge: 'forward', Trap: 'recover' }) }),
+});

@@ -1027,12 +1027,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by predicting which state changes after one more Bellman sweep, and when the greedy policy stops changing.',
   ),
   'policy-iteration': cardSet(
-    'Policy iteration solves planning by repeatedly evaluating a policy and then improving that policy.',
-    'First ask how good the current instructions are, then replace bad instructions with greedier ones.',
-    'The math evaluates V for the current policy, then sets each state policy to the action with best one-step lookahead.',
-    'Manipulate evaluation depth and improvement rounds to watch a policy stabilize.',
-    'Mistake to avoid: policy evaluation and policy improvement are separate phases, not one blended update.',
-    'Check understanding by predicting which state changes action after an improvement round.',
+    'Policy iteration plans by alternating exact policy evaluation with greedy improvement, and modified policy iteration truncates evaluation to m sweeps.',
+    'Exact rounds improve monotonically in every state and terminate finitely, but each round pays a dense linear solve; truncated evaluation trades rounds against cheap sparse sweeps.',
+    'The math solves (I - gamma P^pi) V^pi = r^pi, then sets each state policy to the action with best one-step lookahead; conditioning blows up as (1+gamma)/(1-gamma) for improper policies.',
+    'Sweep gamma, evaluation depth m and the initial policy, then compare exact, modified and value iteration work on the same MDP and on a scaling chain.',
+    'Mistake to avoid: few rounds is not the same as little work, evaluation does not have to be exact, and switching actions on ties can oscillate forever.',
+    'Check understanding by explaining when m=1 modified policy iteration is exactly value iteration and when it is not.',
   ),
   'q-learning': cardSet(
     'Q-learning solves the problem of learning action values from sampled experience without needing the full transition model.',
