@@ -66,15 +66,15 @@ export default function PracticePanel() {
       explanation: "Patchify divides the latent representation into non-overlapping patches (e.g., 2×2), which become the token sequence for the transformer."
     },
     {
-      question: "According to DiT's scaling laws, what happens when you double compute?",
+      question: "In the DiT family table (S/2 to XL/2), how did FID respond to more compute?",
       options: [
-        "FID score roughly halves (improves)",
-        "Training time doubles with no quality gain",
-        "The model becomes unstable",
-        "Memory usage decreases"
+        "Each doubling of compute halved FID",
+        "FID fell at every size step, but the steps were uneven: about x3.8, x3.5 and x1.5 the compute for FID divided by about 1.6, 1.9 and 2.4",
+        "FID stayed flat until XL, then dropped",
+        "FID improved only because the patch size changed"
       ],
-      correct: 0,
-      explanation: "DiT follows predictable scaling laws where doubling compute approximately halves the FID error, similar to language model scaling."
+      correct: 1,
+      explanation: "FID improved predictably with size in that setup, but there is no per-doubling halving rule: the largest FID drop (L/2 to XL/2) came with the smallest compute increase."
     },
     {
       question: "What is the patch size typically used in SD3?",
@@ -85,7 +85,7 @@ export default function PracticePanel() {
         "16×16"
       ],
       correct: 1,
-      explanation: "SD3 uses 2×2 patch size on the latent space, meaning 4 latent values (2×2×16 channels) become one token."
+      explanation: "SD3 uses 2×2 patch size on the latent space, meaning 2×2×16 = 64 latent values become one token."
     },
     {
       question: "Why did DiT replace U-Net as the backbone?",
@@ -411,58 +411,52 @@ class DiTBlock(nn.Module):
           <div className="bg-black/30 rounded-2xl p-6 border border-white/10">
             <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
               <span className="w-8 h-8 rounded-lg bg-cyan-600 flex items-center justify-center text-sm">4</span>
-              Compute FLOPs for DiT Variants
+              Compute forward MACs for DiT variants
             </h3>
             <p className="text-gray-800 mb-4">
-              Calculate the computational cost for different model sizes.
+              Calculate the computational cost for different model sizes. Count MACs (one multiply-accumulate); strict FLOPs = 2 x MACs. The DiT paper reports numbers close to the MAC count and calls them Gflops.
             </p>
             <div className="bg-black/50 rounded-lg p-4 font-mono text-sm overflow-x-auto">
-              <pre className="text-gray-700">{`def compute_dit_flops(
-    seq_len: int,      # Number of tokens
-    hidden_size: int,  # Model dimension
-    num_heads: int,    # Attention heads
-    num_layers: int,   # Number of blocks
+              <pre className="text-gray-700">{`def compute_dit_gmacs(
+    seq_len: int,      # Number of tokens, N
+    hidden_size: int,  # Model dimension, d
+    num_layers: int,   # Number of blocks, L
     mlp_ratio: float = 4.0
 ) -> float:
     """
-    Compute approximate FLOPs for a DiT forward pass.
+    Approximate forward MACs for one DiT sampling step, in G MACs.
+    Strict GFLOPs = 2 * this value.
     """
-    # Attention FLOPs per layer:
-    # - Q, K, V projections: 3 * seq_len * hidden_size^2
-    # - Attention scores: 2 * seq_len^2 * hidden_size
-    # - Output projection: seq_len * hidden_size^2
+    # Tokenwise MACs per layer (projections + MLP):
+    # - Q, K, V projections: 3 * N * d^2
+    # - Output projection:   N * d^2
+    # - MLP up + down:       2 * mlp_ratio * N * d^2
+    # TODO: Calculate tokenwise MACs
+    tokenwise_macs = 0
 
-    # TODO: Calculate attention FLOPs
-    attn_flops = 0
+    # Pairwise attention MACs per layer:
+    # - Scores QK^T:         N^2 * d
+    # - Attention times V:   N^2 * d
+    # TODO: Calculate pairwise MACs
+    pairwise_macs = 0
 
-    # MLP FLOPs per layer:
-    # - Up projection: seq_len * hidden_size * (mlp_ratio * hidden_size)
-    # - Down projection: same
+    total_macs = num_layers * (tokenwise_macs + pairwise_macs)
+    return total_macs / 1e9  # G MACs
 
-    # TODO: Calculate MLP FLOPs
-    mlp_flops = 0
-
-    # Total per layer
-    layer_flops = attn_flops + mlp_flops
-
-    # Total for all layers
-    total_flops = num_layers * layer_flops
-
-    return total_flops / 1e9  # Return in GFLOPs
-
-# Compare DiT variants
+# Compare DiT variants at patch size 2
 models = {
-    'DiT-S/2': {'hidden': 384, 'heads': 6, 'layers': 12},
-    'DiT-B/2': {'hidden': 768, 'heads': 12, 'layers': 12},
-    'DiT-L/2': {'hidden': 1024, 'heads': 16, 'layers': 24},
-    'DiT-XL/2': {'hidden': 1152, 'heads': 16, 'layers': 28},
+    'DiT-S/2':  {'hidden': 384,  'layers': 12},
+    'DiT-B/2':  {'hidden': 768,  'layers': 12},
+    'DiT-L/2':  {'hidden': 1024, 'layers': 24},
+    'DiT-XL/2': {'hidden': 1152, 'layers': 28},
 }
 
-seq_len = 256  # 16x16 patches from 256x256 image with patch_size=16
+# 256x256 image -> 32x32 latent (VAE factor 8) -> patch 2 -> 16x16 tokens
+seq_len = 256
 for name, config in models.items():
-    # gflops = compute_dit_flops(seq_len, config['hidden'],
-    #                           config['heads'], config['layers'])
-    # print(f"{name}: {gflops:.2f} GFLOPs")
+    # gmacs = compute_dit_gmacs(seq_len, config['hidden'], config['layers'])
+    # print(f"{name}: {gmacs:.1f} G MACs ({2 * gmacs:.1f} strict GFLOPs)")
+    # Expected roughly: S 6.0, B 23.0, L 80.5, XL 118.4 G MACs
     pass`}</pre>
             </div>
           </div>
