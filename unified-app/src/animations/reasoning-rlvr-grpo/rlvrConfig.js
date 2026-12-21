@@ -6,3 +6,10 @@ export const RLVR_PRESETS = [
 ];
 
 export const RLVR_DEFAULTS = { presetId: 'perfect', independentSuccessProbability: 0.25, samplesK: 8, groupSize: 8 };
+
+export const TOY_STRATEGIES = [
+  { id: 'careful', label: 'Careful derivation', trueSuccess: 0.55, proxyReward: 0.55 },
+  { id: 'fast', label: 'Fast heuristic', trueSuccess: 0.35, proxyReward: 0.35 },
+  { id: 'guess', label: 'Guess', trueSuccess: 0.15, proxyReward: 0.15 },
+  { id: 'hack', label: 'Format exploit', trueSuccess: 0.05, proxyReward: 0.9 },
+];

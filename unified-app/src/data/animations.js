@@ -176,7 +176,7 @@ export const categories = [
         id: 'reasoning-rlvr-grpo',
         name: 'Reasoning Models: From SFT to RLVR / GRPO',
         icon: Cpu,
-        description: 'Supervised trace imitation, rejection sampling dataset building, verifiable outcome rewards, and group-relative policy updates',
+        description: 'Verifiable outcome rewards, group-relative advantages without a critic, clipped updates, and measured reward hacking on a seeded toy',
       },
       {
         id: 'dapo-reasoning-rl',
