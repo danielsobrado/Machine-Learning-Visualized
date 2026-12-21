@@ -51,4 +51,9 @@ export const OMNI_DEFAULTS = {
   fusionQueries: 32,
   speechFrameMs: 20,
   speechCodebooks: 8,
+  compressionFactor: 4,
+  contextLimit: 32768,
+  chunkMs: 320,
+  noiseScale: 1,
+  missing: 'none',
 };

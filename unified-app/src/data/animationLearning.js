@@ -99,7 +99,7 @@ const EQUATION_OVERRIDES = {
   'reasoning-rlvr-grpo': 'A_i = \\frac{r_i - \\mu}{\\sigma + \\epsilon} \\quad \\Delta \\theta \\propto \\mathbb{E}[\\nabla \\log \\pi_\\theta(y_i|x) A_i]',
   'test-time-compute-thinking-budgets': 'acc(N) \\approx 1 - (1 - p_{correct})^N \\quad cost(N) = N \\cdot L_{avg}',
   'long-context-frontier-models': 'score = Q + \\lambda_g G - \\lambda_c C - \\lambda_l L - \\lambda_r R',
-  'omni-multimodal-architectures': 'h = Thinker(x_{text}, x_{image}, x_{audio}, x_{video}) \\quad speech = Talker(h)',
+  'omni-multimodal-architectures': 'N = N_{text} + \\lceil HW/P^2\\rceil \\cdot \\text{frames} + \\text{rate}_{audio}\\cdot T,\\quad \\text{pairs}\\approx N^2/2,\\quad \\text{KV}\\propto N',
   'diffusion-language-models': 'q(x_t|x_0)=\\operatorname{mask}(x_0,t) \\quad \\mathcal{L}=-\\mathbb{E}\\left[\\frac{1}{t}\\sum_{i:\\,x_t^i=[M]}\\log p_\\theta(x_0^i|x_t)\\right]',
   'efficient-llm-serving': 't_{\\text{step}} \\ge \\max\\left(\\frac{\\text{FLOPs}}{\\text{peak}}, \\frac{\\text{weight+KV bytes}}{\\text{bandwidth}}\\right) \\quad \\text{goodput}=\\frac{\\text{requests within SLO}}{\\text{s}}',
   'frontier-evaluation-safety': '\\text{pass@}k=1-(1-p)^k,\\quad \\text{pass}^k=p^k,\\quad 0/n \\Rightarrow p \\lesssim 3/n\\ (95\\%)',
@@ -895,7 +895,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'Think of each modality as a token stream with its own encoder, timing, and failure modes before the streams meet inside a shared reasoning system.',
     'Vision encoders produce image tokens; audio systems may produce codec tokens; Thinker-Talker designs separate multimodal reasoning from speech generation.',
     'Send text, image, audio, and video through different fusion strategies and compare grounding, token budget, and first-audio latency.',
-    'Mistake to avoid: multimodal perception is not the same as grounded multimodal reasoning; the model must link claims to the right modality evidence.',
+    'Mistake to avoid: one context window does not make modalities equal — token rates decide shares, and the loudest stream can crowd out the rest.',
     'Check understanding by deciding when early fusion, late fusion, Thinker-Talker, diffusion audio, or codec autoregression is the right design choice.'
   ),
   'diffusion-language-models': cardSet(
