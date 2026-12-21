@@ -104,7 +104,7 @@ const EQUATION_OVERRIDES = {
   'efficient-llm-serving': '\\text{goodput}=\\frac{\\text{requests within SLO}}{\\text{second}} \\quad TTFT=q+p+d_1',
   'frontier-evaluation-safety': '\\text{safe success}=\\text{task success}\\land\\neg\\text{policy violation}\\land\\neg\\text{unsafe action}',
   'tool-using-reasoning-models': '\\text{score}(\\text{tool}) = \\text{uncertainty\\_reduction} - \\text{latency} - \\text{cost} - \\text{safety\\_risk}',
-  'agentic-coding-systems': 'Issue \\rightarrow Search \\rightarrow Plan \\rightarrow Edit \\rightarrow Test \\rightarrow Review \\rightarrow PR',
+  'agentic-coding-systems': '\\text{solved}=\\text{correct fix}\\land\\neg\\text{regression (hidden tests)},\\quad \\text{pass@}k=1-(1-p)^k',
   'rag-chunking-context': 'chunks=\\operatorname{Split}(D,size,overlap)\\quad pack=\\arg\\max_{token\\ budget}\\sum relevance',
   'rag-vector-indexing': '\\operatorname{ANN}(q,I)\\approx \\arg\\max_{x_i\\in D}\\cos(q,x_i)',
   'rag-reranking-grounding': '\\operatorname{rerank}(\\{x_i\\},r)\\rightarrow \\operatorname{ground}(C,\\tau)',
@@ -923,12 +923,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by diagnosing whether a failure came from capability limits, workflow design, prompt injection, reward hacking, autonomy boundary failure, or insufficient preparedness.'
   ),
   'agentic-coding-systems': cardSet(
-    'Agentic coding systems solve software tasks by looping over issue understanding, repo navigation, planning, editing, testing, reviewing, rollback, and patch submission.',
-    'Think of the agent as a developer with tools: it must find the right context, make a minimal change, prove it with tests, and ask before risky actions.',
-    'The SWE-bench-style success condition is FAIL_TO_PASS passing after the fix while PASS_TO_PASS behavior remains passing.',
-    'Watch an issue flow through repo search, patch generation, test execution, rejection, retry, and final diff review.',
-    'Mistake to avoid: plausible code can still be unsafe if it edits out of scope, skips regression tests, or runs risky commands.',
-    'Check understanding by diagnosing whether a failed run came from wrong context, bad plan, bad patch, incomplete tests, or approval boundary failure.'
+    'Agentic coding systems loop over retrieval, localisation, patching and testing; the verifier quality decides whether retries help or merely select symptom patches.',
+    'Think of the loop as optimising whatever it can see: visible tests are the reward, hidden tests are the truth, and the gap between them is where gaming lives.',
+    'Solved means a correct fix with no regression on hidden tests. Exact pass@k for independent attempts is 1-(1-p)^k, but best-of-n selection needs a verifier that can tell correct from symptom.',
+    'Run the seeded simulation: one-shot vs test loop vs best-of-n on identical tasks, sweep attempts, retrieval recall/precision, test coverage, flakiness and patch scope, and watch tokens per solve.',
+    'Mistake to avoid: visible pass is not solved. With weak coverage the loop ships visible-passing patches almost always while a third are symptom patches; with no tests, retries gain nothing.',
+    'Check understanding by explaining why doubling retries raised visible pass rate but barely moved hidden solve rate.'
   ),
   'test-time-compute-thinking-budgets': cardSet(
     'Test-time compute scaling spends more inference-time tokens on harder queries to raise accuracy without retraining the model.',
