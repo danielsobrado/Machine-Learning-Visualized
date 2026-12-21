@@ -32,24 +32,24 @@ export default function CriticBiasLab() {
   const failure = comparison.directionFlipped ? 'reversed' : comparison.updateSuppressed ? 'stalled' : 'aligned';
 
   return (
-    <section className="space-y-5 rounded-2xl border border-rose-200 bg-rose-50/50 p-5 shadow-sm">
+    <section className="space-y-5 rounded-2xl border border-orange-200 bg-orange-50/50 p-5 shadow-sm">
       <header>
-        <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-rose-700"><BrainCircuit size={16} /> Failure lab · critic bias</p>
+        <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-orange-700"><BrainCircuit size={16} /> Failure lab · critic bias</p>
         <h3 className="mt-1 text-xl font-black text-slate-950">A bad critic can tell the actor to move the wrong way.</h3>
         <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-700">Keep the transition target fixed at {TARGET_VALUE} and assume the true state value is {TRUE_STATE_VALUE}. Move only the critic estimate. The actor never sees the true baseline; it trusts the critic's advantage estimate.</p>
       </header>
 
       <label className="block max-w-xl text-sm font-black text-slate-700">
         Critic estimate V̂(s): {criticValue.toFixed(1)}
-        <input type="range" min="0" max="10" step="0.25" value={criticValue} onChange={(event) => setCriticValue(Number(event.target.value))} className="mt-2 w-full accent-rose-600" />
+        <input type="range" min="0" max="10" step="0.25" value={criticValue} onChange={(event) => setCriticValue(Number(event.target.value))} className="mt-2 w-full accent-orange-600" />
       </label>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <DeltaCard title="Ideal update using true V(s)" result={comparison.ideal} tone="border-emerald-200 bg-emerald-50 text-emerald-900" />
-        <DeltaCard title="Actor update using critic estimate" result={comparison.estimated} tone={failure === 'reversed' ? 'border-rose-300 bg-rose-100 text-rose-900' : failure === 'stalled' ? 'border-amber-300 bg-amber-100 text-amber-900' : 'border-sky-200 bg-sky-50 text-sky-900'} />
+        <DeltaCard title="Ideal update using true V(s)" result={comparison.ideal} tone="border-slate-200 bg-slate-50 text-slate-900" />
+        <DeltaCard title="Actor update using critic estimate" result={comparison.estimated} tone={failure === 'reversed' ? 'border-orange-300 bg-orange-100 text-orange-900' : failure === 'stalled' ? 'border-orange-300 bg-orange-100 text-orange-900' : 'border-slate-200 bg-slate-50 text-slate-900'} />
       </div>
 
-      <div className={`rounded-xl border bg-white p-4 ${failure === 'reversed' ? 'border-rose-300 text-rose-950' : failure === 'stalled' ? 'border-amber-300 text-amber-950' : 'border-emerald-300 text-emerald-950'}`}>
+      <div className={`rounded-xl border bg-white p-4 ${failure === 'reversed' ? 'border-orange-300 text-orange-950' : failure === 'stalled' ? 'border-orange-300 text-orange-950' : 'border-slate-300 text-slate-950'}`}>
         <div className="flex items-center gap-2 font-black">
           {failure === 'reversed' ? <AlertTriangle size={18} /> : failure === 'stalled' ? <PauseCircle size={18} /> : <CheckCircle2 size={18} />}
           {failure === 'reversed' ? 'Update direction flipped' : failure === 'stalled' ? 'Useful update suppressed' : 'Update direction still agrees'}
