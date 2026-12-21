@@ -996,11 +996,11 @@ export const LEARNING_CARD_OVERRIDES = {
   ),
   'unet-vs-dit': cardSet(
     'U-Net vs DiT solves the architectural bridge between classic diffusion backbones and newer transformer diffusion systems.',
-    'U-Nets process feature maps with local convolutions and skip connections; DiTs process latent patches as token sequences.',
-    'The math counts patches as tokens, then attention cost grows with the square of token count.',
-    'Manipulate resolution, patch size, depth, and backbone choice to see local bias, global mixing, and memory pressure change.',
-    'Mistake to avoid: DiT is not just a larger U-Net, because it changes the representation and mixing operation.',
-    'Check understanding by explaining why latent patches make transformer diffusion more practical than raw-pixel tokens.',
+    'U-Nets process a multi-scale pyramid of feature maps with local convolutions and skip connections; DiTs cut the VAE latent into patches and run a plain transformer with adaLN-Zero conditioning.',
+    'The math splits DiT block MACs into tokenwise 12*N*d^2 and pairwise 2*N^2*d, with 18d^2 parameters per block; UNet conv MACs stay flat per level when resolution halves and channels double, while skip activations concentrate at the top level.',
+    'Manipulate config, latent size and patch size to compute tokens, attention pairs, forward MACs and parameters, compare a toy UNet ladder, and slide the adaLN-Zero gate from its identity initialisation.',
+    'Mistake to avoid: halving patch size multiplies pairwise attention by 16 but total MACs by much less until tokens pass about 6d; also check whether a quoted FLOP count is really MACs.',
+    'Check understanding by predicting the MAC growth from patch 4 to patch 2, and explaining why skip connections, not the bottleneck, carry fine detail.',
   ),
   'rl-foundations': cardSet(
     'RL foundations solve the problem of describing learning as repeated interaction with an environment.',
