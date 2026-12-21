@@ -940,11 +940,11 @@ export const LEARNING_CARD_OVERRIDES = {
   ),
   'rag-chunking-context': cardSet(
     'RAG chunking and context packing solve the problem of turning long documents into evidence the model can actually use.',
-    'Chunks are retrieval units; packed context is the subset that survives ranking, top-k, and token budget constraints.',
-    'The math splits documents by size and overlap, ranks chunks by relevance, then selects evidence under a context window budget.',
-    'Manipulate chunk size, overlap, top-k, and budget to see which refund facts are retrieved and packed.',
-    'Mistake to avoid: more overlap or larger top-k can duplicate text and crowd out the answer space.',
-    'Check understanding by tuning settings until boundary-spanning evidence fits without excessive duplicate context.',
+    'Chunks are retrieval units; packed context is the subset that survives ranking, top-k, and token budget constraints. Recall@k, coverage, intactness and precision measure different gates.',
+    'BM25 ranks chunks with length normalisation, so oversized chunks dilute their own score; packing then selects under a token budget, and overlap duplicates are paid for twice.',
+    'Sweep chunk size and overlap on the toy corpus: one-sentence chunks fragment every answer, six-sentence chunks blow the budget, and overlap rescues intactness at a redundancy cost.',
+    'Mistake to avoid: more overlap or larger top-k can duplicate text and crowd out the answer space; a reranker cannot recover an answer the chunks split apart.',
+    'Check understanding by explaining how recall@k can be 100% while coverage is not, and when parent expansion beats overlap.',
   ),
   'rag-vector-indexing': cardSet(
     'Vector indexing solves the problem of finding similar chunks quickly when exact comparison across the whole corpus is too slow.',
