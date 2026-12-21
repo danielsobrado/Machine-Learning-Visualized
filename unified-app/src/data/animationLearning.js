@@ -145,7 +145,7 @@ const EQUATION_OVERRIDES = {
   'efficient-inference-compression-track': 'latency=TTFT+tokens\\times decode\\ time,\\quad memory\\approx weights+KV\\ cache',
   'data-engineering-for-ml-track': 'feature\\_time\\le prediction\\_time<label\\_window\\_end',
   'model-debugging': '\\text{localize}(data,train,eval,serve)\\rightarrow \\text{one intervention}',
-  'model-monitoring': '\\Delta_{data},\\Delta_{score},\\text{error budget},\\; y_{delayed}',
+  'model-monitoring': '\\mathrm{PSI}=\\sum_i(q_i-p_i)\\ln(q_i/p_i),\\quad \\mathbb{E}[\\mathrm{PSI}\\mid\\text{null}]\\approx(B-1)/n',
   'model-interpretability': '\\phi(x)\\mid background,\\quad \\text{stable if }x+\\varepsilon\\text{ agrees}',
   'spearman-correlation': '\\rho_s=\\operatorname{corr}(\\operatorname{rank}X,\\operatorname{rank}Y)',
   'maximum-likelihood-estimation': '\\hat{\\theta}=\\arg\\max_\\theta P(D\\mid\\theta)',
@@ -413,9 +413,9 @@ export const LEARNING_CARD_OVERRIDES = {
   'model-monitoring': cardSet(
     'Model monitoring solves the problem of noticing production change before delayed labels confirm a quality drop.',
     'Watch data, score, and serving signals immediately, then confirm with delayed outcomes when they arrive.',
-    'The math is layered detection: distribution shift, score shift, error-budget burn, and delayed-label quality are different clocks.',
-    'Manipulate drift type, label delay, and alert threshold to see which signal fires first.',
-    'Mistake to avoid: treating a proxy metric as ground truth just because the true label is delayed.',
+    'The math is layered detection: PSI, KS, EWMA and CUSUM each trade false alarms against detection delay, and PSI null size scales as (bins-1)/window.',
+    'Manipulate drift type, shift size, window, thresholds, and label delay to measure false alarms against detection delay on identical streams.',
+    'Mistake to avoid: treating a fixed PSI cutoff or an input-drift alert as proof that accuracy fell.',
     'Check understanding by deciding whether to act on an early proxy or wait for delayed labels.',
   ),
   'model-interpretability': cardSet(
