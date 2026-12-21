@@ -275,7 +275,7 @@ export const categories = [
       { id: 'rag-vector-indexing', name: 'Vector Indexing & ANN Search', icon: Database, description: 'Exact search, IVF clusters, HNSW graphs, latency, and recall' },
       { id: 'rag-reranking-grounding', name: 'RAG Reranking & Grounding', icon: Search, description: 'Re-rank candidate chunks and apply strict grounding checks before citation' },
       { id: 'rag-failure-modes', name: 'RAG Failure Modes', icon: AlertTriangle, description: 'Diagnose missing, stale, irrelevant, and conflicting retrieval evidence' },
-      { id: 'rag-retrieval-evaluation', name: 'RAG Retrieval Evaluation', icon: Search, description: 'Chunking, reranking, recall@k, MRR, and nDCG' },
+      { id: 'rag-retrieval-evaluation', name: 'RAG Retrieval Evaluation', icon: Search, description: 'Recall@k, MRR, MAP, nDCG, paired bootstrap significance, and judge calibration' },
       { id: 'multimodal-llm', name: 'Multimodal LLM', icon: Image, description: 'Multi-modal language models' },
     ],
   },
