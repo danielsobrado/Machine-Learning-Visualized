@@ -1075,12 +1075,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by predicting which side clips when the advantage sign changes.',
   ),
   'reward-shaping': cardSet(
-    'Reward shaping solves sparse feedback by adding an immediate hint while preserving the real task reward.',
-    'A potential function acts like a progress meter: moves toward useful states earn denser feedback.',
-    'The math adds gamma times next-state potential minus current-state potential to the environment reward.',
-    'Manipulate current state, next state, discount, and shaping weight to see when a transition becomes informative.',
-    'Mistake to avoid: shaping is not a new objective; bad shaping can reward shortcuts that miss the goal.',
-    'Check understanding by predicting whether moving away from the goal should receive a positive or negative shaping bonus.',
+    'Reward shaping solves sparse feedback by adding a denser hint without changing what counts as success.',
+    'Potential-based shaping F = gamma Phi(s\') - Phi(s) shifts Q* by exactly -Phi(s), so the optimal policy cannot move (Ng et al. 1999) — verified exactly on a chain MDP.',
+    'A naive positive-only progress bonus has no such guarantee: large enough, the exact optimum loops to farm it instead of finishing.',
+    'Manipulate gamma, shaping scale and potential quality; break the caveats (mismatched gamma, non-zero terminal potential) and watch the exact policy flip.',
+    'Mistake to avoid: any helpful-looking bonus preserves the optimum. Only the potential form does, and even then a bad potential can destroy learning speed.',
+    'Check understanding by predicting whether a reversed potential changes the optimal policy, the learning speed, or both.',
   ),
   'rag-retrieval-evaluation': cardSet(
     'RAG retrieval evaluation solves the problem of knowing whether the answer evidence actually reached the model.',
