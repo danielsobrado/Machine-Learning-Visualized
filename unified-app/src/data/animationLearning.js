@@ -85,7 +85,7 @@ const EQUATION_OVERRIDES = {
   'positional-encoding': 'PE_{pos,2i}=\\sin(pos/10000^{2i/d}),\\quad PE_{pos,2i+1}=\\cos(pos/10000^{2i/d})',
   rope: 'q_m^T k_n=(R_m q)^T(R_n k)=q^T R_{n-m} k',
   'residual-stream': 'x_{\\ell+1}=x_{\\ell}+\\operatorname{Attn}(x_{\\ell})+\\operatorname{MLP}(x_{\\ell})',
-  'transformer-architecture-families': 'Encoder\\;only\\neq Decoder\\;only\\neq Encoder\\text{-}Decoder',
+  'transformer-architecture-families': 'Q_{dec}K_{enc}^T\\in\\mathbb{R}^{m\\times n},\\quad \\text{layer}=12d^2\\;(16d^2\\text{ with cross-attn})',
   'llm-training-objectives': '\\mathcal{L}=-\\log p_\\theta(target\\mid context)',
   'sampling-strategies': 'x_{t+1}\\sim \\operatorname{Sample}(\\operatorname{TopP}(\\operatorname{TopK}(\\operatorname{softmax}(z/\\tau))))',
   'fine-tuning': 'W^{\\prime}=W+BA\\quad or\\quad \\max_\\theta\\log p_\\theta(y_{chosen})-\\log p_\\theta(y_{rejected})',
@@ -725,9 +725,9 @@ export const LEARNING_CARD_OVERRIDES = {
   'transformer-architecture-families': cardSet(
     'Transformer architecture families solve the problem of matching a transformer stack to the way a task consumes and produces text.',
     'Encoder-only models read fixed inputs, decoder-only models generate from a prefix, and encoder-decoder models condition generation on a source.',
-    'The math changes the attention mask: bidirectional visibility, causal prefix visibility, or decoder cross-attention into encoder states.',
-    'Manipulate the family selector to compare BERT-style, GPT-style, and T5-style token visibility and output behavior.',
-    'Mistake to avoid: a transformer block is not the whole model design; objectives and masks decide what the system can naturally do.',
+    'The math changes the attention mask and the accounting: n×n square, causal triangle, or m×n cross-attention rectangle; plain layers cost 12d² parameters, cross-attention decoder layers 16d².',
+    'Manipulate layers, encoder/decoder split, width and source/target lengths to compare parameters, training targets, decode-step MACs and KV cache across BERT-style, GPT-style and T5-style families at one layer budget.',
+    'Mistake to avoid: encoder-decoder is not automatically best for seq2seq and decoders do read prompts; family fit is an efficiency and inductive-bias trade, not inherent capability.',
     'Check understanding by choosing the family for classification, chat completion, and translation before revealing the examples.',
   ),
   'llm-training-objectives': cardSet(
