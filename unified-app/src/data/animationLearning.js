@@ -1070,9 +1070,9 @@ export const LEARNING_CARD_OVERRIDES = {
     'PPO solves the problem of making policy-gradient updates large enough to learn but small enough to stay stable.',
     'It compares the new policy probability with the old collection policy and clips extra gain when the ratio moves too far.',
     'The math takes the minimum of ratio times advantage and clipped-ratio times advantage.',
-    'Manipulate ratio, advantage, epsilon, and old probability to see which minibatch rows get clipped.',
-    'Mistake to avoid: clipping is not a monotonic-improvement proof; KL, entropy, and critic quality still matter.',
-    'Check understanding by predicting which side clips when the advantage sign changes.',
+    'Reuse a stale batch for several epochs on a shared parameter: clipped ratios still pass 1+epsilon, dragged by unclipped samples; compare exact return and KL for unclipped, clipped and KL-penalty variants.',
+    'Mistake to avoid: clipping does not bound KL or the policy change; it only zeroes gradient in the helpful-overshoot region. Monitor k3 KL, entropy and clip fraction separately.',
+    'Check understanding by predicting which side clips when the advantage sign changes, and why a logged approx KL can be negative (k1 estimator).',
   ),
   'reward-shaping': cardSet(
     'Reward shaping solves sparse feedback by adding a denser hint without changing what counts as success.',
