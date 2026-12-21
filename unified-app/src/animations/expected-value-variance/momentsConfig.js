@@ -33,6 +33,14 @@ export const DEFAULT_SCENARIO = {
   lossThreshold: 0,
   sampleSize: 800,
   seed: 23,
+  rho: 0.5,
+  transformId: 'square',
+  groupWeight: 0.5,
+  estimatorN: 5,
+  tailK: 2,
+  heavyKind: 'pareto',
+  alpha: 1.5,
+  heavyN: 5000,
 };
 
 export const CONTROL_LIMITS = {
@@ -41,4 +49,10 @@ export const CONTROL_LIMITS = {
   independentCopies: { min: 1, max: 20, step: 1 },
   lossThreshold: { min: -20, max: 20, step: 1 },
   sampleSize: { min: 100, max: 3000, step: 100 },
+  rho: { min: 0, max: 1, step: 0.05 },
+  groupWeight: { min: 0.05, max: 0.95, step: 0.05 },
+  estimatorN: { min: 2, max: 50, step: 1 },
+  tailK: { min: 1, max: 5, step: 0.5 },
+  alpha: { min: 0.5, max: 4, step: 0.1 },
+  heavyN: { min: 500, max: 20000, step: 500 },
 };

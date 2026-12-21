@@ -7,6 +7,14 @@ import {
   independentAverageMoments,
   probabilityAtOrBelow,
   simulateMoments,
+  correlatedAverageMoments,
+  discreteMedian,
+  estimatorLab,
+  heavyTailSample,
+  jensenLab,
+  lawOfTotalVariance,
+  paretoMoments,
+  tailLab,
 } from './momentsModel.js';
 import { DISTRIBUTION_PRESETS } from './momentsConfig.js';
 
@@ -74,4 +82,58 @@ test('build lab identifies when expectation is not an observable outcome', () =>
     seed: 1,
   });
   assert.equal(lab.meanIsPossibleOutcome, false);
+});
+
+test('correlated averaging: rho=1 buys nothing, rho=0 is 1/n, effective copies cap', () => {
+  const moments = { mean: 0, variance: 4, standardDeviation: 2 };
+  close(correlatedAverageMoments(moments, 20, 1).variance, 4);
+  close(correlatedAverageMoments(moments, 20, 0).variance, 0.2);
+  const half = correlatedAverageMoments(moments, 20, 0.5);
+  close(half.variance, 4 * 10.5 / 20);
+  assert.ok(half.effectiveCopies < 2);
+  assert.throws(() => correlatedAverageMoments(moments, 4, 2), RangeError);
+});
+
+test('Jensen gap sign follows convexity; square gap equals variance', () => {
+  const die = preset('fair-die');
+  const sq = jensenLab(die.outcomes, die.probabilities, 'square');
+  close(sq.gap, exactMoments(die.outcomes, die.probabilities).variance);
+  assert.ok(jensenLab([-20, 30], [0.5, 0.5], 'log').gap < 0);
+  assert.ok(jensenLab([-20, 30], [0.5, 0.5], 'abs').gap > 0);
+});
+
+test('law of total variance decomposes within plus between', () => {
+  const ltv = lawOfTotalVariance([{ weight: 0.5, mean: 0, variance: 1 }, { weight: 0.5, mean: 10, variance: 1 }]);
+  close(ltv.within, 1); close(ltv.between, 25); close(ltv.total, 26);
+});
+
+test('Bessel: divide-by-n estimator is biased low by (n-1)/n, n-1 is unbiased', () => {
+  const die = preset('fair-die');
+  const lab = estimatorLab(die.outcomes, die.probabilities, 5, 4000, 7);
+  close(lab.biasedExpectation, lab.trueVariance * 4 / 5);
+  assert.ok(Math.abs(lab.unbiasedAverage - lab.trueVariance) < Math.abs(lab.biasedAverage - lab.trueVariance));
+  close(lab.sampleMeanVariance, lab.trueVariance / 5);
+});
+
+test('Chebyshev bound dominates exact and Gaussian tails; median differs from mean under skew', () => {
+  const jackpot = preset('rare-jackpot');
+  const tails = tailLab(jackpot.outcomes, jackpot.probabilities, 3);
+  assert.ok(tails.chebyshev >= tails.exact);
+  close(tails.exact, 0.01);
+  close(discreteMedian(jackpot.outcomes, jackpot.probabilities), -1);
+  close(exactMoments(jackpot.outcomes, jackpot.probabilities).mean, 0);
+});
+
+test('Pareto moments exist only past alpha thresholds; Cauchy sample mean is dominated by extremes', () => {
+  assert.equal(paretoMoments(0.8).mean, null);
+  assert.equal(paretoMoments(1.5).variance, null);
+  close(paretoMoments(3).mean, 1.5);
+  close(paretoMoments(3).variance, 0.75);
+  const cauchy = heavyTailSample('cauchy', 1.5, 5000, 42);
+  const normal = heavyTailSample('normal', 1.5, 5000, 42);
+  assert.ok(cauchy.maxShare > 0.05);
+  assert.ok(normal.maxShare < 0.01);
+  assert.ok(Math.abs(cauchy.sampleMedian) < 0.1);
+  const again = heavyTailSample('cauchy', 1.5, 5000, 42);
+  close(again.finalMean, cauchy.finalMean);
 });

@@ -70,8 +70,8 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Expectation is the balance point of the probability distribution, while variance measures the average squared distance from that balance point.',
     'E[X]=sum_x x p(x) and Var(X)=E[(X-E[X])^2]; for sums, covariance matters to variance but not to linearity of expectation.',
     'Move probability mass from the center toward extreme outcomes while keeping the mean fixed and watch variance increase.',
-    'Mistake to avoid: the expected value does not have to be one of the outcomes, and independent variables are not required for expectations to add.',
-    'Try it: double every possible outcome and predict how the mean and variance scale.',
+    'Mistake to avoid: the mean is not the typical outcome under skew, averaging correlated copies does not divide variance by n, and heavy tails (Pareto alpha<=1, Cauchy) may have no mean at all.',
+    'Try it: set correlation rho=0.5 with 20 copies and predict the effective number of independent copies before checking.',
   ),
   entropy: cardSet(
     'Entropy measures the average uncertainty in a probability distribution.',
