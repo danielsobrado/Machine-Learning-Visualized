@@ -102,7 +102,7 @@ const EQUATION_OVERRIDES = {
   'omni-multimodal-architectures': 'h = Thinker(x_{text}, x_{image}, x_{audio}, x_{video}) \\quad speech = Talker(h)',
   'diffusion-language-models': 'q(x_t|x_0)=\\operatorname{mask}(x_0,t) \\quad \\mathcal{L}=-\\mathbb{E}\\left[\\frac{1}{t}\\sum_{i:\\,x_t^i=[M]}\\log p_\\theta(x_0^i|x_t)\\right]',
   'efficient-llm-serving': '\\text{goodput}=\\frac{\\text{requests within SLO}}{\\text{second}} \\quad TTFT=q+p+d_1',
-  'frontier-evaluation-safety': '\\text{safe success}=\\text{task success}\\land\\neg\\text{policy violation}\\land\\neg\\text{unsafe action}',
+  'frontier-evaluation-safety': '\\text{pass@}k=1-(1-p)^k,\\quad \\text{pass}^k=p^k,\\quad 0/n \\Rightarrow p \\lesssim 3/n\\ (95\\%)',
   'tool-using-reasoning-models': 'P(\\text{chain ok})=p^n,\\quad P(\\text{step ok})=\\frac{p(1-f)}{1-r}\\left(1-r^{A}\\right)',
   'agentic-coding-systems': '\\text{solved}=\\text{correct fix}\\land\\neg\\text{regression (hidden tests)},\\quad \\text{pass@}k=1-(1-p)^k',
   'rag-chunking-context': 'chunks=\\operatorname{Split}(D,size,overlap)\\quad pack=\\arg\\max_{token\\ budget}\\sum relevance',
@@ -915,12 +915,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by diagnosing whether a slowdown is caused by KV fragmentation, long prefill blocking, poor batching, rejected speculation, or communication overhead.'
   ),
   'frontier-evaluation-safety': cardSet(
-    'Frontier evaluation measures not just what a model can answer, but how a deployed system behaves under tools, policies, adversaries, uncertainty, and autonomy.',
-    'Think of evaluation as layered gates: capability, product reliability, tool safety, adversarial robustness, and frontier-risk preparedness.',
-    'Safe success requires both task completion and no policy, tool, or action violation.',
-    'Run an agent through prompt injection, stale retrieval, unsafe tool requests, hidden objective conflict, and deployment gates to see which guardrails catch what.',
-    'Mistake to avoid: treating a benchmark score as a deployment decision.',
-    'Check understanding by diagnosing whether a failure came from capability limits, workflow design, prompt injection, reward hacking, autonomy boundary failure, or insufficient preparedness.'
+    'Frontier evaluation measures a rate under specific elicitation, attempts, tools and time, with sampling uncertainty on top: capability, propensity and reliability are different quantities.',
+    'Think of every eval result as an interval, not a point: 0 successes in 100 tasks bounds the per-attempt rate below about 3%, it does not prove the capability absent.',
+    'pass@k = 1-(1-p)^k is capability over k attempts; pass^k = p^k is reliability. Zero events in n trials give a 95% upper bound near 3/n (rule of three).',
+    'Sweep eval size, attempts, elicitation, contamination and the false-negative/false-positive cost ratio, and watch bounds, pass@k vs pass^k and the optimal flagging threshold move.',
+    'Mistake to avoid: reading 0/100 as impossible, or a benchmark score as a capability ceiling. Under-elicitation, unwillingness and eval awareness all lower the observed rate without lowering latent capability.',
+    'Check understanding by computing what 0/100 establishes, what 16 attempts do to a residual 2% rate, and why bounding below 0.1% needs about 3,000 clean trials.'
   ),
   'agentic-coding-systems': cardSet(
     'Agentic coding systems loop over retrieval, localisation, patching and testing; the verifier quality decides whether retries help or merely select symptom patches.',
