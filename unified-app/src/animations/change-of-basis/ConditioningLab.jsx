@@ -26,11 +26,11 @@ function Card({ title, basis }) {
 
 export default function ConditioningLab() {
   return (
-    <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm">
+    <section className="rounded-2xl border border-orange-200 bg-orange-50 p-5 shadow-sm">
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 shrink-0 text-amber-700" size={20} />
+        <AlertTriangle className="mt-0.5 shrink-0 text-orange-700" size={20} />
         <div>
-          <p className="text-xs font-black uppercase tracking-wide text-amber-700">Conditioning failure lab</p>
+          <p className="text-xs font-black uppercase tracking-wide text-orange-700">Conditioning failure lab</p>
           <h2 className="mt-1 text-xl font-black text-slate-950">Invertible does not mean numerically safe</h2>
           <p className="mt-2 text-sm leading-6 text-slate-700">The fragile basis vectors are almost parallel. A vertical perturbation of only 0.001 changes the coordinate recipe by roughly 140× that input perturbation.</p>
         </div>
@@ -39,7 +39,7 @@ export default function ConditioningLab() {
         <Card title="Orthogonal basis" basis={STABLE} />
         <Card title="Nearly collinear basis" basis={FRAGILE} />
       </div>
-      <p className="mt-4 rounded-xl border border-amber-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong>Why determinant is not enough:</strong> det(B) tells you singular vs invertible, but its magnitude changes when you merely rescale the basis. The condition number measures sensitivity to perturbations.</p>
+      <p className="mt-4 rounded-xl border border-orange-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong>Why determinant is not enough:</strong> det(B) tells you singular vs invertible, but its magnitude changes when you merely rescale the basis. The condition number measures sensitivity to perturbations.</p>
     </section>
   );
 }

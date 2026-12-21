@@ -18,12 +18,12 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: with σ=10⁻⁴ and noise 0.01 along that direction, predict the noise in x⁺ before checking the filter table.',
   ),
   'change-of-basis': cardSet(
-    'Change of basis rewrites the same vector using a different set of coordinate axes.',
+    'Change of basis rewrites the same vector and the same operator in a different coordinate language.',
     'The arrow in space stays put; only the labels on the ruler change.',
-    'If B contains basis vectors as columns, then v=B[v]_B and [v]_B=B^{-1}v when B is invertible.',
-    'Rotate the basis while keeping the geometric vector fixed and watch its coordinate pair change even though the drawn arrow does not move.',
-    'Mistake to avoid: changing coordinates is not the same as applying a physical transformation to the vector.',
-    'Try it: predict the coordinates of a basis vector in its own basis before switching back to standard coordinates.',
+    'With P holding the new basis vectors as columns, x=P[x]_B and [x]_B=P⁻¹x; an operator reads A′=P⁻¹AP in the new basis. Trace, determinant, characteristic polynomial and eigenvalues are invariant; in an eigenbasis A′ is diagonal, defective operators never diagonalise, and orthonormal bases give P⁻¹=Pᵀ with κ=1.',
+    'Drag b₁, b₂ and x on the skewed grid, diagonalise the stretch operator in its eigenbasis, then close the near-parallel angle sweep and watch coordinates explode while x stays fixed.',
+    'Mistake to avoid: coordinates need P⁻¹, not P — P x applies P as a transformation and gives a different vector. Near-parallel bases are invertible yet numerically catastrophic: huge opposite coordinates cancel.',
+    'Try it: with P columns (2,0) and (0.5,1), predict [x]_B for x=(3,2) before checking — then explain why P x is wrong.',
   ),
   'condition-number': cardSet(
     'The condition number measures how strongly a problem can amplify small input or numerical errors.',
