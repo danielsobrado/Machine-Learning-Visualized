@@ -671,8 +671,8 @@ export const LEARNING_CARD_OVERRIDES = {
     'Two vectors are similar when they point the same way, even if one has a larger magnitude.',
     'The math divides the dot product by both vector norms, producing 1 for same direction, 0 for perpendicular, and -1 for opposite direction.',
     'Move the vectors or edit the search query, then predict which candidate should rank highest before reading the score.',
-    'Mistake to avoid: a high cosine score is a ranking signal from the chosen representation, not proof that two items mean the same thing.',
-    'Check understanding by explaining why scaling one nonzero vector alone does not change its cosine similarity.',
+    'Mistake to avoid: cosine 0.8 is not universally similar; random cosines concentrate with sd 1/sqrt(d) and a shared component inflates every score, so thresholds need calibration per corpus.',
+    'Check understanding by explaining why scaling one nonzero vector alone does not change its cosine similarity, and why mean centering restores the relevant-distractor gap.',
   ),
   pca: cardSet(
     'PCA solves the problem of compressing numeric data while preserving the largest directions of variation.',

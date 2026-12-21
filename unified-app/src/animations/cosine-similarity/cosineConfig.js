@@ -19,3 +19,17 @@ export const COSINE_DEFAULTS = {
   scaleA: 1,
   scaleB: 1,
 };
+
+export const DIMENSION_STEPS = [2, 4, 8, 16, 32, 64, 128, 256, 512, 768, 1024];
+
+// Ratings-style vectors for the Pearson (centered cosine) panel.
+export const PEARSON_A = [1, 2, 3, 4];
+export const PEARSON_B = [2, 1, 4, 3];
+
+// Sparse non-negative term vectors: cosine can never go below 0 here.
+export const TFIDF_DOCS = [
+  { id: 'd1', label: 'Doc 1: cat sat mat', vector: [2, 1, 1, 0, 0] },
+  { id: 'd2', label: 'Doc 2: cat dog', vector: [2, 0, 0, 1, 0] },
+  { id: 'd3', label: 'Doc 3: stock bond market', vector: [0, 0, 0, 0, 3] },
+];
+export const TFIDF_QUERY = [2, 0, 0, 0, 0];
