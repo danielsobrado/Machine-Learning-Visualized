@@ -36,7 +36,7 @@ export const GENERATIVE_RELIABILITY_LEARNING_CARD_OVERRIDES = Object.freeze({
   'uncertainty-estimation': cardSet(
     'Uncertainty estimation asks how much confidence a model should place in a prediction and why that uncertainty exists.',
     'Separate “the world is noisy” from “the model has not seen enough like this.” More representative data can reduce the second kind but not necessarily the first.',
-    'Aleatoric uncertainty models irreducible outcome noise; epistemic uncertainty reflects uncertainty about the learned function or parameters.',
+    'Total predictive variance = aleatoric (mean member variance) + epistemic (variance of member means); predictive entropy splits the same way, with BALD as the epistemic term. Split conformal intervals promise marginal, not conditional, coverage under exchangeability.',
     'Move an input from a dense training region into an out-of-distribution region and compare confidence with estimated epistemic uncertainty.',
     'Mistake to avoid: a high softmax score is not automatically a reliable uncertainty estimate, especially under distribution shift.',
     'Try it: imagine collecting ten times more clean data from the rare region and predict which uncertainty component should shrink.',
