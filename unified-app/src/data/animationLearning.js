@@ -1052,11 +1052,11 @@ export const LEARNING_CARD_OVERRIDES = {
   ),
   'policy-gradients': cardSet(
     'Policy gradients solve the problem of learning a stochastic action policy directly from returns.',
-    'Good sampled actions become more likely, bad sampled actions become less likely, but exploration can remain.',
-    'The math raises log-probability of actions in proportion to return or advantage.',
-    'Manipulate return and baseline to see which action probability receives the strongest update.',
-    'Mistake to avoid: this is not Q-learning with a table; the policy itself is the optimized object.',
-    'Check understanding by predicting whether a positive advantage increases or decreases the sampled action probability.',
+    'Good sampled actions become more likely, bad sampled actions become less likely, but the estimator variance decides whether learning works at all.',
+    'The math is the log-derivative trick: gradient equals expected return times score, and an action-independent baseline changes variance only, never the expected gradient.',
+    'Sweep the reward offset and batch size in the Monte Carlo lab, then compare full return against return-to-go and seeded training with and without a baseline.',
+    'Mistake to avoid: a constant added to every reward leaves the exact gradient unchanged but explodes no-baseline variance; also, the mean baseline J is good, not variance-optimal.',
+    'Check understanding by predicting whether subtracting a baseline biases the expected gradient or only reduces its variance.',
   ),
   'actor-critic': cardSet(
     'Actor-critic solves the noisy policy-gradient problem by learning both a policy and a value baseline.',
