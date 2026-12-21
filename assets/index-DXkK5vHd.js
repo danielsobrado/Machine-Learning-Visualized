@@ -1,0 +1,1 @@
+import{k as r}from"./react-vendor-BeqvafmB.js";import t from"./QwenChapter-X_Fw3s3k.js";import"./router-BOQIj1s7.js";import"./assessment-data-WuUkad8N.js";import"./icons-BQHzJ7Tp.js";function s(){return r.jsx(t,{chapterId:"qwen-gated-residual"})}export{s as default};
