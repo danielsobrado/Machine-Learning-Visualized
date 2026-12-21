@@ -103,7 +103,7 @@ const EQUATION_OVERRIDES = {
   'diffusion-language-models': 'q(x_t|x_0)=\\operatorname{mask}(x_0,t) \\quad p_\\theta(x_i|x_t,t)',
   'efficient-llm-serving': '\\text{goodput}=\\frac{\\text{requests within SLO}}{\\text{second}} \\quad TTFT=q+p+d_1',
   'frontier-evaluation-safety': '\\text{safe success}=\\text{task success}\\land\\neg\\text{policy violation}\\land\\neg\\text{unsafe action}',
-  'tool-using-reasoning-models': '\\text{score}(\\text{tool}) = \\text{uncertainty\\_reduction} - \\text{latency} - \\text{cost} - \\text{safety\\_risk}',
+  'tool-using-reasoning-models': 'P(\\text{chain ok})=p^n,\\quad P(\\text{step ok})=\\frac{p(1-f)}{1-r}\\left(1-r^{A}\\right)',
   'agentic-coding-systems': '\\text{solved}=\\text{correct fix}\\land\\neg\\text{regression (hidden tests)},\\quad \\text{pass@}k=1-(1-p)^k',
   'rag-chunking-context': 'chunks=\\operatorname{Split}(D,size,overlap)\\quad pack=\\arg\\max_{token\\ budget}\\sum relevance',
   'rag-vector-indexing': '\\operatorname{ANN}(q,I)\\approx \\arg\\max_{x_i\\in D}\\cos(q,x_i)',
@@ -875,12 +875,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by designing a reward that improves correctness without causing overthinking, language mixing, or reward hacking.'
   ),
   'tool-using-reasoning-models': cardSet(
-    'Tool-using reasoning models solve tasks by interleaving internal reasoning with external actions such as search, Python, file reads, browser actions, or structured function calls.',
-    'Read the system as a loop: think about what is missing, call a tool to reduce uncertainty, observe the result, then update the plan.',
-    'A tool policy can be modeled as expected benefit minus latency, cost, and safety risk.',
-    'Run the same task with search, Python, file analysis, and browser tools enabled or disabled, then compare groundedness and latency.',
-    'Mistake to avoid: tool output is not automatically true or safe; it must be checked for relevance, freshness, provenance, and permissions.',
-    'Check understanding by diagnosing whether a failure came from tool overuse, stale evidence, hallucinated observation, or unsafe action.'
+    'Tool-using reasoning models solve tasks by interleaving internal reasoning with external actions such as search, Python, file reads, browser actions, or structured function calls. Reliability compounds: a chain of n dependent steps each succeeding with probability p succeeds with probability p^n.',
+    'Read the system as a loop: think about what is missing, call a tool to reduce uncertainty, observe the result, then update the plan. Split failures into transient (explicit error, retryable) and silent (plausible but wrong, only a verifier catches it).',
+    'Blind retries fix transient failures only and ship more wrong answers; a verifier converts silent failures into retries or abstentions. Systematic failures repeat identically and no retry count fixes them.',
+    'Sweep steps, per-step success, retries, verifier catch rate and systematic share in the simulation lab, then run the permission trace with injection and approval scenarios.',
+    'Mistake to avoid: tool output is not automatically true or safe; it must be checked for relevance, freshness, provenance, and permissions. Retrying a mutation without an idempotency key can duplicate its side effect.',
+    'Check understanding by diagnosing whether a failure was transient, silent, systematic, injected, or a permission boundary, and which mechanism would actually fix it.'
   ),
   'long-context-frontier-models': cardSet(
     'Long-context systems work with large documents, codebases, histories, and multimodal streams without discarding most information up front.',
