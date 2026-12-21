@@ -92,9 +92,9 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
   'markov-chains': cardSet(
     'A Markov chain models a system that moves between states using transition probabilities.',
     'The next step depends on where you are now, not on the full path you took to get there, once the current state contains all relevant information.',
-    'A transition matrix P stores P_{ij}=P(X_{t+1}=j|X_t=i), and a state distribution evolves as π_{t+1}=π_t P.',
+    'A transition matrix P stores P_{ij}=P(X_{t+1}=j|X_t=i), a distribution evolves as p_{t+1}=p_t P, and a stationary distribution satisfies π=πP with mixing measured by TV(p_t, π).',
     'Start all probability mass in one state and apply the transition matrix repeatedly to watch the distribution spread or settle.',
-    'Mistake to avoid: the Markov property is a statement about the chosen state representation, not a claim that the real world has no history.',
+    'Mistake to avoid: stationary does not mean stopped, unique, or convergent — π=πP is a flow balance; uniqueness needs one closed class and convergence also needs aperiodicity.',
     'Try it: identify a missing piece of history that would need to be added to the state if the next-step probabilities still depend on it.',
   ),
   pagerank: cardSet(
