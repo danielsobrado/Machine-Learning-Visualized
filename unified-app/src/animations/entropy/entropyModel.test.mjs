@@ -69,3 +69,82 @@ test('lab preserves H(P,Q) = H(P) + KL(P||Q)', () => {
   assert.ok(Math.abs(lab.decompositionResidual) < 1e-12);
   assert.ok(lab.entropy <= lab.maximum + 1e-12);
 });
+
+import {
+  codingLab,
+  estimatorLab,
+  gaussianDifferentialEntropy,
+  huffmanLengths,
+  jointLab,
+  klAsymmetry,
+  perplexity,
+  tempered,
+} from './entropyModel.js';
+
+test('Huffman expected length sits in [H, H+1) and Kraft sum is at most 1', () => {
+  for (const p of [[0.7, 0.1, 0.1, 0.1], [0.97, 0.01, 0.01, 0.01], [0.25, 0.25, 0.25, 0.25], [0.5, 0.25, 0.125, 0.125]]) {
+    const lab = codingLab(p);
+    assert.ok(lab.expectedLength >= lab.entropy - 1e-12);
+    assert.ok(lab.expectedLength < lab.entropy + 1);
+    assert.ok(lab.kraft <= 1 + 1e-12);
+  }
+});
+
+test('dyadic distribution codes at exactly H with zero redundancy', () => {
+  const lab = codingLab([0.5, 0.25, 0.125, 0.125]);
+  assert.ok(Math.abs(lab.redundancy) < 1e-12);
+  assert.deepEqual(huffmanLengths([0.5, 0.25, 0.125, 0.125]), [1, 2, 3, 3]);
+});
+
+test('pair block coding cuts per-symbol redundancy', () => {
+  const lab = codingLab([0.97, 0.01, 0.01, 0.01]);
+  assert.ok(lab.redundancy > 0.8);
+  assert.ok(lab.pairRedundancy < lab.redundancy / 2);
+  assert.ok(lab.pairPerSymbol >= lab.entropy - 1e-12);
+});
+
+test('perplexity is 2^H and equals alphabet size when uniform', () => {
+  assert.ok(Math.abs(perplexity([0.25, 0.25, 0.25, 0.25]) - 4) < 1e-12);
+  assert.ok(perplexity([0.97, 0.01, 0.01, 0.01]) < 1.2);
+});
+
+test('KL is asymmetric: direction changes the value', () => {
+  const { forward, reverse } = klAsymmetry([0.97, 0.01, 0.01, 0.01], [0.25, 0.25, 0.25, 0.25]);
+  assert.ok(Math.abs(forward - 1.758) < 0.001);
+  assert.ok(Math.abs(reverse - 2.994) < 0.001);
+});
+
+test('joint lab: chain rule, MI limits at independence and identity', () => {
+  const independent = jointLab(0);
+  assert.ok(Math.abs(independent.mutualInformation) < 1e-12);
+  assert.ok(Math.abs(independent.hJoint - 2) < 1e-12);
+  const identical = jointLab(1);
+  assert.ok(Math.abs(identical.mutualInformation - 1) < 1e-12);
+  assert.ok(Math.abs(identical.hYGivenX) < 1e-12);
+  const mid = jointLab(0.9);
+  assert.ok(Math.abs(mid.chainResidual) < 1e-12);
+  assert.ok(Math.abs(mid.mutualInformation - (mid.hX - mid.hYGivenX)) < 1e-12);
+  assert.ok(mid.hYGivenX <= mid.hY);
+});
+
+test('differential entropy goes negative and shifts by log2 of scale', () => {
+  assert.ok(gaussianDifferentialEntropy(0.1) < 0);
+  const shift = gaussianDifferentialEntropy(2) - gaussianDifferentialEntropy(1);
+  assert.ok(Math.abs(shift - 1) < 1e-12);
+});
+
+test('temperature limits: sharpening lowers H, flattening approaches log2(K)', () => {
+  const p = [0.7, 0.1, 0.1, 0.1];
+  assert.ok(entropy(tempered(p, 0.25)) < entropy(p));
+  assert.ok(entropy(tempered(p, 2)) > entropy(p));
+  assert.ok(Math.abs(entropy(tempered(p, 1000)) - 2) < 0.01);
+  tempered(p, 1).forEach((v, i) => assert.ok(Math.abs(v - p[i]) < 1e-12));
+});
+
+test('plug-in estimator is biased down; Miller-Madow removes most of it', () => {
+  const lab = estimatorLab({ alphabet: 20, sampleSize: 50 });
+  assert.ok(lab.plugin < lab.truth - 0.2);
+  assert.ok(Math.abs(lab.millerMadow - lab.truth) < Math.abs(lab.plugin - lab.truth) / 3);
+  const large = estimatorLab({ alphabet: 20, sampleSize: 5000 });
+  assert.ok(Math.abs(large.plugin - large.truth) < 0.02);
+});

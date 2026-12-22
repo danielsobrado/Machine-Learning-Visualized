@@ -149,3 +149,134 @@ export function buildEntropyLab({ weights, modelTransform, sampleSize, seed }) {
     simulation,
   };
 }
+
+/** Perplexity: the size of a uniform alphabet with the same entropy. */
+export function perplexity(probabilities) {
+  return 2 ** entropy(probabilities, 2);
+}
+
+/**
+ * Huffman code lengths for a distribution. Zero-probability symbols get
+ * length 0 (no codeword); a single live symbol still costs 1 bit in any
+ * real prefix code that must also signal end-of-message, but the pure
+ * Huffman tree gives it length 0, which is what we report.
+ */
+export function huffmanLengths(probabilities) {
+  validateProbabilities(probabilities);
+  const lengths = probabilities.map(() => 0);
+  let nodes = probabilities
+    .map((weight, index) => ({ weight, symbols: [index] }))
+    .filter((node) => node.weight > 0);
+  if (nodes.length <= 1) return lengths;
+  while (nodes.length > 1) {
+    nodes.sort((a, b) => a.weight - b.weight);
+    const [a, b] = nodes.splice(0, 2);
+    for (const symbol of [...a.symbols, ...b.symbols]) lengths[symbol] += 1;
+    nodes.push({ weight: a.weight + b.weight, symbols: [...a.symbols, ...b.symbols] });
+  }
+  return lengths;
+}
+
+export function codingLab(probabilities) {
+  validateProbabilities(probabilities);
+  const h = entropy(probabilities, 2);
+  const lengths = huffmanLengths(probabilities);
+  const expectedLength = probabilities.reduce((sum, p, i) => sum + p * lengths[i], 0);
+  const kraft = lengths.reduce((sum, l, i) => (probabilities[i] > 0 ? sum + 2 ** -l : sum), 0);
+  // Block coding over symbol pairs: same source, integer lengths shared
+  // across two symbols, so per-symbol redundancy shrinks toward zero.
+  const pairs = [];
+  for (const a of probabilities) for (const b of probabilities) pairs.push(a * b);
+  const pairLengths = huffmanLengths(pairs);
+  const pairPerSymbol = pairs.reduce((sum, p, i) => sum + p * pairLengths[i], 0) / 2;
+  const live = probabilities.filter((p) => p > 0).length;
+  return {
+    entropy: h,
+    lengths,
+    expectedLength,
+    redundancy: expectedLength - h,
+    kraft,
+    pairPerSymbol,
+    pairRedundancy: pairPerSymbol - h,
+    fixedLength: Math.ceil(Math.log2(Math.max(2, live))),
+    perplexity: 2 ** h,
+  };
+}
+
+/** KL in both directions: it is not a distance, and the gap is the point. */
+export function klAsymmetry(p, q) {
+  return { forward: klDivergence(p, q, 2), reverse: klDivergence(q, p, 2) };
+}
+
+/**
+ * Two fair bits where Y copies X with probability (1+r)/2 and flips
+ * otherwise. r = 0 is independence, r = 1 is Y = X exactly.
+ */
+export function jointLab(correlation) {
+  if (!Number.isFinite(correlation) || correlation < 0 || correlation > 1) {
+    throw new RangeError('correlation must be between zero and one');
+  }
+  const same = (1 + correlation) / 4;
+  const different = (1 - correlation) / 4;
+  const joint = [[same, different], [different, same]];
+  const flat = joint.flat();
+  const hX = 1;
+  const hY = 1;
+  const hJoint = entropy(flat, 2);
+  const hYGivenX = hJoint - hX;
+  const mutualInformation = hX + hY - hJoint;
+  return {
+    joint,
+    hX,
+    hY,
+    hJoint,
+    hYGivenX,
+    hXGivenY: hJoint - hY,
+    mutualInformation,
+    chainResidual: hJoint - hX - hYGivenX,
+  };
+}
+
+/** Differential entropy of a Gaussian, in bits. It can go negative. */
+export function gaussianDifferentialEntropy(sigma) {
+  if (!Number.isFinite(sigma) || sigma <= 0) throw new RangeError('sigma must be positive');
+  return 0.5 * Math.log2(2 * Math.PI * Math.E * sigma * sigma);
+}
+
+/** Temperature-sharpened (T<1) or flattened (T>1) distribution q ∝ p^(1/T). */
+export function tempered(probabilities, temperature) {
+  validateProbabilities(probabilities);
+  if (!Number.isFinite(temperature) || temperature <= 0) {
+    throw new RangeError('temperature must be positive');
+  }
+  return normalizeWeights(probabilities.map((p) => p ** (1 / temperature)));
+}
+
+/**
+ * Plug-in entropy estimator bias: draw n samples from a known uniform
+ * alphabet of size K, many seeded repetitions, and compare the naive
+ * plug-in estimate and the Miller-Madow correction against log2(K).
+ */
+export function estimatorLab({ alphabet, sampleSize, repetitions = 400, seed = 7 }) {
+  if (!Number.isInteger(alphabet) || alphabet < 2) throw new RangeError('alphabet must be at least 2');
+  if (!Number.isInteger(sampleSize) || sampleSize <= 0) throw new RangeError('sampleSize must be positive');
+  const random = mulberry32(seed);
+  let pluginSum = 0;
+  let correctedSum = 0;
+  for (let rep = 0; rep < repetitions; rep += 1) {
+    const counts = new Array(alphabet).fill(0);
+    for (let i = 0; i < sampleSize; i += 1) counts[Math.floor(random() * alphabet)] += 1;
+    const observed = counts.filter((c) => c > 0).length;
+    const plugin = entropy(counts.map((c) => c / sampleSize), 2);
+    pluginSum += plugin;
+    correctedSum += plugin + (observed - 1) / (2 * sampleSize * Math.LN2);
+  }
+  const truth = Math.log2(alphabet);
+  return {
+    truth,
+    plugin: pluginSum / repetitions,
+    millerMadow: correctedSum / repetitions,
+    predictedBias: -(alphabet - 1) / (2 * sampleSize * Math.LN2),
+    repetitions,
+  };
+}

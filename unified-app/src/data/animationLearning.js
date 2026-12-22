@@ -122,7 +122,7 @@ const EQUATION_OVERRIDES = {
   'dropout-batchnorm': '\\hat{x}=\\frac{x-\\mu_B}{\\sqrt{\\sigma_B^2+\\epsilon}},\\quad y=\\gamma\\hat{x}+\\beta',
   'gradient-problems': '\\frac{\\partial L}{\\partial h_0}=\\frac{\\partial L}{\\partial h_L}\\prod_{\\ell=1}^{L}\\frac{\\partial h_\\ell}{\\partial h_{\\ell-1}}',
   'layer-normalization': '\\operatorname{LN}(x)=\\gamma\\frac{x-\\mu_x}{\\sqrt{\\sigma_x^2+\\epsilon}}+\\beta',
-  entropy: 'H(X)=-\\sum_x p(x)\\log p(x)',
+  entropy: 'H(P)=-\\sum_x p(x)\\log_2 p(x),\\quad H\\le L<H+1,\\quad \\text{PPL}=2^{H(P,Q)}',
   'cross-entropy': 'H(p,q)=-\\sum_x p(x)\\log q(x)',
   'cosine-similarity': '\\cos(\\theta)=\\frac{u\\cdot v}{\\lVert u\\rVert\\lVert v\\rVert}',
   pca: 'X_c^TX_c v_i=\\lambda_i v_i',
@@ -826,6 +826,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move skew and bias correction gamma and watch dropped assignments fall from about a third to a few percent at fixed capacity.',
     'Mistake to avoid: sparse activation cuts FLOPs, not weight memory, and experts are soft partitions of token space rather than semantic departments.',
     'Diagnose a serving regression by separating routing collapse, token dropping, dead experts and all-to-all straggler effects.'
+  ),
+  entropy: cardSet(
+    'Entropy is the expected code length floor for a source: H(P) = -sum p log2 p, and no lossless code averages below it.',
+    'Think of Huffman lengths as rounding each ideal length -log2 p up to whole bits; block coding shares the rounding and approaches H.',
+    'The core identities are H(P,Q) = H(P) + KL(P||Q), perplexity = 2^H, and I(X;Y) = H(Y) - H(Y|X).',
+    'Try the almost-certain preset and watch Huffman average 1.05 bits against H of 0.24, then code pairs to claw redundancy back.',
+    'Mistake to avoid: KL is not a distance and differential entropy is not a bit count; direction and units carry the meaning.',
+    'Diagnose an entropy estimate by checking alphabet size against sample count before trusting the plug-in value.'
   ),
   'frontier-moe-systems': cardSet(
     'Frontier MoE systems scale model capacity by storing many experts but activating only a small subset for each token.',
