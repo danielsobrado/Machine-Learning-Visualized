@@ -1,0 +1,51 @@
+surface:
+  # Domain is x in [-aspect, aspect], y in [-1, 1].
+  bowl: 0.34
+  # x, y, depth, inverse squared radius
+  wells:
+    - [0.52, -0.30, 1.05, 5.5]
+    - [-0.62, 0.34, 0.72, 6.5]
+    - [-0.18, -0.52, 0.44, 11.0]
+    - [0.98, 0.52, 0.36, 9.0]
+    - [0.16, 0.42, -0.42, 8.0]
+  # frequency x, frequency y, phase, amplitude
+  ripples:
+    - [4.1, 2.3, 0.7, 0.042]
+    - [-2.6, 5.2, 2.1, 0.034]
+    - [7.3, -3.9, 4.0, 0.014]
+
+seeded:
+  bowl: 0.10
+  wellCount: 5
+  spreadX: 3.4
+  spreadY: 0.9
+  depth: [0.35, 1.0]
+  inverseRadius: [2.4, 7.0]
+  hillChance: 0.3
+
+render:
+  maxPixelRatio: 2
+  bands: 9
+  linesPerBand: 3
+  light: [-0.62, 0.62]
+  reliefDepth: 1.7
+  lightReach: 0.55
+  revealMs: 1400
+  normaliseSamples: 48
+  ramp: ['#f4f8fa', '#dbe9f1', '#b4d2e2', '#7db0cb', '#3f7fa6', '#164f7c', '#0a2a4a']
+
+descent:
+  steps: 150
+  durationMs: 5200
+  start: [-0.98, 0.86]
+  optimizers:
+    - { id: sgd, label: SGD, kind: momentum, rate: 0.035, beta: 0, color: '#c3521a' }
+    - { id: momentum, label: Momentum, kind: momentum, rate: 0.025, beta: 0.93, color: '#b8225f' }
+    - { id: adam, label: Adam, kind: adam, rate: 0.035, beta: 0.9, beta2: 0.99, epsilon: 1.0e-8, color: '#0b7a5b' }
+
+chart:
+  frame: 9
+  frameDivisions: 0.2
+  soundingSpacing: 74
+  soundingJitter: 0.32
+  lossScale: 10

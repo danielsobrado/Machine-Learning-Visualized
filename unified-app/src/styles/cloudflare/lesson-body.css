@@ -1,0 +1,299 @@
+/* Lesson composition: equation strip, stage, notes, and controls. */
+
+.ua-learning-shell {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.ua-learning-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  min-height: 60px;
+  margin-bottom: 20px;
+  color: var(--cf-muted);
+  font-size: var(--ui-text-md);
+}
+
+.ua-headline-eq {
+  max-width: 100%;
+  overflow-x: auto;
+  color: var(--cf-accent);
+  font-size: 20px;
+  scrollbar-width: none;
+}
+
+.ua-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-left: auto;
+}
+
+.ua-chip-row span::first-letter {
+  text-transform: uppercase;
+}
+
+.ua-learning-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+
+.ua-main-stage {
+  min-width: 0;
+  padding: 18px 24px 28px;
+  border: 1px solid var(--cf-border);
+  background: var(--cf-surface);
+  scroll-margin-top: calc(var(--cf-header-height) + 60px);
+}
+
+#root .ua-stage-wrap {
+  --ds-paper: var(--cf-surface);
+  min-height: 420px;
+  padding-top: 0;
+}
+
+/* Grid children shrink before they push the stage wider than the page. */
+#root .ua-stage-wrap :where(.nb-lesson, .nb-plate, .nb-split, .nb-readouts, .nb-bench-controls, .nb-note-row, [class*="grid"]) > * {
+  min-width: 0;
+}
+
+#root .ua-stage-wrap :is(.nb-lesson, .ua-lesson-stage) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#root .ua-lesson-stage > * {
+  width: 100%;
+}
+
+#root .ua-stage-wrap .grid:not([class*="grid-flow-col"]) {
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+#root .ua-stage-wrap :is(h2, h3) {
+  font-weight: 660;
+  letter-spacing: -0.012em;
+}
+
+#root .ua-stage-wrap :is(.nb-title, h2[class*="text-2xl"], h3[class*="text-2xl"], h2[class*="text-xl"], h3[class*="text-xl"]) {
+  font-size: var(--ui-text-xl) !important;
+  font-stretch: 106%;
+  font-weight: 680 !important;
+  line-height: 1.2 !important;
+  text-wrap: balance;
+}
+
+#root .ua-stage-wrap .nb-plate-note {
+  margin: 0;
+  color: var(--cf-muted) !important;
+  font-size: var(--ui-text-base) !important;
+}
+
+#root .ua-stage-wrap .nb-readouts {
+  row-gap: 18px;
+}
+
+#root .ua-stage-wrap input[type="range"] {
+  box-sizing: border-box;
+  width: calc(100% - 10px);
+  height: 32px;
+  margin-inline: 5px;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+#root .ua-stage-wrap input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  background: var(--cf-border-strong);
+}
+
+#root .ua-stage-wrap input[type="range"]::-moz-range-track {
+  height: 3px;
+  background: var(--cf-border-strong);
+}
+
+#root .ua-stage-wrap input[type="range"]::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -7.5px;
+  border: 2px solid #fff;
+  background: var(--cf-accent);
+  box-shadow: 0 0 0 1px var(--cf-accent);
+}
+
+#root .ua-stage-wrap input[type="range"]::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #fff;
+  background: var(--cf-accent);
+  box-shadow: 0 0 0 1px var(--cf-accent);
+}
+
+#root .ua-stage-wrap input[type="range"]:focus-visible {
+  outline: 2px solid var(--cf-accent) !important;
+  outline-offset: 2px;
+}
+
+.ua-learning-rail-head {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--cf-accent);
+  font-size: var(--ui-text-xl);
+  font-stretch: 106%;
+  font-weight: 680;
+}
+
+.ua-card-stack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 40px;
+}
+
+.ua-learning-card {
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--cf-border);
+}
+
+.ua-learning-card h3 {
+  margin: 0 0 4px;
+  font-size: var(--ui-text-lg);
+  font-weight: 660;
+}
+
+.ua-learning-card p {
+  max-width: 62ch;
+  margin: 0 0 8px;
+  color: var(--cf-muted);
+  font-size: var(--ui-text-base);
+}
+
+.ua-card-equation {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ua-control-bench {
+  margin-top: 32px;
+}
+
+.ua-math-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ua-learning-shell .ua-math-controls .ua-sigil-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--cf-border) !important;
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-surface) !important;
+  color: var(--cf-text) !important;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--ui-text-md);
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.ua-learning-shell .ua-math-controls .ua-sigil-button:hover,
+.ua-learning-shell .ua-math-controls .ua-sigil-button.is-active {
+  border-color: var(--cf-accent) !important;
+  color: var(--cf-accent) !important;
+}
+
+.ua-sigil-button span {
+  min-width: 16px;
+  color: var(--cf-accent);
+  font-size: 17px;
+  text-align: center;
+}
+
+/* Dark surfaces set their ground and their text together, so neither can drift. */
+#root#root .ua-animation-page .ua-stage-wrap :is([class~="bg-slate-950"], [class~="bg-slate-700"], [class~="bg-gray-700"], [class~="bg-cyan-600"], [class~="bg-cyan-700"], [class~="bg-cyan-800"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="bg-orange-700"], [class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-amber-700"], [class~="bg-yellow-400"], [class~="bg-yellow-500"], [class~="bg-yellow-600"], [class~="bg-yellow-700"], button[class~="text-white"], button[aria-pressed="true"], button.active):not([class*="font-mono"][class*="bg-slate-950"]) {
+  border-color: var(--cf-accent) !important;
+  background: var(--cf-accent) !important;
+}
+
+#root#root .ua-animation-page .ua-stage-wrap :is([class~="bg-slate-950"], [class~="bg-slate-700"], [class~="bg-gray-700"], [class~="bg-cyan-600"], [class~="bg-cyan-700"], [class~="bg-cyan-800"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="bg-orange-700"], [class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-amber-700"], [class~="bg-yellow-400"], [class~="bg-yellow-500"], [class~="bg-yellow-600"], [class~="bg-yellow-700"], button[class~="text-white"], button[aria-pressed="true"], button.active):not([class*="font-mono"][class*="bg-slate-950"]),
+#root#root .ua-animation-page .ua-stage-wrap :is([class~="bg-slate-950"], [class~="bg-slate-700"], [class~="bg-gray-700"], [class~="bg-cyan-600"], [class~="bg-cyan-700"], [class~="bg-cyan-800"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="bg-orange-700"], [class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-amber-700"], [class~="bg-yellow-400"], [class~="bg-yellow-500"], [class~="bg-yellow-600"], [class~="bg-yellow-700"], button[class~="text-white"], button[aria-pressed="true"], button.active):not([class*="font-mono"][class*="bg-slate-950"]) :not([class*="bg-white"], [class*="-100"]) {
+  color: #fff !important;
+}
+
+#root .ua-stage-wrap nav button:is([class~="text-white"], .active, [aria-pressed="true"], [aria-selected="true"])::before {
+  border-color: rgb(255 255 255 / 0.4);
+  color: #fff;
+}
+
+/* Options with a title and a description read as two lines. */
+#root .ua-stage-wrap button:has(> strong):has(> span, > small, > p),
+#root .ua-stage-wrap button:has(> [class~="block"] + [class~="block"]),
+#root .ua-stage-wrap button:has(> div + div):not(:has(> svg)) {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 3px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+#root .ua-stage-wrap > :first-child:is(.nb-plate, section),
+#root .ua-stage-wrap > :first-child > :first-child:is(.nb-plate, section, header) {
+  border-top: 0 !important;
+  padding-top: 4px !important;
+}
+
+.ds-subtitle,
+.ua-learning-card p {
+  text-wrap: pretty;
+}
+
+@container (max-width: 640px) {
+  .ua-card-stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ua-chip-row {
+    margin-left: 0;
+  }
+
+  #root .ua-stage-wrap .nb-readouts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #root .ua-stage-wrap .nb-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .ua-main-stage {
+    margin-inline: -16px;
+    padding: 12px 16px 24px;
+    border-inline: 0;
+  }
+
+  #root .ua-stage-wrap nav:not(.ds-tabs) {
+    scrollbar-width: none;
+  }
+
+  #root .ua-stage-wrap :is(button, select, input:not([type="range"], [type="checkbox"], [type="radio"])) {
+    min-height: 44px;
+  }
+
+  #root .ua-stage-wrap input[type="range"] {
+    height: 44px;
+  }
+
+  /* Prevents iOS from zooming the page when a field takes focus. */
+  :is(input, select, textarea) {
+    font-size: 16px !important;
+  }
+}

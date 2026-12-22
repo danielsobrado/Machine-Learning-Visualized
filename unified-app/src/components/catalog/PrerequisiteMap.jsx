@@ -1,9 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 
-const NODE_W = 168;
-const NODE_H = 58;
-const COL_GAP = 62;
+const NODE_W = 184;
+const NODE_H = 66;
+const COL_GAP = 48;
 const ROW_GAP = 20;
 const PAD_X = 4;
 const PAD_Y = 18;
@@ -103,15 +103,15 @@ export function buildPrerequisiteGraph({
   };
 }
 
-// Orthogonal connector drawn marker-to-marker, turning in the gutter left of the target
+// Orthogonal connector drawn edge-to-edge, turning in the gutter left of the target
 // column so edges into the same column share a bus. Node backgrounds occlude any run
 // that passes behind an intermediate lesson, which reads as depth rather than a collision.
-const ANCHOR_Y = 8;
+const ANCHOR_Y = NODE_H / 2;
 
 function edgePath(from, to) {
   const x1 = from.x + NODE_W;
   const y1 = from.y + ANCHOR_Y;
-  const x2 = to.x - 6;
+  const x2 = to.x;
   const y2 = to.y + ANCHOR_Y;
   if (Math.abs(y1 - y2) < 1) return `M${x1} ${y1}H${x2}`;
   const gutter = Math.max(x1 + 12, x2 - COL_GAP / 2);

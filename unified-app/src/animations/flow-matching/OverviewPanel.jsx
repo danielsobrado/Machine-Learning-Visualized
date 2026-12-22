@@ -142,7 +142,7 @@ export default function OverviewPanel() {
 
       {/* Main Flow Diagram */}
       <div className="bg-black/30 rounded-2xl p-8 border border-white/10">
-        <div className="flex items-center justify-between gap-4 mb-6">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 mb-6">
           {/* Noise */}
           <div
             className="relative cursor-pointer transition-transform hover:scale-105"

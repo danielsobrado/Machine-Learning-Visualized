@@ -1,13 +1,9 @@
 import React from 'react';
+import { Search } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { readGitHubSyncSettings, GITHUB_SYNC_EVENT } from '../../data/githubProgressSync.js';
 
-const TOP_NAV = [
-  { label: 'Overview', to: '/' },
-  { label: 'Code Labs', to: '/labs' },
-  { label: 'Glossary', to: '/glossary' },
-  { label: 'Settings', to: '/settings' },
-];
+import { PRIMARY_ROUTES, isRouteActive } from './primaryRoutes.js';
 
 function RailMark({ open }) {
   return (
@@ -19,22 +15,17 @@ function RailMark({ open }) {
   );
 }
 
-function isRouteActive(pathname, target) {
-  if (target === '/') return pathname === '/';
-  return pathname === target || pathname.startsWith(`${target}/`);
-}
-
 export default function Header({
-  onMenuClick,
   onSidebarControlClick,
   onOpenCommandPalette,
   progress,
+  compact,
   sidebarOpen,
   sidebarCollapsed,
 }) {
   const location = useLocation();
   const progressPercent = progress.total > 0 ? (progress.visited / progress.total) * 100 : 0;
-  const railOpen = sidebarOpen && !sidebarCollapsed;
+  const railOpen = sidebarOpen && (compact || !sidebarCollapsed);
   const [settings, setSettings] = React.useState(() => readGitHubSyncSettings());
 
   React.useEffect(() => {
@@ -55,24 +46,18 @@ export default function Header({
     <header className={headerClassName}>
       <div className="ua-header-left">
         <button
-          className="ua-icon-btn md:hidden"
-          onClick={onMenuClick}
-          aria-label="Toggle menu"
-          aria-expanded={sidebarOpen}
-        >
-          <RailMark open={sidebarOpen} />
-        </button>
-        <button
-          className="ua-icon-btn hidden md:inline-flex"
+          type="button"
+          className="ua-icon-btn"
           onClick={onSidebarControlClick}
-          aria-label="Toggle sidebar"
+          aria-label={compact ? 'Toggle menu' : 'Toggle sidebar'}
           aria-expanded={railOpen}
         >
           <RailMark open={railOpen} />
         </button>
+        <Link to="/" className="ua-header-brand">Machine Learning Visualized</Link>
 
         <nav className="ua-top-nav" aria-label="Primary">
-          {TOP_NAV.map((item) => (
+          {PRIMARY_ROUTES.map((item) => (
             <Link
               key={item.to}
               to={item.to}
@@ -92,7 +77,8 @@ export default function Header({
           <span>{progress.visited}/{progress.total}</span>
           <i aria-hidden="true"><b style={{ width: `${progressPercent}%` }} /></i>
         </div>
-        <button type="button" className="ua-top-search" onClick={onOpenCommandPalette}>
+        <button type="button" className="ua-top-search" onClick={onOpenCommandPalette} aria-label="Search">
+          <Search size={16} aria-hidden="true" />
           <span>Search</span>
           <kbd>⌘K</kbd>
         </button>
@@ -102,7 +88,7 @@ export default function Header({
           target="_blank"
           rel="noopener noreferrer"
         >
-          GitHub ↗
+          GitHub
         </a>
       </div>
     </header>

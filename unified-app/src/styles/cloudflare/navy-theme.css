@@ -25,8 +25,7 @@
   background: rgb(var(--cf-accent-rgb) / 0.18);
 }
 
-.ua-codefix-step.active,
-.ua-prereq-node.is-next {
+.ua-codefix-step.active {
   box-shadow: 0 0 0 2px rgb(var(--cf-accent-rgb) / 0.1), var(--cf-shadow);
 }
 
@@ -83,4 +82,20 @@
 #root .ua-stage-wrap :where(svg, path, circle, polygon)[class*="fill-amber-"],
 #root .ua-stage-wrap :where(svg, path, circle, polygon)[class*="fill-yellow-"] {
   fill: var(--cf-accent) !important;
+}
+
+/* Saturated warm fills encode values, so they stay solid. */
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-orange-400"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-orange-500"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-orange-600"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-orange-700"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-amber-400"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-amber-500"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-amber-600"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-amber-700"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-yellow-400"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-yellow-500"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-yellow-600"],
+#root .ua-stage-wrap :where(button, a, div, section, article, aside)[class~="bg-yellow-700"] {
+  background-color: var(--cf-accent) !important;
 }

@@ -190,7 +190,7 @@ export default function FrontierMoESystems() {
         {/* Top Level Preset Controls */}
         <div className="flex items-center gap-3 bg-[var(--ds-paper-2)] border border-[var(--ds-rule)] p-2 rounded">
           <span className="text-[10px] text-[var(--ds-faint)] font-bold uppercase tracking-wider">Model Preset:</span>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {Object.keys(MOE_PRESETS).map((key) => {
               const isActive = selectedPreset === key;
               return (

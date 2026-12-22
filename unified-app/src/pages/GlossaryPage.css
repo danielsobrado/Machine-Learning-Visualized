@@ -7,13 +7,13 @@
   align-items: center;
   color: var(--ds-muted);
   display: inline-flex;
-  font-family: var(--ds-font-mono);
-  font-size: 10px;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-xs);
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0;
   margin-bottom: 16px;
   text-decoration: none;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .ua-glossary-detail .ua-back-link:hover {
@@ -48,7 +48,7 @@
 .ua-glossary-detail .ua-term-deck {
   color: var(--ds-muted);
   font-size: clamp(17px, 1.8vw, 21px);
-  font-style: italic;
+  font-style: normal;
   line-height: 1.5;
   max-width: 60ch;
 }
@@ -73,17 +73,17 @@
 
 .ua-glossary-detail .ua-term-meta dt {
   color: var(--ds-faint);
-  font-family: var(--ds-font-mono);
-  font-size: 9px;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-2xs);
   font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .ua-glossary-detail .ua-term-meta dd {
   color: var(--ds-ink);
   font-family: var(--ds-font-sans);
-  font-size: 12px;
+  font-size: var(--ui-text-md);
   font-weight: 700;
   line-height: 1.2;
   margin: 0;
@@ -103,12 +103,12 @@
 
 .ua-glossary-detail .ua-term-hero-art figcaption {
   color: var(--ds-faint);
-  font-family: var(--ds-font-mono);
-  font-size: 9px;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-2xs);
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: 0;
   padding: 2px 2px 8px;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .ua-glossary-detail .ua-term-hero-art img {
@@ -178,12 +178,12 @@
 .ua-glossary-detail .ua-glossary-head > div > span {
   color: var(--ds-faint);
   display: block;
-  font-family: var(--ds-font-mono);
-  font-size: 9px;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-2xs);
   font-weight: 800;
-  letter-spacing: 0.11em;
+  letter-spacing: 0;
   margin-bottom: 3px;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .ua-glossary-detail .ua-term-notes h2 {
@@ -232,16 +232,16 @@
 
 .ua-glossary-detail .ua-concept-graph-head > span {
   color: var(--ds-accent);
-  font-family: var(--ds-font-mono);
-  font-size: 10px;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-xs);
   font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .ua-glossary-detail .ua-concept-graph-head p {
   color: var(--ds-muted);
-  font-size: 12px;
+  font-size: var(--ui-text-md);
   line-height: 1.45;
   margin: 0;
 }
@@ -272,7 +272,7 @@
   display: inline-flex;
   flex: 0 0 auto;
   font-family: var(--ds-font-mono);
-  font-size: 10px;
+  font-size: var(--ui-text-xs);
   height: 26px;
   justify-content: center;
   min-width: 26px;
@@ -352,11 +352,11 @@
 
 .ua-glossary-detail .ua-lesson-ref-icon span {
   color: var(--ds-muted);
-  font-family: var(--ds-font-mono);
-  font-size: 9px;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-2xs);
   font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .ua-glossary-detail .ua-relationship-card-body {
@@ -368,12 +368,12 @@
 
 .ua-glossary-detail .ua-relationship-kind {
   color: var(--ds-faint);
-  font-family: var(--ds-font-mono);
-  font-size: 9px;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-2xs);
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0;
   margin-bottom: 7px;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .ua-glossary-detail .ua-relationship-grid .ua-relationship-card strong {
@@ -384,7 +384,7 @@
 
 .ua-glossary-detail .ua-relationship-grid .ua-relationship-card p {
   color: var(--ds-muted);
-  font-size: 12px;
+  font-size: var(--ui-text-md);
   line-height: 1.5;
   margin: 7px 0 14px;
 }
@@ -393,13 +393,13 @@
   align-items: center;
   color: var(--ds-accent);
   display: inline-flex;
-  font-family: var(--ds-font-mono);
-  font-size: 9px;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-2xs);
   font-weight: 800;
   gap: 5px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   margin-top: auto;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .ua-glossary-detail .ua-relationship-card:hover .ua-relationship-cta svg {

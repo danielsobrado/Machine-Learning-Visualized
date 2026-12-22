@@ -36,8 +36,8 @@ function wrapText(text, maxLength = 28) {
 function textBlock(lines, x, y, options = {}) {
   const {
     size = 14,
-    fill = '#1f1f1f',
-    family = 'Georgia, serif',
+    fill = '#17212b',
+    family = 'system-ui, sans-serif',
     weight = '400',
     leading = 20,
   } = options;
@@ -50,13 +50,13 @@ function textBlock(lines, x, y, options = {}) {
 }
 
 function visualForTerm(term, category, accent, visual = 'concept') {
-  const muted = '#d8cfba';
-  const ink = '#1f1f1f';
-  const amber = '#a85a3a';
-  const green = '#3f6f46';
-  const blue = '#234b8f';
+  const muted = '#bcc6cf';
+  const ink = '#17212b';
+  const amber = '#b8225f';
+  const green = '#0b7a5b';
+  const blue = '#3f7fa6';
   const title = textBlock(wrapText(term, 18), 24, 38, { size: 25, weight: '500', leading: 27 });
-  const categoryLabel = `<text x="26" y="92" fill="#5f574a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="2">${escapeXml(category.toUpperCase())}</text>`;
+  const categoryLabel = `<text x="26" y="92" fill="#56636f" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="2">${escapeXml(category.toUpperCase())}</text>`;
 
   const visuals = {
     axis: `
@@ -73,7 +73,7 @@ function visualForTerm(term, category, accent, visual = 'concept') {
       <text x="108" y="128" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">[2.1, -0.4, 7.0]</text>
     `,
     matrix: `
-      <rect x="82" y="98" width="156" height="82" fill="#fffdf7" stroke="${muted}"/>
+      <rect x="82" y="98" width="156" height="82" fill="#ffffff" stroke="${muted}"/>
       <path d="M134 98 V180 M186 98 V180 M82 125 H238 M82 153 H238" stroke="${muted}"/>
       <text x="96" y="119" fill="${accent}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">0.8</text>
       <text x="149" y="147" fill="${amber}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">-1</text>
@@ -82,12 +82,12 @@ function visualForTerm(term, category, accent, visual = 'concept') {
       <path d="M304 138 L290 130 M304 138 L290 146" stroke="${accent}" stroke-width="4"/>
     `,
     probability: `
-      <rect x="54" y="146" width="246" height="18" fill="#efe8d8" stroke="${muted}"/>
+      <rect x="54" y="146" width="246" height="18" fill="#e8ecef" stroke="${muted}"/>
       <rect x="54" y="146" width="158" height="18" fill="${accent}" opacity="0.85"/>
       <text x="52" y="134" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">0</text>
       <text x="292" y="134" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">1</text>
       <circle cx="212" cy="155" r="9" fill="${amber}"/>
-      <text x="124" y="190" fill="${ink}" font-family="Georgia, serif" font-size="17">likelihood as a share of possibility</text>
+      <text x="124" y="190" fill="${ink}" font-family="system-ui, sans-serif" font-size="17">likelihood as a share of possibility</text>
     `,
     loss: `
       <path d="M54 166 H312" stroke="${muted}" stroke-width="2"/>
@@ -104,9 +104,9 @@ function visualForTerm(term, category, accent, visual = 'concept') {
       <text x="200" y="104" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">slope</text>
     `,
     attention: `
-      <circle cx="92" cy="144" r="20" fill="#fffdf7" stroke="${accent}" stroke-width="3"/>
-      <circle cx="178" cy="104" r="20" fill="#fffdf7" stroke="${amber}" stroke-width="3"/>
-      <circle cx="258" cy="150" r="20" fill="#fffdf7" stroke="${green}" stroke-width="3"/>
+      <circle cx="92" cy="144" r="20" fill="#ffffff" stroke="${accent}" stroke-width="3"/>
+      <circle cx="178" cy="104" r="20" fill="#ffffff" stroke="${amber}" stroke-width="3"/>
+      <circle cx="258" cy="150" r="20" fill="#ffffff" stroke="${green}" stroke-width="3"/>
       <path d="M112 138 C142 112 148 106 158 104" stroke="${accent}" stroke-width="5" fill="none"/>
       <path d="M112 150 C160 176 214 174 238 156" stroke="${accent}" stroke-width="2" fill="none"/>
       <text x="82" y="149" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">Q</text>
@@ -114,23 +114,23 @@ function visualForTerm(term, category, accent, visual = 'concept') {
       <text x="252" y="155" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">V</text>
     `,
     token: `
-      <rect x="52" y="116" width="62" height="34" fill="#fffdf7" stroke="${accent}" stroke-width="2"/>
-      <rect x="124" y="116" width="82" height="34" fill="#fffdf7" stroke="${amber}" stroke-width="2"/>
-      <rect x="216" y="116" width="82" height="34" fill="#fffdf7" stroke="${green}" stroke-width="2"/>
+      <rect x="52" y="116" width="62" height="34" fill="#ffffff" stroke="${accent}" stroke-width="2"/>
+      <rect x="124" y="116" width="82" height="34" fill="#ffffff" stroke="${amber}" stroke-width="2"/>
+      <rect x="216" y="116" width="82" height="34" fill="#ffffff" stroke="${green}" stroke-width="2"/>
       <text x="67" y="138" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">the</text>
       <text x="138" y="138" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">model</text>
       <text x="232" y="138" fill="${ink}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">works</text>
       <path d="M82 166 V178 M165 166 V178 M257 166 V178" stroke="${muted}" stroke-width="2"/>
     `,
     graph: `
-      <circle cx="82" cy="150" r="14" fill="#fffdf7" stroke="${accent}" stroke-width="3"/>
-      <circle cx="166" cy="104" r="14" fill="#fffdf7" stroke="${amber}" stroke-width="3"/>
-      <circle cx="252" cy="150" r="14" fill="#fffdf7" stroke="${green}" stroke-width="3"/>
+      <circle cx="82" cy="150" r="14" fill="#ffffff" stroke="${accent}" stroke-width="3"/>
+      <circle cx="166" cy="104" r="14" fill="#ffffff" stroke="${amber}" stroke-width="3"/>
+      <circle cx="252" cy="150" r="14" fill="#ffffff" stroke="${green}" stroke-width="3"/>
       <path d="M96 143 L152 112 M180 112 L238 143 M98 152 H238" stroke="${muted}" stroke-width="3"/>
       <path d="M238 143 L225 142 M238 143 L230 132" stroke="${muted}" stroke-width="3"/>
     `,
     confusion: `
-      <rect x="78" y="100" width="156" height="84" fill="#fffdf7" stroke="${muted}"/>
+      <rect x="78" y="100" width="156" height="84" fill="#ffffff" stroke="${muted}"/>
       <path d="M156 100 V184 M78 142 H234" stroke="${muted}"/>
       <rect x="78" y="100" width="78" height="42" fill="${accent}" opacity="0.18"/>
       <rect x="156" y="142" width="78" height="42" fill="${accent}" opacity="0.18"/>
@@ -141,9 +141,9 @@ function visualForTerm(term, category, accent, visual = 'concept') {
     `,
     diffusion: `
       <rect x="56" y="118" width="46" height="46" fill="#f0ece0" stroke="${muted}"/>
-      <rect x="126" y="118" width="46" height="46" fill="#fffdf7" stroke="${accent}"/>
-      <rect x="196" y="118" width="46" height="46" fill="#fffdf7" stroke="${amber}"/>
-      <rect x="266" y="118" width="46" height="46" fill="#fffdf7" stroke="${green}"/>
+      <rect x="126" y="118" width="46" height="46" fill="#ffffff" stroke="${accent}"/>
+      <rect x="196" y="118" width="46" height="46" fill="#ffffff" stroke="${amber}"/>
+      <rect x="266" y="118" width="46" height="46" fill="#ffffff" stroke="${green}"/>
       <path d="M106 141 H122 M176 141 H192 M246 141 H262" stroke="${accent}" stroke-width="3"/>
       <circle cx="68" cy="130" r="3" fill="${accent}"/><circle cx="86" cy="152" r="3" fill="${amber}"/><circle cx="94" cy="134" r="3" fill="${green}"/>
       <path d="M136 154 C150 128 158 130 166 122" stroke="${accent}" stroke-width="3" fill="none"/>
@@ -162,8 +162,8 @@ function visualForTerm(term, category, accent, visual = 'concept') {
 function makeTermImage(term, category, accent = '#264273', visual) {
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="360" height="210" viewBox="0 0 360 210" role="img" aria-label="${escapeXml(term)}">
-      <rect width="360" height="210" fill="#fbf8f1"/>
-      <rect x="12" y="12" width="336" height="186" fill="none" stroke="#d8cfba"/>
+      <rect width="360" height="210" fill="#f4f8fa"/>
+      <rect x="12" y="12" width="336" height="186" fill="none" stroke="#bcc6cf"/>
       ${visualForTerm(term, category, accent, visual)}
       <text x="292" y="184" fill="#b6ac93" font-family="Georgia, serif" font-size="28" font-style="italic">dS</text>
     </svg>

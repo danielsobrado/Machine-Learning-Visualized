@@ -1,55 +1,5 @@
 /* Assessment readability overrides. Scoped to routed lesson checks and lesson navigation. */
 
-.ua-animation-header.compact .ds-eyebrow {
-  font-size: 0.72rem;
-  letter-spacing: 0.075em;
-}
-
-.ua-animation-header.compact .ds-title {
-  font-size: clamp(2rem, 3vw, 2.65rem);
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.03;
-}
-
-.ua-animation-header.compact .ds-subtitle {
-  max-width: 72ch;
-  color: var(--ds-faint);
-  font-size: 0.94rem;
-  line-height: 1.55;
-}
-
-.ua-lesson-section-nav-head span,
-.ua-lesson-section-index {
-  font-size: 0.7rem;
-  letter-spacing: 0.09em;
-}
-
-.ua-lesson-section-nav-head strong {
-  font-size: 1rem;
-  line-height: 1.3;
-}
-
-.ua-lesson-section-link {
-  min-height: 3.8rem;
-  padding-block: 0.7rem;
-}
-
-.ua-lesson-section-copy {
-  gap: 0.16rem;
-}
-
-.ua-lesson-section-copy strong {
-  font-size: 0.88rem;
-  line-height: 1.3;
-}
-
-.ua-lesson-section-copy small {
-  color: var(--ds-faint);
-  font-size: 0.72rem;
-  line-height: 1.45;
-}
-
 .ua-routed-lesson-questions .ua-assessment-head {
   gap: 0.42rem 2.25rem;
   margin-bottom: 2rem;
@@ -61,15 +11,15 @@
 .ua-routed-lesson-questions .ua-question-level,
 .ua-routed-lesson-questions .ua-assessment-range,
 .ua-routed-lesson-questions .ua-assessment-pager {
-  font-size: 0.69rem;
+  font-size: var(--ui-text-sm);
   font-weight: 700;
-  letter-spacing: 0.075em;
+  letter-spacing: 0;
 }
 
 .ua-routed-lesson-questions .ua-assessment-head h2 {
   font-size: clamp(2.15rem, 3vw, 2.75rem);
-  font-weight: 500;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.02;
 }
 
@@ -160,7 +110,7 @@
   border-radius: 999px;
   background: var(--ds-panel);
   color: var(--ds-faint);
-  font-size: 0.72rem;
+  font-size: var(--ui-text-sm);
   font-weight: 700;
 }
 
@@ -196,19 +146,8 @@
 }
 
 .ua-routed-lesson-questions .ua-answer-panel small {
-  font-size: 0.78rem;
+  font-size: var(--ui-text-md);
   line-height: 1.5;
-}
-
-@media (max-width: 1100px) {
-  .ua-lesson-section-link {
-    min-height: 2.85rem;
-    padding-block: 0.48rem;
-  }
-
-  .ua-lesson-section-copy strong {
-    font-size: 0.84rem;
-  }
 }
 
 @media (max-width: 760px) {
@@ -222,7 +161,7 @@
   }
 
   .ua-routed-lesson-questions .ua-assessment-status {
-    font-size: 0.84rem;
+    font-size: var(--ui-text-base);
   }
 
   .ua-routed-lesson-questions .ua-quiz-card {
@@ -252,4 +191,10 @@
   .ua-routed-lesson-questions .ua-choice-button:hover {
     transform: none;
   }
+}
+
+.ua-routed-lesson-questions .ua-assessment-head h2 :is(.ua-assessment-title-line, .ua-assessment-title-kicker) {
+  display: inline;
+  font-size: inherit;
+  font-weight: inherit;
 }

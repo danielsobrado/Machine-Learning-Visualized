@@ -101,6 +101,9 @@ export default function GradientDescentPanel({
             );
             camera.left = -halfWidth;
             camera.right = halfWidth;
+            const halfHeight = (halfWidth * height) / width;
+            camera.top = halfHeight;
+            camera.bottom = -halfHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(width, height, false);
         };

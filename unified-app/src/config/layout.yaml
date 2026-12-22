@@ -1,0 +1,2 @@
+# Keep in step with the 900px media queries in src/styles/cloudflare.
+compactMaxWidth: 900

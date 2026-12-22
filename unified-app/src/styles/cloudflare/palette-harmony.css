@@ -1,24 +1,7 @@
 /* Harmonize legacy lesson chrome with the product palette.
    Visualization and syntax colors remain untouched when they encode data. */
 
-:root {
-  /* reference-ui.css intentionally owns layout tokens; keep faint UI text readable. */
-  --cf-faint: var(--cf-muted);
-}
-
 /* Small chrome text stays neutral and readable on white/light-gray surfaces. */
-.ua-sidebar-search,
-.ua-sidebar-nav-label,
-.ua-sidebar-brand-copy > span,
-.ua-home-folio,
-.ua-home-section-label,
-.ua-hero-notation,
-.ua-toc-head > span,
-.ua-toc-head small,
-.ua-toc-num,
-.ua-prereq-node small,
-.ua-lesson-section-nav-head span,
-.ua-lesson-section-index,
 .ua-labs-controls span,
 .ua-labs-selected-head span,
 .ua-labs-list button span,
@@ -28,11 +11,8 @@
   color: var(--cf-muted);
 }
 
-/* Bright brand orange is decorative; interactive text uses a darker accessible orange. */
 .ds-eyebrow a:hover,
-.ua-animation-footer a:hover,
-.ua-depth-link-list a,
-.ua-command-symbol {
+.ua-depth-link-list a {
   color: var(--cf-accent-ink);
 }
 
@@ -93,7 +73,7 @@ a.ds-btn.primary:hover:not(:disabled) {
 
 .ua-codefix-step.active {
   border-color: var(--cf-accent);
-  box-shadow: 0 0 0 2px rgb(244 129 32 / 0.1);
+  box-shadow: 0 0 0 2px rgb(var(--cf-accent-rgb) / 0.1);
 }
 
 .ua-codefix-step.passed {
@@ -193,17 +173,6 @@ a.ds-btn.primary:hover:not(:disabled) {
   color: var(--cf-accent-ink) !important;
 }
 
-.ua-path-picker button.active {
-  border-color: var(--cf-accent-border);
-  background: var(--cf-accent-soft);
-  color: var(--cf-accent-ink);
-}
-
-.ua-path-node .ua-path-step,
-.ua-path-node::before {
-  border-color: var(--cf-accent-border);
-}
-
 /* Notes keep the ruled-paper affordance without reintroducing the old beige/blue theme. */
 .ua-notes-drawer {
   border-left-color: var(--cf-border-strong);
@@ -213,15 +182,9 @@ a.ds-btn.primary:hover:not(:disabled) {
 .ua-notes-drawer textarea {
   border-color: var(--cf-border);
   background:
-    linear-gradient(90deg, rgb(244 129 32 / 0.12) 1px, transparent 1px) 54px 0 / 1px 100%,
+    linear-gradient(90deg, rgb(var(--cf-accent-rgb) / 0.12) 1px, transparent 1px) 54px 0 / 1px 100%,
     repeating-linear-gradient(#fff 0, #fff 27px, #ededed 28px);
   color: var(--cf-text);
-}
-
-.ua-hint-dock {
-  border-color: var(--cf-border);
-  background: rgb(255 255 255 / 0.96);
-  color: var(--cf-muted);
 }
 
 /* Information comparisons can stay blue, but use the same saturation level as status surfaces. */

@@ -1,7 +1,18 @@
 import React from 'react';
+import { ChevronDown, LayoutGrid, Search } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { categories } from '../../data/animations';
 import { formatLessonCatalogNumber } from '../../data/lessonCatalogNumbers';
+
+function ContourMark() {
+  return (
+    <svg viewBox="0 0 32 32">
+      <path d="M4 17C4 8 11 3 18 4s11 7 10 14-7 11-14 10S4 24 4 17Z" />
+      <path d="M9 17c0-6 5-9 9-8s7 5 6 9-5 6-9 6-6-3-6-7Z" />
+      <circle cx="18" cy="17" r="3" />
+    </svg>
+  );
+}
 
 function getActiveCategoryId(pathname) {
   const lessonId = pathname.match(/^\/animation\/([^/]+)/)?.[1];
@@ -37,7 +48,7 @@ export default function Sidebar({ isOpen, isCollapsed, onClose, onOpenCommandPal
       <aside className={`ua-sidebar ${isCollapsed ? 'collapsed' : ''} ${isOpen ? '' : 'closed'}`}>
         <div className="ua-sidebar-brand-row">
           <Link to="/" className="ua-sidebar-brand" aria-label="Machine Learning Visualized home">
-            <span className="ua-sidebar-brand-mark" aria-hidden="true">ML</span>
+            <span className="ua-sidebar-brand-mark" aria-hidden="true"><ContourMark /></span>
             <span className="ua-sidebar-brand-copy">
               <strong>Machine Learning</strong>
               <span>Visualized</span>
@@ -48,16 +59,15 @@ export default function Sidebar({ isOpen, isCollapsed, onClose, onOpenCommandPal
         <nav className="ua-sidebar-nav">
           {!isCollapsed && (
             <button type="button" className="ua-sidebar-search" onClick={onOpenCommandPalette}>
-              <span className="ua-sidebar-search-icon" aria-hidden="true">⌕</span>
-              <span>Quick search…</span>
+              <Search size={15} aria-hidden="true" />
+              <span>Find a lesson or term</span>
               <kbd>⌘K</kbd>
             </button>
           )}
 
-          <div className="ua-sidebar-nav-label">Learn</div>
           <Link to="/" className={`ua-sidebar-home ${isActive('/') ? 'active' : ''}`}>
-            <span className="num">00</span>
-            <span>Overview</span>
+            <LayoutGrid size={16} aria-hidden="true" />
+            <span className="label">Overview</span>
           </Link>
 
           <div className="ua-sidebar-nav-label ua-sidebar-topics-label">Topics</div>
@@ -75,9 +85,7 @@ export default function Sidebar({ isOpen, isCollapsed, onClose, onOpenCommandPal
                     {String(categoryIndex + 1).padStart(2, '0')}
                   </span>
                   <span className="ua-sidebar-section-name">{category.name}</span>
-                  <span className="ua-sidebar-section-chevron">
-                    {expanded ? '−' : '+'}
-                  </span>
+                  <ChevronDown className="ua-sidebar-section-chevron" size={15} aria-hidden="true" />
                 </button>
 
                 {!isCollapsed
@@ -99,10 +107,6 @@ export default function Sidebar({ isOpen, isCollapsed, onClose, onOpenCommandPal
           })}
         </nav>
 
-        <div className="ua-sidebar-footer">
-          <span className="ua-sidebar-footer-dot" />
-          <span>Interactive ML lessons</span>
-        </div>
       </aside>
     </>
   );

@@ -1,0 +1,162 @@
+.ua-glossary-filter {
+  position: sticky;
+  top: var(--cf-header-height);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 8px;
+  padding: 12px 0;
+  background: var(--cf-page);
+  color: var(--cf-muted);
+  font-size: var(--ui-text-md);
+}
+
+.ua-glossary-filter input {
+  flex: 1;
+  max-width: 460px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--cf-border-strong) !important;
+  border-radius: var(--cf-radius-sm) !important;
+  background: var(--cf-surface) !important;
+  font-size: 16px;
+}
+
+.ua-glossary-page > .ds-header {
+  margin: 14px 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+.ua-glossary-page > .ds-header .ds-eyebrow {
+  margin-bottom: 8px;
+}
+
+.ua-glossary-page > .ua-glossary-panel {
+  margin: 0 0 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
+.ua-glossary-page > .ua-glossary-panel > .ua-glossary-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 0;
+  border: 0;
+}
+
+.ua-glossary-page > .ua-glossary-panel > .ua-glossary-head h2 {
+  margin: 0;
+  color: var(--cf-accent);
+  font-size: var(--ui-text-xl);
+  font-stretch: 106%;
+  font-weight: 680;
+}
+
+.ua-glossary-page > .ua-glossary-panel > .ua-glossary-head > span {
+  color: var(--cf-muted);
+  font-size: var(--ui-text-md);
+}
+
+.ua-glossary-page > .ua-glossary-panel .ua-glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--cf-border);
+  background: var(--cf-surface);
+}
+
+.ua-glossary-page > .ua-glossary-panel .ua-glossary-grid article {
+  position: relative;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 2px 16px;
+  align-content: start;
+  min-height: 0;
+  padding: 16px;
+  border: 0;
+  background: var(--cf-surface);
+  box-shadow: 0 0 0 1px var(--cf-border);
+}
+
+.ua-glossary-page > .ua-glossary-panel .ua-glossary-grid article:hover {
+  background: var(--cf-accent-soft);
+}
+
+.ua-glossary-page > .ua-glossary-panel .ua-glossary-grid img {
+  grid-row: 1 / span 4;
+  width: 84px;
+  height: 66px;
+  margin: 0;
+  border: 1px solid var(--cf-border);
+  object-fit: cover;
+  object-position: center 70%;
+}
+
+.ua-glossary-page > .ua-glossary-panel .ua-glossary-grid h3 {
+  margin: 0;
+  font-size: var(--ui-text-lg);
+  font-weight: 660;
+  line-height: 1.25;
+}
+
+.ua-glossary-page > .ua-glossary-panel .ua-glossary-grid h3 a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.ua-glossary-page > .ua-glossary-panel .ua-glossary-grid p {
+  grid-column: 2;
+  margin: 0;
+  color: var(--cf-text);
+  font-size: var(--ui-text-md);
+  line-height: 1.45;
+}
+
+.ua-glossary-page > .ua-glossary-panel .ua-glossary-grid .ua-glossary-intuition {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cf-muted);
+}
+
+.ua-glossary-page > .ua-glossary-panel .ua-glossary-card-meta {
+  grid-column: 2;
+  margin: 2px 0;
+}
+
+@media (max-width: 900px) {
+  .ua-glossary-page > .ua-glossary-panel {
+    margin-inline: -16px;
+  }
+
+  .ua-glossary-page > .ua-glossary-panel > .ua-glossary-head {
+    padding-inline: 16px;
+  }
+
+  .ua-glossary-page > .ua-glossary-panel .ua-glossary-grid {
+    border-inline: 0;
+  }
+
+  .ua-glossary-page > .ua-glossary-panel .ua-glossary-grid article {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 16px;
+  }
+
+  .ua-glossary-page > .ua-glossary-panel .ua-glossary-grid :is(img, .ua-glossary-intuition, .ua-glossary-card-meta) {
+    display: none;
+  }
+
+  .ua-glossary-page > .ua-glossary-panel .ua-glossary-grid p {
+    grid-column: 1;
+  }
+}

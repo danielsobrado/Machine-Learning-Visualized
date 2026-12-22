@@ -34,10 +34,10 @@
 .ua-codefix-progress-label strong,
 .ua-codefix-position,
 .ua-codefix-feedback-status {
-  font-family: var(--ds-font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-2xs);
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .ua-codefix-toolbar-copy > span,
@@ -52,7 +52,7 @@
 .ua-codefix-toolbar-copy > strong {
   min-width: 0;
   color: var(--ds-ink);
-  font-family: var(--ds-font-serif);
+  font-family: var(--ds-font-sans);
   font-size: 1rem;
   line-height: 1.25;
 }
@@ -70,7 +70,7 @@
   gap: 0.75rem;
   color: var(--ds-muted);
   font-family: var(--ds-font-mono);
-  font-size: 0.68rem;
+  font-size: var(--ui-text-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -118,7 +118,7 @@
   border-radius: 2px;
   background: transparent;
   color: var(--ds-ink);
-  font-size: 0.72rem;
+  font-size: var(--ui-text-sm);
   font-weight: 700;
   line-height: 1;
   text-decoration: none;
@@ -156,7 +156,7 @@
   padding: 0.45rem 0;
   color: var(--ds-muted);
   font-family: var(--ds-font-mono);
-  font-size: 0.66rem;
+  font-size: var(--ui-text-xs);
 }
 
 .ua-codefix-progress {
@@ -209,7 +209,7 @@
   border-radius: 0;
   background: transparent;
   color: var(--ds-muted);
-  font-size: 0.7rem;
+  font-size: var(--ui-text-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -236,7 +236,7 @@
 .ua-codefix-step-state {
   flex: 0 0 auto;
   font-family: var(--ds-font-mono);
-  font-size: 0.6rem;
+  font-size: var(--ui-text-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -288,7 +288,7 @@
 .ua-codefix-feedback-head h3 {
   margin: 0;
   color: var(--ds-ink);
-  font-family: var(--ds-font-serif);
+  font-family: var(--ds-font-sans);
   font-weight: 700;
   line-height: 1.15;
 }
@@ -304,7 +304,7 @@
 .ua-codefix-empty,
 .ua-codefix-hints p {
   color: var(--ds-muted);
-  font-size: 0.8rem;
+  font-size: var(--ui-text-base);
   line-height: 1.55;
 }
 
@@ -324,7 +324,7 @@
 .ua-codefix-hints > strong,
 .ua-codefix-solution > strong {
   color: var(--ds-ink);
-  font-size: 0.72rem;
+  font-size: var(--ui-text-sm);
 }
 
 .ua-codefix-concept p,
@@ -390,7 +390,7 @@
   margin: 0;
   padding: 1rem;
   font-family: var(--ds-font-mono);
-  font-size: 0.82rem;
+  font-size: var(--ui-text-base);
   line-height: 1.55;
   tab-size: 2;
   white-space: pre-wrap;
@@ -458,7 +458,7 @@
   background: var(--ds-panel);
   color: var(--ds-ink);
   font-family: var(--ds-font-mono);
-  font-size: 0.74rem;
+  font-size: var(--ui-text-sm);
   line-height: 1.5;
   overflow: auto;
   white-space: pre-wrap;
@@ -485,7 +485,7 @@
 
 .ua-codefix-checks li strong {
   color: var(--ds-ink);
-  font-size: 0.76rem;
+  font-size: var(--ui-text-md);
 }
 
 .ua-codefix-checks li.failed strong {
@@ -495,7 +495,7 @@
 .ua-codefix-checks li small {
   color: var(--ds-muted);
   font-family: var(--ds-font-mono);
-  font-size: 0.68rem;
+  font-size: var(--ui-text-xs);
 }
 
 .ua-codefix-hints,

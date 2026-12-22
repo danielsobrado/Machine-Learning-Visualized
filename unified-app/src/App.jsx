@@ -1,7 +1,9 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import Header from './components/layout/Header';
+import MobileTabBar from './components/layout/MobileTabBar';
 import KeyboardHintDock from './components/app/KeyboardHintDock';
+import layout from './config/layout.yaml';
 import { ACTIVE_LESSON_COUNT } from './data/catalogStats';
 import { CODE_LAB_PROGRESS_EVENT } from './data/codeLabProgress.js';
 import {
@@ -18,6 +20,9 @@ const GlossaryPage = lazy(() => import('./pages/GlossaryPage'));
 const GlossaryIndexPage = lazy(() => import('./pages/GlossaryIndexPage'));
 const CommandPalette = lazy(() => import('./components/app/CommandPalette'));
 const Sidebar = lazy(() => import('./components/layout/Sidebar'));
+
+const COMPACT_QUERY = `(max-width: ${layout.compactMaxWidth}px)`;
+const isCompactViewport = () => window.matchMedia(COMPACT_QUERY).matches;
 
 const VISITED_KEY = 'ml-animations:visited-lessons';
 const SITE_BASE_URL = 'https://danielsobrado.github.io/Machine-Learning-Visualized';
@@ -163,15 +168,28 @@ function readVisitedLessons() {
 export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
+  const [sidebarOpen, setSidebarOpen] = useState(() => !isCompactViewport());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [visitedLessons, setVisitedLessons] = useState(() => new Set(readVisitedLessons()));
   const [currentLesson, setCurrentLesson] = useState(null);
   const [currentGlossaryTerm, setCurrentGlossaryTerm] = useState(null);
 
+  const [compact, setCompact] = useState(isCompactViewport);
+
   useEffect(() => {
-    if (window.innerWidth < 768) setSidebarOpen(false);
+    const query = window.matchMedia(COMPACT_QUERY);
+    const handleChange = ({ matches }) => {
+      setCompact(matches);
+      setSidebarOpen(!matches);
+    };
+    query.addEventListener('change', handleChange);
+    return () => query.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    if (isCompactViewport()) setSidebarOpen(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.pathname]);
 
   useEffect(() => {
@@ -251,6 +269,11 @@ export default function App() {
   }, [location.pathname]);
 
   const handleSidebarControlClick = () => {
+    if (compact) {
+      setSidebarOpen((open) => !open);
+      return;
+    }
+
     if (!sidebarOpen) {
       setSidebarOpen(true);
       setSidebarCollapsed(false);
@@ -303,17 +326,17 @@ export default function App() {
   return (
     <div className="ua-app">
       <Header
-        onMenuClick={() => setSidebarOpen((open) => !open)}
         onSidebarControlClick={handleSidebarControlClick}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         progress={{ visited: visitedLessons.size, total: ACTIVE_LESSON_COUNT }}
+        compact={compact}
         sidebarOpen={sidebarOpen}
         sidebarCollapsed={sidebarCollapsed}
       />
       <Suspense fallback={null}>
         <Sidebar
           isOpen={sidebarOpen}
-          isCollapsed={sidebarCollapsed}
+          isCollapsed={sidebarCollapsed && !compact}
           onClose={() => setSidebarOpen(false)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
@@ -339,6 +362,10 @@ export default function App() {
           <CommandPalette open={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
         </Suspense>
       )}
+      <MobileTabBar
+        topicsOpen={sidebarOpen}
+        onToggleTopics={() => setSidebarOpen((open) => !open)}
+      />
       <KeyboardHintDock />
     </div>
   );

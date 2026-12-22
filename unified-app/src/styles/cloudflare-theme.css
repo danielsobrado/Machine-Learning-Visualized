@@ -1,9 +1,10 @@
 @import './cloudflare/tokens.css';
 @import './cloudflare/shell.css';
 @import './cloudflare/primitives.css';
-@import './cloudflare/catalog.css';
+@import './cloudflare/home.css';
 @import './cloudflare/lesson-pages.css';
-@import './cloudflare/reference-ui.css';
+@import './cloudflare/glossary-index.css';
+@import './cloudflare/lesson-chrome.css';
+@import './cloudflare/lesson-body.css';
 @import './cloudflare/palette-harmony.css';
-@import './cloudflare/lesson-navigation.css';
 @import './cloudflare/navy-theme.css';

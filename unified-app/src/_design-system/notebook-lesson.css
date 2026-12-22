@@ -19,12 +19,12 @@
 #root .ua-stage-wrap :where(p, span, h3, h4, div)[class*="text-xs"][class*="uppercase"][class*="tracking-wide"],
 #root .ua-stage-wrap :where(p, span, h3, h4, div)[class*="text-sm"][class*="uppercase"][class*="tracking-wide"] {
   color: var(--ds-mute) !important;
-  font-family: var(--ds-font-mono) !important;
-  font-size: 10px !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.13em !important;
+  font-family: var(--ds-font-sans) !important;
+  font-size: var(--ui-text-sm) !important;
+  font-weight: 520 !important;
+  letter-spacing: 0 !important;
   line-height: 1.5;
-  text-transform: uppercase;
+  text-transform: none !important;
 }
 
 /* --- Ruled bands replace card panels ------------------------------------- */
@@ -61,7 +61,7 @@
 #root .ua-stage-wrap :where(h2, h3)[class*="text-xl"] {
   margin: 2px 0 0 !important;
   color: var(--ds-ink) !important;
-  font-family: var(--ds-font-serif) !important;
+  font-family: var(--ds-font-sans) !important;
   font-size: 27px !important;
   font-weight: 400 !important;
   letter-spacing: -0.01em;
@@ -72,7 +72,7 @@
 #root .ua-stage-wrap :where(p)[class*="leading-6"][class*="text-slate-700"] {
   max-width: 74ch;
   color: var(--ds-faint) !important;
-  font-family: var(--ds-font-serif) !important;
+  font-family: var(--ds-font-sans) !important;
   font-size: 15px !important;
   line-height: 1.55 !important;
 }
@@ -81,7 +81,7 @@
 
 .nb-readouts {
   display: grid;
-  grid-template-columns: repeat(var(--nb-readout-columns, auto-fit), minmax(150px, 1fr));
+  grid-template-columns: repeat(var(--nb-readout-columns, 3), minmax(0, 1fr));
   gap: 0;
 }
 
@@ -89,7 +89,7 @@
    The parent-context selector outranks the ruled-band rule above. */
 .nb-readout,
 #root .ua-stage-wrap [class*="grid-cols-"] > :where(div, article, aside, section, figure)[class*="rounded-lg"][class*="bg-white"],
-#root .ua-stage-wrap [class*="grid-cols-"] > :where(div, article, aside, section, figure)[class*="rounded-lg"][class*="bg-slate-50"] {
+#root .ua-stage-wrap [class*="grid-cols-"] > :where(div, article, aside, section, figure)[class*="rounded-lg"]:is([class~="bg-slate-50"], [class*="bg-slate-50/"]) {
   border: 0 !important;
   border-left: 1px solid var(--ds-rule) !important;
   border-radius: 0 !important;
@@ -116,7 +116,7 @@
 #root .ua-stage-wrap [class*="grid-cols-"] > :where(div, article, aside, section, figure)[class*="rounded-lg"] > span:not([class*="text-2xl"]) {
   display: block;
   color: var(--ds-faint) !important;
-  font-family: var(--ds-font-serif) !important;
+  font-family: var(--ds-font-sans) !important;
   font-size: 13.5px !important;
   line-height: 1.45 !important;
 }
@@ -129,18 +129,18 @@
    specific selector above and keep their own treatment. */
 
 .nb-note,
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-slate-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-gray-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-neutral-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-zinc-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-stone-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-cyan-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-blue-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-indigo-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-violet-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-sky-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-purple-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-pink-50"],
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-slate-50"], [class*="bg-slate-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-gray-50"], [class*="bg-gray-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-neutral-50"], [class*="bg-neutral-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-zinc-50"], [class*="bg-zinc-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-stone-50"], [class*="bg-stone-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-cyan-50"], [class*="bg-cyan-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-blue-50"], [class*="bg-blue-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-indigo-50"], [class*="bg-indigo-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-violet-50"], [class*="bg-violet-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-sky-50"], [class*="bg-sky-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-purple-50"], [class*="bg-purple-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-pink-50"], [class*="bg-pink-50/"]),
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-cyan-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-blue-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-indigo-"],
@@ -149,22 +149,22 @@
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-purple-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-pink-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-fuchsia-"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-emerald-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-green-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-teal-50"],
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-emerald-50"], [class*="bg-emerald-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-green-50"], [class*="bg-green-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-teal-50"], [class*="bg-teal-50/"]),
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-emerald-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-green-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-teal-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-lime-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-lime-"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-amber-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-yellow-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-orange-50"],
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-amber-50"], [class*="bg-amber-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-yellow-50"], [class*="bg-yellow-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-orange-50"], [class*="bg-orange-50/"]),
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-amber-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-yellow-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-orange-"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-rose-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-red-50"],
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-rose-50"], [class*="bg-rose-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-red-50"], [class*="bg-red-50/"]),
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-rose-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-red-"] {
   border: 0 !important;
@@ -176,13 +176,13 @@
 }
 
 .nb-note.is-accent,
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-cyan-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-blue-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-indigo-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-violet-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-sky-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-purple-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-pink-50"],
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-cyan-50"], [class*="bg-cyan-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-blue-50"], [class*="bg-blue-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-indigo-50"], [class*="bg-indigo-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-violet-50"], [class*="bg-violet-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-sky-50"], [class*="bg-sky-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-purple-50"], [class*="bg-purple-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-pink-50"], [class*="bg-pink-50/"]),
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-cyan-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-blue-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-indigo-"],
@@ -194,9 +194,9 @@
 }
 
 .nb-note.is-good,
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-emerald-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-green-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-teal-50"],
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-emerald-50"], [class*="bg-emerald-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-green-50"], [class*="bg-green-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-teal-50"], [class*="bg-teal-50/"]),
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-emerald-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-green-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-teal-"] {
@@ -204,9 +204,9 @@
 }
 
 .nb-note.is-warn,
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-amber-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-yellow-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-orange-50"],
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-amber-50"], [class*="bg-amber-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-yellow-50"], [class*="bg-yellow-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-orange-50"], [class*="bg-orange-50/"]),
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-amber-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-yellow-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-orange-"] {
@@ -214,8 +214,8 @@
 }
 
 .nb-note.is-bad,
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-rose-50"],
-#root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="bg-red-50"],
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-rose-50"], [class*="bg-rose-50/"]),
+#root .ua-stage-wrap :where(div, section, article, aside, p, li):is([class~="bg-red-50"], [class*="bg-red-50/"]),
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-rose-"],
 #root .ua-stage-wrap :where(div, section, article, aside, p, li)[class*="border-red-"] {
   border-left-color: var(--ds-bad) !important;
@@ -227,7 +227,7 @@
   margin: 0 0 5px !important;
   color: var(--ds-ink) !important;
   font-family: var(--ds-font-sans) !important;
-  font-size: 12px !important;
+  font-size: var(--ui-text-md) !important;
   font-weight: 600 !important;
   letter-spacing: 0.01em !important;
   text-transform: none !important;
@@ -236,7 +236,7 @@
 .nb-note-body,
 #root .ua-stage-wrap :where(div, section, article, aside)[class*="bg-"][class*="-50"] > p {
   color: var(--ds-faint) !important;
-  font-family: var(--ds-font-serif) !important;
+  font-family: var(--ds-font-sans) !important;
   font-size: 14.5px !important;
   line-height: 1.5 !important;
 }
@@ -280,21 +280,21 @@
   gap: 10px;
   color: var(--ds-ink);
   font-family: var(--ds-font-sans);
-  font-size: 12.5px;
+  font-size: var(--ui-text-md);
 }
 
 .nb-slider-head b {
   color: var(--ds-accent);
   font-family: var(--ds-font-mono);
-  font-size: 12px;
+  font-size: var(--ui-text-md);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
 .nb-slider small {
   color: var(--ds-mute);
-  font-family: var(--ds-font-serif);
-  font-size: 12.5px;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-md);
   line-height: 1.4;
 }
 
@@ -312,12 +312,12 @@
   gap: 10px;
   color: var(--ds-ink);
   font-family: var(--ds-font-sans);
-  font-size: 12.5px;
+  font-size: var(--ui-text-md);
 }
 
 .nb-bar-head b {
   font-family: var(--ds-font-mono);
-  font-size: 12px;
+  font-size: var(--ui-text-md);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
@@ -378,7 +378,7 @@
   margin-top: 2px;
   border: 1px solid var(--ds-hair);
   font-family: var(--ds-font-mono);
-  font-size: 12px;
+  font-size: var(--ui-text-md);
   line-height: 1;
 }
 
@@ -389,14 +389,14 @@
 
 .nb-steps strong {
   font-family: var(--ds-font-sans);
-  font-size: 13px;
+  font-size: var(--ui-text-base);
   font-weight: 600;
 }
 
 .nb-steps p {
   margin: 3px 0 0;
   color: var(--ds-faint);
-  font-family: var(--ds-font-serif);
+  font-family: var(--ds-font-sans);
   font-size: 14.5px;
   line-height: 1.5;
 }
@@ -414,7 +414,7 @@
   padding: 3px 0 3px 14px !important;
   color: var(--ds-ink) !important;
   font-family: var(--ds-font-mono) !important;
-  font-size: 12.5px !important;
+  font-size: var(--ui-text-md) !important;
   line-height: 1.7 !important;
 }
 
@@ -423,7 +423,7 @@
 /* Cards needed gaps to keep boxes apart. Rules do the separating now, so the
    gaps close up and the columns read as one ruled table. */
 #root .ua-stage-wrap [class*="grid-cols-"]:has(> [class*="rounded-lg"][class*="bg-white"]),
-#root .ua-stage-wrap [class*="grid-cols-"]:has(> [class*="rounded-lg"][class*="bg-slate-50"]) {
+#root .ua-stage-wrap [class*="grid-cols-"]:has(> [class*="rounded-lg"]:is([class~="bg-slate-50"], [class*="bg-slate-50/"])) {
   gap: 18px 0 !important;
 }
 
@@ -458,10 +458,10 @@
   background: transparent !important;
   color: var(--ds-faint);
   cursor: pointer;
-  font-family: var(--ds-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-xs);
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .nb-reset:hover {
@@ -545,7 +545,7 @@
   gap: 6px;
   color: var(--ds-ink);
   font-family: var(--ds-font-sans) !important;
-  font-size: 12.5px !important;
+  font-size: var(--ui-text-md) !important;
   font-weight: 400 !important;
 }
 
@@ -558,7 +558,7 @@
   color: var(--ds-ink) !important;
   box-shadow: none !important;
   font-family: var(--ds-font-sans) !important;
-  font-size: 12px !important;
+  font-size: var(--ui-text-md) !important;
   font-weight: 400 !important;
   letter-spacing: 0 !important;
 }
@@ -599,20 +599,18 @@
   font-weight: 600 !important;
 }
 
-/* Section titles stay at book weight; the serif carries them. */
 #root .ua-stage-wrap :where(h1, h2, h3, h4)[class*="font-black"],
 #root .ua-stage-wrap :where(h1, h2, h3, h4)[class*="font-extrabold"] {
-  font-weight: 400 !important;
+  font-weight: 660 !important;
 }
 
 #root .ua-stage-wrap :where(span, p, div, label)[class*="font-bold"] {
   font-weight: 500 !important;
 }
 
-/* Body copy in a lesson is serif, like the rest of the notebook. */
 #root .ua-stage-wrap :where(p)[class*="text-sm"]:not([class*="uppercase"]),
 #root .ua-stage-wrap :where(li)[class*="text-sm"]:not([class*="uppercase"]) {
-  font-family: var(--ds-font-serif) !important;
+  font-family: var(--ds-font-sans) !important;
   font-size: 14.5px !important;
   line-height: 1.5 !important;
 }
@@ -729,11 +727,11 @@
 #root .ua-stage-wrap details > summary {
   cursor: pointer;
   color: var(--ds-accent);
-  font-family: var(--ds-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ui-text-xs);
+  letter-spacing: 0;
   list-style: none;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 #root .ua-stage-wrap details > summary::-webkit-details-marker {

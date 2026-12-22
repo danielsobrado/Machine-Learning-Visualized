@@ -19,7 +19,7 @@
   font-family: var(--ds-font-mono) !important;
   font-size: 10px !important;
   font-weight: 600 !important;
-  letter-spacing: 0.08em !important;
+  letter-spacing: 0 !important;
 }
 
 #root .recharts-tooltip-item-list {

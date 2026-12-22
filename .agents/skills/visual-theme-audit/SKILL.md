@@ -23,8 +23,8 @@ Use this skill for repo-local visual QA of the `unified-app` Cloudflare-inspired
 3. Review screenshots in batches. Prioritize:
    - bright or saturated chrome outside visualization content
    - gradients, oversized pills, heavy shadows, dark application panels, or white-on-saturated cards
-   - controls that do not use the neutral white/gray shell with the restrained orange accent
-   - inconsistent 6-10 px radii, borders, spacing, button heights, or selected states
+   - controls that do not use the neutral white/gray shell with the navy accent
+   - inconsistent 4-8 px radii, borders, spacing, button heights, or selected states
    - misaligned two-column labs, charts clipped out of panels, labels outside SVG/canvas bounds
    - text contrast that is too faint on white/gray surfaces
    - mobile screenshots where header/sidebar/page content overlap
@@ -51,9 +51,9 @@ Use this skill for repo-local visual QA of the `unified-app` Cloudflare-inspired
 ## Theme Rules
 
 - Application chrome is neutral white/gray with thin `#e5e7eb`-style borders.
-- Orange is an accent for active/focused states, progress, and important emphasis, not a large background.
-- Prefer 6-10 px radii and `0 1px 2px rgba(0,0,0,.04)`-level shadows.
-- Keep typography compact and sans-serif. Large editorial serif headings are not part of the current theme.
+- Navy is the accent for active/focused states, progress, and primary actions. Magenta (`--cf-route`) marks only the next lesson.
+- Prefer 4-8 px radii and borders over shadows.
+- Archivo throughout, wide for headings and never below 12 px. Labels use sentence case.
 - Sidebar and top navigation should remain dense and predictable.
 - Prerequisite/knowledge graphs should look like operational resource diagrams: white nodes, orthogonal gray connectors, dotted canvas, and subtle selected states.
 - Visualization content may keep semantic chart colors when those colors encode data.

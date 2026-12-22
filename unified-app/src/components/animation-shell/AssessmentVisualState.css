@@ -45,7 +45,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  font-size: 0.78rem;
+  font-size: var(--ui-text-md);
   opacity: 0.78;
 }
 
@@ -63,7 +63,7 @@
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  font-size: 0.78rem;
+  font-size: var(--ui-text-md);
 }
 
 .ua-visual-meter,
@@ -103,7 +103,7 @@
 }
 
 .ua-visual-comparison span {
-  font-size: 0.7rem;
+  font-size: var(--ui-text-sm);
   opacity: 0.62;
 }
 

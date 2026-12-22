@@ -51,7 +51,7 @@ export default function OverviewPanel() {
 
       {/* Main Architecture Diagram */}
       <div className="bg-black/30 rounded-2xl p-8 border border-white/10">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
           {/* Input */}
           <div
             className="relative cursor-pointer transition-transform hover:scale-105"
@@ -69,7 +69,7 @@ export default function OverviewPanel() {
             <p className="text-center text-xs text-gray-700">[batch, 784]</p>
           </div>
 
-          <ArrowRight className="text-gray-700 flex-shrink-0" />
+          <ArrowRight className="text-gray-700 flex-shrink-0 rotate-90 sm:rotate-0" />
 
           {/* Encoder */}
           <div
@@ -89,7 +89,7 @@ export default function OverviewPanel() {
             <p className="text-center mt-2 text-sm font-medium">Encoder</p>
           </div>
 
-          <ArrowRight className="text-gray-700 flex-shrink-0" />
+          <ArrowRight className="text-gray-700 flex-shrink-0 rotate-90 sm:rotate-0" />
 
           {/* Latent Space */}
           <div
@@ -108,7 +108,7 @@ export default function OverviewPanel() {
             <p className="text-center text-xs text-gray-700">[batch, latent_dim]</p>
           </div>
 
-          <ArrowRight className="text-gray-700 flex-shrink-0" />
+          <ArrowRight className="text-gray-700 flex-shrink-0 rotate-90 sm:rotate-0" />
 
           {/* Decoder */}
           <div
@@ -124,7 +124,7 @@ export default function OverviewPanel() {
             <p className="text-center mt-2 text-sm font-medium">Decoder</p>
           </div>
 
-          <ArrowRight className="text-gray-700 flex-shrink-0" />
+          <ArrowRight className="text-gray-700 flex-shrink-0 rotate-90 sm:rotate-0" />
 
           {/* Output */}
           <div

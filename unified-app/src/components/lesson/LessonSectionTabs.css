@@ -16,7 +16,7 @@
   min-height: 2.25rem;
   padding: 0.4rem 0.7rem;
   color: var(--ds-muted);
-  font-size: 0.74rem;
+  font-size: var(--ui-text-sm);
   font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
@@ -50,9 +50,9 @@
 .ua-lesson-section-tab-index {
   color: var(--ds-faint);
   font-family: var(--ds-font-mono);
-  font-size: 0.6rem;
+  font-size: var(--ui-text-2xs);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
 }
 
 .ua-lesson-section-tab.active .ua-lesson-section-tab-index {

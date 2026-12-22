@@ -47,11 +47,10 @@ function GlossaryTermList({ terms }) {
 function LearningCards({ cards }) {
   return (
     <aside className="ua-card-stack" aria-label="Observations and notes">
-      <div className="ua-learning-rail-head"><span>Field notes</span></div>
-      {cards.map((card, index) => (
+      <h2 className="ua-learning-rail-head">Field notes</h2>
+      {cards.map((card) => (
         <section key={card.type} className={`ua-learning-card ${card.type}`}>
           <div className="ua-learning-card-head">
-            <span>{String(index + 1).padStart(2, '0')} / {card.label}</span>
             <h3>{card.title}</h3>
           </div>
           <p>{card.body}</p>
@@ -259,14 +258,13 @@ export default function AnimationShell({ animation, children }) {
 
         <div className="ua-learning-grid">
           <main id="math-main-stage" className="ua-main-stage" aria-label={`${animation.name} animation stage`}>
-            <div className="ua-stage-annotation"><span>Fig. {animation.id}</span><span>Main visual / interactive</span></div>
             <div key={resetNonce} className="ua-stage-wrap">{children}</div>
           </main>
 
           <aside className="ua-card-stack" aria-label="Learning cards">
-            <div className="ua-learning-rail-head"><span>Field notes</span></div>
+            <h2 className="ua-learning-rail-head">Field notes</h2>
             <section className="ua-learning-card">
-              <div className="ua-learning-card-head"><span>loading</span><h3>Preparing lesson context</h3></div>
+              <div className="ua-learning-card-head"><h3>Preparing lesson context</h3></div>
               <p>Loading the lesson context and next-step guidance.</p>
             </section>
           </aside>
@@ -289,10 +287,6 @@ export default function AnimationShell({ animation, children }) {
 
       <div className="ua-learning-grid">
         <main id="math-main-stage" className="ua-main-stage" aria-label={`${animation.name} animation stage`}>
-          <div className="ua-stage-annotation">
-            <span>Fig. {animation.id}</span>
-            <span>{showImages ? 'Reference images' : 'Main visual / manipulate the experiment'}</span>
-          </div>
           <div key={`${resetNonce}-${showImages ? 'images' : 'lesson'}`} className="ua-stage-wrap">
             {showImages ? (
               <LessonImageGallery images={lessonImages} lessonName={animation.name} />
@@ -304,7 +298,6 @@ export default function AnimationShell({ animation, children }) {
       </div>
 
       <section className="ua-control-bench" aria-label="Lesson controls and references">
-        <div className="ua-control-bench-label"><span>What changes if…</span><small>Controls / references</small></div>
         <MathControls
           model={model}
           hasImages={lessonImages.length > 0}

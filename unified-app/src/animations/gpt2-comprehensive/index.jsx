@@ -39,9 +39,9 @@ export default function App() {
     return (
         <div className="bg-gray-900 text-gray-100">
             {/* Main Content */}
-            <div className="flex">
+            <div className="flex flex-col md:flex-row">
                 {/* Sidebar */}
-                <aside className="w-64 bg-gray-800 min-h-[calc(100vh-73px)] border-r border-gray-700 p-4">
+                <aside className="w-full md:w-64 bg-gray-800 md:min-h-[calc(100vh-73px)] border-r border-gray-700 p-4">
                     <nav>
                         <ul className="space-y-2">
                             {steps.map((step) => (
@@ -73,7 +73,7 @@ export default function App() {
                 </aside>
 
                 {/* Content */}
-                <main className="flex-1 p-8">
+                <main className="flex-1 p-4 md:p-8">
                     <div className="max-w-4xl mx-auto">
                         <Routes>
                             <Route path="/" element={<Step1Tokenization onComplete={() => markComplete(1)} onNext={goToNext} />} />

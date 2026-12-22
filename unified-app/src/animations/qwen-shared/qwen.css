@@ -3,12 +3,12 @@
 .qw-course h3 { font-size: 1.13rem; line-height: 1.4; margin: 0 0 12px; }
 .qw-course h4 { margin: 0 0 8px; }
 .qw-course p { margin: 10px 0; }
-.qw-eyebrow, .qw-caption { font-size: .76rem; color: var(--text-secondary, #656565); }
-.qw-eyebrow { text-transform: uppercase; letter-spacing: .075em; }
+.qw-eyebrow, .qw-caption { font-size: var(--ui-text-md); color: var(--text-secondary, #656565); }
+.qw-eyebrow { text-transform: none; letter-spacing: 0; }
 .qw-intro { padding: 24px 0; max-width: 850px; }
 .qw-course a { color: var(--qw-accent); text-decoration: underline; text-underline-offset: 3px; }
 .qw-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0 28px; }
-.qw-nav a { border: 1px solid var(--border-color, #d8d8d8); border-radius: 4px; padding: 12px; font-size: .84rem; color: inherit; text-decoration: none; line-height: 1.45; }
+.qw-nav a { border: 1px solid var(--border-color, #d8d8d8); border-radius: 4px; padding: 12px; font-size: var(--ui-text-base); color: inherit; text-decoration: none; line-height: 1.45; }
 .qw-nav a[aria-current] { border-color: var(--qw-accent); box-shadow: inset 3px 0 var(--qw-accent); }
 .qw-nav small { display: block; margin-top: 6px; }
 .qw-source { border-left: 3px solid var(--qw-accent); padding: 16px 20px; background: var(--bg-secondary, #f6f6f6); margin: 20px 0; font-size: .9rem; }
@@ -22,11 +22,11 @@
 .qw-controls label { display: grid; gap: 12px; font-size: .9rem; }
 .qw-controls input { width: 100%; accent-color: var(--qw-accent); }
 .qw-flow { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0; }
-.qw-flow span { padding: 8px 12px; border: 1px solid var(--border-color, #ddd); border-radius: 3px; font-size: .83rem; }
+.qw-flow span { padding: 8px 12px; border: 1px solid var(--border-color, #ddd); border-radius: 3px; font-size: var(--ui-text-base); }
 .qw-blocks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.qw-blocks > div { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border-color, #ddd); border-radius: 3px; font-size: .8rem; text-align: center; }
+.qw-blocks > div { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border-color, #ddd); border-radius: 3px; font-size: var(--ui-text-base); text-align: center; }
 .qw-course .selected { background: #fff0e3; border-color: #c75a15; color: #783307; }
-.qw-track { display: grid; grid-template-columns: minmax(100px, 1fr) 2fr minmax(80px, 1fr); gap: 12px; align-items: center; font-size: .84rem; margin: 14px 0; }
+.qw-track { display: grid; grid-template-columns: minmax(100px, 1fr) 2fr minmax(80px, 1fr); gap: 12px; align-items: center; font-size: var(--ui-text-base); margin: 14px 0; }
 .qw-track > div { background: var(--bg-secondary, #efefef); height: 16px; border-radius: 2px; }
 .qw-track i { display: block; height: 100%; background: #c65a18; transition: width .2s ease; }
 .qw-track strong { text-align: right; }
@@ -38,7 +38,7 @@
 .qw-course details { margin-top: 12px; border: 1px solid var(--border-color, #ddd); border-radius: 4px; padding: 12px 16px; }
 .qw-course summary { color: var(--qw-accent); cursor: pointer; }
 .qw-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; margin: 20px 0; }
-.qw-course pre { font-size: .82rem; padding: 16px; overflow: auto; background: var(--bg-secondary, #f6f6f6); }
+.qw-course pre { font-size: var(--ui-text-base); padding: 16px; overflow: auto; background: var(--bg-secondary, #f6f6f6); }
 .qw-terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .qw-terms > div, .qw-concept-map article { border: 1px solid var(--border-color, #ddd); border-radius: 4px; padding: 20px; }
 .qw-terms dt { font-weight: 700; }

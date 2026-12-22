@@ -766,7 +766,7 @@ function App() {
     <div className="text-white">
       <div className="max-w-7xl mx-auto">
         {/* Tab Navigation */}
-        <div className="flex justify-center gap-2 mb-6">
+        <div className="flex flex-wrap justify-center gap-2 mb-6">
           {[
             { id: 'visualize', label: '🎬 Interactive', desc: 'Step through the network' },
             { id: 'intuition', label: '💡 Intuition', desc: 'Understand the concepts' },

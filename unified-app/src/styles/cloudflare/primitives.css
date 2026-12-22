@@ -2,8 +2,7 @@
 
 .ds-panel,
 .ua-settings-main,
-.ua-settings-summary,
-.ua-lesson-section-nav {
+.ua-settings-summary {
   background: var(--cf-surface);
   border: 1px solid var(--cf-border);
   border-radius: var(--cf-radius);
@@ -18,9 +17,9 @@
   min-height: 40px;
   padding: 0 14px;
   border-bottom: 1px solid var(--cf-border);
-  color: #727272;
+  color: var(--cf-muted);
   font-family: var(--ds-font-sans);
-  font-size: 10px;
+  font-size: var(--ui-text-xs);
   font-weight: 650;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -31,35 +30,35 @@
 }
 
 .ds-title {
-  margin: 5px 0 7px;
-  color: var(--cf-text);
+  margin: 0;
+  color: var(--cf-accent);
   font-family: var(--ds-font-sans);
-  font-size: clamp(24px, 3vw, 34px);
-  font-weight: 680;
-  letter-spacing: -0.025em;
-  line-height: 1.12;
+  font-size: var(--ui-text-3xl);
+  font-stretch: var(--ui-width-display);
+  font-weight: 700;
+  letter-spacing: -0.026em;
+  line-height: 1.05;
+  text-wrap: balance;
 }
 
 .ds-subtitle {
-  max-width: 82ch;
+  max-width: 72ch;
+  margin: 8px 0 0;
   color: var(--cf-muted);
   font-family: var(--ds-font-sans);
-  font-size: 13px;
-  font-style: normal;
-  line-height: 1.55;
+  font-size: var(--ui-text-lg);
+  line-height: 1.5;
 }
 
 .ds-eyebrow {
-  color: #888;
+  color: var(--cf-muted);
   font-family: var(--ds-font-sans);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: var(--ui-text-md);
   letter-spacing: 0;
-  text-transform: none;
 }
 
 .ds-eyebrow a {
-  color: #555;
+  color: var(--cf-text);
   text-decoration: none;
 }
 
@@ -70,11 +69,11 @@
 .ds-btn,
 button.ds-btn,
 a.ds-btn {
-  min-height: 34px;
-  border-radius: 7px;
+  min-height: 38px;
+  border-radius: var(--cf-radius-sm);
   box-shadow: none;
   font-family: var(--ds-font-sans);
-  font-size: 11px;
+  font-size: var(--ui-text-sm);
   font-weight: 650;
   letter-spacing: 0;
   text-transform: none;
@@ -83,7 +82,7 @@ a.ds-btn {
 .ds-btn.primary,
 button.ds-btn.primary,
 a.ds-btn.primary {
-  border-color: #dd731a;
+  border-color: var(--cf-accent-strong);
   background: var(--cf-accent);
   color: #fff;
 }
@@ -91,13 +90,13 @@ a.ds-btn.primary {
 .ds-btn.primary:hover,
 button.ds-btn.primary:hover,
 a.ds-btn.primary:hover {
-  background: #e97718;
+  background: var(--cf-accent-strong);
 }
 
 input,
 select,
 textarea {
-  border-radius: 7px;
+  border-radius: var(--cf-radius-sm);
 }
 
 .ua-settings-field input,
@@ -106,15 +105,15 @@ textarea {
 .ua-labs-controls select {
   min-height: 38px;
   border: 1px solid var(--cf-border);
-  border-radius: 7px;
+  border-radius: var(--cf-radius-sm);
   background: var(--cf-surface);
-  font-size: 12px;
+  font-size: var(--ui-text-md);
 }
 
 .ua-settings-actions button,
 .ua-settings-inline button,
 .ua-labs-list button {
-  border-radius: 7px;
+  border-radius: var(--cf-radius-sm);
   font-family: var(--ds-font-sans);
   font-weight: 600;
   letter-spacing: 0;

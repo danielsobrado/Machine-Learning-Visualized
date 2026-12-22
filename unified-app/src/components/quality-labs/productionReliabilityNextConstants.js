@@ -34,7 +34,7 @@ export const DEBUGGING_NEXT_DEFAULTS = Object.freeze({
 });
 
 export const MONITORING_NEXT_DEFAULTS = Object.freeze({
-  dedupeWindowMinutes: 15,
+  windowMinutes: 15,
   alerts: Object.freeze([
     Object.freeze({ minute: 0, fingerprint: 'partner-schema-drift', title: 'Partner schema drift' }),
     Object.freeze({ minute: 3, fingerprint: 'partner-schema-drift', title: 'Partner schema drift' }),

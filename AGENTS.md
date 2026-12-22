@@ -20,7 +20,12 @@ GitHub Pages is configured in repository settings as:
 
 ## Visual Theme Audit
 
-The unified app uses a Cloudflare-inspired product UI: neutral white/gray surfaces, thin borders, compact controls, restrained shadows, small radii, dense navigation, and orange only as a focused accent. The shared override lives in `unified-app/src/styles/cloudflare-theme.css`.
+The unified app uses a Cloudflare-inspired product UI drawn like a survey chart: neutral white/gray surfaces, thin borders, small radii, no decorative shadows, and deep navy as the accent. Chart magenta (`--cf-route`) marks only the reader's next step.
+
+- Tokens, including the type scale (`--ui-text-*`, 12px floor), live in `unified-app/src/styles/cloudflare/tokens.css`; accent colours live in `navy-theme.css`, which must stay the last import in `cloudflare-theme.css`.
+- Type is self-hosted Archivo (width axis carries hierarchy) with JetBrains Mono for code and readouts. Labels use sentence case: all-caps turns κ and α into Latin letters.
+- The WebGL loss surface is in `unified-app/src/components/terrain/`, configured by `unified-app/src/config/terrain.yaml`. It renders on demand, not in a permanent loop.
+- Layout switches at 900px (`unified-app/src/config/layout.yaml` and the matching media queries).
 
 Use the repo skill at `.agents/skills/visual-theme-audit/SKILL.md` when the user asks to check every screen, capture Playwright screenshots, inspect visual theme consistency, or fix contrast/alignment/button/tab discrepancies.
 

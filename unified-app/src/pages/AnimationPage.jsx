@@ -16,6 +16,7 @@ import { CLASSICAL_ML_NEXT_LESSON_IDS } from '../components/quality-labs/classic
 import { FOUNDATIONS_NEXT_LESSON_IDS } from '../components/quality-labs/foundationsNextConstants.js';
 import { LINEAR_ALGEBRA_NEXT_LESSON_IDS } from '../components/quality-labs/linearAlgebraNextConstants.js';
 import { NEURAL_CNN_NEXT_LAB_LESSON_IDS } from '../components/quality-labs/neuralCnnNextConstants.js';
+import TerrainBand from '../components/terrain/TerrainBand';
 import LessonLayout from '../components/lesson/LessonLayout';
 import useLessonDepthAvailability from '../hooks/useLessonDepthAvailability.js';
 
@@ -82,6 +83,7 @@ export default function AnimationPage() {
     <div className="ua-animation-page">
       <LessonLayout animation={animation} activeSection={activeSection} hasDeepDive={hasDeepDive}>
         <header className={`ua-animation-header${compactHeader ? ' compact' : ''}`}>
+          <TerrainBand seed={animation.id} />
           <div className="ds-eyebrow">
             <Link to="/">Index</Link>
             <span className="sep">/</span>
@@ -122,7 +124,7 @@ export default function AnimationPage() {
           {previousSection ? (
             <Link className="previous" to={getLessonSectionPath(animation.id, previousSection.id)}>
               <small>Previous section</small>
-              <strong>← {previousSection.label}</strong>
+              <strong>{previousSection.label}</strong>
             </Link>
           ) : <span />}
           <span className="ua-lesson-mode-position">
@@ -131,20 +133,20 @@ export default function AnimationPage() {
           {nextSection ? (
             <Link className="next" to={getLessonSectionPath(animation.id, nextSection.id)}>
               <small>Next section</small>
-              <strong>{nextSection.label} →</strong>
+              <strong>{nextSection.label}</strong>
             </Link>
           ) : <span />}
         </nav>
 
         <footer className="ua-animation-footer ua-curriculum-footer">
           {prevAnimation ? (
-            <Link to={`/animation/${prevAnimation.id}`}><span>← {prevAnimation.name}</span></Link>
+            <Link to={`/animation/${prevAnimation.id}`}><small>Previous lesson</small><span>{prevAnimation.name}</span></Link>
           ) : (
             <span />
           )}
           <Link to="/">All lessons</Link>
           {nextAnimation ? (
-            <Link to={`/animation/${nextAnimation.id}`}><span>{nextAnimation.name} →</span></Link>
+            <Link to={`/animation/${nextAnimation.id}`}><small>Next lesson</small><span>{nextAnimation.name}</span></Link>
           ) : (
             <span />
           )}
