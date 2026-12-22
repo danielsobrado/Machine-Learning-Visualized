@@ -90,6 +90,7 @@ const EQUATION_OVERRIDES = {
   'sampling-strategies': 'x_{t+1}\\sim \\operatorname{Sample}(\\operatorname{TopP}(\\operatorname{TopK}(\\operatorname{softmax}(z/\\tau))))',
   'fine-tuning': 'W^{\\prime}=W+BA\\quad or\\quad \\max_\\theta\\log p_\\theta(y_{chosen})-\\log p_\\theta(y_{rejected})',
   'frontier-llm-architecture-overview': 'KV\\ bytes\\approx L\\cdot T\\cdot H_{kv}\\cdot d_h\\cdot2\\cdot bytes',
+  moe: '\\text{active}=\\text{base}+k\\cdot\\text{expert},\\quad \\text{total}=\\text{base}+E\\cdot\\text{expert},\\quad L_{aux}=E\\sum_e f_e P_e',
   'frontier-moe-systems': '\\operatorname{MoE}(x)=\\operatorname{SharedExpert}(x) + \\sum_{e\\in E_{selected}} g_e(x) \\cdot \\operatorname{Expert}_e(x)',
   'multi-head-latent-attention': 'c_t = W_{down} x_t \\quad K_t, V_t \\approx W_{up} c_t',
   'native-sparse-attention': 'z=g_c z_c + g_s z_s + g_w z_w',
@@ -817,6 +818,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Switch from dense to MoE and watch the same token activate only selected experts.',
     'Mistake to avoid: assuming every frontier model is just a larger dense transformer.',
     'Pick one paper architecture and classify what changed: expert routing, attention memory, context strategy, recurrence, diffusion, or modality.',
+  ),
+  moe: cardSet(
+    'Mixture of Experts routes each token to a top-k subset of expert MLPs, so total parameters grow with expert count while active parameters per token stay near the dense budget.',
+    'Think of a dispatch desk with a capacity limit per specialist: routing quality, load balance and overflow handling decide whether the extra capacity is usable.',
+    'The core accounting is active = base + k * expert versus total = base + E * expert, with balance loss L_aux = E * sum f_e P_e.',
+    'Move skew and bias correction gamma and watch dropped assignments fall from about a third to a few percent at fixed capacity.',
+    'Mistake to avoid: sparse activation cuts FLOPs, not weight memory, and experts are soft partitions of token space rather than semantic departments.',
+    'Diagnose a serving regression by separating routing collapse, token dropping, dead experts and all-to-all straggler effects.'
   ),
   'frontier-moe-systems': cardSet(
     'Frontier MoE systems scale model capacity by storing many experts but activating only a small subset for each token.',
