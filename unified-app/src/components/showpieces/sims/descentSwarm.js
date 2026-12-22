@@ -2,7 +2,7 @@ import terrain from '../../../config/terrain.yaml';
 import { createBuffer, createProgram, createVertexArray, hexToRgb } from '../../terrain/glKit.js';
 import { setSurfaceUniforms, withSurface } from '../../terrain/surfaceShader.js';
 import { createRandom, createSurface, descend, measureRange, normalisedLoss } from '../../terrain/terrainModel.js';
-import { orbitMatrix } from './camera.js';
+import { createOrbit } from './camera.js';
 
 const GROUND_VERTEX = `#version 300 es
 precision highp float;
@@ -116,8 +116,6 @@ void main() {
 }`;
 
 const FLOATS_PER_SEGMENT = 9;
-const DRAG_YAW = 0.006;
-const DRAG_PITCH = 0.005;
 
 function createGrid([columns, rows], aspect) {
   const positions = new Float32Array(columns * rows * 2);
@@ -183,8 +181,7 @@ export function createSimulation({ gl, config, palette, params: initialParams })
   let runs = [];
   let time = 0;
   let size = { width: 1, height: 1, pixelRatio: 1 };
-  let { yaw, pitch } = config.camera;
-  let grabbed = null;
+  const orbit = createOrbit(config.camera);
 
   const lossAt = ([x, y]) => normalisedLoss(surface, range, x, y);
 
@@ -215,7 +212,10 @@ export function createSimulation({ gl, config, palette, params: initialParams })
   };
 
   return {
-    resize(next) { size = next; },
+    resize(next) {
+      size = next;
+      orbit.resize(next);
+    },
     setParams(next) {
       params = next;
       plan();
@@ -234,28 +234,11 @@ export function createSimulation({ gl, config, palette, params: initialParams })
       time = Math.min(config.steps, time + (seconds * config.steps) / config.seconds);
       return time < config.steps;
     },
-    pointer(kind, point) {
-      if (kind === 'down') grabbed = point;
-      if (kind === 'up' || kind === 'cancel') grabbed = null;
-      if (kind !== 'move' || !grabbed) return false;
-      yaw -= (point.x - grabbed.x) * DRAG_YAW;
-      pitch = Math.min(config.camera.maxPitch, Math.max(config.camera.minPitch, pitch + (point.y - grabbed.y) * DRAG_PITCH));
-      grabbed = point;
-      return true;
-    },
+    pointer: (kind, point) => orbit.pointer(kind, point) === 'drag',
     draw() {
       const width = gl.drawingBufferWidth;
       const height = gl.drawingBufferHeight;
-      const aspect = width / height;
-      const { distance, target, fieldOfView, sway } = config.camera;
-      const camera = orbitMatrix({
-        yaw: yaw + Math.sin((time / config.steps) * Math.PI) * sway,
-        pitch,
-        target,
-        fieldOfView,
-        aspect,
-        distance: distance * Math.max(1, config.camera.fitAspect / aspect),
-      });
+      const { matrix: camera } = orbit.aim({ yawOffset: Math.sin((time / config.steps) * Math.PI) * config.camera.sway });
 
       gl.viewport(0, 0, width, height);
       gl.clearColor(...colours.night, 1);

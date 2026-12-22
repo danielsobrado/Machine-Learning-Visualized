@@ -45,6 +45,7 @@ function Control({ control, value, onChange, onAct }) {
           type="text"
           value={value}
           maxLength={control.maxLength}
+          autoCapitalize="none"
           autoComplete="off"
           spellCheck="false"
           onChange={(event) => onChange(control.id, event.target.value)}
@@ -70,9 +71,9 @@ function Control({ control, value, onChange, onAct }) {
 function ShowpieceStage({ lessonId, refs }) {
   const { title, caption, controls, timeline } = config[lessonId];
   const [params, setParams] = React.useState(() => defaultParams(controls));
-  const { status, readouts, progress, engine } = useSimulation(lessonId, params, refs);
+  const change = React.useCallback((id, value) => setParams((current) => ({ ...current, [id]: value })), []);
+  const { status, readouts, progress, engine } = useSimulation(lessonId, params, refs, change);
   const playback = PLAYBACK[status];
-  const change = (id, value) => setParams((current) => ({ ...current, [id]: value }));
 
   return (
     <figcaption>

@@ -1,0 +1,48 @@
+output: src/components/showpieces/assets
+
+sorter:
+  seed: 3
+  alphabet: abcdefghijklmnopqrstuvwxyz
+  separator: '>'
+  end: '.'
+  minLetters: 2
+  maxLetters: 8
+  width: 32
+  heads: 4
+  layers: 2
+  feedForward: 96
+  steps: 14000
+  batch: 512
+  rate: 0.003
+  weightDecay: 0.01
+  evaluationWords: 5000
+
+glove:
+  # Public Domain (PDDL). https://github.com/piskvorky/gensim-data/releases/tag/glove-wiki-gigaword-100
+  seed: 4
+  perplexity: 14
+  groups:
+    royalty: king queen prince princess duke duchess emperor empress crown throne palace knight lord monarch
+    family: man woman boy girl father mother son daughter brother sister uncle aunt husband wife grandfather grandmother nephew niece baby child
+    countries: france italy spain germany england japan china russia egypt greece brazil india canada australia sweden norway poland turkey mexico portugal ireland austria
+    capitals: paris rome madrid berlin london tokyo beijing moscow cairo athens delhi ottawa canberra stockholm oslo warsaw ankara lisbon dublin vienna
+    animals: dog cat horse cow sheep pig goat lion tiger bear wolf fox rabbit mouse elephant monkey bird eagle fish shark whale snake chicken duck
+    food: bread cheese butter milk rice pasta soup salad apple orange banana lemon chocolate sugar salt coffee tea wine beer meat egg honey potato tomato
+    numbers: one two three four five six seven eight nine ten hundred thousand million billion
+    jobs: doctor nurse teacher lawyer engineer scientist artist writer actor actress waiter waitress farmer soldier pilot chef musician painter judge
+    colours: red blue green yellow purple pink brown black white gray
+    motion: walk walked walking run ran running swim swam swimming fly flew flying go went going drive drove driving
+    size: big bigger biggest small smaller smallest fast faster fastest slow slower slowest tall taller tallest strong stronger strongest
+    science: physics chemistry biology mathematics algebra geometry theorem electron atom molecule gene protein planet star galaxy telescope experiment theory
+    computing: computer software hardware internet website keyboard processor algorithm programming database network robot laptop
+    music: piano guitar violin drum trumpet orchestra concert symphony song melody jazz rock opera singer
+    sport: football basketball tennis baseball golf hockey soccer cricket boxing rugby stadium championship
+    transport: car truck bus train bicycle motorcycle airplane helicopter ship boat subway taxi
+    feelings: happy sad angry afraid proud love hate fear joy anger hope surprise lonely calm
+    body: head hand foot arm leg eye ear nose mouth heart brain finger knee shoulder
+    weather: rain snow wind storm cloud thunder sunshine fog hurricane flood
+
+digits:
+  # Optical Recognition of Handwritten Digits, E. Alpaydin and C. Kaynak, UCI, CC BY 4.0.
+  seed: 1
+  perDigit: 90

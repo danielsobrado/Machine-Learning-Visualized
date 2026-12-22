@@ -103,6 +103,14 @@ body {
   outline-offset: 2px;
 }
 
+/* Chrome can shift an opaque WebGL canvas that is partly covered by a fixed bar,
+   leaving a black strip. Any transparency keeps it on the correct path. */
+.ua-showpiece-plate canvas,
+.ua-loss-chart-plate canvas,
+.ua-terrain-band canvas {
+  opacity: 0.999;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

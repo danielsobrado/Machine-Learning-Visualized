@@ -14,6 +14,8 @@ palette:
   violet: '#a99bf5'
   coral: '#ff8a6b'
   steel: '#7f9cb8'
+  lime: '#c5e86c'
+  orchid: '#e29bff'
 
 gradient-descent:
   title: Where gradient descent ends up depends on where it starts
@@ -120,3 +122,118 @@ diffusion-basics:
     view: 3.15
     ghosts: 7
     pointSize: 3.2
+
+transformer:
+  title: A real transformer, one letter at a time
+  caption: This small model was trained to put letters in order, and it runs live in your browser. Every bar is a number inside it; every ribbon shows where an attention head is looking to write the next letter.
+  timeline: true
+  controls:
+    - { id: word, type: text, label: Letters to sort, value: learning, maxLength: 8 }
+    - { id: head, type: choice, label: Attention head, value: all, options: [{ id: all, label: All }, { id: '1', label: '1' }, { id: '2', label: '2' }, { id: '3', label: '3' }, { id: '4', label: '4' }] }
+  sim:
+    fallbackWord: learning
+    secondsPerLetter: 1.9
+    columnGap: 0.15
+    dimensionGap: 0.021
+    sheetGap: 0.58
+    barHeight: 0.17
+    ribbonWidth: 13
+    labelRise: 12
+    camera: { distance: 3.05, fitAspect: 1.45, yaw: -0.24, pitch: 0.4, sway: 0.08, target: [0, 0.56, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.4 }
+
+conv2d:
+  title: Nine weights, slid across the whole picture
+  caption: The kernel covers nine pixels, multiplies, adds, and writes one number above. Gold is a positive response and blue a negative one. Draw on the picture to change what it finds.
+  timeline: true
+  controls:
+    - { id: kernel, type: choice, label: Kernel, value: vertical, options: [{ id: vertical, label: Vertical edges }, { id: horizontal, label: Horizontal edges }, { id: outline, label: Outline }, { id: blur, label: Blur }] }
+    - { id: clear, type: action, label: Clear and draw }
+    - { id: restore, type: action, label: Restore picture }
+  sim:
+    glyph: R
+    side: 36
+    span: 2.1
+    gap: 1.02
+    seconds: 13
+    settleCells: 26
+    inputHeight: 0.14
+    outputHeight: 0.24
+    brush: 1.3
+    silence: 0.05
+    kernelCell: { wide: 36, narrow: 27, below: 560 }
+    kernels:
+      vertical: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]
+      horizontal: [[-1, -2, -1], [0, 0, 0], [1, 2, 1]]
+      outline: [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]]
+      blur: [[0.0625, 0.125, 0.0625], [0.125, 0.25, 0.125], [0.0625, 0.125, 0.0625]]
+    camera: { distance: 3.5, fitAspect: 1.2, yaw: -0.5, pitch: 0.62, sway: 0.08, target: [0, 0.5, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
+
+embeddings:
+  title: Meaning you can do arithmetic with
+  caption: Real GloVe word vectors, learned from Wikipedia and news text. Tap a word to see its closest neighbours, or pick a sum to see the direction that carries the meaning. The map squeezes 100 dimensions into three, so trust the similarity scores over the distances.
+  controls:
+    - { id: view, type: choice, label: Show, value: map, options: [{ id: map, label: Word map }, { id: royal, label: king - man + woman }, { id: capital, label: paris - france + japan }, { id: tense, label: walked - walk + swim }, { id: compare, label: bigger - big + small }] }
+    - { id: word, type: text, label: Word, value: coffee, maxLength: 16 }
+  sim:
+    neighbours: 7
+    quietLabels: 34
+    easing: 3.2
+    starSize: 74
+    planeSpan: 1.5
+    focusZoom: 2.2
+    tapRadius: 40
+    analogies:
+      royal: { from: man, to: king, other: woman }
+      capital: { from: france, to: paris, other: japan }
+      tense: { from: walk, to: walked, other: swim }
+      compare: { from: big, to: bigger, other: small }
+    camera: { distance: 2.75, fitAspect: 1.25, yaw: 0.4, pitch: 0.25, sway: 0.7, spin: 0.12, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -1.3, maxPitch: 1.3 }
+
+pca:
+  title: Turn the data until its shape appears
+  caption: 900 handwritten digits, each made of 64 pixels. Plotted by three single pixels they overlap; PCA turns the view to the directions that vary most, and the digits separate. Then keep fewer components and watch what each image loses. Digits by Alpaydin and Kaynak, UCI, CC BY 4.0.
+  timeline: true
+  controls:
+    - { id: kept, type: range, label: Components kept, min: 1, max: 64, step: 1, value: 64, digits: 0 }
+  sim:
+    seconds: 9
+    spread: 0.54
+    spriteSize: 92
+    axisLength: 1.25
+    # Row and column of the three pixels the view starts from.
+    startPixels: [[3, 4], [5, 2], [2, 5]]
+    camera: { distance: 3.2, fitAspect: 1.2, yaw: 0.35, pitch: 0.3, sway: 0.55, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -1.3, maxPitch: 1.3 }
+
+q-learning:
+  title: Value spreads back from the goal
+  caption: The white cube starts knowing nothing and learns by trying. Taller, warmer tiles are worth more to it, and the arrows show its best guess. Tap a tile to add or remove a wall and watch it adapt.
+  controls:
+    - { id: epsilon, type: range, label: Random moves, min: 0.02, max: 0.6, step: 0.02, value: 0.2, digits: 2 }
+    - { id: gamma, type: range, label: Patience, min: 0.7, max: 0.99, step: 0.01, value: 0.95, digits: 2 }
+    - { id: again, type: action, label: Forget everything }
+  sim:
+    seed: 6
+    map:
+      - '.....#........'
+      - '.###.#.###.##.'
+      - '.#...#...#..#.'
+      - 'S#.#...#.##.#G'
+      - '.#.#~#.#....#.'
+      - '...#~#.####.#.'
+      - '.#...#......#.'
+      - '.#.#...#.##...'
+    alpha: 0.5
+    rewards: { goal: 1, pit: -1, step: 0 }
+    maxEpisodeSteps: 400
+    episodes: 260
+    relearnEpisodes: 160
+    warmupEpisodes: 45
+    stepsPerSecond: { slow: 260, fast: 2600 }
+    trailLength: 60
+    tapRadius: 44
+    successWindow: 40
+    easing: 5
+    cell: 0.2
+    valueHeight: 0.55
+    wallHeight: 0.16
+    camera: { distance: 3.15, fitAspect: 1.35, yaw: -0.45, pitch: 0.72, sway: 0.18, spin: 0.2, target: [0, 0.16, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }

@@ -18,9 +18,9 @@ function localPoint(event, element) {
 /*
  * A simulation exposes resize(size), setParams(params), update(seconds) -> still running,
  * draw(), finish(), restart(), readouts() and dispose(). Optional: act(id), pointer(kind, point),
- * progress() and seek(fraction).
+ * progress() and seek(fraction). emit(id, value) lets it change one of its own controls.
  */
-export function useSimulation(lessonId, params, refs) {
+export function useSimulation(lessonId, params, refs, onParam) {
   const engineRef = React.useRef(null);
   const paramsRef = React.useRef(params);
   const [status, setStatus] = React.useState('loading');
@@ -166,6 +166,7 @@ export function useSimulation(lessonId, params, refs) {
           config: config[lessonId].sim,
           palette,
           params: paramsRef.current,
+          emit: onParam,
         });
         if (!playing) simulation.finish();
         resizeObserver.observe(plate);
@@ -187,7 +188,7 @@ export function useSimulation(lessonId, params, refs) {
       Object.entries(listeners).forEach(([name, listener]) => plate.removeEventListener(name, listener));
       simulation?.dispose();
     };
-  }, [lessonId, refs]);
+  }, [lessonId, refs, onParam]);
 
   const firstRun = React.useRef(true);
   React.useEffect(() => {
