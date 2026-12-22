@@ -237,3 +237,632 @@ q-learning:
     valueHeight: 0.55
     wallHeight: 0.16
     camera: { distance: 3.15, fitAspect: 1.35, yaw: -0.45, pitch: 0.72, sway: 0.18, spin: 0.2, target: [0, 0.16, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
+
+rl-foundations:
+  title: Patience decides which prize is worth it
+  caption: Every small cube walks towards whatever is worth most from where it stands. A small prize is close and a big one is far away. Slide patience and watch the whole crowd change its mind.
+  controls:
+    - { id: gamma, type: range, label: Patience, min: 0.6, max: 0.98, step: 0.01, value: 0.86, digits: 2 }
+  sim:
+    seed: 4
+    map:
+      - '..............'
+      - '..#....#......'
+      - 'n.#....#...#..'
+      - '..#....#...#.G'
+      - '...........#..'
+      - '....###.......'
+      - '..............'
+    prizes: { G: 10, n: 2 }
+    tolerance: 0.0001
+    maxSweeps: 400
+    walkers: 46
+    stepsPerSecond: 2.4
+    easing: 4
+    nearHeight: 0.25
+    cell: 0.21
+    valueHeight: 0.6
+    wallHeight: 0.16
+    camera: { distance: 3.05, fitAspect: 1.62, yaw: -0.4, pitch: 0.74, sway: 0.16, spin: 0.2, target: [0, 0.14, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
+
+mdp-formalism:
+  title: Every choice opens a tree of futures
+  caption: A branch is as thick as it is likely, and it fades as patience discounts it. White sparks are single runs through the tree. Their average closes in on the exact value.
+  controls:
+    - { id: policy, type: choice, label: Way of choosing, value: uniform, options: [{ id: cautious, label: Careful }, { id: reckless, label: Reckless }, { id: loopy, label: Looping }, { id: uniform, label: Random }] }
+    - { id: gamma, type: range, label: Patience, min: 0.3, max: 0.98, step: 0.01, value: 0.9, digits: 2 }
+  sim:
+    seed: 12
+    start: Crossroad
+    depth: 5
+    prune: 0.0004
+    capacity: 3000
+    sparks: 400
+    sweeps: 2000
+    rolloutSteps: 200
+    maxRuns: 1500
+    runsPerSecond: 60
+    sparkSpeed: 2.6
+    levelsPerSecond: 2.2
+    branchWidth: 13
+    labelAbove: 0.03
+    length: 2.7
+    height: 1.9
+    bend: 0.55
+    camera: { distance: 3.2, fitAspect: 1.5, yaw: 0.0, pitch: 0.16, sway: 0.4, spin: 0.25, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -0.7, maxPitch: 1.2 }
+
+value-iteration:
+  title: Value spreads one tile per sweep
+  caption: Each sweep updates every tile at once from its neighbours, so good news travels outward from the goal like a wave. The dark red tiles end the run with a loss.
+  timeline: true
+  controls:
+    - { id: gamma, type: range, label: Patience, min: 0.7, max: 0.98, step: 0.01, value: 0.93, digits: 2 }
+    - { id: slip, type: range, label: Chance to slip, min: 0, max: 0.5, step: 0.05, value: 0.1, digits: 2 }
+  sim:
+    method: value-iteration
+    map:
+      - '..............'
+      - '.##.####.####.'
+      - '.#...~....#...'
+      - '.#.#.~.##.#.#.'
+      - '...#....G...#.'
+      - '.#.####.###.#.'
+      - '.#......~.....'
+      - '....##....##..'
+    prizes: { G: 1, '~': -1 }
+    tolerance: 0.002
+    maxSweeps: 80
+    framesPerSecond: 3.2
+    cell: 0.21
+    valueHeight: 0.6
+    wallHeight: 0.13
+    camera: { distance: 3.15, fitAspect: 1.62, yaw: -0.4, pitch: 0.76, sway: 0.16, spin: 0.2, target: [0, 0.14, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
+
+policy-iteration:
+  title: Judge the plan, then fix it
+  caption: The heights settle while the current arrows are judged. Then every arrow that could do better flips at once, shown by a white flash. It stops when no arrow can improve.
+  timeline: true
+  controls:
+    - { id: gamma, type: range, label: Patience, min: 0.7, max: 0.98, step: 0.01, value: 0.93, digits: 2 }
+    - { id: first, type: choice, label: Start with, value: right, options: [{ id: right, label: Always right }, { id: up, label: Always up }] }
+  sim:
+    map:
+      - '..............'
+      - '.##.####.####.'
+      - '.#...~....#...'
+      - '.#.#.~.##.#.#.'
+      - '...#....G...#.'
+      - '.#.####.###.#.'
+      - '.#......~.....'
+      - '....##....##..'
+    prizes: { G: 1, '~': -1 }
+    tolerance: 0.002
+    maxSweeps: 80
+    cell: 0.21
+    valueHeight: 0.6
+    wallHeight: 0.13
+    camera: { distance: 3.15, fitAspect: 1.62, yaw: -0.4, pitch: 0.76, sway: 0.16, spin: 0.2, target: [0, 0.14, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
+    method: policy-iteration
+    slip: 0.1
+    sweepsPerRound: 5
+    maxRounds: 40
+    framesPerSecond: 3.6
+
+rl-exploration:
+  title: Is it worth trying the other machines?
+  caption: Each lane is a slot machine, and the ridge shows what the player believes it pays. A ridge sharpens every time a reward lands on it. The gold pins mark the truth, and the numbers count the pulls.
+  controls:
+    - { id: strategy, type: choice, label: Strategy, value: thompson, options: [{ id: greedy, label: ε-greedy }, { id: ucb, label: UCB }, { id: thompson, label: Thompson }] }
+    - { id: again, type: action, label: New luck }
+  sim:
+    seed: 5
+    means: [0.35, 0.62, 0.2, 0.5, 0.8, 0.42, 0.7]
+    noise: 0.3
+    prior: { mean: 0.5, spread: 0.4 }
+    epsilon: 0.1
+    confidence: 0.6
+    bins: 56
+    low: -0.4
+    high: 1.5
+    sharpest: 0.05
+    maxPulls: 600
+    warmupPulls: 90
+    pullsPerSecond: { slow: 9, fast: 70 }
+    dropSeconds: 0.45
+    dropHeight: 1.1
+    maxDrops: 80
+    easing: 9
+    width: 2.6
+    laneGap: 0.26
+    peakHeight: 0.72
+    camera: { distance: 3.2, fitAspect: 1.6, yaw: -0.38, pitch: 0.5, sway: 0.16, spin: 0.22, target: [0, 0.2, 0], fieldOfView: 0.72, minPitch: 0.12, maxPitch: 1.4 }
+
+policy-gradients:
+  title: Forty carts share one brain
+  caption: Every cart tries to keep its pole upright using the same five numbers. After each round, moves that led to longer balancing become more likely. The bars behind show how long an average cart lasted.
+  controls:
+    - { id: rate, type: range, label: Learning rate, min: 0.5, max: 6, step: 0.5, value: 3, digits: 1 }
+    - { id: again, type: action, label: Start over }
+  sim:
+    seed: 3
+    carts: 40
+    maxSteps: 400
+    discount: 0.98
+    maxUpdates: 45
+    warmupUpdates: 14
+    stepsPerSecond: { slow: 60, fast: 420 }
+    laneGap: 0.062
+    trackLength: 2.6
+    poleLength: 0.4
+    chartHeight: 0.62
+    camera: { distance: 3.35, fitAspect: 1.6, yaw: -0.5, pitch: 0.38, sway: 0.2, spin: 0.22, target: [0, 0.16, -0.1], fieldOfView: 0.72, minPitch: 0.08, maxPitch: 1.4 }
+
+actor-critic:
+  title: The critic shapes the ground, the actor points the way
+  caption: The surface is the critic's guess of how good each place is. The arrows are the actor's choice. A swimmer glows gold when things go better than the critic expected and rose when they go worse, and both learn from that surprise.
+  controls:
+    - { id: gamma, type: range, label: Patience, min: 0.8, max: 0.99, step: 0.01, value: 0.97, digits: 2 }
+    - { id: again, type: action, label: Start over }
+  sim:
+    seed: 8
+    halfX: 1.35
+    halfY: 0.85
+    columns: 14
+    rows: 9
+    agents: 48
+    stride: 0.05
+    maxAge: 220
+    goal: [0.95, -0.42, 0.17]
+    rocks: [[0.25, -0.2, 0.24], [-0.45, 0.35, 0.22], [0.75, 0.4, 0.17]]
+    rewards: { goal: 1, rock: -0.6, step: -0.004 }
+    actorRate: 5
+    criticRate: 0.5
+    maxSteps: 3000
+    stepsPerSecond: 170
+    successWindow: 200
+    trail: 9
+    surpriseFloor: 0.04
+    valueRange: [-0.45, 1]
+    easing: 8
+    mesh: [70, 46]
+    relief: 0.62
+    bands: 11
+    arrows: [17, 10]
+    arrowLength: 0.055
+    camera: { distance: 3.05, fitAspect: 1.6, yaw: -0.35, pitch: 0.72, sway: 0.16, spin: 0.2, target: [0, 0.14, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
+
+ppo-clipped-policy-gradient:
+  title: Small steps near a cliff
+  caption: Height is the average reward of a policy. Left to right moves its aim, and front to back changes how widely it tries things. Both groups reuse every batch many times. The gold ones clip each update, and the rose ones do not.
+  timeline: true
+  controls:
+    - { id: clip, type: range, label: Clip size, min: 0.05, max: 0.5, step: 0.05, value: 0.2, digits: 2 }
+    - { id: epochs, type: range, label: Passes per batch, min: 1, max: 30, step: 1, value: 20, digits: 0 }
+    - { id: again, type: action, label: New samples }
+  sim:
+    seed: 2
+    runs: 12
+    batches: 60
+    batchSize: 64
+    rate: 0.1
+    start: [-1.6, -0.3]
+    bounds: { mean: [-2.4, 2.8], logSpread: [-2, 0.6] }
+    settings: { edge: 1.2, fall: -1 }
+    seconds: 14
+    tail: 14
+    halfX: 1.4
+    halfZ: 0.95
+    mesh: [120, 80]
+    relief: 0.75
+    bands: 13
+    camera: { distance: 3.1, fitAspect: 1.6, yaw: 0.5, pitch: 0.6, sway: 0.2, spin: 0.2, target: [0, 0.24, 0], fieldOfView: 0.72, minPitch: 0.15, maxPitch: 1.45 }
+
+reward-shaping:
+  title: A good hint speeds learning, a careless one traps it
+  caption: Both learners use the same method in the same maze. The left one is paid only at the goal. The right one is also told whether each step gets closer. Switch to the careless hint, which never takes points back, and see what it does.
+  controls:
+    - { id: bonus, type: choice, label: Hint, value: potential, options: [{ id: potential, label: Fair }, { id: naive, label: Careless }] }
+    - { id: epsilon, type: range, label: Random moves, min: 0.02, max: 0.5, step: 0.02, value: 0.1, digits: 2 }
+  sim:
+    seed: 6
+    gamma: 0.95
+    map:
+      - '..........'
+      - '..........'
+      - '...##.....'
+      - 'S...#....G'
+      - '...##.....'
+      - '..........'
+      - '..........'
+      - '..........'
+    alpha: 0.5
+    rewards: { goal: 1, pit: -1, step: 0 }
+    potentialScale: 1
+    naiveWeight: 4
+    maxEpisodeSteps: 500
+    maxSteps: 6000
+    warmupSteps: 700
+    stepsPerSecond: { slow: 90, fast: 900 }
+    easing: 6
+    separation: 1.75
+    cell: 0.155
+    valueHeight: 0.5
+    wallHeight: 0.14
+    camera: { distance: 3.2, fitAspect: 1.9, yaw: 0, pitch: 0.86, sway: 0.14, spin: 0.22, target: [0, 0.06, 0.06], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
+
+grpo-reasoning:
+  title: Answers compete inside their own group
+  caption: Each row is a question and each column a possible answer. The model samples a group of answers, and those that beat the group average grow. Gold columns are correct. Grey sparks are groups where everyone agreed, so nothing was learned.
+  controls:
+    - { id: group, type: range, label: Answers per group, min: 2, max: 16, step: 1, value: 8, digits: 0 }
+    - { id: again, type: action, label: New questions }
+  sim:
+    policy:
+      seed: 3
+      questions: 12
+      answers: 14
+      groupSize: 8
+      groupsPerUpdate: 6
+      patience: 6
+      epochs: 4
+      rate: 0.55
+      lowerClip: 0.2
+      upperClip: 0.2
+      filterGroups: false
+      easiest: 0.35
+      hardest: 0.02
+      exploit: false
+    fields: [{}]
+    maxUpdates: 140
+    warmupUpdates: 30
+    updatesPerSecond: { slow: 2.4, fast: 10 }
+    easing: 6
+    maxSamples: 800
+    separation: 0
+    cell: [0.17, 0.17]
+    peakHeight: 0.72
+    camera: { distance: 3.15, fitAspect: 1.62, yaw: -0.45, pitch: 0.62, sway: 0.2, spin: 0.2, target: [0, 0.14, 0], fieldOfView: 0.72, minPitch: 0.15, maxPitch: 1.45 }
+
+dapo-reasoning-rl:
+  title: Two small changes that rescue hard questions
+  caption: Both models start equal. DAPO skips any group where every answer was right or every answer was wrong and asks again, and it lets rare good answers grow faster. The price is more questions asked.
+  controls:
+    - { id: group, type: range, label: Answers per group, min: 2, max: 16, step: 1, value: 8, digits: 0 }
+    - { id: again, type: action, label: New questions }
+  sim:
+    warmupUpdates: 30
+    updatesPerSecond: { slow: 2.4, fast: 10 }
+    easing: 6
+    maxSamples: 800
+    policy:
+      seed: 3
+      questions: 14
+      answers: 10
+      groupSize: 8
+      groupsPerUpdate: 5
+      patience: 6
+      epochs: 6
+      rate: 0.9
+      lowerClip: 0.2
+      upperClip: 0.2
+      filterGroups: false
+      easiest: 0.45
+      hardest: 0.015
+      exploit: false
+    fields:
+      - { name: GRPO, policy: {} }
+      - { name: DAPO, policy: { filterGroups: true, upperClip: 0.28 } }
+    maxUpdates: 110
+    separation: 1.72
+    cell: [0.148, 0.148]
+    peakHeight: 0.6
+    camera: { distance: 3.25, fitAspect: 1.9, yaw: 0, pitch: 0.72, sway: 0.18, spin: 0.22, target: [0, 0.08, 0.04], fieldOfView: 0.72, minPitch: 0.15, maxPitch: 1.45 }
+
+reasoning-rlvr-grpo:
+  title: The model learns whatever the checker accepts
+  caption: Only answers that pass an automatic checker are rewarded. Gold columns are truly correct. The rose wall is an answer that only looks right. Loosen the checker and see which one wins.
+  controls:
+    - { id: checker, type: choice, label: Checker, value: strict, options: [{ id: strict, label: Strict }, { id: loose, label: Easily fooled }] }
+    - { id: again, type: action, label: New questions }
+  sim:
+    fields: [{}]
+    maxUpdates: 140
+    warmupUpdates: 30
+    updatesPerSecond: { slow: 2.4, fast: 10 }
+    easing: 6
+    maxSamples: 800
+    separation: 0
+    cell: [0.17, 0.17]
+    peakHeight: 0.72
+    camera: { distance: 3.15, fitAspect: 1.62, yaw: -0.45, pitch: 0.62, sway: 0.2, spin: 0.2, target: [0, 0.14, 0], fieldOfView: 0.72, minPitch: 0.15, maxPitch: 1.45 }
+    policy:
+      seed: 9
+      questions: 12
+      answers: 14
+      groupSize: 8
+      groupsPerUpdate: 6
+      patience: 6
+      epochs: 4
+      rate: 0.55
+      lowerClip: 0.2
+      upperClip: 0.2
+      filterGroups: false
+      easiest: 0.35
+      hardest: 0.05
+      exploit: true
+      exploitStart: 0.12
+
+markov-chains:
+  title: The crowd forgets where it started
+  caption: Every walker follows the same odds and remembers nothing. The columns count how many are in each place. When one steady mix exists, white plates mark it, and the crowd settles there or keeps swinging past it.
+  controls:
+    - { id: chain, type: choice, label: Chain, value: weather, options: [{ id: weather, label: Weather }, { id: reversible, label: Balanced }, { id: periodic, label: Back and forth }, { id: ruin, label: "Gambler's ruin" }] }
+  sim:
+    seed: 7
+    walkers: 1800
+    maxSteps: 40
+    stepSeconds: 0.95
+    rest: 0.15
+    stagger: 0.4
+    radius: 0.78
+    arcLift: 0.55
+    columnWidth: 0.26
+    columnHeight: 0.95
+    camera: { distance: 3.2, fitAspect: 1.6, yaw: 0.3, pitch: 0.42, sway: 0.4, spin: 0.2, target: [0, 0.28, 0], fieldOfView: 0.72, minPitch: 0.1, maxPitch: 1.4 }
+
+diffusion-sampling:
+  title: Three ways to walk from noise to data
+  caption: Time runs from left to right. Every path starts at random noise and is guided by the same exact denoiser, so only the sampler differs. Lower the number of steps and see which one still lands on the gold data.
+  timeline: true
+  controls:
+    - { id: method, type: choice, label: Sampler, value: ddim, options: [{ id: ddpm, label: DDPM }, { id: ddim, label: DDIM }, { id: flow, label: Straight flow }] }
+    - { id: steps, type: range, label: Steps, min: 1, max: 60, step: 1, value: 40, digits: 0 }
+    - { id: again, type: action, label: New noise }
+  sim:
+    seed: 21
+    paths: 260
+    maxSteps: 60
+    realPoints: 500
+    seconds: 7
+    tail: 0.3
+    length: 2.7
+    scale: 0.29
+    camera: { distance: 3.2, fitAspect: 1.55, yaw: -0.5, pitch: 0.24, sway: 0.3, spin: 0.22, target: [0, -0.05, 0], fieldOfView: 0.72, minPitch: -0.6, maxPitch: 1.3 }
+
+classifier-free-guidance:
+  title: Pushing harder on the prompt
+  caption: The hills are where real data lives, and only the gold one matches the prompt. Falling points are samples being denoised. Some guidance keeps them off the other hills. Too much squeezes them together and pushes them right past the target.
+  timeline: true
+  controls:
+    - { id: guidance, type: range, label: Guidance, min: 0, max: 15, step: 0.5, value: 3, digits: 1 }
+    - { id: again, type: action, label: New noise }
+  sim:
+    seed: 11
+    particles: 340
+    steps: 40
+    seconds: 5
+    tail: 0.25
+    scale: 0.4
+    half: [1.4, 1.2]
+    mesh: [110, 94]
+    relief: 0.55
+    ground: 0.04
+    bands: 7
+    dropHeight: 1.1
+    camera: { distance: 3.2, fitAspect: 1.5, yaw: -0.4, pitch: 0.56, sway: 0.2, spin: 0.22, target: [0, 0.3, 0], fieldOfView: 0.72, minPitch: 0.12, maxPitch: 1.45 }
+
+unet-vs-dit:
+  title: How far does one pixel reach?
+  caption: Nudge a single pixel and see everything that changes, layer by layer, from bottom to top. Convolutions pass the news to their neighbours. Attention tells every patch at once. Both networks are untrained, so only their wiring matters. Tap a pixel in the bottom layer to move it.
+  timeline: true
+  controls: []
+  sim:
+    seed: 5
+    pixel: [4, 11]
+    secondsPerStage: 0.9
+    extent: 0.98
+    separation: 1.36
+    stageGap: 0.24
+    barHeight: 0.085
+    tapRadius: 30
+    narrow: 720
+    camera: { distance: 3.3, fitAspect: 1.62, yaw: 0, pitch: 0.42, sway: 0.24, spin: 0.24, target: [0, 0.72, 0], fieldOfView: 0.72, minPitch: 0.1, maxPitch: 1.4 }
+
+sd3-overview:
+  title: From a word to a picture
+  caption: This is Stable Diffusion 3 in miniature, trained on handwritten digits and running live in your browser. Letters steer the patches through attention while noise turns into a digit. It paints pixels directly, where the real one paints a compressed code. Digits by Alpaydin and Kaynak, UCI, CC BY 4.0.
+  timeline: true
+  controls:
+    - { id: word, type: choice, label: Prompt, value: seven, options: &digitWords [{ id: zero, label: zero }, { id: two, label: two }, { id: three, label: three }, { id: seven, label: seven }, { id: eight, label: eight }] }
+    - { id: guidance, type: range, label: Guidance, min: 0, max: 6, step: 0.5, value: 2.5, digits: 1 }
+    - { id: again, type: action, label: New noise }
+  sim:
+    seed: 14
+    steps: 24
+    seconds: 8
+    picture: [0.42, 0.05, 0.3]
+    pixel: 0.142
+    depth: 0.16
+    word: [-1.12, 0.05, 0.3]
+    letterGap: 0.23
+    layers: [0, 1, 2]
+    minWeight: 0.012
+    ribbonWidth: 26
+    echoes: 5
+    echoStride: 4
+    echoShift: [0.1, 0.09, -0.42]
+    camera: { distance: 3.1, fitAspect: 1.5, yaw: -0.36, pitch: 0.14, sway: 0.2, spin: 0.25, target: [0, 0.06, 0], fieldOfView: 0.72, minPitch: -0.5, maxPitch: 1.1 }
+
+joint-attention:
+  title: Words and picture in one conversation
+  caption: Letters and picture patches sit in the same attention layer, so each can look at the other. Ribbons show where the gold one is looking, with one colour per head. Tap any letter or patch to look from there. The model is a small trained copy of the SD3 design.
+  timeline: true
+  controls:
+    - { id: word, type: choice, label: Prompt, value: three, options: *digitWords }
+    - { id: layer, type: choice, label: Layer, value: '2', options: [{ id: '1', label: '1' }, { id: '2', label: '2' }, { id: '3', label: '3' }] }
+    - { id: again, type: action, label: New noise }
+  sim:
+    seed: 6
+    steps: 24
+    seconds: 14
+    guidance: 2.5
+    focus: 6
+    picture: [0, 0.38, -0.3]
+    pixel: 0.13
+    patchGap: 0.05
+    depth: 0.1
+    wordHeight: -0.6
+    wordDepth: 0.42
+    letterGap: 0.36
+    minWeight: 0.02
+    ribbonWidth: 14
+    lift: 0.22
+    tapRadius: 46
+    camera: { distance: 3.15, fitAspect: 1.15, yaw: 0.3, pitch: 0.14, sway: 0.28, spin: 0.22, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -0.4, maxPitch: 1.1 }
+
+dit:
+  title: A picture goes through a transformer
+  caption: The noisy picture is cut into 16 patches and each becomes a column of numbers. Three blocks rework them, then they turn back into patches of the best guess. The coloured dials on the left are set by the time and the prompt, and they change how strongly each block acts.
+  timeline: true
+  controls:
+    - { id: word, type: choice, label: Prompt, value: eight, options: *digitWords }
+    - { id: again, type: action, label: New noise }
+  sim:
+    seed: 9
+    steps: 24
+    seconds: 18
+    guidance: 2.5
+    columnGap: 0.118
+    featureGap: 0.017
+    firstSheet: 0.24
+    sheetGap: 0.31
+    barHeight: 0.11
+    sideGap: 0.36
+    pixel: 0.066
+    dialGap: 0.052
+    dialPeak: 1.2
+    dialHeight: 0.17
+    camera: { distance: 3.6, fitAspect: 1.62, yaw: -0.16, pitch: 0.24, sway: 0.24, spin: 0.24, target: [0, 0.84, 0], fieldOfView: 0.72, minPitch: -0.1, maxPitch: 1.2 }
+
+flow-matching:
+  title: One word flows into another
+  caption: Every point asks which way the example pairs around it are going, and takes a step that way. Random pairs cross, so paths bend and few steps blur the word. Pairs matched with near neighbours go almost straight, so even two steps work.
+  timeline: true
+  controls:
+    - { id: from, type: text, label: From, value: noise, maxLength: 10 }
+    - { id: to, type: text, label: To, value: signal, maxLength: 10 }
+    - { id: pairing, type: choice, label: Pairs, value: random, options: [{ id: random, label: Random }, { id: nearest, label: Close by }] }
+    - { id: steps, type: range, label: Steps, min: 1, max: 48, step: 1, value: 48, digits: 0 }
+  sim:
+    seed: 5
+    fallback: { from: noise, to: signal }
+    particles: 6400
+    samples: 1600
+    maxSteps: 48
+    sweeps: 12
+    bandwidth: 0.045
+    jitter: 0.03
+    halfWidth: 1.7
+    maxHalfHeight: 0.75
+    view: 2.05
+    seconds: 5
+    ghosts: 8
+    trail: 0.13
+    ghostAlpha: 0.07
+    pointSize: 5
+
+diffusion-vae:
+  title: Every digit, described by two numbers
+  caption: The floor is the whole space of codes, and each spot shows what the decoder draws from it. The standing picture is decoded live as the code moves. Tap the floor to send it somewhere. Digits by Alpaydin and Kaynak, UCI, CC BY 4.0.
+  controls:
+    - { id: show, type: choice, label: Floor shows, value: map, options: [{ id: map, label: Decoded pictures }, { id: real, label: Where real digits land }] }
+  sim:
+    grid: [30, 20]
+    reach: [3.4, 2.6]
+    half: [1.5, 1.05]
+    neighbours: 9
+    start: [0, 0]
+    wander: [0.31, 0.43]
+    easing: 2.4
+    holdSeconds: 8
+    lift: 0.24
+    pixel: 0.078
+    depth: 0.1
+    spriteSize: 78
+    camera: { distance: 3.15, fitAspect: 1.72, yaw: -0.3, pitch: 0.66, sway: 0.2, spin: 0.2, target: [0, 0.16, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
+
+tokenizer-bpe:
+  title: Letters fuse into tokens
+  caption: The tokenizer looks for the pair that appears most often and glues it together everywhere, then looks again. Pieces that keep coming back grow into whole words. Type your own text and repeat a few words.
+  timeline: true
+  controls:
+    - { id: text, type: text, label: Your text, value: she sells sea shells by the sea shore the shells she sells are sea shells, maxLength: 90 }
+  sim:
+    fallback: low lower lowest slow slower slowest
+    maxLetters: 90
+    maxMerges: 24
+    secondsPerMerge: 1.15
+    letter: 0.128
+    height: 0.2
+    rowGap: 0.36
+    depth: 0.07
+    wall: { view: 1.95, widest: 2.75, tallest: 2.1 }
+    camera: { distance: 3.1, fitAspect: 0.5, yaw: -0.34, pitch: 0.2, sway: 0.2, spin: 0.26, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -0.5, maxPitch: 1.1 }
+
+clip-encoder:
+  title: Pictures move in next to their words
+  caption: One small network places 420 handwritten digits on a globe and another places ten words. Training pulls each picture towards its own word and away from the rest. This is a recording of that training. Digits by Alpaydin and Kaynak, UCI, CC BY 4.0.
+  timeline: true
+  controls: []
+  sim:
+    seconds: 14
+    radius: 0.98
+    threadEvery: 3
+    spriteSize: 92
+    camera: { distance: 3.3, fitAspect: 1.05, yaw: 0.3, pitch: 0.24, sway: 0, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -1.2, maxPitch: 1.2 }
+
+t5-encoder:
+  title: T5 learns by filling in blanks
+  caption: Runs of words are lifted out and numbered blanks take their place. The encoder reads what is left, and the decoder must write back what is missing. Here each word stands for one token.
+  timeline: true
+  controls:
+    - { id: text, type: text, label: Your sentence, value: the small red fox jumped over the lazy dog and ran into the quiet forest before dark, maxLength: 110 }
+    - { id: rate, type: range, label: Share hidden, min: 0.1, max: 0.6, step: 0.05, value: 0.3, digits: 2 }
+    - { id: span, type: range, label: Words per blank, min: 1, max: 5, step: 1, value: 2, digits: 0 }
+    - { id: again, type: action, label: New blanks }
+  sim:
+    seed: 3
+    fallback: the small red fox jumped over the lazy dog
+    maxWords: 20
+    secondsPerStage: 1.7
+    letter: 0.068
+    padding: 0.085
+    gap: 0.045
+    height: 0.185
+    rowGap: 0.25
+    sectionGap: 0.34
+    depth: 0.07
+    fontShare: 0.64
+    wall: { view: 1.95, widest: 2.7, tallest: 2.2 }
+    camera: { distance: 3.1, fitAspect: 0.5, yaw: -0.3, pitch: 0.16, sway: 0.18, spin: 0.26, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -0.5, maxPitch: 1.1 }
+
+diffusion-language-models:
+  title: Writing every word at the same time
+  caption: All eight words start hidden. A small trained model guesses them together and keeps the guesses it is surest of. Writing more words at once is faster, but words chosen together cannot check each other. Green sentences fit together and rose ones do not.
+  controls:
+    - { id: together, type: choice, label: Words at once, value: '1', options: [{ id: '1', label: '1' }, { id: '2', label: '2' }, { id: '4', label: '4' }, { id: '8', label: '8' }] }
+  sim:
+    seed: 7
+    sentences: 12
+    secondsPerPass: 0.85
+    restSeconds: 1.8
+    candidates: 4
+    candidateGap: 0.1
+    height: 0.24
+    rowOffset: 0.5
+    rise: 0.2
+    depth: 0.1
+    fontShare: 0.56
+    fitLetters: 1.45
+    wall: { view: 2.05, widest: 3 }
+    camera: { distance: 3.1, fitAspect: 0.5, yaw: -0.24, pitch: 0.12, sway: 0.18, spin: 0.26, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -0.5, maxPitch: 1.1 }

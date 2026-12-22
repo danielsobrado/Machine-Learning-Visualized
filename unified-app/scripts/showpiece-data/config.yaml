@@ -1,5 +1,7 @@
 output: src/components/showpieces/assets
 
+words: [zero, one, two, three, four, five, six, seven, eight, nine]
+
 sorter:
   seed: 3
   alphabet: abcdefghijklmnopqrstuvwxyz
@@ -46,3 +48,56 @@ digits:
   # Optical Recognition of Handwritten Digits, E. Alpaydin and C. Kaynak, UCI, CC BY 4.0.
   seed: 1
   perDigit: 90
+
+vae:
+  seed: 2
+  hidden: 64
+  steps: 12000
+  batch: 128
+  rate: 0.002
+  klWeight: 0.35
+
+clip:
+  seed: 5
+  hidden: 64
+  letters: 16
+  steps: 2400
+  batch: 160
+  rate: 0.003
+  temperature: 0.12
+  snapshots: 48
+  images: 420
+
+diffusionTransformer:
+  seed: 7
+  width: 40
+  heads: 4
+  layers: 3
+  feedForward: 80
+  patch: 2
+  steps: 26000
+  batch: 192
+  rate: 0.002
+  promptDropout: 0.12
+  averaging: 0.999
+
+maskedText:
+  seed: 8
+  width: 48
+  heads: 4
+  layers: 2
+  feedForward: 96
+  steps: 9000
+  batch: 256
+  rate: 0.002
+  evaluationSentences: 1000
+  revealSteps: 8
+  one: { a: [small, quiet, young, bright, lonely], an: [old, orange, angry, eager, elegant] }
+  many: [two, many, several, three]
+  adjectives: [small, quiet, young, bright, lonely, old, orange, angry, eager, elegant]
+  places: [silver, frozen, sunny, narrow, ancient, distant]
+  subjects:
+    - { nouns: [bird, owl, eagle], verbs: [fly, soar, glide], prepositions: [over, above], places: [mountain, forest, valley] }
+    - { nouns: [fish, whale, turtle], plural: [fish, whales, turtles], verbs: [swim, dive, drift], prepositions: [across, under], places: [lake, river, ocean] }
+    - { nouns: [cat, dog, fox], plural: [cats, dogs, foxes], verbs: [sleep, wait, hide], prepositions: [behind, near], places: [house, garden, bridge] }
+    - { nouns: [train, truck, car], verbs: [stop, turn, arrive], prepositions: [at, near], places: [station, crossing, harbor] }

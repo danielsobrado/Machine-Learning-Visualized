@@ -15,20 +15,24 @@ CONTEXT = CFG["maxLetters"] * 2 + 2
 
 
 class Block(nn.Module):
-    def __init__(self):
+    def __init__(self, width, heads, hidden, causal):
         super().__init__()
-        width, hidden = CFG["width"], CFG["feedForward"]
+        self.heads, self.causal = heads, causal
         self.norm1, self.norm2 = nn.LayerNorm(width), nn.LayerNorm(width)
         self.query, self.key, self.value, self.out = (nn.Linear(width, width, bias=False) for _ in range(4))
         self.up, self.down = nn.Linear(width, hidden), nn.Linear(hidden, width)
 
     def forward(self, x):
         batch, length, width = x.shape
-        split = lambda t: t.view(batch, length, CFG["heads"], -1).transpose(1, 2)
+        split = lambda t: t.view(batch, length, self.heads, -1).transpose(1, 2)
         h = self.norm1(x)
-        mixed = F.scaled_dot_product_attention(split(self.query(h)), split(self.key(h)), split(self.value(h)), is_causal=True)
+        mixed = F.scaled_dot_product_attention(split(self.query(h)), split(self.key(h)), split(self.value(h)), is_causal=self.causal)
         x = x + self.out(mixed.transpose(1, 2).reshape(batch, length, width))
         return x + self.down(F.relu(self.up(self.norm2(x))))
+
+
+def attention_block(settings, causal):
+    return Block(settings["width"], settings["heads"], settings["feedForward"], causal)
 
 
 class Sorter(nn.Module):
@@ -36,7 +40,7 @@ class Sorter(nn.Module):
         super().__init__()
         self.token = nn.Embedding(len(VOCAB), CFG["width"])
         self.position = nn.Embedding(CONTEXT, CFG["width"])
-        self.blocks = nn.ModuleList(Block() for _ in range(CFG["layers"]))
+        self.blocks = nn.ModuleList(attention_block(CFG, causal=True) for _ in range(CFG["layers"]))
         self.norm = nn.LayerNorm(CFG["width"])
         self.unembed = nn.Linear(CFG["width"], len(VOCAB), bias=False)
 

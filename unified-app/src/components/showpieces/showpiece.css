@@ -175,7 +175,7 @@
   border-radius: 0 var(--cf-radius-sm) var(--cf-radius-sm) 0;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1400px) {
   .ua-showpiece figcaption {
     grid-template-columns: minmax(0, 1fr);
   }

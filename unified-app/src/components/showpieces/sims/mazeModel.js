@@ -4,7 +4,8 @@ import { createRandom } from '../../terrain/terrainModel.js';
 
 export const TILE = { floor: '.', wall: '#', pit: '~', start: 'S', goal: 'G' };
 
-export function createMaze({ map, alpha, rewards, maxEpisodeSteps, seed }) {
+// bonus(from, next, terminal) adds an optional shaping reward to every move.
+export function createMaze({ map, alpha, rewards, maxEpisodeSteps, seed, bonus = () => 0 }) {
   const random = createRandom(seed);
   const tiles = map.map((row) => [...row]);
   const rows = tiles.length;
@@ -57,7 +58,8 @@ export function createMaze({ map, alpha, rewards, maxEpisodeSteps, seed }) {
       const { next, tile } = step(agent, action);
       const terminal = tile === TILE.goal || tile === TILE.pit;
       const reward = tile === TILE.goal ? rewards.goal : tile === TILE.pit ? rewards.pit : rewards.step;
-      const target = qLearningTarget({ reward, gamma, nextActionValues: values[next[0]][next[1]], terminal });
+      const shaped = reward + bonus(agent, next, { terminal, gamma });
+      const target = qLearningTarget({ reward: shaped, gamma, nextActionValues: values[next[0]][next[1]], terminal });
       options[action] = qUpdate({ current: options[action], target, alpha });
       agent = next;
       trail.push(next);
