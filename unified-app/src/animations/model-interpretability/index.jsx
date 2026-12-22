@@ -1,406 +1,236 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, RefreshCw, Search, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import {
+  ControlBench, Formula, Note, NoteRow, Plate, Readouts, Slider,
+} from '../_shared/notebook';
+import {
+  FEATURE_NAMES,
+  INSTANCE,
+  counterfactuals,
+  deletionCurve,
+  limeLab,
+  pdpAle,
+  permutationImportance,
+  predict,
+  shapley,
+} from './interpretabilityModel';
 
-const CASES = [
-  { id: 'A', age: 24, score: 42, tenure: 2.2, label: 0 },
-  { id: 'B', age: 31, score: 58, tenure: 3.6, label: 0 },
-  { id: 'C', age: 46, score: 73, tenure: 5.0, label: 1 },
-  { id: 'D', age: 29, score: 64, tenure: 4.1, label: 0 },
-  { id: 'E', age: 52, score: 81, tenure: 6.9, label: 1 },
-  { id: 'F', age: 61, score: 90, tenure: 7.8, label: 1 },
-  { id: 'G', age: 38, score: 55, tenure: 1.8, label: 0 },
-  { id: 'H', age: 27, score: 49, tenure: 2.4, label: 0 },
-];
+const fmt = (v, digits = 3) => (v === null || v === undefined ? 'impossible' : v.toFixed(digits));
 
-const FEATURES = [
-  { id: 'age', label: 'Age', min: 18, max: 80 },
-  { id: 'score', label: 'Risk score', min: 20, max: 100 },
-  { id: 'tenure', label: 'Tenure', min: 1, max: 10 },
-];
-
-const MODELS = {
-  linear: {
-    label: 'Simple linear rule',
-    desc: 'Transparent coefficients. Good first pass, easy to inspect.',
-    weights: { age: -0.018, score: 0.042, tenure: 0.18 },
-    bias: -0.4,
-  },
-  correlated: {
-    label: 'Correlated explanation model',
-    desc: 'Looks plausible, but two inputs become entangled.',
-    weights: { age: -0.026, score: 0.030, tenure: 0.20 },
-    bias: -0.1,
-  },
-  sparse: {
-    label: 'Sparse production model',
-    desc: 'One strong feature dominates; easier but less fair to nuanced cohorts.',
-    weights: { age: -0.012, score: 0.055, tenure: 0.09 },
-    bias: -1.4,
-  },
-};
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function sigmoid(x) {
-  return 1 / (1 + Math.exp(-x));
-}
-
-function mean(values) {
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
-
-function meanAbs(values) {
-  return values.reduce((sum, value) => sum + Math.abs(value), 0) / values.length;
-}
-
-function toRange(values, key) {
-  const vals = values.map((sample) => sample[key]);
-  return { min: Math.min(...vals), max: Math.max(...vals) };
-}
-
-function normalize(sample, ranges) {
-  const next = { ...sample };
-  for (const feature of Object.keys(ranges)) {
-    const range = ranges[feature];
-    const width = range.max - range.min || 1;
-    next[feature] = (sample[feature] - range.min) / width;
-  }
-  return next;
-}
-
-function predict(features, model) {
-  const score = model.bias
-    + model.weights.age * features.age
-    + model.weights.score * features.score
-    + model.weights.tenure * features.tenure;
-  const probability = sigmoid(score);
-  return { score, probability };
-}
-
-function accuracy(samples, model, ranges) {
-  const base = meanRanges(samples);
-  const total = samples.length;
-  const correct = samples.filter((sample) => {
-    const normalized = normalize(sample, ranges);
-    return (predict(normalized, model).probability >= 0.5 ? 1 : 0) === sample.label;
-  }).length;
-  return correct / total;
-}
-
-function meanRanges(samples) {
-  const ranges = {};
-  for (const feature of Object.keys(samples[0])) {
-    if (feature === 'label' || feature === 'id') continue;
-    ranges[feature] = toRange(samples, feature);
-  }
-  return ranges;
-}
-
-function globalContributions(samples, model, baseline, ranges) {
-  const normalized = samples.map((sample) => normalize(sample, ranges));
-  const baselinePred = predict(baseline, model).probability;
-  const baseAcc = accuracy(samples, model, ranges);
-  return Object.keys(model.weights).map((feature) => {
-    const replaced = normalized.map((sample) => ({ ...sample, [feature]: baseline[feature] }));
-    const keep = replaced.filter((sample, index) => {
-      const predicted = predict(sample, model).probability >= 0.5 ? 1 : 0;
-      return predicted === CASES[index].label;
-    }).length;
-    const drop = baseAcc - keep / samples.length;
-    return {
-      feature,
-      contribution: Math.max(0, drop * 1.4 + 0.04),
-    };
-  });
-}
-
-function localContribution(sample, baseline, model) {
-  const baseContrib = {};
-  for (const feature of Object.keys(model.weights)) {
-    baseContrib[feature] = model.weights[feature] * (sample[feature] - baseline[feature]);
-  }
-  const total = Object.values(baseContrib).reduce((sum, value) => sum + value, 0);
-  const sorted = Object.entries(baseContrib).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-  return { baseContrib, total, sorted };
-}
-
-function barWidth(weight, maxWeight) {
-  return `${clamp((Math.abs(weight) / maxWeight) * 100, 0, 100)}%`;
-}
-
-export default function ModelInterpretability() {
-  const [modelId, setModelId] = useState('linear');
-  const [showCorrelated, setShowCorrelated] = useState(false);
-  const [sampleId, setSampleId] = useState('C');
-  const [counterFeature, setCounterFeature] = useState('score');
-  const [counterShift, setCounterShift] = useState(20);
-
-  const ranges = useMemo(() => meanRanges(CASES), []);
-  const normalized = useMemo(() => CASES.map((sample) => normalize(sample, ranges)), [ranges]);
-  const model = MODELS[modelId];
-  const baseline = useMemo(() => {
-    const means = Object.fromEntries(
-      Object.keys(model.weights).map((key) => [key, mean(normalized.map((point) => point[key]))]),
-    );
-    return means;
-  }, [normalized]);
-
-  const effectiveModel = useMemo(() => {
-    if (!showCorrelated) return model;
-    return {
-      ...model,
-      bias: model.bias + 0.06,
-      weights: {
-        ...model.weights,
-        age: model.weights.age - 0.004,
-        score: model.weights.score + 0.006,
-      },
-      label: `${model.label || model.label} (correlated)`,
-    };
-  }, [model, showCorrelated]);
-
-  const selected = normalized.find((sample) => sample.id === sampleId) || normalized[0];
-  const current = predict(selected, effectiveModel);
-  const adjusted = useMemo(() => {
-    const shifted = {
-      ...selected,
-      [counterFeature]: clamp(selected[counterFeature] + (counterShift / 100), 0, 1),
-    };
-    return {
-      sample: shifted,
-      pred: predict(shifted, effectiveModel),
-    };
-  }, [counterFeature, counterShift, selected, effectiveModel]);
-
-  const contributions = useMemo(() => {
-    const raw = globalContributions(normalized, effectiveModel, baseline, ranges);
-    const maxWeight = raw.reduce((max, item) => Math.max(max, item.contribution), 0) || 1;
-    return raw.map((entry) => ({ ...entry, width: barWidth(entry.contribution, maxWeight) }));
-  }, [effectiveModel, normalized, baseline, ranges]);
-
-  const local = useMemo(() => localContribution(selected, baseline, effectiveModel), [selected, baseline, effectiveModel]);
-  const sortedByAbs = [...local.sorted].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-
-  const localFlip = current.probability >= 0.5;
-  const adjustedFlip = adjusted.pred.probability >= 0.5;
-  const globalAcc = accuracy(CASES, effectiveModel, ranges);
-  const baseCase = toCaseSummary(CASES, normalized, effectiveModel, ranges);
-
+function PhiTable({ modes }) {
+  const max = Math.max(...modes.flatMap((m) => m.phi.map(Math.abs)), 0.001);
   return (
-    <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-black uppercase tracking-wide text-slate-500">Explainability</p>
-            <h1 className="mt-1 text-2xl font-black text-slate-950">Model Interpretability</h1>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
-              Use attribution-style views to separate intuition from proof. This lesson shows local decomposition, global ranking,
-              and sensitivity under correlated-feature conditions.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setModelId('linear');
-              setShowCorrelated(false);
-              setSampleId('C');
-              setCounterFeature('score');
-              setCounterShift(20);
-            }}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800"
-          >
-            <RefreshCw size={16} />
-            Reset
-          </button>
-        </div>
-      </section>
-
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-          <Target size={16} />
-          Global model and data controls
-        </div>
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_0.8fr_0.8fr]">
-          <div className="grid gap-2">
-            <span className="text-sm font-bold text-slate-700">Explanation view</span>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {Object.entries(MODELS).map(([key, settings]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setModelId(key)}
-                  className={`rounded-lg border px-3 py-2 text-left text-sm font-black transition ${modelId === key ? 'border-cyan-600 bg-cyan-50 text-cyan-900' : 'border-slate-200 bg-slate-50 text-slate-700'}`}
-                >
-                  {settings.label}
-                </button>
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-slate-500">
+            <th className="py-1 pr-3 font-bold">Feature</th>
+            {modes.map((m) => <th key={m.id} className="py-1 pr-3 font-bold">{m.label}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {FEATURE_NAMES.map((name, i) => (
+            <tr key={name} className="border-t border-slate-200">
+              <td className="py-2 pr-3 font-semibold text-slate-700">{name}</td>
+              {modes.map((m) => (
+                <td key={m.id} className="py-2 pr-3">
+                  <span className="font-mono font-bold text-slate-900">{fmt(m.phi[i])}</span>
+                  <span className="mt-1 block h-1.5 w-24 bg-slate-100">
+                    <span
+                      className={`block h-1.5 ${i === 3 && Math.abs(m.phi[i]) > 0.01 ? 'bg-orange-600' : 'bg-slate-400'}`}
+                      style={{ width: `${(Math.abs(m.phi[i]) / max) * 100}%` }}
+                    />
+                  </span>
+                </td>
               ))}
-            </div>
-            <p className="text-sm leading-6 text-slate-700">{effectiveModel.desc}</p>
-          </div>
-          <label className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700">
-            Correlated features mode
-            <input type="checkbox" className="ml-2" checked={showCorrelated} onChange={(event) => setShowCorrelated(event.target.checked)} />
-          </label>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <p className="text-sm font-black uppercase tracking-wide text-slate-600">Toy model confidence</p>
-            <p className="mt-2 text-sm leading-6 text-slate-700">
-              Current split accuracy is <strong>{(globalAcc * 100).toFixed(0)}%</strong>.
-            </p>
-            <p className="mt-2 text-xs leading-6 text-slate-600">
-              This is a simplified surrogate. Attributions are directional signals, not causal proofs.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <div className="grid gap-3 xl:grid-cols-2">
-        <section className="rounded-lg border border-slate-200 bg-white p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <BarChart3 size={16} />
-            Global feature importance (ablation approximation)
-          </div>
-          <div className="space-y-3">
-            {contributions.map((entry) => {
-              const feature = FEATURES.find((item) => item.id === entry.feature);
-              return (
-                <div key={entry.feature}>
-                  <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className="font-semibold text-slate-700">{feature?.label}</span>
-                    <span className="font-black text-slate-900">{(entry.contribution * 100).toFixed(1)}%</span>
-                  </div>
-                  <div className="h-3 rounded bg-slate-100">
-                    <div className="h-3 rounded bg-cyan-600" style={{ width: entry.width }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-4 text-sm leading-6 text-slate-700">
-            {baseCase.notice}
-          </p>
-        </section>
-
-        <section className="rounded-lg border border-slate-200 bg-white p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <Search size={16} />
-            Local explanation for one sample
-          </div>
-          <div className="grid gap-2">
-            <label className="text-sm font-bold text-slate-700">
-              Sample
-              <select value={sampleId} onChange={(event) => setSampleId(event.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
-                {normalized.map((sample) => (
-                  <option key={sample.id} value={sample.id}>
-                    {sample.id} (label {sample.label})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-sm text-slate-600">
-                Predicted probability: <strong className="text-slate-900">{(current.probability * 100).toFixed(1)}%</strong>
-              </p>
-              <p className="text-xs mt-1">
-                Raw logit: <strong>{current.score.toFixed(2)}</strong> ({current.probability >= 0.5 ? 'positive' : 'negative'})
-              </p>
-            </div>
-            <div className="space-y-2">
-              {sortedByAbs.map(([feature, contribution]) => {
-                const featureMeta = FEATURES.find((item) => item.id === feature);
-                return (
-                  <div key={feature} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                    <div className="text-xs uppercase tracking-wide text-slate-500">{featureMeta?.label}</div>
-                    <div className="text-sm font-black text-slate-900">
-                      {contribution >= 0 ? `+${contribution.toFixed(3)}` : contribution.toFixed(3)} in logit
-                    </div>
-                  </div>
-                );
-              })}
-              <p className="text-xs text-slate-600">Sum of displayed contributions: {local.total.toFixed(3)} in shifted logit space.</p>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-          <TrendingUp size={16} />
-          Counterfactual and sensitivity check
-        </div>
-        <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-          <div className="space-y-4">
-            <label className="block text-sm font-bold text-slate-700">
-              Feature to perturb
-              <select
-                value={counterFeature}
-                onChange={(event) => setCounterFeature(event.target.value)}
-                className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-              >
-                {FEATURES.map((feature) => (
-                  <option key={feature.id} value={feature.id}>{feature.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm font-bold text-slate-700">
-              +{counterShift}%
-              <input
-                type="range"
-                min={-35}
-                max={35}
-                value={counterShift}
-                onChange={(event) => setCounterShift(Number(event.target.value))}
-                className="mt-2 w-full accent-cyan-700"
-              />
-            </label>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">
-              <p>
-                Before: <strong>{(current.probability * 100).toFixed(1)}%</strong>
-              </p>
-              <p>
-                After perturbation: <strong>{(adjusted.pred.probability * 100).toFixed(1)}%</strong>
-              </p>
-              <p className={localFlip === adjustedFlip ? 'text-amber-800 mt-2' : 'text-emerald-800 mt-2'}>
-                {localFlip !== adjustedFlip ? 'Decision flips under counterfactual perturbation.' : 'Decision is stable under this perturbation.'}
-              </p>
-            </div>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-            <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Interpretation notes</h3>
-            <p className="mt-3 text-sm leading-6 text-slate-700">
-              Attribution methods answer: <strong>what drives this example</strong>.
-              They do not certify that increasing one feature causes the outcome.
-            </p>
-            <p className="mt-3 text-sm leading-6 text-slate-700">
-              In this toy setting, we estimate feature impact from shifted logit terms and feature-mean ablations.
-            </p>
-            <p className="mt-3 text-sm leading-6 text-slate-700">
-              With correlated features active, these checks become less reliable because feature swaps are no longer independent.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-lg border border-red-200 bg-red-50 p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-red-700">
-          <TrendingDown size={16} />
-          Failure-mode reminder
-        </div>
-        <p className="text-sm leading-6 text-red-950">
-          A single high-attribution feature can be an explanation artifact if the model or data is misspecified.
-          Use multiple lenses (global, local, and counterfactual) before relying on any one story.
-        </p>
-      </section>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
 
-function toCaseSummary(samples, normalizedSamples, model, ranges) {
-  const score = accuracy(samples, model, ranges);
-  const label = score > 0.7 ? 'stable and reasonably balanced' : 'not very stable';
-  return {
-    notice: `Current setup is ${label}; predictions were computed after feature normalization and the selected model coefficients.`,
-  };
-}
+export default function ModelInterpretability() {
+  const [rho, setRho] = useState(0.9);
+  const [interaction, setInteraction] = useState(0.8);
+  const [sampleSize, setSampleSize] = useState(4000);
+  const [baseline, setBaseline] = useState(0);
+  const [kernelWidth, setKernelWidth] = useState(0.75);
 
+  const modes = useMemo(() => [
+    { id: 'interventional', label: 'SHAP, interventional', ...shapley({ rho, interaction, mode: 'interventional' }) },
+    { id: 'conditional', label: 'SHAP, conditional', ...shapley({ rho, interaction, mode: 'conditional' }) },
+    { id: 'reference', label: `SHAP, baseline = ${baseline.toFixed(1)}`, ...shapley({ rho, interaction, mode: 'reference', baseline }) },
+  ], [rho, interaction, baseline]);
+  const permutation = useMemo(
+    () => permutationImportance({ rho, interaction, sampleSize }),
+    [rho, interaction, sampleSize],
+  );
+  const curves = useMemo(() => pdpAle({ rho, interaction }), [rho, interaction]);
+  const lime = useMemo(
+    () => limeLab({ rho, interaction, kernelWidth, draws: Math.max(80, Math.round(sampleSize / 10)) }),
+    [rho, interaction, kernelWidth, sampleSize],
+  );
+  const cf = useMemo(() => counterfactuals({ rho, interaction }), [rho, interaction]);
+  const deletion = useMemo(() => ({
+    interventional: deletionCurve(modes[0].phi, { interaction }),
+    conditional: deletionCurve(modes[1].phi, { interaction }),
+  }), [modes, interaction]);
+
+  return (
+    <div className="space-y-6">
+      <Plate
+        label="Explainability"
+        title="Importance is not a cause, and SHAP is not one number"
+        note={`A known model on known data, so every explanation can be checked against the truth. Features are jointly Gaussian; x₂ and x₄ both correlate with x₁ at ρ, x₃ is independent, and the model never reads x₄ — it is a pure proxy. The instance is x = (${INSTANCE.join(', ')}), f(x) = ${predict(INSTANCE, interaction).toFixed(3)}. Anything that credits x₄ is crediting correlation, not the model.`}
+      >
+        <Formula lines={[
+          'f(x) = x₁ + 0.7·x₂ + 0.6·x₃ + d·x₁x₃        (x₄ never read)',
+          'φᵢ = Σ_S |S|!(n−|S|−1)!/n! · [v(S∪{i}) − v(S)]',
+          'v(S) interventional: E[f | do(x_S)]    conditional: E[f | x_S]    reference: f(x_S, baseline)',
+        ]} />
+        <ControlBench label="Ground truth">
+          <Slider label="Correlation ρ (x₁ with x₂ and x₄)" value={rho} min={0} max={0.98} step={0.01} onChange={setRho} format={(v) => v.toFixed(2)} />
+          <Slider label="Interaction d (x₁·x₃)" value={interaction} min={-1.5} max={1.5} step={0.05} onChange={setInteraction} format={(v) => v.toFixed(2)} />
+          <Slider label="Sample size n (permutation, LIME)" value={sampleSize} min={500} max={20000} step={500} onChange={setSampleSize} />
+          <Slider label="Reference baseline" value={baseline} min={-1.5} max={1.5} step={0.1} onChange={setBaseline} format={(v) => v.toFixed(1)} />
+        </ControlBench>
+      </Plate>
+
+      <Plate
+        label="Exact Shapley"
+        title="Same model, same instance, three defensible answers"
+        note="All three columns are exact Shapley values and all satisfy efficiency (they sum to f(x) minus the empty-coalition value). They differ only in the value function. Interventional SHAP gives the proxy x₄ exactly 0 — the dummy axiom. Conditional SHAP credits it heavily at high ρ, because knowing x₄ tells you x₁. Neither is a bug; they answer different questions, and only one of them is about what the model does."
+      >
+        <PhiTable modes={modes} />
+        <Readouts
+          items={[
+            { label: 'f(x)', value: fmt(predict(INSTANCE, interaction)), detail: 'instance prediction' },
+            { label: 'Σφ interventional', value: fmt(modes[0].phi.reduce((s, v) => s + v, 0)), detail: 'efficiency holds' },
+            { label: 'Σφ conditional', value: fmt(modes[1].phi.reduce((s, v) => s + v, 0)), detail: 'efficiency also holds' },
+            { label: 'φ₄ conditional', value: fmt(modes[1].phi[3]), detail: 'credit to a feature never read' },
+          ]}
+        />
+        <Note tone="warning" label="Baseline">
+          Move the reference baseline and the third column reshuffles — at baseline 1, x₂ drops to
+          exactly 0 because the instance happens to sit there. An attribution without a stated
+          background is an unfinished sentence.
+        </Note>
+      </Plate>
+
+      <Plate
+        label="Permutation"
+        title="Shuffling one correlated feature understates the block"
+        note={`Permutation importance as MSE increase on ${sampleSize} seeded rows (the model is the truth, so base MSE is 0; output variance is ${permutation.outputVariance.toFixed(2)}). The proxy scores exactly 0. Shuffling x₁ alone is blind to ρ — the marginal distribution never changes — while shuffling the correlated block {x₁, x₂, x₄} jointly grows with ρ. Individual importances of correlated features do not add up to the block's.`}
+      >
+        <Readouts
+          items={[
+            ...FEATURE_NAMES.map((name, i) => ({
+              label: `Permute ${name.split(' ')[0]}`,
+              value: fmt(permutation.perFeature[i], 2),
+              detail: 'MSE increase',
+            })),
+            { label: 'Permute {x₁,x₂,x₄} jointly', value: fmt(permutation.groupedCorrelated, 2), detail: 'the correlated block' },
+            { label: 'Σ individual', value: fmt(permutation.perFeature.reduce((s, v) => s + v, 0), 2), detail: 'does not equal the block' },
+          ]}
+        />
+      </Plate>
+
+      <Plate
+        label="PDP · ALE · ICE"
+        title="Averaging over impossible rows"
+        note={`Partial dependence for x₁ averages f over the marginal of x₂, pairing x₁ = 2 with x₂ values drawn as if uncorrelated: ${(curves.offManifoldShare * 100).toFixed(0)}% of those pairs sit more than 2 residual SDs off the correlation manifold. PDP and ALE agree on slope here (${curves.pdpSlope.toFixed(2)}), because ALE only uses local differences. The conditional curve E[f|x₁] is steeper (${curves.conditionalSlope.toFixed(2)}) — it is not an effect of x₁, it also carries x₂ moving with it. ICE lines have slope SD ${curves.iceSlopeSd.toFixed(2)} from the interaction: the average curve hides that heterogeneity.`}
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-slate-500">
+                <th className="py-1 pr-3 font-bold">x₁</th>
+                <th className="py-1 pr-3 font-bold">PDP</th>
+                <th className="py-1 pr-3 font-bold">ALE (centred)</th>
+                <th className="py-1 pr-3 font-bold">E[f | x₁] conditional</th>
+              </tr>
+            </thead>
+            <tbody>
+              {curves.rows.map((row) => (
+                <tr key={row.v} className="border-t border-slate-200 font-mono">
+                  <td className="py-1.5 pr-3">{row.v.toFixed(0)}</td>
+                  <td className="py-1.5 pr-3">{fmt(row.pdp, 2)}</td>
+                  <td className="py-1.5 pr-3">{fmt(row.ale, 2)}</td>
+                  <td className="py-1.5 pr-3">{fmt(row.conditional, 2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Plate>
+
+      <Plate
+        label="LIME"
+        title="A local surrogate is only as stable as its kernel"
+        note={`Independent perturbations around the instance, kernel-weighted linear fit, repeated over 40 seeds. Mean coefficients recover the true gradient (${lime.truth.map((v) => v.toFixed(2)).join(', ')}) well, but each seed disagrees — the SD column is the instability a single LIME run hides. Widening the kernel trades fidelity (weighted R² ${lime.fidelity.toFixed(3)} here) for smoothness; there is no width at which the surrogate is the model.`}
+      >
+        <ControlBench label="Surrogate">
+          <Slider label="Kernel width" value={kernelWidth} min={0.2} max={3} step={0.05} onChange={setKernelWidth} format={(v) => v.toFixed(2)} />
+        </ControlBench>
+        <Readouts
+          items={FEATURE_NAMES.map((name, i) => ({
+            label: `LIME coef ${name.split(' ')[0]}`,
+            value: `${fmt(lime.mean[i], 2)} ± ${fmt(lime.sd[i], 3)}`,
+            detail: `true gradient ${fmt(lime.truth[i], 2)}`,
+          }))}
+        />
+      </Plate>
+
+      <Plate
+        label="Recourse & faithfulness"
+        title="The proxy cannot save you"
+        note="Cheapest single-feature change that flips the sign of f. Conditional SHAP ranks x₄ among the top drivers, yet no change to x₄ moves the prediction at all — recourse advice built on conditional attribution sends the user to edit a feature the model ignores. Deletion tells the same story: deleting in conditional-SHAP order wastes a step on x₄ and f does not move."
+      >
+        <Readouts
+          items={[
+            ...FEATURE_NAMES.map((name, i) => ({
+              label: `Δ${name.split(' ')[0]} to flip`,
+              value: fmt(cf.perFeature[i], 2),
+              detail: i === 3 ? 'never read by f' : 'solo change',
+            })),
+            { label: 'Δx₁ along manifold', value: fmt(cf.manifoldDelta, 2), detail: 'x₂, x₄ follow E[·|x₁]' },
+            { label: 'Deletion f, interventional order', value: deletion.interventional.curve.map((v) => v.toFixed(2)).join(' → '), detail: `order ${deletion.interventional.order.map((i) => `x${i + 1}`).join(', ')}` },
+            { label: 'Deletion f, conditional order', value: deletion.conditional.curve.map((v) => v.toFixed(2)).join(' → '), detail: `order ${deletion.conditional.order.map((i) => `x${i + 1}`).join(', ')}` },
+          ]}
+        />
+        <NoteRow>
+          <Note tone="warning" label="Faithfulness">
+            A deletion curve checks the ranking against the model, not against the world. Passing it
+            means the explanation describes f; it says nothing about whether changing a feature
+            changes the outcome.
+          </Note>
+          <Note label="Sanity">
+            Randomise the model coefficients and attributions must change with them; an explanation
+            that survives model randomisation is explaining the data pipeline, not the model.
+          </Note>
+        </NoteRow>
+      </Plate>
+
+      <Plate label="Check" title="The misconception">
+        <p className="text-sm leading-6 text-slate-700">
+          “SHAP says x₄ is a top driver, so x₄ causes the prediction.” The model never reads x₄.
+          Conditional SHAP credits it because it is informative about x₁; interventional SHAP and
+          permutation give it exactly 0; and no edit to x₄ flips the decision. Importance is a
+          property of a method, a background and a value function — not a causal claim, and not a
+          unique truth waiting to be read off. State which question the explanation answers before
+          quoting its ranking.
+        </p>
+        <p className="mt-3 text-sm text-slate-600">
+          Cluster: <a className="font-bold underline" href="../model-fairness/">Model fairness</a> ·{' '}
+          <a className="font-bold underline" href="../confounding-simpsons-paradox/">Confounding &amp; Simpson&apos;s paradox</a> ·{' '}
+          <a className="font-bold underline" href="../self-attention/">Self-attention</a> ·{' '}
+          <a className="font-bold underline" href="../conditional-probability/">Conditional probability</a>
+        </p>
+      </Plate>
+
+      <AssessmentPanel lessonId="model-interpretability" title="Model interpretability check" />
+    </div>
+  );
+}

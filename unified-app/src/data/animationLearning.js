@@ -147,7 +147,7 @@ const EQUATION_OVERRIDES = {
   'data-engineering-for-ml-track': 'feature\\_time\\le prediction\\_time<label\\_window\\_end',
   'model-debugging': '\\text{localize}(data,train,eval,serve)\\rightarrow \\text{one intervention}',
   'model-monitoring': '\\mathrm{PSI}=\\sum_i(q_i-p_i)\\ln(q_i/p_i),\\quad \\mathbb{E}[\\mathrm{PSI}\\mid\\text{null}]\\approx(B-1)/n',
-  'model-interpretability': '\\phi(x)\\mid background,\\quad \\text{stable if }x+\\varepsilon\\text{ agrees}',
+  'model-interpretability': '\\phi_i=\\sum_S \\frac{|S|!(n-|S|-1)!}{n!}[v(S\\cup i)-v(S)],\\quad v=\\text{interventional or conditional}',
   'spearman-correlation': '\\rho_s=\\operatorname{corr}(\\operatorname{rank}X,\\operatorname{rank}Y)',
   'maximum-likelihood-estimation': '\\hat{\\theta}=\\arg\\max_\\theta P(D\\mid\\theta)',
   'loss-functions-likelihoods': '\\mathcal{L}(\\theta)=-\\log P(y\\mid x,\\theta)',
