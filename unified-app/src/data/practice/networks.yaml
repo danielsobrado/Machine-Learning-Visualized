@@ -1,4 +1,13 @@
 relu:
+  recall:
+    - ["What is ReLU in one line?", "max(0, z). Negative values become 0, and positive ones pass unchanged."]
+    - ["Why does a network need such a bend?", "Without it, all layers together would be one linear layer."]
+    - ["What is its slope?", "1 for positive inputs and 0 for negative ones."]
+    - ["Why did it replace the sigmoid in hidden layers?", "Its slope does not shrink for large inputs, so gradients survive many layers."]
+    - ["What is a dead neuron?", "One that outputs 0 for every example. It gets no gradient and never recovers."]
+    - ["What kills neurons?", "A learning rate that is too high, or a bias that has become very negative."]
+    - ["What shape does a ReLU network draw?", "Many flat pieces joined at edges. More neurons give more pieces."]
+    - ["What do modern language models use?", "Smooth relatives such as GELU or SwiGLU. They usually work a little better."]
   path:
     - ask: What does ReLU do with a negative number?
       pick: It returns 0
@@ -78,6 +87,15 @@ relu:
         hint: "A neuron is alive as soon as one example makes it positive."
         learned: "A dead neuron gets no gradient from any example. Count them when a ReLU network stops improving."
 leaky-relu:
+  recall:
+    - ["How does it differ from ReLU?", "Negative inputs are multiplied by a small number such as 0.01 and not set to 0."]
+    - ["What does that change for training?", "The gradient is never exactly 0, so a neuron can recover."]
+    - ["What is PReLU?", "The same idea, but the small slope is learned."]
+    - ["What do you lose?", "The exact zeros of ReLU, which can make computing cheaper."]
+    - ["What happens with a slope of 1?", "The bend is gone, and so is the power of the network."]
+    - ["Is it always better than ReLU?", "No. The difference is often tiny. Test it."]
+    - ["How do you check whether you need it?", "Count the neurons that output 0 for all examples of a batch."]
+    - ["Where is it common?", "In image generators such as GANs, where dead neurons hurt a lot."]
   path:
     - ask: What problem does leaky ReLU solve?
       pick: Neurons that stop learning
@@ -155,6 +173,15 @@ leaky-relu:
         hint: "Only negative inputs depend on the slope."
         learned: "Anything in the formula that has a slope can be learned."
 softmax:
+  recall:
+    - ["What does softmax do?", "It turns scores into positive numbers that add up to 1."]
+    - ["How is one output computed?", "e to the power of its score, divided by the sum over all scores."]
+    - ["What happens if you add 5 to all scores?", "Nothing. Only differences matter."]
+    - ["What does a low temperature do?", "It makes the distribution sharper. At 0 only the best score counts."]
+    - ["How do you keep it from overflowing?", "Subtract the largest score first."]
+    - ["When do you use sigmoids instead?", "When several labels can be true at once."]
+    - ["Is the result a trustworthy probability?", "Not by itself. It adds up to 1, but it may be far too sure."]
+    - ["Why does raising one score lower all other outputs?", "They share one denominator."]
   path:
     - ask: What does softmax turn a list of scores into?
       pick: Positive numbers that add up to 1
@@ -248,6 +275,15 @@ softmax:
         hint: "Treat 0 as a special case before you divide."
         learned: "Low temperatures sharpen, high ones flatten. The order of the options never changes."
 optimizers:
+  recall:
+    - ["What is plain SGD?", "A step against the gradient of a small batch, with one learning rate for all weights."]
+    - ["What does momentum do?", "It keeps part of the last step. Zigzag cancels out, and steady directions speed up."]
+    - ["What does Adam do for each weight?", "It divides the step by the typical size of its gradients. All weights then move at a similar pace."]
+    - ["Why does Adam need bias correction?", "Its averages start at 0 and would be too small at first."]
+    - ["What is different in AdamW?", "Weight decay is applied directly to the weights and not mixed into the gradient."]
+    - ["Why do you lower the learning rate over time?", "Large steps find the valley, and small ones settle in it."]
+    - ["What is warm-up for?", "Early gradients are unreliable. Small first steps avoid damage."]
+    - ["What is a good default?", "AdamW with warm-up and a slow decay. For images, SGD with momentum is a strong rival."]
   path:
     - ask: What does momentum add to gradient descent?
       pick: Memory of earlier steps
@@ -344,6 +380,15 @@ optimizers:
         hint: "Update the cache first and use the new one."
         learned: "Both weights move equally far, although one gradient is 100 times larger. Adam adds momentum to this."
 layer-normalization:
+  recall:
+    - ["What does layer norm do to a token?", "It shifts and scales its features to mean 0 and spread 1."]
+    - ["What comes after that?", "A learned scale and shift for each feature, so nothing is lost for good."]
+    - ["Why does it not depend on the batch?", "It uses only the features of a single token."]
+    - ["Why is that important for language models?", "It works the same for one request and for texts of any length."]
+    - ["What is pre-norm?", "The norm sits before each part, and the residual path stays untouched."]
+    - ["Why is pre-norm more stable?", "Gradients have a free path through all layers."]
+    - ["What does RMSNorm leave out?", "Subtracting the mean. It is cheaper and works about as well."]
+    - ["What if all features of a token are equal?", "The spread is 0. A tiny number in the denominator prevents a division by 0."]
   path:
     - ask: Layer norm and batch norm both rescale numbers. What does layer norm average over?
       pick: The features of one token
@@ -430,6 +475,15 @@ layer-normalization:
         hint: "One number for the size, then one multiplication per entry."
         learned: "Llama and many other models use it. It is cheaper and works just as well."
 lstm:
+  recall:
+    - ["What problem does an LSTM solve?", "A simple recurrent network forgets, because its gradients fade over many steps."]
+    - ["What are the two states?", "A cell state as long-term memory, and a hidden state that is passed on as output."]
+    - ["Name the three gates.", "Forget, input and output. They decide what to drop, what to add and what to show."]
+    - ["Why do gradients survive in the cell state?", "It is changed by adding and not by repeated matrix products."]
+    - ["What values can a gate take?", "From 0 to 1, through a sigmoid."]
+    - ["How does a GRU differ?", "It has two gates and one state. It is smaller and often as good."]
+    - ["Why did transformers replace LSTMs?", "An LSTM reads word by word. A transformer handles all words at once and scales better."]
+    - ["Where are recurrent ideas still useful?", "On small devices and for endless streams, since the memory has a fixed size."]
   path:
     - ask: What does the forget gate of an LSTM control?
       pick: How much of the old memory stays
@@ -510,6 +564,15 @@ lstm:
         hint: "This is a reduce with one line."
         learned: "With 0.5 the first value is almost gone after three steps, and with 0.99 it is still there."
 conv2d:
+  recall:
+    - ["What does a convolution do?", "It slides a small filter over the image and records how well each place matches."]
+    - ["What are the two big savings?", "The same weights everywhere, and only local connections."]
+    - ["What does stride do?", "It skips places, so the output gets smaller."]
+    - ["What does padding do?", "It adds a border, so the edges count and the size can stay the same."]
+    - ["What is the receptive field?", "The part of the image that one output can see. It grows with each layer."]
+    - ["What does a 1 × 1 convolution do?", "It mixes channels at each place without looking at neighbours."]
+    - ["Why several 3 × 3 filters instead of one large one?", "They see the same area with fewer weights and more bends in between."]
+    - ["What happens if you shift the image?", "The output shifts along. That is why a cat is found anywhere."]
   path:
     - ask: Why does a convolution need so few weights?
       pick: The same small filter is used everywhere
@@ -616,6 +679,15 @@ conv2d:
         hint: "Find the output side first. Every output position uses all the weights once per channel pair."
         learned: "Few weights can still mean a lot of work, because each one is used at every position."
 max-pooling:
+  recall:
+    - ["What does max pooling do?", "It keeps the largest value of each small window."]
+    - ["How many weights does it have?", "None."]
+    - ["What is gained?", "Smaller maps, less work, and tolerance for small shifts."]
+    - ["What is lost?", "The exact position and all weaker responses."]
+    - ["Where does the gradient go?", "Only to the value that won."]
+    - ["How does average pooling differ?", "It keeps the mean. It is smoother and often used at the very end."]
+    - ["What do many modern networks use instead?", "Convolutions with a stride of 2, which learn how to shrink."]
+    - ["When should you avoid it?", "When positions matter, as in segmentation or finding key points."]
   path:
     - ask: What does max pooling keep from each small window?
       pick: The largest value
@@ -727,6 +799,15 @@ max-pooling:
         hint: "Pool both versions and compare them."
         learned: "Pooling ignores a shift only while the signal stays inside its window. It is less stable than its reputation."
 conv-relu:
+  recall:
+    - ["What does ReLU do after a filter?", "It keeps places where the filter matches and sets the rest to 0."]
+    - ["What does a map of mostly zeros tell you?", "The pattern is rare in this image. That is normal."]
+    - ["How does the bias change the result?", "A negative bias raises the bar, so only strong matches pass."]
+    - ["Why do you need filters in both directions?", "ReLU removes negative matches, so a dark-to-bright filter misses bright-to-dark edges."]
+    - ["In which order do batch norm and ReLU usually come?", "Convolution, batch norm, ReLU."]
+    - ["What do early layers find?", "Edges and colours."]
+    - ["And later ones?", "Combinations such as textures, eyes or wheels."]
+    - ["What happens without ReLU?", "Two convolutions in a row could be replaced by a single one."]
   path:
     - ask: Why is a convolution almost always followed by ReLU?
       pick: So that stacked layers can do more than one
@@ -810,6 +891,15 @@ conv-relu:
         hint: "Carry two numbers through the loop."
         learned: "Two 3 × 3 layers see 5 pixels, and a stride of 2 in the first one makes it 7."
 neural-network:
+  recall:
+    - ["What does a layer do?", "It mixes its inputs with weights, adds a bias, and bends the result."]
+    - ["What does training change?", "Only the weights and biases. The structure stays as it is."]
+    - ["What does the universal approximation theorem say?", "One wide layer can approximate any continuous function. It does not say how to find the weights."]
+    - ["Why go deep rather than wide?", "Layers reuse what earlier ones found, so fewer neurons are needed."]
+    - ["What is the forward pass?", "Computing the output from the input, layer by layer."]
+    - ["And the backward pass?", "Computing how the loss depends on each weight, from the end to the start."]
+    - ["What is an epoch?", "One pass over all training data."]
+    - ["When is a network the wrong tool?", "With little data in a table, or when you must explain each decision."]
   path:
     - ask: What does one neuron compute?
       pick: 'A weighted sum plus a bias, then a bend'
@@ -906,6 +996,15 @@ neural-network:
         hint: "The output of one layer is the input of the next. reduce fits well."
         learned: "A deep network is a loop. The last layer stays linear so that it can output any number."
 computation-graph-backprop:
+  recall:
+    - ["What is a computation graph?", "A formula split into small steps, with arrows for the numbers between them."]
+    - ["Which rule does backpropagation use?", "The chain rule: multiply the slopes along a path."]
+    - ["What do you do when a value is used twice?", "Add the gradients from both paths."]
+    - ["Why go backwards and not forwards?", "There is one loss and many weights. One backward pass gives all gradients at once."]
+    - ["What does an addition do to a gradient?", "It passes it on unchanged to both sides."]
+    - ["What does a multiplication do?", "Each side gets the gradient times the value of the other side."]
+    - ["Why does training need more memory than using the model?", "Values from the forward pass must be kept for the backward pass."]
+    - ["What does a finite-difference check do?", "It nudges an input and compares the change of the loss with the computed gradient."]
   path:
     - ask: What does backpropagation compute?
       pick: How the loss changes with each weight
@@ -1000,6 +1099,15 @@ computation-graph-backprop:
         hint: "W[i][j] only affects y[i]. But x[j] affects every y."
         learned: "Two short lines are the heart of training. The first passes the message on, the second teaches the weights."
 initialization:
+  recall:
+    - ["Why must weights start at random?", "Equal neurons get equal gradients and stay equal for ever."]
+    - ["Why does their size matter?", "Each layer multiplies the signal. A little too much or too little adds up over many layers."]
+    - ["What does Xavier initialisation aim for?", "A signal of the same strength in both directions, for tanh-like functions."]
+    - ["Why does He initialisation use twice the variance?", "ReLU removes about half of the signal."]
+    - ["Can biases start at 0?", "Yes. The random weights already make the neurons different."]
+    - ["How do you check an initialisation?", "Send one batch through the network and look at the spread after each layer."]
+    - ["How do residual networks help?", "They start close to doing nothing, so the signal passes."]
+    - ["What if you use a pretrained model?", "Only the new layers need a fresh start, usually with small values."]
   path:
     - ask: Why not start all weights at 0?
       pick: All neurons of a layer would stay identical
@@ -1082,6 +1190,15 @@ initialization:
         hint: "Three sizes make two matrices. The inputs are the size on the left."
         learned: "The factor 2 only makes up for the half that ReLU cuts away. A linear layer cuts nothing."
 training-loop-dynamics:
+  recall:
+    - ["What are the steps of a training loop?", "Get a batch, predict, compute the loss, compute gradients, update, reset the gradients."]
+    - ["Why reset the gradients?", "Most libraries add new gradients to the old ones."]
+    - ["How does the batch size affect training?", "Larger batches have less noise and need fewer steps, but each step costs more."]
+    - ["What usually goes with a larger batch?", "A higher learning rate."]
+    - ["What does gradient accumulation do?", "It adds up several small batches before an update, to imitate a large one."]
+    - ["What changes in evaluation mode?", "Dropout is off, and batch norm uses its stored averages."]
+    - ["What do you save in a checkpoint?", "Weights, the optimizer state, and the step number."]
+    - ["The loss does not fall at all. What do you test first?", "Whether the model can learn ten examples by heart."]
   path:
     - ask: What is the right order inside a training step?
       pick: 'Predict, measure the loss, get gradients, update'
@@ -1174,6 +1291,15 @@ training-loop-dynamics:
         hint: "After the warm-up let progress run from 0 to 1. cos then goes from 1 to −1."
         learned: "Most large models use this schedule. The warm-up protects the first, noisy steps."
 dropout-batchnorm:
+  recall:
+    - ["What does dropout do?", "It switches off random neurons in each training step."]
+    - ["Why does that help?", "No neuron can rely on a single other one, so the network learns safer patterns."]
+    - ["What happens to dropout after training?", "It is switched off. The scaling during training keeps the averages the same."]
+    - ["What does batch norm do?", "It standardises each feature over the batch, then applies a learned scale and shift."]
+    - ["Why does it speed up training?", "The layers get inputs of a steady size, so higher learning rates work."]
+    - ["What does it use after training?", "Running averages from training, not the current batch."]
+    - ["When does batch norm fail?", "With tiny batches, or when live data differs from training data."]
+    - ["Why do large language models hardly use dropout?", "They see most of their data only once, so there is little to memorise."]
   path:
     - ask: What does dropout do during training?
       pick: It switches off random neurons
@@ -1264,6 +1390,15 @@ dropout-batchnorm:
         hint: "Carry the stored value from batch to batch."
         learned: "After two batches the stored mean is only 1.9 and not 10. Very short training leaves these numbers unusable."
 gradient-problems:
+  recall:
+    - ["What is a vanishing gradient?", "It shrinks from layer to layer, until the first layers no longer learn."]
+    - ["What is an exploding gradient?", "It grows from layer to layer, and one step ruins the weights."]
+    - ["What is the common cause?", "Many factors are multiplied. Slightly below or above 1 is enough."]
+    - ["How do residual connections help?", "They add a path on which the gradient is not multiplied."]
+    - ["What does clipping do?", "It shortens a gradient that is too long and keeps its direction."]
+    - ["Does clipping cure vanishing gradients?", "No. It only acts on large ones."]
+    - ["Which other measures help?", "ReLU-like functions, good initial weights, and normalisation."]
+    - ["How do you notice the problem?", "Log the size of the gradient for each layer."]
   path:
     - ask: Why do gradients vanish in deep networks?
       pick: Many small slopes are multiplied
@@ -1351,6 +1486,15 @@ gradient-problems:
         hint: "Gradients travel from the last layer to the first. Compare these two."
         learned: "Log these numbers in every training run. They tell you more than the loss alone."
 vae:
+  recall:
+    - ["What are the two halves of a VAE?", "An encoder that turns data into a small code, and a decoder that turns it back."]
+    - ["What is different from a plain autoencoder?", "The code is a random draw around a centre, so nearby codes must also make sense."]
+    - ["What are the two parts of the loss?", "How well the input is restored, and how far the codes are from a standard normal distribution."]
+    - ["What does the second part buy you?", "You can draw a random code and get a plausible new example."]
+    - ["What is the reparameterisation trick?", "Write the draw as mean + spread × noise. Then gradients can flow."]
+    - ["Why are VAE images often blurry?", "If several images fit a code, the safest answer is their average."]
+    - ["What is posterior collapse?", "The decoder ignores the code, and the encoder stops using it."]
+    - ["Where are VAEs used today?", "To compress images before a diffusion model works on them."]
   path:
     - ask: The encoder of a VAE does not give one point. What does it give?
       pick: A centre and a spread

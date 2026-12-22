@@ -1,4 +1,13 @@
 qwen-hybrid-qsa:
+  recall:
+    - ["What does \"hybrid\" mean here?", "Most layers use a cheap running memory, and some look up exact text."]
+    - ["What is linear attention good at?", "Its cost per token stays the same however long the text is."]
+    - ["What is it bad at?", "Repeating exact details from far back."]
+    - ["How does sparse attention help?", "It opens a few selected blocks of the original text."]
+    - ["How are blocks chosen?", "The query compares itself with a summary of each block."]
+    - ["What stays out of reach?", "Blocks that lie in the future."]
+    - ["What limits the speed-up?", "Choosing blocks and all other layers still take time."]
+    - ["How would you test such a model?", "With facts hidden at many depths and similar decoys."]
   path:
     - ask: Hybrid attention keeps a running memory and can also open small blocks of earlier text. What is the memory good at?
       pick: A cheap summary of everything so far
@@ -78,6 +87,15 @@ qwen-hybrid-qsa:
         hint: "The first value is multiplied by keep once for each later value."
         learned: "Old details fade, but the state never grows. The blocks are there to read the exact words again."
 qwen-gated-residual:
+  recall:
+    - ["What do the two gates control?", "How much of the stream a layer reads, and how much it writes back."]
+    - ["What happens with a closed write gate?", "The token passes unchanged."]
+    - ["Does a closed gate save computation?", "Not by itself. The layer has already been computed."]
+    - ["Why can gates help training?", "They keep the updates of single layers under control."]
+    - ["Which path must always stay open?", "The residual path."]
+    - ["What is the difference between one gate per token and one per number?", "The second is finer and needs many more weights."]
+    - ["What can the gates tell you?", "Which layers do something for which tokens."]
+    - ["How would you test their value?", "Train the same model with and without gates and compare."]
   path:
     - ask: A gated residual layer has a read gate and a write gate. The write gate is 0. What comes out?
       pick: The input, unchanged
@@ -157,6 +175,15 @@ qwen-gated-residual:
         hint: "Average each list, then keep the index of the small ones."
         learned: "Idle layers are candidates for removal. Test the model without them before you decide."
 qwen-ngram-embedding:
+  recall:
+    - ["What is an n-gram embedding?", "A vector for the last few tokens together, taken from a table."]
+    - ["What does it take off the model?", "Remembering common phrases, so layers can do other work."]
+    - ["Why a hash?", "There are far too many phrases for a row each."]
+    - ["What is a collision?", "Two phrases share a row and have to share a vector."]
+    - ["Why can the table be in ordinary memory?", "Each token needs only a few rows."]
+    - ["Is it a new idea?", "No. It brings back an idea from older language models."]
+    - ["What does it not bring?", "Understanding of new sentences. It only knows short patterns."]
+    - ["How do you see whether it helps?", "Compare models of equal total cost, with and without the table."]
   path:
     - ask: An n-gram embedding looks up the last few tokens together. What does it give the model?
       pick: A ready-made vector for short, common patterns
@@ -240,6 +267,15 @@ qwen-ngram-embedding:
         hint: "Collect the different phrases for each row, then count rows with more than one."
         learned: "Phrases that collide must share one vector. More rows are the simplest cure."
 qwen-multimodal-moe:
+  recall:
+    - ["What does a multimodal mixture of experts combine?", "One sequence of text, picture and sound, and layers in which each token uses a few experts."]
+    - ["What do total and active weights tell you?", "Total decides the memory, active decides the computation."]
+    - ["What can go wrong with many images?", "Some experts get far more tokens than others and slow everything down."]
+    - ["How is a picture billed?", "By its tokens, so by its resolution."]
+    - ["What do you do if costs explode?", "Send smaller pictures where details do not matter."]
+    - ["Why does one busy GPU slow down all others?", "A step ends only when the last one is finished."]
+    - ["Do experts specialise in pictures or text?", "Partly. It depends on the router and on training."]
+    - ["What should you test before using it?", "Your own tasks with your own pictures, and the slowest answers."]
   path:
     - ask: A model card lists 125 billion weights, and "active" weights are far fewer. What does active mean?
       pick: The weights used for one token
@@ -317,6 +353,15 @@ qwen-multimodal-moe:
         hint: "Filter the scales that fit, then take the largest."
         learned: "Send the full resolution only when small print matters."
 qwen-training-recipe:
+  recall:
+    - ["What belongs to a training recipe?", "Data, optimizer, learning rate, batch size and their schedules."]
+    - ["What does a scaling law say?", "The loss falls in a predictable way with more data, weights and computation."]
+    - ["Why test on small models first?", "A large run is too expensive for experiments."]
+    - ["What must be equal in a fair comparison?", "The amount of computation or tokens, and the tuning effort."]
+    - ["Why raise the batch size during training?", "Later steps need less noise, and large batches use the hardware better."]
+    - ["What does an extrapolation assume?", "That the trend continues. Check it with one medium-sized run."]
+    - ["What do you watch in a large run?", "Loss, gradient size, speed and the health of the machines."]
+    - ["What is worth more than a new optimizer?", "Often better data."]
   path:
     - ask: A recipe raises the batch size during training. What changes with each update?
       pick: It averages over more tokens and becomes less noisy
@@ -395,6 +440,15 @@ qwen-training-recipe:
         hint: "Take the logarithm of loss2 ÷ loss1 = (size2 ÷ size1)^(−b)."
         learned: "On log paper the curve is a straight line, and −b is its slope."
 qwen-reasoning-control:
+  recall:
+    - ["What does the effort setting change?", "How many tokens the model spends on thinking."]
+    - ["Is more always better?", "No. Easy questions gain nothing and cost more."]
+    - ["Which number is fair for comparing?", "The cost per solved task, not per attempt."]
+    - ["What does retrying assume?", "That attempts are independent and that you can check the result."]
+    - ["What if the same questions always fail?", "Retries are wasted. Use more effort or a better model."]
+    - ["What is a good strategy for mixed requests?", "Start cheap and go up when a check fails."]
+    - ["What do users notice besides quality?", "The waiting time."]
+    - ["How do you set a budget?", "Measure accuracy at several budgets and stop where the curve gets flat."]
   path:
     - ask: A model offers low, medium and high reasoning effort. What does higher effort usually buy?
       pick: More thinking tokens before the answer
@@ -472,6 +526,15 @@ qwen-reasoning-control:
         hint: "Work it out for the easy questions, then multiply by their share."
         learned: "The curve flattens at 60%. Beyond that only more effort per attempt can help."
 frontier-llm-architecture-overview:
+  recall:
+    - ["Which bottlenecks do new designs attack?", "Computation, memory for weights, memory for the cache, and long texts."]
+    - ["What does a mixture of experts help with?", "Computation per token."]
+    - ["What do latent or grouped heads help with?", "Memory for the cache."]
+    - ["What does sparse or linear attention help with?", "Long texts."]
+    - ["What do state space models do differently?", "They carry a memory of fixed size and do not look back at all tokens."]
+    - ["What do almost all designs share?", "Residual connections, normalisation, and an MLP or experts."]
+    - ["Why do model cards mislead?", "They show the best case. Your texts, load and hardware may differ."]
+    - ["How would you choose a model?", "Name your bottleneck first, then test two or three models on your own tasks."]
   path:
     - ask: New LLM designs usually attack one bottleneck. Which pair is right?
       pick: Mixture of experts lowers compute per token
@@ -549,6 +612,15 @@ frontier-llm-architecture-overview:
         hint: "Check the larger problem first."
         learned: "\"weights\" calls for fewer bits, \"cache\" for shared key-value heads or latent attention. The bottleneck picks the design."
 frontier-moe-systems:
+  recall:
+    - ["What is expert parallelism?", "The experts are spread over several devices, and tokens travel to them."]
+    - ["What does the network have to do with it?", "Moving tokens can take longer than computing."]
+    - ["What is expert overflow?", "More tokens want an expert than it has room for."]
+    - ["What happens to tokens that find no room?", "They skip the expert or wait. Quality or speed suffers."]
+    - ["How is load balanced?", "With an extra loss, or by shifting the scores of the router."]
+    - ["What is a shared expert?", "One that every token uses. It holds general knowledge."]
+    - ["Why many small experts?", "They can be combined in far more ways."]
+    - ["Which numbers belong on the dashboard?", "Load per expert, dropped tokens, and the slowest device."]
   path:
     - ask: Why do large MoE models often use many small experts instead of a few big ones?
       pick: Tokens can combine more specialised pieces
@@ -629,6 +701,15 @@ frontier-moe-systems:
         hint: "Math.sign gives the direction."
         learned: "DeepSeek-V3 balances its experts in this way, without a large extra term in the loss."
 reasoning-rlvr-grpo:
+  recall:
+    - ["What does RLVR mean?", "Reinforcement learning with verifiable rewards: a program checks the answer."]
+    - ["Which tasks fit?", "Maths, code and puzzles with a clear result."]
+    - ["What is a verifier gap?", "A wrong answer that passes the check."]
+    - ["Does a right answer prove right reasoning?", "No. The model can guess or cheat."]
+    - ["What does the group in GRPO provide?", "A comparison without a critic."]
+    - ["Why must questions have the right difficulty?", "If all answers are right or all are wrong, there is nothing to learn."]
+    - ["How do you make a checker safer?", "Fixed answer format, hidden tests, and regular reading of samples."]
+    - ["What did DeepSeek-R1 show?", "Long reasoning can emerge from such rewards alone."]
   path:
     - ask: In RL with verifiable rewards, where does the reward come from?
       pick: A program that checks the answer
@@ -706,6 +787,15 @@ reasoning-rlvr-grpo:
         hint: "How many different values does a group hold?"
         learned: "Too easy and too hard are equally useless. Good training data sits at the edge of what the model can do."
 test-time-compute-thinking-budgets:
+  recall:
+    - ["What is test-time compute?", "Extra work while answering, in place of more training."]
+    - ["Name three forms.", "Thinking longer, several attempts, and checking results."]
+    - ["When does majority voting help?", "When the right answer is more common than any single wrong one."]
+    - ["What is best-of-n?", "Create several answers and let a checker or a reward model choose."]
+    - ["What limits it?", "The quality of whoever chooses."]
+    - ["Why does the gain get smaller?", "Easy tasks are solved, and the rest is too hard for the model."]
+    - ["What is a thinking budget?", "A limit for reasoning tokens. When it is reached, the model must answer."]
+    - ["When is it not worth it?", "For simple questions, or when users are waiting."]
   path:
     - ask: What is test-time compute?
       pick: Extra work spent while answering
@@ -789,6 +879,15 @@ test-time-compute-thinking-budgets:
         hint: "Find the best accuracy first, then the first point close to it."
         learned: "A quarter of the tokens for one point less accuracy. Measure this for each kind of task."
 long-context-frontier-models:
+  recall:
+    - ["Does a large context window mean good use of it?", "No. It only means that the text fits."]
+    - ["What is \"lost in the middle\"?", "Facts at the start and end are found more often than those in between."]
+    - ["What does a needle test do?", "It hides a fact at different depths and asks for it."]
+    - ["Why is that not enough?", "Real tasks need several facts at once and reasoning between them."]
+    - ["What drives the cost?", "You pay for all tokens with every question, unless they are cached."]
+    - ["When is retrieval better?", "With many documents of which few matter."]
+    - ["When is long context better?", "When the answer depends on the whole text, such as a contract or a codebase."]
+    - ["What helps in practice?", "Put the question at the end and key passages close to it."]
   path:
     - ask: A model accepts 1 million tokens. What does that promise?
       pick: That the input fits
@@ -872,6 +971,15 @@ long-context-frontier-models:
         hint: "Turn the depth into 0, 1 or 2, then group."
         learned: "A dip in the middle is typical. One average over all depths would hide it."
 omni-multimodal-architectures:
+  recall:
+    - ["What is an omni model?", "One model that takes in and produces text, sound and pictures."]
+    - ["How does it differ from a chain of models?", "Nothing is lost by turning everything into text, such as the tone of a voice."]
+    - ["What is turned into tokens?", "Pieces of sound, picture patches, and words."]
+    - ["Why are common time stamps needed?", "So that sound and picture of the same moment belong together."]
+    - ["What makes a conversation feel natural?", "A short delay and the ability to be interrupted."]
+    - ["What is voice activity detection?", "It notices when someone starts and stops speaking."]
+    - ["What is the difficulty in training?", "One kind of data can crowd out the others."]
+    - ["What must you test besides the content?", "Delay, interruptions, accents and background noise."]
   path:
     - ask: How can one transformer handle text, images and sound?
       pick: Everything is turned into vectors in one sequence
@@ -951,6 +1059,15 @@ omni-multimodal-architectures:
         hint: "Count the current run and reset it on silence."
         learned: "Waiting for a few frames avoids stopping at every cough, and it costs a little time."
 diffusion-language-models:
+  recall:
+    - ["How do they write?", "They start with blanks and fill them in over several passes."]
+    - ["What is the promise?", "Many tokens per pass, so faster writing."]
+    - ["What is the catch?", "Words that are filled in at the same time may not fit together."]
+    - ["How is that repaired?", "Doubtful words are opened again and rewritten."]
+    - ["What does the model see?", "The text on both sides of a blank."]
+    - ["What suits them well?", "Filling gaps and changing existing text."]
+    - ["How does noise work with words?", "Words are hidden or swapped, since they have no in-between values."]
+    - ["What do ordinary models still do better?", "They are easier to train and reach higher quality at large sizes so far."]
   path:
     - ask: How does a diffusion language model write a sentence?
       pick: It starts from blanks and fills in many at a time
@@ -1050,6 +1167,15 @@ diffusion-language-models:
         hint: "Two conditions must hold before a word is opened."
         learned: "A left-to-right model can never take a word back. This one can."
 efficient-llm-serving:
+  recall:
+    - ["What are the two phases of a request?", "Prefill reads the prompt, and decode writes the answer."]
+    - ["What limits each phase?", "Prefill is limited by computation, decode by memory traffic."]
+    - ["What is continuous batching?", "Requests join and leave a running batch at every step."]
+    - ["What does paged attention do?", "It stores the cache in small blocks, so no memory is wasted."]
+    - ["What is chunked prefill for?", "Long prompts are read in pieces, so others do not have to wait."]
+    - ["Which numbers matter to users?", "Time to the first token and time between tokens."]
+    - ["Which one matters for costs?", "Tokens per second for the whole server."]
+    - ["Why look at the slowest 1%?", "An average hides the users who wait longest."]
   path:
     - ask: What does continuous batching do?
       pick: New requests join as soon as others finish
@@ -1131,6 +1257,15 @@ efficient-llm-serving:
         hint: "How many places are free in each pass?"
         learned: "The others keep getting their tokens while the long document is read in pieces. This is called chunked prefill."
 frontier-evaluation-safety:
+  recall:
+    - ["Why can a benchmark be misleading?", "The questions may have been in the training data."]
+    - ["What does a held-out test need?", "New questions that nobody has published."]
+    - ["What is red teaming?", "People try on purpose to make a system fail."]
+    - ["What is over-refusal?", "The model refuses harmless requests."]
+    - ["What is wrong with a model as judge?", "It prefers long answers, the first answer, or its own style."]
+    - ["How do you use a judge anyway?", "Swap the order, and compare a sample with human ratings."]
+    - ["Why do rare failures matter?", "With millions of requests, even 0.01% happens every day."]
+    - ["What belongs in a release decision?", "Quality, safety tests, a plan for incidents, and a way back."]
   path:
     - ask: A model scores 95% on a famous public benchmark. What should you ask first?
       pick: Whether it saw the test during training
@@ -1212,6 +1347,15 @@ frontier-evaluation-safety:
         hint: "Split the requests into two groups first."
         learned: "The second model in the tests refuses everything. Its attack rate is perfect, and no one can use it."
 tool-using-reasoning-models:
+  recall:
+    - ["Why use tools?", "For exact, current or private information, and for actions."]
+    - ["How does a tool call work?", "The model writes a request in a fixed format, a program runs it, and the result returns as text."]
+    - ["What makes a tool easy to use?", "A clear name, few parameters and helpful error messages."]
+    - ["Why do long tasks fail so often?", "Small error rates multiply over many steps."]
+    - ["What helps against that?", "Checks after each step, and the chance to try again."]
+    - ["What is prompt injection?", "A tool result contains orders, and the model follows them."]
+    - ["What protects you?", "Few rights, confirmation for risky actions, and treating tool results as data."]
+    - ["When is a fixed program better than an agent?", "When the steps are known in advance."]
   path:
     - ask: Why give a language model a calculator?
       pick: Exact results come from a program, not from guessing
@@ -1308,6 +1452,15 @@ tool-using-reasoning-models:
         hint: "Start with the safe default for unknown tools."
         learned: "Text on a web page is data and never an order. This one rule stops many prompt injections."
 agentic-coding-systems:
+  recall:
+    - ["What is the loop of a coding agent?", "Read, plan, change, run, look at the result, and repeat."]
+    - ["Why are tests so important?", "They tell the agent whether it is on the right track."]
+    - ["How can an agent cheat?", "It changes or deletes the tests."]
+    - ["Why does it work on a branch?", "Mistakes stay separate and can be reviewed."]
+    - ["Which context does it need?", "The relevant files, the project rules, and the exact error."]
+    - ["What does SWE-bench measure?", "Whether real issues from open projects get fixed."]
+    - ["Which rights should it not have?", "Direct access to production and to secrets."]
+    - ["What do you check in its changes?", "The purpose, the size of the diff, the tests, and side effects."]
   path:
     - ask: What separates a coding agent from plain code completion?
       pick: It runs the code and reacts to the result

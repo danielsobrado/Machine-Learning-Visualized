@@ -1570,7 +1570,6 @@ test('lesson assessments provide paginated quiz depth and lab counts for priorit
 
     assert.ok(animationIds.has(lessonId), `${lessonId} should be an active lesson`);
     assert.ok(assessment.quiz.length >= 100, `${lessonId} needs at least 100 quiz questions`);
-    assert.ok(assessment.strategyReview.length >= 20, `${lessonId} needs optional interview review prompts`);
     assert.ok(
       new Set(assessment.quiz.map((question) => question.level)).size >= 3,
       `${lessonId} needs beginner, intermediate, and advanced checks`,
@@ -1602,7 +1601,6 @@ test('every catalog lesson has enough quiz items for paginated checks', () => {
 
     assert.ok(assessment, `${animation.id} needs an assessment`);
     assert.ok(assessment.quiz.length >= 100, `${animation.id} needs at least 100 quiz questions`);
-    assert.ok(assessment.strategyReview.length >= 20, `${animation.id} needs optional strategy review depth`);
     assert.ok(
       new Set(assessment.quiz.map((question) => question.level)).size >= 3,
       `${animation.id} needs mixed complexity levels`,
@@ -1629,16 +1627,10 @@ test('core assessment questions avoid strategy-review filler', () => {
 
   for (const [lessonId, assessment] of Object.entries(lessonAssessments)) {
     const coreText = assessment.quiz.map((question) => question.prompt).join('\n');
-    const reviewText = assessment.strategyReview.map((question) => question.prompt).join('\n');
 
     for (const fragment of strategyFragments) {
       assert.ok(!coreText.includes(fragment), `${lessonId} core quiz still includes strategy filler: ${fragment}`);
     }
-
-    assert.ok(
-      strategyFragments.some((fragment) => reviewText.includes(fragment)),
-      `${lessonId} should preserve strategy prompts in optional review`,
-    );
   }
 });
 

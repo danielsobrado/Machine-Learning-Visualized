@@ -1,4 +1,13 @@
 rag:
+  recall:
+    - ["What is RAG?", "Look up fitting texts first, then let the model answer with them."]
+    - ["What are the steps?", "Cut, embed, store, search, build the prompt, answer."]
+    - ["What does it do better than fine-tuning?", "New facts are available at once, and answers can name sources."]
+    - ["What does it not do?", "It does not teach the model a new skill or style."]
+    - ["What are the two kinds of failure?", "The right text was not found, or it was found and not used."]
+    - ["Why combine keywords and vectors?", "Keywords find exact names and codes, and vectors find meaning."]
+    - ["How do you reduce invented answers?", "Ask for sources, allow \"I do not know\", and check whether the sources support the answer."]
+    - ["When do you not need it?", "When the whole text fits into the prompt."]
   path:
     - ask: What does retrieval-augmented generation do before the model answers?
       pick: It looks up relevant text and adds it to the prompt
@@ -87,6 +96,15 @@ rag:
         hint: "Compute the accuracy three times with different numbers."
         learned: "In the first case work on the search, in the second one on the model. Measure before you optimise."
 rag-chunking-context:
+  recall:
+    - ["What is a good chunk?", "A passage that answers a question on its own."]
+    - ["What is wrong with very small chunks?", "They lack context."]
+    - ["And with very large ones?", "Their vector mixes many topics, and they fill up the prompt."]
+    - ["What is overlap for?", "So that a sentence on the border is complete in at least one chunk."]
+    - ["Why add titles and headings?", "They say what the passage is about."]
+    - ["What is parent retrieval?", "Search with small chunks, but give the model the larger section around them."]
+    - ["How do you treat tables and code?", "Keep them whole."]
+    - ["How do you find the right size?", "Test several sizes with real questions and measure recall."]
   path:
     - ask: Why are documents cut into chunks before they are embedded?
       pick: One vector cannot represent a whole book well
@@ -184,6 +202,15 @@ rag-chunking-context:
         hint: "Keep track of the free space while you go through the list."
         learned: "Reserve room for the answer first. Otherwise the model stops in the middle of a sentence."
 rag-vector-indexing:
+  recall:
+    - ["What does a vector index do?", "It finds close vectors without comparing all of them."]
+    - ["How does IVF work?", "It groups the vectors and searches only the nearest groups."]
+    - ["How does HNSW work?", "It walks through a graph of neighbours, from coarse to fine."]
+    - ["What does product quantisation do?", "It stores vectors as short codes to save memory."]
+    - ["What do you trade?", "Speed, recall and memory."]
+    - ["How do you measure recall?", "Compare the results with an exact search for some queries."]
+    - ["When is exact search enough?", "Up to some hundred thousand vectors, depending on your speed needs."]
+    - ["What do filters make difficult?", "If they are applied after the search, too few results remain."]
   path:
     - ask: Why use an approximate index instead of comparing with every vector?
       pick: It is much faster and misses only a little
@@ -276,6 +303,15 @@ rag-vector-indexing:
         hint: "One share per query, then the average."
         learned: "0.95 is a common target. Test it again after you add many new vectors."
 rag-reranking-grounding:
+  recall:
+    - ["What does a reranker do?", "It reads question and passage together and sorts the candidates again."]
+    - ["Why not use it for the whole collection?", "It is far too slow. A fast search must narrow things down first."]
+    - ["What does a cross-encoder see that a vector does not?", "How the words of the question relate to those of the passage."]
+    - ["What is rank fusion?", "Merging several result lists by their ranks."]
+    - ["What does grounded mean?", "Every statement is supported by a source."]
+    - ["How do you check it?", "Compare each sentence with its cited passage, by a second model and by samples."]
+    - ["Is a citation proof?", "No. It may exist and not support the sentence."]
+    - ["What can a reranker not repair?", "A passage that the search did not find."]
   path:
     - ask: What does a reranker do better than vector search?
       pick: It reads the question and the passage together
@@ -366,6 +402,15 @@ rag-reranking-grounding:
         hint: "Clean both texts in the same way."
         learned: "A crude check, but it catches bold inventions. A second model can judge the finer cases."
 rag-failure-modes:
+  recall:
+    - ["How do you find the cause of a wrong answer?", "Look at the prompt first. Was the right passage in it?"]
+    - ["What can go wrong in the search?", "Bad chunks, wrong wording, missing or outdated documents."]
+    - ["What can go wrong after it?", "The model ignores the passage, mixes sources, or invents details."]
+    - ["What does a stale index do?", "It returns old versions with full confidence."]
+    - ["What do contradicting passages need?", "A rule, such as \"the newest one counts\", and an honest note."]
+    - ["What is \"lost in the middle\"?", "Passages in the middle of a long prompt are used less."]
+    - ["Which attack is typical?", "Hidden instructions in a document."]
+    - ["How do you set priorities?", "Label some dozens of failures by hand and count the causes."]
   path:
     - ask: A RAG system gives a wrong answer. What is the first question to settle?
       pick: Was the right passage in the prompt?
@@ -459,6 +504,15 @@ rag-failure-modes:
         hint: "Count with a Map, sort, turn into percent."
         learned: "Label 50 failures by hand, and this list tells you what to fix first."
 rag-retrieval-evaluation:
+  recall:
+    - ["What do you need for a retrieval test?", "Real questions with the passages that answer them."]
+    - ["What does recall@k say?", "How much of what is relevant is among the first k."]
+    - ["What does MRR look at?", "The rank of the first right result."]
+    - ["When do you use NDCG?", "When results can be more or less relevant and the order counts."]
+    - ["Why test search and answer separately?", "Otherwise you do not know which part to improve."]
+    - ["How do you get test questions?", "From real users. Generated ones are often too easy."]
+    - ["How many are enough to start?", "About 50 to 100 good ones."]
+    - ["What do you add over time?", "Every failure that you find in real use."]
   path:
     - ask: What do you need to measure retrieval by itself?
       pick: Questions with their right passages
@@ -546,6 +600,15 @@ rag-retrieval-evaluation:
         hint: "Write DCG once and use it for both orders."
         learned: "1 means that no other order would be better."
 multimodal-llm:
+  recall:
+    - ["How does a picture get into the model?", "An image encoder turns patches into vectors, and a small network fits them to the language model."]
+    - ["What is cross-modal alignment?", "Pictures and words with the same meaning end up close together."]
+    - ["Which parts are usually trained first?", "The connecting network. The large parts are often frozen at first."]
+    - ["Why do large pictures cost so much?", "Each patch or group of patches is a token."]
+    - ["What is object hallucination?", "The model names things that are not in the picture."]
+    - ["How do you test for it?", "Ask about objects that are absent as well as present ones."]
+    - ["What is early fusion?", "Pictures and text share one model from the first layer on."]
+    - ["What is the model often weak at?", "Counting, exact positions, small print and charts."]
   path:
     - ask: How does an image get into a language model?
       pick: As a row of vectors, one per patch

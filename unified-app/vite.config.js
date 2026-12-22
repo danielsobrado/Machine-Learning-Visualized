@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import yaml from '@rollup/plugin-yaml'
+import { lessonExtras } from './plugins/lessonExtras.js'
 
 export default defineConfig({
-  plugins: [react(), yaml()],
+  plugins: [react(), yaml(), lessonExtras()],
   base: '/Machine-Learning-Visualized/',
   resolve: {
     alias: {
@@ -16,11 +17,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('/src/data/conceptMaps.js')) return 'concept-maps-data';
-          if (id.includes('/src/data/lessonAssessments.js')) return 'assessment-data';
           if (id.includes('/src/data/glossaryRepository.js')) return 'glossary-data';
           if (id.includes('/src/data/curriculumDepth.js')) return 'curriculum-depth-data';
           if (id.includes('/src/data/animationLearning.js')) return 'learning-model-data';
-          if (id.includes('/src/data/scenarioQuestions.js')) return 'assessment-data';
           if (id.includes('/src/labs/runtime/')) return 'lab-runtime';
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('recharts')) return 'charts';

@@ -3841,7 +3841,6 @@ const DEFAULT_COMPLETION_POLICY = Object.freeze({
   masteryRequired: 12,
   passThreshold: 0.8,
   labsRequired: 1,
-  strategyReviewOptional: true,
 });
 
 function cleanSentence(value) {
@@ -3864,14 +3863,6 @@ function rotateChoices(choices, offset) {
     choices: rotated,
     answerIndex: rotated.indexOf(choices[0]),
   };
-}
-
-function sentenceFromList(values, fallback) {
-  const cleaned = values.map(cleanSentence).filter(Boolean);
-  if (!cleaned.length) return fallback;
-  if (cleaned.length === 1) return cleaned[0];
-  if (cleaned.length === 2) return `${cleaned[0]} and ${cleaned[1]}`;
-  return `${cleaned.slice(0, -1).join(', ')}, and ${cleaned.at(-1)}`;
 }
 
 function makeGeneratedQuestion(index, level, prompt, correct, distractors, explanation) {
@@ -3917,139 +3908,6 @@ function contextualizeCoreSpec(spec, cycleIndex) {
     secondDistractor,
     explanation,
   ];
-}
-
-const TARGET_STRATEGY_REVIEW_QUESTIONS = 100;
-
-function makeLearningStrategyDeck(animation) {
-  const objectives = animation.learningObjectives?.length
-    ? animation.learningObjectives
-    : [
-      `Explain the core idea behind ${animation.name}`,
-      `Use the animation to predict how ${animation.description.toLowerCase()} changes the output`,
-    ];
-  const [primaryObjective] = objectives;
-  const prereqs = animation.prerequisites?.length ? animation.prerequisites.join(', ') : 'the lesson setup';
-  const misconception = animation.commonMisconception || `${animation.name} is a simplified teaching view; real systems add scale, data, and implementation details.`;
-  const description = cleanSentence(animation.description).toLowerCase();
-  const category = animation.categoryName || 'machine learning';
-  const name = animation.name;
-  const baseDifficulty = animation.difficulty || 'intermediate';
-  const objectiveSummary = sentenceFromList(objectives, `explain ${description}`);
-  const laterUse = `later ${category} lessons that depend on this mechanism`;
-  const safeScope = `${name} teaches the core mechanism; production systems add data constraints, scale, monitoring, and edge cases`;
-  const changePrompt = `a key input, parameter, threshold, representation, or assumption changes`;
-
-  const specs = [
-    ['Foundation', `What is the main job of ${name}?`, `To help explain ${description}`, 'To hide the input data from the learner', 'To replace evaluation with memorization', `${name} is introduced as a way to understand ${description}.`],
-    ['Foundation', `Which learning goal best fits ${name}?`, withPeriod(primaryObjective), 'Ignore the visual behavior and memorize labels only.', 'Tune the final test set until it looks better.', withPeriod(primaryObjective)],
-    ['Foundation', `When first opening ${name}, what should you identify before touching controls?`, 'The input, the transformation, and the output or decision', 'Only the color of the selected tab', 'The final answer without the setup', 'Strong understanding starts by locating what enters the system, what changes it, and what comes out.'],
-    ['Foundation', `Which background is most useful before ${name}?`, prereqs, 'A production deployment checklist before any concept work', 'Only unrelated UI terminology', `The listed prerequisites prepare the concepts that ${name} builds on.`],
-    ['Foundation', `What part of the curriculum does ${name} support?`, `${category} concept practice`, 'A storage persistence exercise', 'A Git workflow exercise', `${name} belongs to the ${category} part of the curriculum.`],
-    ['Foundation', `What is the safest one-sentence summary of ${name}?`, `${name} explains ${description}`, `${name} proves every real system works the same way`, `${name} is only a naming exercise`, `The lesson is centered on ${description}.`],
-    ['Foundation', `Which habit turns ${name} from passive reading into learning?`, 'Predict the next visual state before revealing or advancing it', 'Click every control without forming a hypothesis', 'Skip explanations after wrong answers', 'Prediction makes the animation a test of your mental model.'],
-    ['Foundation', `What should a beginner be able to say after the first pass through ${name}?`, `What problem ${name} addresses and what output it produces`, 'The route URL from memory', 'The exact source file name only', 'The first milestone is conceptual orientation, not implementation trivia.'],
-    ['Foundation', `Which choice is a useful definition-level check for ${name}?`, `Describe ${description} without relying on the animation labels`, 'Repeat the title word for word', 'Choose the longest answer automatically', 'A definition is useful only if it survives without UI hints.'],
-    ['Foundation', `Why do the explanations after each answer matter in ${name}?`, 'They repair the reasoning path, not just reveal the correct letter', 'They are decorative text with no learning role', 'They replace the need to retry missed questions', 'The answer explains why the choice is correct so the concept can transfer.'],
-    ['Foundation', `What should you not infer from a simplified ${name} diagram?`, 'That every production implementation has exactly the same internals', 'That the core mechanism is useless', 'That prerequisites never matter', 'Teaching diagrams remove details so the central mechanism is easier to see.'],
-    ['Foundation', `Which phrase best describes the lesson difficulty for ${name}?`, `${baseDifficulty} concept with concrete visual checks`, 'No concept work is required', 'Advanced only because every answer is numerical', `The lesson metadata marks this as ${baseDifficulty}, while the assessment builds from recall to diagnosis.`],
-    ['Foundation', `What is the first question to ask when a ${name} example is confusing?`, 'What changed between the previous state and the current state?', 'Which option letter appeared most often?', 'How many pixels moved on screen?', 'Most confusion clears when you isolate the changed variable or assumption.'],
-    ['Foundation', `Which answer shows that you understand the vocabulary in ${name}?`, `You can connect the key terms to ${description}`, 'You can spell the title but cannot explain behavior', 'You can skip the glossary and still guess', 'Vocabulary is useful when it points to behavior and relationships.'],
-    ['Foundation', `Why is ${name} included instead of only showing formulas?`, 'The visual state helps link symbols, data, and behavior', 'Visuals remove the need for mathematical reasoning', 'Formulas are never useful in interviews', 'Good animations connect intuition to formal reasoning.'],
-    ['Foundation', `What should you write in a quick note after studying ${name}?`, `A one-line mechanism, one example, and one limitation`, 'Only that the lesson was opened', 'A copy of every button label', 'A compact note should preserve the idea, use case, and caution.'],
-    ['Foundation', `Which beginner mistake should you avoid in ${name}?`, 'Treating the animation as a memorized sequence instead of a causal mechanism', 'Reading the prompt before choosing', 'Checking the prerequisite list', 'The goal is to know why the next state happens.'],
-    ['Foundation', `What makes a wrong answer useful in ${name}?`, 'It exposes the assumption that needs to be corrected', 'It proves the topic should be skipped', 'It means the answer choices are random', 'Misses reveal where the mental model is incomplete.'],
-    ['Foundation', `How should ${name} connect to its prerequisites?`, 'Use prerequisites as the concepts that make the current mechanism understandable', 'Ignore prerequisites because every lesson is isolated', 'Treat prerequisites as optional decoration only', 'Prerequisites are part of the reasoning chain.'],
-    ['Foundation', `What is the foundation-level success criterion for ${name}?`, `Explain ${description} in plain language`, 'Memorize every generated question id', 'Finish the assessment without reading explanations', 'Plain-language explanation is the base layer before problem solving.'],
-
-    ['Mechanism', `How should you use the controls in ${name}?`, 'Change one variable, predict the effect, then compare with the animation', 'Change every variable randomly and ignore the output', 'Reveal answers before forming a prediction', 'Interactive controls are most useful when they test a prediction.'],
-    ['Mechanism', `Which statement is the safest interpretation of ${name}?`, safeScope, `${name} proves every dataset behaves identically`, `${name} removes the need for validation`, 'The lesson is a conceptual model, not a guarantee about every deployment.'],
-    ['Mechanism', `What does a good self-check for ${name} ask you to do?`, `Use ${description} to predict a result before reading the explanation`, 'Repeat the title without connecting it to behavior', 'Skip the explanation after a wrong answer', 'A useful self-check connects the concept to a concrete prediction.'],
-    ['Mechanism', `Why does ${name} matter in a larger ML workflow?`, 'It clarifies a decision or transformation that affects model behavior', 'It guarantees a model is fair and calibrated by itself', 'It removes the need to inspect data', 'Most lessons matter because a local mechanism changes downstream behavior.'],
-    ['Mechanism', `Which question tests applied understanding of ${name}?`, `What changes when ${changePrompt}?`, 'What is the exact pixel color of the card border?', 'Can the title be alphabetized?', 'Applied understanding means predicting behavior under a meaningful change.'],
-    ['Mechanism', `What should you do after a wrong answer in this check?`, 'Read the explanation and retry the same idea with a smaller example', 'Mark the lesson complete without revisiting it', 'Assume the animation is irrelevant', 'The explanation is meant to repair the mental model before moving on.'],
-    ['Mechanism', `Which mechanism-level answer is strongest for ${name}?`, `It explains how ${objectiveSummary}`, 'It lists unrelated tools with no causal link', 'It ignores the observed output', 'Mechanism-level answers connect the lesson goal to a causal process.'],
-    ['Mechanism', `What is a useful invariant to look for in ${name}?`, 'Something that should stay true even as examples or settings change', 'A fact that is true only for one pixel arrangement', 'A random detail that disappears after reset', 'Invariants help you separate the concept from incidental presentation.'],
-    ['Mechanism', `When ${name} has multiple steps, how should you reason through them?`, 'Track the intermediate state after each step before jumping to the final output', 'Jump straight to the answer choice that sounds complex', 'Ignore intermediate values because only the last screen matters', 'Interviewers often test whether you can trace the chain, not just name it.'],
-    ['Mechanism', `Which comparison deepens understanding of ${name}?`, 'Compare the current state with a nearby counterexample or alternative setting', 'Compare the font size with the page header', 'Compare unrelated lessons alphabetically', 'A counterexample clarifies what the mechanism is and is not doing.'],
-    ['Mechanism', `What should you inspect when two ${name} outputs differ?`, 'The input, setting, assumption, or intermediate value that changed', 'Only whether the page was refreshed', 'The order of answer letters', 'Different outputs usually come from a changed condition in the mechanism.'],
-    ['Mechanism', `How can you explain ${name} without hand-waving?`, 'Name the inputs, the transformation rule, the output, and the limitation', 'Use more jargon until the listener stops asking', 'Say it is obvious from the diagram', 'Clear explanations expose the actual moving parts.'],
-    ['Mechanism', `What is the role of the common misconception in ${name}?`, 'It marks a tempting but wrong shortcut in the reasoning', 'It is the recommended answer for hard questions', 'It is unrelated to the lesson', 'Misconceptions are included because they often appear in interviews and debugging.'],
-    ['Mechanism', `Which answer shows that you can trace ${name}?`, 'You can predict the next state from the current state and the selected control', 'You can remember the lesson category only', 'You can avoid all calculations by guessing', 'Tracing requires using the current state to forecast the next one.'],
-    ['Mechanism', `Why should ${name} include both easy and hard questions?`, 'Easy questions establish vocabulary; hard questions test transfer and edge cases', 'All questions should be equally vague', 'Only trick questions teach concepts', 'A good progression builds the concept before stressing it.'],
-    ['Mechanism', `What makes an explanation for ${name} interview-ready?`, 'It is precise, causal, and includes a boundary condition', 'It is long but avoids the main idea', 'It only names libraries', 'Interview explanations need correctness and scope, not just fluency.'],
-    ['Mechanism', `How should you handle a formula or diagram in ${name}?`, 'Map each symbol or component to the visible behavior it controls', 'Memorize the shape without knowing what it represents', 'Ignore the diagram once the quiz starts', 'Symbols become useful when grounded in behavior.'],
-    ['Mechanism', `Which detail is most likely to matter in a ${name} implementation?`, 'The assumption that controls when the simplified mechanism remains valid', 'The exact order of decorative labels', 'Whether the lesson card is first in the catalog', 'Implementation failures often come from violated assumptions.'],
-    ['Mechanism', `What should you test if you think you understand ${name}?`, 'A small changed example that forces the mechanism to update', 'The same memorized example only', 'An unrelated page route', 'A new example tests whether the rule transfers.'],
-    ['Mechanism', `What is the mechanism-level success criterion for ${name}?`, 'You can walk from input to output and justify each step', 'You can finish by guessing repeated letters', 'You can avoid the explanation panel', 'Mechanism mastery means the path from cause to effect is clear.'],
-
-    ['Application', `How would you use ${name} in a practical ML discussion?`, `Explain when ${description} changes a model or system decision`, 'Use it as proof that no evaluation is needed', 'Mention it without connecting it to a system', 'Applied understanding ties the concept to decisions in a workflow.'],
-    ['Application', `A teammate asks why ${name} matters. What is the best answer?`, 'It changes how we reason about inputs, outputs, trade-offs, or failure modes', 'It matters only because it appears in the catalog', 'It matters because all options are usually correct', 'A practical answer connects the lesson to engineering judgment.'],
-    ['Application', `Which practical question should ${name} help you answer?`, `How to choose or diagnose behavior when ${changePrompt}`, 'How to avoid reading validation results', 'How to make every model larger', 'The useful skill is making or diagnosing a decision under a changed condition.'],
-    ['Application', `What is a good experiment after learning ${name}?`, 'Construct a tiny example, predict the result, then compare with the lesson behavior', 'Only reread the title', 'Skip directly to deployment', 'Small experiments make abstract concepts operational.'],
-    ['Application', `How should ${name} affect debugging?`, 'It gives a checklist of mechanism, assumptions, inputs, and observed output', 'It removes the need to inspect intermediate states', 'It makes every error a UI problem', 'Debugging starts by matching observed behavior to the mechanism.'],
-    ['Application', `Which scenario shows good transfer from ${name}?`, `Applying ${objectiveSummary} to a new example with different values`, 'Repeating one memorized answer on every page', 'Ignoring prerequisites and constraints', 'Transfer means the concept works beyond the exact animation state.'],
-    ['Application', `What should you ask before using ${name} in a production design?`, 'Do the lesson assumptions match the real data, scale, latency, and evaluation goal?', 'Can we avoid defining success?', 'Will a bigger model make the concept irrelevant?', 'Production use requires matching assumptions to constraints.'],
-    ['Application', `Which metric or observation would make ${name} actionable?`, 'One that reveals whether the mechanism improved the intended behavior', 'One chosen only because it is easy to maximize', 'One measured on data that influenced the design repeatedly', 'Metrics matter when they align with the decision the concept affects.'],
-    ['Application', `What should you communicate to a non-expert about ${name}?`, `The simple purpose, the key trade-off, and one example of ${description}`, 'Every internal implementation detail first', 'Only the acronym if one exists', 'Stakeholder explanations should preserve purpose and risk.'],
-    ['Application', `When should you revisit the prerequisite material for ${name}?`, 'When you can follow the words but cannot predict the behavior', 'Only after completing every advanced question', 'Never, because prerequisites are unrelated', 'Prediction failure often points to a missing prerequisite.'],
-    ['Application', `How can ${name} guide model review?`, 'Use it to ask whether the model behavior matches the intended mechanism and limits', 'Use it to approve any high training score', 'Use it to ignore data quality', 'Review should connect behavior to intent and constraints.'],
-    ['Application', `Which application answer is too shallow for ${name}?`, 'It works because the animation says so', `It works when ${description} matches the task`, 'Its failure modes should be checked', 'A shallow answer cites authority instead of mechanism.'],
-    ['Application', `How does ${name} help with trade-off thinking?`, 'It shows what improves, what may degrade, and what assumption controls the trade-off', 'It proves there are no trade-offs', 'It makes every setting equally good', 'Most ML concepts are useful because they expose a trade-off.'],
-    ['Application', `What is a practical sign that you only memorized ${name}?`, 'You cannot adjust your answer when the setup changes', 'You can explain the limitation', 'You can name the prerequisite', 'Memorization breaks when the example changes.'],
-    ['Application', `How should you answer a "when would you not use this?" question about ${name}?`, 'Name a violated assumption, failure mode, or better alternative', 'Say there is never a reason not to use it', 'Say only that it is complicated', 'Good applied knowledge includes when to avoid a tool.'],
-    ['Application', `Which project note would be useful after studying ${name}?`, `Use ${name} when the task needs ${description}; check assumptions and evaluation before trusting results`, 'Question complete', 'Button clicked', 'Useful notes turn lesson knowledge into future engineering action.'],
-    ['Application', `A result from ${name} improves one metric but worsens another. What should you do?`, 'Tie the decision to the real objective and document the trade-off', 'Always keep the setting that improves the first metric seen', 'Ignore the worsened metric', 'Applied ML requires choosing trade-offs against the task objective.'],
-    ['Application', `What makes ${name} useful in an interview system-design answer?`, 'It gives a concrete mechanism plus operational caveats', 'It fills time without details', 'It avoids mentioning evaluation', 'Strong system-design answers include mechanism and operations.'],
-    ['Application', `How can ${name} connect to ${laterUse}?`, 'It provides a mental model that later lessons reuse or stress-test', 'It blocks later lessons from adding nuance', 'It is unrelated once the page is closed', 'Curriculum concepts compound across lessons.'],
-    ['Application', `What is the application-level success criterion for ${name}?`, 'You can choose, explain, and validate the concept in a realistic scenario', 'You can only answer definition questions', 'You can avoid edge cases', 'Application mastery means using the concept under realistic constraints.'],
-
-    ['Tricky', `What is the common trap to avoid in ${name}?`, withPeriod(misconception), 'The safest answer is always the longest choice.', 'The visual explanation replaces all mathematical reasoning.', withPeriod(misconception)],
-    ['Tricky', `If a result in ${name} looks surprisingly good, what should you inspect?`, 'Whether the setup, assumptions, or evaluation boundary made the result easier than it should be', 'Whether the page title changed after scrolling', 'Whether every unrelated lesson has the same answer', 'Strong-looking results should be checked against assumptions and evaluation boundaries.'],
-    ['Tricky', `How can ${name} fail when used carelessly?`, 'The learner may transfer the simplified rule beyond its assumptions', 'It automatically creates more training data', 'It prevents all edge cases by definition', 'A concept animation is useful, but its assumptions still matter.'],
-    ['Tricky', `Which answer shows transfer beyond memorization?`, `Explaining how ${name} would behave on a slightly different input or setting`, 'Quoting the first sentence only', 'Choosing the same option letter every time', 'Transfer means applying the idea to a new but related case.'],
-    ['Tricky', `What should be true before calling ${name} understood?`, 'You can state the mechanism, use it on an example, and name a likely failure mode', 'You only remember the lesson number', 'You skipped the check but opened the page', 'Understanding needs mechanism, example, and limitation.'],
-    ['Tricky', `How does ${name} connect to adjacent lessons?`, 'It uses prerequisites as inputs and prepares a later concept in the same track', 'It is isolated from every other lesson', 'It only matters inside the glossary page', 'The curriculum is a graph: prerequisites feed current concepts and current concepts feed later ones.'],
-    ['Tricky', `Which diagnostic question is most useful for ${name}?`, `What assumption would make the ${name} explanation stop working?`, 'Which browser tab was opened first?', 'How many letters are in the category name?', 'Advanced checks ask where the concept breaks, not only where it works.'],
-    ['Tricky', `What is the best final review move for ${name}?`, `Summarize ${description}, give one example, and name one trap`, 'Close the page immediately after one correct answer', 'Only memorize the route URL', 'A final review should compress the concept into use, example, and caution.'],
-    ['Tricky', `An interviewer changes one condition in a ${name} example. What should you do first?`, 'Recompute the effect of that condition through the mechanism', 'Repeat the original answer unchanged', 'Assume the condition is irrelevant', 'Tricky questions often differ by one condition that changes the conclusion.'],
-    ['Tricky', `What makes a ${name} answer subtly wrong?`, 'It states a true fact but applies it outside the assumptions of this setup', 'It includes a concise limitation', 'It explains the input-output chain', 'Many hard interview misses come from true statements used in the wrong scope.'],
-    ['Tricky', `Which ${name} result should make you suspicious?`, 'One that improves the headline outcome while hiding a worse boundary case', 'One that includes an explanation of assumptions', 'One that is checked on a held-out example', 'Suspicious results often optimize one visible outcome while breaking a hidden constraint.'],
-    ['Tricky', `If two answer choices about ${name} both sound plausible, how should you decide?`, 'Pick the one that follows from the mechanism and stated assumptions', 'Pick the more absolute statement', 'Pick the one with more jargon', 'Precise assumptions should beat confident wording.'],
-    ['Tricky', `Which phrase is a warning sign in a ${name} explanation?`, 'Always works, regardless of data, assumptions, or scale', 'Works under these assumptions', 'Fails when the boundary is violated', 'Absolute claims are often wrong in ML interviews.'],
-    ['Tricky', `How should you treat a high score after tuning around ${name}?`, 'Ask whether the evaluation data influenced the choices being judged', 'Assume the score proves generalization', 'Delete the validation set', 'Evaluation boundaries matter whenever choices are tuned.'],
-    ['Tricky', `What is the best way to handle an edge case in ${name}?`, 'Name the edge case, predict the failure, and propose a check or fallback', 'Ignore it because the main example worked', 'Claim edge cases cannot occur', 'Senior answers anticipate failure and mitigation.'],
-    ['Tricky', `Which ${name} answer would fail a big tech interview?`, 'A memorized definition with no trade-off, example, or failure mode', 'A causal explanation with a limitation', 'A small worked example', 'Interviewers test whether you can reason, not only recall.'],
-    ['Tricky', `What should you do if the ${name} animation and a real system differ?`, 'Identify which simplification or implementation detail explains the difference', 'Assume the animation is useless', 'Assume the real system is wrong', 'Teaching models simplify; real systems add details that should be named.'],
-    ['Tricky', `Which hidden dependency can break ${name}?`, 'A prerequisite concept, data condition, or evaluation assumption that was silently violated', 'The lesson order in the sidebar only', 'The number of page dots', 'Hard failures often come from unstated dependencies.'],
-    ['Tricky', `How should you answer a trick question about ${name}?`, 'Slow down, restate the assumptions, and trace the mechanism before choosing', 'Guess quickly from the most familiar word', 'Ignore the changed condition', 'Trick questions reward disciplined assumption checking.'],
-    ['Tricky', `What is the tricky-level success criterion for ${name}?`, 'You can catch plausible but wrong reasoning and explain the correction', 'You can answer only the first definition prompt', 'You can avoid all counterexamples', 'Tricky mastery means detecting and repairing flawed reasoning.'],
-
-    ['Interview', `How would you explain ${name} in a 60-second interview answer?`, 'State the problem, mechanism, trade-off, and one failure mode', 'List every UI control in order', 'Say it is complicated and stop', 'A strong short answer has structure: problem, mechanism, trade-off, failure.'],
-    ['Interview', `What follow-up should you expect after defining ${name}?`, 'A changed example that tests whether the mechanism transfers', 'A request to name the page route', 'A question about decorative colors', 'Interviewers usually move from definition to transfer.'],
-    ['Interview', `What is the strongest way to defend a design using ${name}?`, 'Connect the concept to the objective, constraints, validation plan, and fallback', 'Say it is popular', 'Avoid mentioning risks', 'Design defense needs both benefit and risk control.'],
-    ['Interview', `What should you include when comparing ${name} with an alternative?`, 'Assumptions, behavior under change, cost, and failure modes', 'Only which name sounds newer', 'Only the easiest implementation detail', 'Comparisons are useful when tied to constraints and behavior.'],
-    ['Interview', `How should you handle a whiteboard problem involving ${name}?`, 'Work a tiny example, show intermediate states, then generalize', 'Jump to a final answer without reasoning', 'Refuse to use examples', 'Tiny examples reveal whether the general rule is understood.'],
-    ['Interview', `What would make your ${name} answer senior-level?`, 'You explain the mechanism, the evaluation boundary, and a realistic production caveat', 'You only repeat textbook wording', 'You avoid discussing assumptions', 'Senior-level answers connect concept, measurement, and operations.'],
-    ['Interview', `Which interview response best handles uncertainty about ${name}?`, 'State the assumption you are making and reason conditionally from it', 'Pretend every detail is certain', 'Change the topic', 'Explicit assumptions are better than hidden guesses.'],
-    ['Interview', `How would you debug a failed ${name}-based system?`, 'Check data, assumptions, intermediate states, metrics, and deployment mismatch in order', 'Only increase model size', 'Only change UI labels', 'A disciplined debugging path avoids random fixes.'],
-    ['Interview', `What is a good "gotcha" question for ${name}?`, `What changes if ${changePrompt}?`, 'What color is the icon?', 'What is the exact lesson index?', 'Good gotchas test boundary conditions or changed assumptions.'],
-    ['Interview', `How would you show depth beyond the lesson animation for ${name}?`, 'Discuss how scale, noise, latency, or evaluation changes the simple story', 'Say the animation covers every real-world issue', 'Avoid mentioning trade-offs', 'Depth comes from extending the mechanism into real constraints.'],
-    ['Interview', `Which statement would you challenge in a design review about ${name}?`, 'This will work regardless of data distribution or evaluation setup', 'Here is the assumption we need to validate', 'This trade-off needs monitoring', 'Design review should challenge absolute unvalidated claims.'],
-    ['Interview', `How should ${name} appear in a resume or project explanation?`, 'As a concrete decision you made, why it fit, and how you evaluated it', 'As an unexplained buzzword', 'As proof that no mistakes were possible', 'Projects need evidence of judgment, not just terminology.'],
-    ['Interview', `What is the best final question to ask yourself about ${name}?`, 'Can I solve a new case, explain a failure, and choose a trade-off?', 'Can I remember the first option letter?', 'Can I skip all advanced pages?', 'Interview readiness means new-case reasoning, failure analysis, and trade-off selection.'],
-    ['Interview', `How would you respond if an interviewer says your ${name} answer is incomplete?`, 'Ask which assumption or case they want to stress, then refine the mechanism', 'Repeat the same sentence louder', 'Switch to an unrelated topic', 'Good candidates use feedback to expose and refine assumptions.'],
-    ['Interview', `Which ${name} answer sounds fluent but weak?`, 'A long explanation that never predicts behavior under a changed setup', 'A concise worked example with a limitation', 'A trade-off tied to the objective', 'Fluency without prediction is weak for technical interviews.'],
-    ['Interview', `How should you prepare for hard questions after ${name}?`, 'Practice changing one assumption at a time and explaining the downstream effect', 'Only reread the easiest definition', 'Avoid counterexamples', 'Hard questions are usually controlled perturbations of the concept.'],
-    ['Interview', `What is the best way to close an answer about ${name}?`, 'Name the practical implication and the main caveat', 'End with no evaluation plan', 'Say all choices are equivalent', 'A strong close tells the interviewer how the concept changes action.'],
-    ['Interview', `What distinguishes an interview-ready ${name} explanation from a classroom explanation?`, 'It includes implementation constraints, evaluation, and failure handling', 'It is longer but less precise', 'It avoids examples', 'Interview answers must survive real constraints.'],
-    ['Interview', `If asked to teach ${name} to a junior engineer, what sequence should you use?`, 'Definition, tiny example, mechanism trace, common trap, harder variant', 'Hard trick question first with no context', 'Only final formulas', 'Teaching well mirrors the assessment progression.'],
-    ['Interview', `What is the interview-level success criterion for ${name}?`, 'You can reason through unfamiliar variants and defend choices under constraints', 'You can only recognize the title', 'You can avoid being asked follow-ups', 'Interview readiness means robust reasoning under changed conditions.'],
-  ];
-
-  return specs.slice(0, TARGET_STRATEGY_REVIEW_QUESTIONS).map((spec, index) => (
-    makeGeneratedQuestion(index, spec[0], spec[1], spec[2], [spec[3], spec[4]], spec[5])
-  ));
 }
 
 function makeSeededQuestionVariants(animation, seededQuiz) {
@@ -4180,7 +4038,6 @@ function buildLessonAssessment(animation) {
         ...question,
         countsForCompletion: index < DEFAULT_COMPLETION_POLICY.masteryRequired,
       })),
-    strategyReview: makeLearningStrategyDeck(animation),
     labs: seeded.labs || [],
   };
 }

@@ -134,8 +134,7 @@
   color: var(--cf-muted);
 }
 
-#root .ua-practice-choices button.is-right,
-#root .ua-recall-options .is-right {
+#root .ua-practice-choices button.is-right {
   border-color: var(--cf-positive-ink);
   background: var(--cf-positive-soft);
   font-weight: 650;
@@ -304,56 +303,15 @@
   padding: 0 24px 24px;
 }
 
-#root .ua-recall-levels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-#root .ua-recall-levels button {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--cf-border-strong);
-  border-radius: var(--cf-radius-sm);
-  background: var(--cf-surface);
-  color: var(--cf-text);
+#root .ua-recall-count {
+  margin: 0;
+  color: var(--cf-muted);
   font-size: var(--ui-text-md);
-  font-weight: 600;
-  cursor: pointer;
 }
 
-#root .ua-recall-levels button[aria-pressed="true"] {
-  border-color: var(--cf-accent);
-  background: var(--cf-accent);
-  color: #fff;
-}
-
-#root .ua-recall-levels small {
-  margin-left: 4px;
-  font-size: var(--ui-text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-#root .ua-recall-card,
 #root .ua-recall > .ua-practice-card {
   margin-top: 14px;
   border: 1px solid var(--cf-border);
-}
-
-#root .ua-recall-options {
-  display: grid;
-  max-width: 720px;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-#root .ua-recall-options li {
-  padding: 10px 14px;
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-sm);
-  line-height: 1.45;
 }
 
 #root .ua-visually-hidden {

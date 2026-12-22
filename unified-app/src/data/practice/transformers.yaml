@@ -1,4 +1,13 @@
 transformer:
+  recall:
+    - ["What are the parts of a transformer block?", "Attention, an MLP, a residual connection around each, and normalisation."]
+    - ["What does the MLP do?", "It processes each token on its own. Much of the stored knowledge seems to sit there."]
+    - ["What do residual connections do?", "They let each layer add to a token without replacing it."]
+    - ["Why can it be trained faster than an LSTM?", "All positions are processed at the same time."]
+    - ["How does the output become a word?", "The last vector is compared with all word vectors, and softmax gives the chances."]
+    - ["Which part has most of the weights?", "The MLPs, with about two thirds of each block."]
+    - ["What limits the text length?", "Attention cost, memory for the cache, and the position method."]
+    - ["Explain a transformer in one minute.", "Tokens become vectors. In each layer they first exchange information and then think on their own. At the end the last vector predicts the next token."]
   path:
     - ask: A transformer block has two main parts. What does each one do?
       pick: Attention mixes tokens and the MLP works on each token alone
@@ -91,6 +100,15 @@ transformer:
         hint: "Attention and MLP together have 12 × width² per layer."
         learned: "In small models the table takes almost a third. In large ones it hardly matters."
 transformer-architecture-families:
+  recall:
+    - ["What are the three families?", "Encoder-only, decoder-only and encoder-decoder."]
+    - ["Name one example of each.", "BERT, GPT and T5."]
+    - ["What can an encoder do that a decoder cannot?", "Look at the words on both sides."]
+    - ["What is cross-attention?", "The decoder asks, and the encoded source answers."]
+    - ["What suits search and classification?", "An encoder. It is small and fast and reads both ways."]
+    - ["Why did decoder-only models win for chat?", "Every task can be written as \"continue this text\"."]
+    - ["When is an encoder-decoder attractive?", "When a fixed input becomes a new output, as in translation or speech."]
+    - ["What is trained in each?", "Encoders fill in gaps, decoders predict the next token, and encoder-decoders restore damaged text."]
   path:
     - ask: Which family fits "read a document and give it one label"?
       pick: Encoder-only
@@ -164,6 +182,15 @@ transformer-architecture-families:
         hint: "Causal means 1 + 2 + … + n pairs."
         learned: "The decoder-only model needs fewer pairs and only one stack. That simplicity helped it win."
 llm-training-objectives:
+  recall:
+    - ["What does pretraining teach?", "To predict the next token. Grammar, facts and style come along with it."]
+    - ["Which loss is used?", "Cross-entropy: minus the logarithm of the probability of the right token."]
+    - ["What does perplexity mean?", "Among how many equally likely tokens the model hesitates on average."]
+    - ["What does instruction tuning add?", "Examples of questions with good answers."]
+    - ["Why mask the question in the loss?", "The model should learn to answer, not to write questions."]
+    - ["What does preference training use?", "Pairs of answers with a note on which one is better."]
+    - ["How does DPO differ from RLHF?", "It learns directly from the pairs, without a separate reward model."]
+    - ["Why does a base model not simply answer?", "It continues text. A question may be followed by more questions."]
   path:
     - ask: What is a base language model trained to do?
       pick: Give high probability to the token that really comes next
@@ -245,6 +272,15 @@ llm-training-objectives:
         hint: "−ln σ(m) = ln(1 + e^−m)."
         learned: "An untouched model pays ln 2 = 0.693. Below that it has started to learn the preference."
 transformer-token-generation:
+  recall:
+    - ["How does a model write a text?", "It predicts one token, adds it to the text, and starts again."]
+    - ["What are the two phases?", "Reading the prompt all at once, then writing token by token."]
+    - ["What do time to first token and time per token depend on?", "The first on the prompt, the second on reading weights and cache."]
+    - ["When does it stop?", "At a stop token or at a length limit."]
+    - ["Can it take back a token?", "No. A wrong word stays, and the model builds on it."]
+    - ["What does beam search do?", "It follows several continuations and keeps the most likely ones. It suits translation more than chat."]
+    - ["Why is writing slower than reading?", "Reading works in parallel, but each new token has to wait for the one before."]
+    - ["Why can the same prompt give different answers?", "The next token is usually drawn at random."]
   path:
     - ask: A model writes a sentence of 12 tokens. How often does it run?
       pick: 'Once per token, feeding each choice back in'
@@ -339,6 +375,15 @@ transformer-token-generation:
         hint: "Make all the extensions first, then sort and cut."
         learned: "In the example the weaker start wins in the end. Greedy decoding would have missed it."
 sampling-strategies:
+  recall:
+    - ["What does greedy decoding do?", "It always takes the most likely token."]
+    - ["What does temperature do?", "It makes the distribution flatter or sharper before drawing."]
+    - ["What does top-k do?", "It allows only the k most likely tokens."]
+    - ["What does top-p do?", "It allows the smallest set whose probabilities add up to p."]
+    - ["Why is top-p often better than a fixed k?", "It adapts: few choices if the model is sure, and many if it is not."]
+    - ["What does min-p do?", "It drops tokens that are far less likely than the best one."]
+    - ["What do you use for facts or code?", "A low temperature."]
+    - ["Does temperature 0 guarantee identical answers?", "Almost. Rounding and batching can still cause small differences."]
   path:
     - ask: What does a lower temperature do to the next-token probabilities?
       pick: It favours the likely tokens even more
@@ -442,6 +487,15 @@ sampling-strategies:
         hint: "Sort the ids by probability, and check after each one that you add."
         learned: "When the model is sure, one token is enough. When it is not, many stay in play."
 coconut-latent-reasoning:
+  recall:
+    - ["What is a latent thought?", "A hidden vector that is fed back as the next input, without turning into a word."]
+    - ["What is the hoped-for gain?", "More information per step, and fewer steps."]
+    - ["What is lost?", "Nobody can read the reasoning."]
+    - ["How is it trained?", "Written steps are replaced by latent ones bit by bit."]
+    - ["Why not all at once?", "The model has to learn how to use its own vectors as input."]
+    - ["Where can it help most?", "In problems that need planning, where several paths can stay open."]
+    - ["How would you check that the thoughts matter?", "Disturb or remove them and see whether the answers change."]
+    - ["What is the main safety concern?", "You cannot check hidden reasoning as you can check text."]
   path:
     - ask: How does a continuous thought differ from a written reasoning step?
       pick: The hidden state goes back in without becoming a word
@@ -531,6 +585,15 @@ coconut-latent-reasoning:
         hint: "You cannot replace more steps than there are."
         learned: "Replacing everything at once makes training collapse. Each stage starts from a model that solves the last one."
 residual-stream:
+  recall:
+    - ["What is the residual stream?", "The vector of a token that runs through all layers. Each layer adds something to it."]
+    - ["Why \"adds\"?", "The input is kept and the output of the layer is put on top."]
+    - ["Why does this help training?", "Gradients have a direct way back to the first layers."]
+    - ["What can later layers do with it?", "Read what earlier ones wrote, or even cancel it."]
+    - ["What does the logit lens show?", "Which word the model would predict if it stopped after each layer."]
+    - ["Why can you remove a single layer without a disaster?", "The rest of the stream still passes."]
+    - ["What limits what it can hold?", "Its width. Features share directions if there are more of them than numbers."]
+    - ["Where does the stream end?", "In a final norm and the comparison with all word vectors."]
   path:
     - ask: What does a layer do to the residual stream?
       pick: It adds its output to what is already there
@@ -624,6 +687,15 @@ residual-stream:
         hint: "Reset your answer whenever another word wins."
         learned: "This is the logit lens. It often shows that the answer is ready long before the last layer."
 bert:
+  recall:
+    - ["What does BERT stand for?", "Bidirectional Encoder Representations from Transformers."]
+    - ["How is it pretrained?", "It guesses hidden words from both sides."]
+    - ["What is the [CLS] token for?", "Its vector stands for the whole text and feeds a classifier."]
+    - ["How do you use BERT for a task?", "Put a small layer on top and train everything a little further."]
+    - ["Can it write text?", "Not well. It was trained to fill gaps."]
+    - ["What did RoBERTa change?", "More data, longer training, new masks each time, and no sentence-pair task."]
+    - ["How do you get good sentence vectors?", "Use a version trained on pairs of sentences, such as Sentence-BERT."]
+    - ["Why is it still used?", "It is small, fast and cheap for classification and search."]
   path:
     - ask: What does BERT practise during pretraining?
       pick: Filling in hidden words using both sides
@@ -709,6 +781,15 @@ bert:
         hint: "Filter, average, normalise."
         learned: "Most sentence-embedding models end with exactly this step."
 gpt2-comprehensive:
+  recall:
+    - ["What kind of model is GPT-2?", "A decoder-only transformer that predicts the next token."]
+    - ["What was the surprise in 2019?", "It could do tasks it had never been trained for, only from the prompt."]
+    - ["How long is its context?", "1,024 tokens."]
+    - ["Which position method does it use?", "A learned vector for each position."]
+    - ["Where does the layer norm sit?", "Before each part, with one more at the end."]
+    - ["What is weight tying?", "The embedding table is used again to score the output words."]
+    - ["How do newer models differ?", "RoPE, RMSNorm, SwiGLU, shared key-value heads, and far more data."]
+    - ["Why do people still build it from scratch?", "It has all the main parts and runs on a laptop."]
   path:
     - ask: What kind of transformer is GPT-2?
       pick: 'A decoder that predicts the next token'
@@ -793,6 +874,15 @@ gpt2-comprehensive:
         hint: "Write a helper for a linear layer. Four of them and two norms make a block."
         learned: "Twelve of these blocks hold 85 of the 124 million weights of GPT-2 small. The rest are mostly tables."
 moe:
+  recall:
+    - ["What is a mixture of experts?", "A layer with many small networks, of which each token uses only a few."]
+    - ["What does the router do?", "It scores the experts for each token and picks the best ones."]
+    - ["What do you gain?", "More knowledge for the same computation per token."]
+    - ["What do you not save?", "Memory. All experts have to be loaded."]
+    - ["Why does load balance matter?", "Popular experts slow everything down, and the others learn nothing."]
+    - ["Do experts have clear topics?", "Rarely. They often specialise in word types or patterns."]
+    - ["Which part of the block is usually replaced?", "The MLP."]
+    - ["When would you choose a dense model?", "For small devices, or when memory is the limit and not computation."]
   path:
     - ask: What does the router in a mixture of experts decide?
       pick: Which few expert networks process each token
@@ -881,6 +971,15 @@ moe:
         hint: "The dense part belongs to both numbers."
         learned: "You need memory for the first number and compute for the second. Marketing likes to mention only one of them."
 fine-tuning:
+  recall:
+    - ["What is fine-tuning?", "Training a finished model further on your own examples."]
+    - ["How does LoRA work?", "It freezes the weights and learns a small low-rank change next to them."]
+    - ["What does QLoRA add?", "The frozen weights are stored in 4 bits."]
+    - ["What is catastrophic forgetting?", "The model gets worse at things that are missing in the new data."]
+    - ["What is fine-tuning good for?", "Style, format, and special tasks."]
+    - ["What is it bad for?", "Facts that change. Look those up instead."]
+    - ["How much data do you need?", "Often a few hundred to a few thousand very good examples."]
+    - ["What do you try first?", "A better prompt with examples. It is cheaper and easier to change."]
   path:
     - ask: What does LoRA train?
       pick: Two small matrices next to each frozen weight matrix
@@ -963,6 +1062,15 @@ fine-tuning:
         hint: "Both lists must have the same length."
         learned: "Otherwise the model also learns to write questions. −100 is the value that PyTorch skips by default."
 eagle-3-1-speculative-decoding:
+  recall:
+    - ["What is speculative decoding?", "A small model drafts several tokens, and the large one checks them in a single pass."]
+    - ["Why is that faster?", "Checking many tokens takes about as long as writing one."]
+    - ["Does quality suffer?", "No. Done correctly, the output has the same distribution as before."]
+    - ["What is special about the EAGLE family?", "The drafter uses the hidden states of the large model, so it guesses better."]
+    - ["What happens at the first wrong token?", "The large model supplies the right one, and the rest of the draft is dropped."]
+    - ["What decides the gain?", "The share of accepted tokens and the cost of drafting."]
+    - ["When does it help little?", "With creative text, or on a server that is already full."]
+    - ["How long should a draft be?", "Longer for predictable text such as code, shorter otherwise."]
   path:
     - ask: In speculative decoding, does the small drafter change what the large model would say?
       pick: 'No, the large model checks every token'
@@ -1046,6 +1154,15 @@ eagle-3-1-speculative-decoding:
         hint: "Add up the tokens as k grows and divide by the time of the round."
         learned: "At 20% acceptance the best draft is no draft at all."
 recommender-systems-ranking-track:
+  recall:
+    - ["What are the usual stages?", "Fast retrieval of a few hundred candidates, then exact ranking, then rules for variety."]
+    - ["What is a two-tower model?", "One network for users and one for items. Their dot product is the match."]
+    - ["What is the cold-start problem?", "New users or items have no history. Use their features and some exploration."]
+    - ["What is position bias?", "People click what stands at the top, whether it fits or not."]
+    - ["What does NDCG measure?", "The quality of an order, with more weight on the top places."]
+    - ["Why do offline and online results differ?", "Old data only shows reactions to what the old system displayed."]
+    - ["What is a feedback loop?", "The system learns from clicks that it caused itself."]
+    - ["Which goal besides clicks should you watch?", "Whether people come back, are satisfied, and see enough variety."]
   path:
     - ask: Why do large recommenders use two stages?
       pick: A fast step narrows millions to hundreds, then a precise one ranks them
@@ -1120,6 +1237,15 @@ recommender-systems-ranking-track:
         hint: "Each click gets a weight of 1 ÷ the chance to be seen."
         learned: "A click at a place that few people see counts more. Without this the top results confirm themselves for ever."
 efficient-inference-compression-track:
+  recall:
+    - ["Name the three classic methods.", "Quantisation, pruning and distillation."]
+    - ["What does quantisation do?", "It stores weights with fewer bits."]
+    - ["What does distillation do?", "A small model learns to imitate a large one."]
+    - ["Which kind of pruning saves time on ordinary hardware?", "Removing whole heads or channels. Single zeros do not help."]
+    - ["What is quantisation-aware training?", "Rounding is already simulated during training, so the weights adapt."]
+    - ["What do methods such as GPTQ or AWQ do?", "They choose the rounding with a few examples, so that the outputs change little."]
+    - ["What do you measure besides quality?", "Memory, tokens per second, and the slowest requests on the real device."]
+    - ["What do you try first?", "Quantisation to 8 or 4 bits. It takes little effort and usually costs little quality."]
   path:
     - ask: Quantisation, pruning and distillation all shrink a model. Which one trains a new, smaller model?
       pick: Distillation

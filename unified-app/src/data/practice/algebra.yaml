@@ -1,4 +1,13 @@
 matrix-multiplication:
+  recall:
+    - ["When can you multiply A by B?", "When A has as many columns as B has rows. The result has the rows of A and the columns of B."]
+    - ["What does each column of A × B consist of?", "A mixture of the columns of A. The matching column of B gives the amounts."]
+    - ["Is A × B the same as B × A?", "Usually not. Each matrix is an action, and the order of actions matters."]
+    - ["Is (A × B) × C the same as A × (B × C)?", "Yes, but the cost can differ a lot. Multiply the smallest shapes first."]
+    - ["What is the transpose of A × B?", "Bᵀ × Aᵀ. The order flips."]
+    - ["What does multiplying by the identity matrix do?", "Nothing. It has ones on the diagonal and zeros elsewhere."]
+    - ["Why do neural networks run so well on GPUs?", "A layer is one matrix product, and all its entries can be computed at the same time."]
+    - ["How would you explain a matrix product to a beginner?", "It chains two transformations: first apply B to a vector, then A. The product does both in one go."]
   path:
     - ask: What is one entry of the product A × B?
       pick: A row of A times a column of B
@@ -92,6 +101,15 @@ matrix-multiplication:
         hint: "Multiplying from the left keeps the number of rows of the first matrix."
         learned: "The first matrix fixes the rows of every result in between, so the order decides the price."
 matrix-decompositions:
+  recall:
+    - ["What does an LU decomposition give you?", "A lower triangular matrix times an upper triangular one. It records the steps of elimination."]
+    - ["Why are triangular systems easy to solve?", "One equation has a single unknown. Solve it, insert the result in the next one, and go on."]
+    - ["When is LU worth it over solving directly?", "When you have many right-hand sides for the same matrix. You factor once and reuse it."]
+    - ["Which matrices allow a Cholesky decomposition?", "Symmetric ones with only positive eigenvalues, such as covariance matrices. It costs half as much as LU."]
+    - ["Which decomposition suits least squares?", "QR, because it does not square the condition number."]
+    - ["Which decomposition works for every matrix?", "The SVD. It needs no square shape and no inverse."]
+    - ["Why do you rarely compute an inverse in practice?", "Solving with a factorisation is faster and more exact. You usually need the solution, not the inverse."]
+    - ["How do you choose a decomposition?", "Look at the shape, the symmetry and the goal: solve (LU, Cholesky), fit (QR), or compress and analyse (SVD)."]
   path:
     - ask: What is the point of splitting a matrix into factors?
       pick: The factors are easier to work with
@@ -212,6 +230,15 @@ matrix-decompositions:
         hint: "Store each factor at the place of the entry that it removes."
         learned: "L is a logbook of the elimination. With it, a new right side costs only two triangular solves."
 fundamental-subspaces:
+  recall:
+    - ["What is the column space of A?", "All vectors that A × x can produce."]
+    - ["What is the null space of A?", "All inputs that A sends to 0."]
+    - ["What is the rank?", "The number of independent columns. It equals the number of independent rows."]
+    - ["How are the dimensions of the row space and the null space related?", "They add up to the number of columns. What is not kept is lost."]
+    - ["Which two of the four subspaces are at right angles?", "The row space and the null space. In the output, it is the column space and the left null space."]
+    - ["When does A × x = b have exactly one solution?", "When b is in the column space and the null space holds only the zero vector."]
+    - ["What does a large null space mean for a regression?", "Different weights give the same predictions, so the weights cannot be interpreted."]
+    - ["How do you find the rank of real data?", "Count the singular values that are clearly above rounding noise."]
   path:
     - ask: The null space of A holds all x for which…
       pick: A × x is 0
@@ -324,6 +351,15 @@ fundamental-subspaces:
         hint: "Keep a counter of pivots. It is also the next row to fill."
         learned: "Columns without a pivot are free, and each of them adds one direction to the null space."
 least-squares-projection:
+  recall:
+    - ["What is the geometric picture of least squares?", "The best prediction is the shadow of the target on the space of all possible predictions."]
+    - ["Why is the leftover at right angles to every column?", "If it leaned towards a column, moving along that column would reduce the error."]
+    - ["What are the normal equations?", "AᵀA × x = Aᵀb. They say that the leftover is at right angles to all columns."]
+    - ["When do the normal equations have no unique solution?", "When some columns depend on each other. Then AᵀA has no inverse."]
+    - ["Why are squares used instead of absolute values?", "They are smooth, have a direct solution, and match normally distributed noise."]
+    - ["What is the main weakness of squares?", "A few extreme points can pull the whole fit towards them."]
+    - ["What does ridge regression add?", "A small number on the diagonal of AᵀA. It keeps the weights small and the solution stable."]
+    - ["How would you check a fit?", "Plot the leftovers. A pattern means that the model misses something."]
   path:
     - ask: Least squares cannot hit all points. What does it minimise?
       pick: The sum of squared vertical misses
@@ -427,6 +463,15 @@ least-squares-projection:
         hint: "Compute the leftover first, then its dot product with each column."
         learned: "You can check a least-squares solution without solving anything."
 pseudoinverse:
+  recall:
+    - ["What does the pseudoinverse return if there is no exact solution?", "The least squares solution."]
+    - ["And if there are endlessly many?", "The shortest one."]
+    - ["How do you compute it from the SVD?", "Swap U and V, and invert each singular value that is not 0."]
+    - ["What happens with singular values of 0?", "They stay 0. That direction was lost, and nothing can bring it back."]
+    - ["When is the pseudoinverse equal to the inverse?", "When the matrix is square and has full rank."]
+    - ["Why do you need a cut-off for small singular values?", "Inverting them would blow up noise."]
+    - ["What does A × A⁺ do?", "It projects onto the column space of A. It is the identity only if A reaches everything."]
+    - ["Where does it appear in deep learning?", "In networks with more weights than data. Gradient descent from 0 finds the same shortest solution for a linear model."]
   path:
     - ask: When do you need a pseudoinverse instead of an inverse?
       pick: When the matrix is not square or is singular
@@ -515,6 +560,15 @@ pseudoinverse:
         hint: "Write two small helpers, one to multiply and one to compare."
         learned: "The pseudoinverse is defined by rules, so any candidate can be tested."
 change-of-basis:
+  recall:
+    - ["What is a basis?", "A set of directions from which every vector can be built in exactly one way."]
+    - ["What do the columns of the change matrix P hold?", "The new basis vectors, written in the old coordinates."]
+    - ["How do you get from old to new coordinates?", "Multiply by P⁻¹. P itself leads from new to old."]
+    - ["What does a matrix A look like in the new basis?", "P⁻¹ × A × P. Read it from the right: go to the old basis, act, come back."]
+    - ["Which properties of A stay the same?", "Eigenvalues, determinant, rank and the diagonal sum."]
+    - ["Why are bases with right angles pleasant?", "The inverse is just the transpose, and lengths stay the same."]
+    - ["What makes a basis a good choice?", "The problem becomes simple in it. For eigenvectors, a matrix only stretches."]
+    - ["Where do you meet this in ML?", "PCA, whitening and Fourier transforms all describe the same data on better axes."]
   path:
     - ask: You change the basis. What happens to the vector itself?
       pick: 'Nothing, only its coordinates change'
@@ -599,6 +653,15 @@ change-of-basis:
         hint: "Three steps: into the basis, scale, and back."
         learned: "In the right basis a matrix power becomes the power of a few numbers."
 condition-number:
+  recall:
+    - ["What does the condition number compare?", "The largest stretch of a matrix with its smallest one."]
+    - ["What is the best possible value?", "1, for rotations and for the identity."]
+    - ["What is the value for a singular matrix?", "Infinite, because the smallest stretch is 0."]
+    - ["Does a small determinant mean bad conditioning?", "No. Scaling a matrix changes its determinant but not its condition number."]
+    - ["How many digits do you lose?", "About as many as the condition number has zeros. With 10⁶ you lose about 6."]
+    - ["How does it affect gradient descent?", "A large value means a narrow valley. The path zigzags and training is slow."]
+    - ["Name three ways to improve it.", "Scale the features, add a small penalty, or drop columns that are almost copies."]
+    - ["How do you tell a bad problem from a bad algorithm?", "A bad problem reacts strongly to small input changes in any algorithm. A bad algorithm adds errors of its own."]
   path:
     - ask: What does a large condition number warn you about?
       pick: Small input errors can become large output errors
@@ -687,6 +750,15 @@ condition-number:
         hint: "Divide, take log10, subtract, round down."
         learned: "A condition number of 10¹² leaves about 4 digits, however many the screen shows."
 determinant-volume:
+  recall:
+    - ["What does a determinant of 0 mean?", "The matrix flattens space. Something is lost, and there is no inverse."]
+    - ["What does a negative determinant mean?", "Space is flipped, like in a mirror."]
+    - ["What is the determinant of A × B?", "The product of the two determinants. Volume factors multiply."]
+    - ["What is the determinant of a triangular matrix?", "The product of the diagonal."]
+    - ["How is it related to the eigenvalues?", "It is their product."]
+    - ["What happens if you swap two rows?", "The sign changes."]
+    - ["Why do programs work with its logarithm?", "The product of many numbers overflows or vanishes. The sum of logs does not."]
+    - ["Where does it appear in ML?", "In the density of a normal distribution and in normalising flows, where it corrects for stretched space."]
   path:
     - ask: What does the determinant of a 2 × 2 matrix measure?
       pick: How much areas grow
@@ -784,6 +856,15 @@ determinant-volume:
         hint: "Make two side vectors that start at the same corner."
         learned: "An area of 0 means that the corners lie on one line, which is the same as dependent columns."
 projection-matrices:
+  recall:
+    - ["What defines a projection matrix?", "P × P = P. Doing it twice changes nothing."]
+    - ["What makes a projection orthogonal?", "It is also symmetric. Then it finds the nearest point."]
+    - ["Which eigenvalues can a projection have?", "Only 0 and 1. Directions are either kept or removed."]
+    - ["What is the formula for the line along b?", "b × bᵀ ÷ (bᵀb)."]
+    - ["How do you get the part that is left over?", "Apply I − P."]
+    - ["Does a projection have an inverse?", "No, unless it is the identity. Many points share one shadow."]
+    - ["How does regression use a projection?", "The predictions are the projection of the target onto the columns of the data."]
+    - ["How would you remove a biased direction from embeddings?", "Project it away with I − P. Then check whether other directions still carry the same information."]
   path:
     - ask: You project a point twice onto the same line. What does the second projection do?
       pick: Nothing
@@ -877,6 +958,15 @@ projection-matrices:
         hint: "Test P × P against P first, then P against its mirror image."
         learned: "Doing it twice changes nothing: that is the whole definition. Symmetry adds the right angle."
 low-rank-approximation:
+  recall:
+    - ["What does low rank mean for data?", "A few patterns, mixed in different amounts, explain almost everything."]
+    - ["What is the best rank-k approximation?", "Keep the k largest singular values with their vectors. No other choice has a smaller error."]
+    - ["How large is the error?", "The root of the sum of the squared singular values that you dropped."]
+    - ["How do you choose k?", "Look for a drop in the singular values, or test it on the actual task."]
+    - ["Why does it save memory?", "You store two thin matrices instead of one large one."]
+    - ["What does LoRA have to do with it?", "It trains only a low-rank change of a weight matrix."]
+    - ["When does it fail?", "When the information is spread evenly, as in noise or in very detailed images."]
+    - ["Why can the compressed version be better than the original?", "The dropped parts are often mostly noise."]
   path:
     - ask: What does a rank-1 matrix look like?
       pick: Every row is a multiple of one row
@@ -973,6 +1063,15 @@ low-rank-approximation:
         hint: "Add the squares one by one and stop as soon as it is enough."
         learned: "A quick drop in the values means strong structure. Equal values mean that nothing can be left out."
 pca:
+  recall:
+    - ["What must you do before PCA?", "Subtract the mean of each column. If units differ, also divide by the standard deviation."]
+    - ["What are the principal components?", "The eigenvectors of the covariance matrix, sorted by variance."]
+    - ["Which other decomposition gives the same result?", "The SVD of the centred data. It is also more exact."]
+    - ["How are the components related to each other?", "They are at right angles, and the scores are uncorrelated."]
+    - ["What does \"explained variance\" tell you?", "How much of the spread a component keeps. It says nothing about usefulness for a task."]
+    - ["What can PCA not find?", "Curved structures. It only knows straight directions."]
+    - ["Where should you fit PCA in a pipeline?", "On the training data only. Then apply the same directions to new data."]
+    - ["When would you not use it?", "When you must explain the features to someone, or when a small variance carries the signal."]
   path:
     - ask: What does the first principal component show?
       pick: The direction in which the data varies most
@@ -1066,6 +1165,15 @@ pca:
         hint: "Project each point to one number, then take the variance of these numbers."
         learned: "Try a few directions by hand and you do PCA by trial and error. The eigenvector finds the best one at once."
 eigenvalue:
+  recall:
+    - ["What is an eigenvector?", "A direction that a matrix only stretches and does not turn."]
+    - ["What is the eigenvalue?", "The stretch factor in that direction."]
+    - ["What does an eigenvalue of 0 mean?", "A direction is lost, so the matrix has no inverse."]
+    - ["What is special about symmetric matrices?", "All eigenvalues are real, and the eigenvectors can be chosen at right angles."]
+    - ["What are the sum and the product of all eigenvalues?", "The diagonal sum and the determinant."]
+    - ["How does power iteration work?", "Multiply a vector again and again and rescale it. It turns towards the largest eigenvalue."]
+    - ["Why do eigenvalues decide about stability?", "Repeating a step multiplies each direction by its eigenvalue. Above 1 in size it explodes, below 1 it fades."]
+    - ["Can a real matrix have no real eigenvector?", "Yes. A rotation by 90° turns every direction. Its eigenvalues are complex."]
   path:
     - ask: What is special about an eigenvector of A?
       pick: A only stretches it
@@ -1170,6 +1278,15 @@ eigenvalue:
         hint: "It is a quadratic equation: λ² − sum·λ + product = 0."
         learned: "A rotation has no real eigenvalues, because it leaves no line in place."
 svd:
+  recall:
+    - ["What are the three parts of an SVD?", "A rotation Vᵀ, a stretch along the axes, and another rotation U."]
+    - ["What do the singular values tell you?", "How strongly the matrix stretches each of its main directions."]
+    - ["How are they related to eigenvalues?", "They are the roots of the eigenvalues of AᵀA."]
+    - ["How do you read the rank from an SVD?", "Count the singular values that are not 0."]
+    - ["Why does it work for every matrix?", "Input and output may use different axes, so the shape does not matter."]
+    - ["Name three uses.", "Compression, PCA, and solving systems that have no exact solution."]
+    - ["How do you get the best approximation from it?", "Cut off the smallest singular values."]
+    - ["What is a truncated SVD good for?", "It computes only the largest parts, which is much faster for huge matrices."]
   path:
     - ask: The SVD writes any matrix as three steps. Which ones?
       pick: 'Rotate, stretch, rotate'
@@ -1259,6 +1376,15 @@ svd:
         hint: "Compute the limit once, then count."
         learned: "The rank of a measured matrix is a decision and not a fact. This limit is the common default."
 qr-decomposition:
+  recall:
+    - ["What do Q and R hold?", "Q holds clean directions at right angles. R says how to mix them to get the original columns."]
+    - ["What is Qᵀ × Q?", "The identity, because the columns have length 1 and stand at right angles."]
+    - ["How does Gram-Schmidt build Q?", "It takes the columns in turn, subtracts what earlier ones already cover, and scales the rest to length 1."]
+    - ["Why is R triangular?", "Each column needs only the directions found so far."]
+    - ["How do you solve least squares with QR?", "Solve R × x = Qᵀb from the bottom up."]
+    - ["Why do libraries prefer reflections?", "Plain Gram-Schmidt loses right angles through rounding. Reflections do not."]
+    - ["What does a 0 on the diagonal of R mean?", "That column adds nothing new. It depends on the earlier ones."]
+    - ["QR or SVD for a regression?", "QR is faster. Use the SVD if columns are almost dependent and you need to see it."]
   path:
     - ask: What do Q and R look like?
       pick: Q has right-angled unit columns and R is triangular

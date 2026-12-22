@@ -12,7 +12,6 @@ export const DEFAULT_COMPLETION_POLICY = Object.freeze({
   masteryRequired: 12,
   passThreshold: 0.8,
   labsRequired: 1,
-  strategyReviewOptional: true,
 });
 
 function getStorage(storage) {

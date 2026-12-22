@@ -1,4 +1,13 @@
 model-debugging:
+  recall:
+    - ["What do you check first if training fails?", "Whether the model can learn ten examples by heart."]
+    - ["What should the first loss be?", "About ln(number of classes). Otherwise something is wrong at the start."]
+    - ["What is a data slice?", "A group of cases with something in common, such as night photos."]
+    - ["Why look at slices?", "A good average can hide a group in which the model fails."]
+    - ["What is error analysis?", "Reading failures one by one and counting their causes."]
+    - ["How do you find the change that broke a model?", "Go back to the last good version and change one thing at a time."]
+    - ["How do you tell a data problem from a model problem?", "Try to solve the failed cases yourself. If you cannot, the data is the problem."]
+    - ["What do you do after a fix?", "Add the case to a test set, so it cannot come back unnoticed."]
   path:
     - ask: The overall error went up after a release. What do you look at first?
       pick: Which groups of cases got worse
@@ -86,6 +95,15 @@ model-debugging:
         hint: "Work out the saved errors for each slice."
         learned: "Two points on a large group can beat thirty points on a small one."
 model-interpretability:
+  recall:
+    - ["What is the difference between global and local explanations?", "Global ones describe the whole model, local ones a single prediction."]
+    - ["What does permutation importance do?", "It shuffles a column and measures how much worse the model gets."]
+    - ["What do SHAP values share out?", "The difference between this prediction and the average one, over all features."]
+    - ["What goes wrong with strongly related features?", "They share or hide importance, so each may look useless."]
+    - ["What does a partial dependence plot show?", "How the average prediction changes with one feature."]
+    - ["Do explanations show causes?", "No. They describe the model, not the world."]
+    - ["When do you prefer a simple model?", "When people must be able to check or contest a decision."]
+    - ["How do you test an explanation?", "Change the feature that it names and see whether the prediction reacts."]
   path:
     - ask: You shuffle one column and the error hardly changes. What does that suggest?
       pick: The model makes little use of that column
@@ -174,6 +192,15 @@ model-interpretability:
         hint: "There are only two orders."
         learned: "Together the shares always give both − none. Check it with the first example: 27.5 + 22.5 = 50."
 model-monitoring:
+  recall:
+    - ["What is data drift?", "The inputs change compared with the training data."]
+    - ["What is concept drift?", "The same inputs now lead to other outcomes."]
+    - ["What do you watch if the truth comes late?", "Inputs, predictions, and early signals such as complaints."]
+    - ["What does PSI measure?", "How much the distribution of a feature has changed, bin by bin."]
+    - ["Why does every alarm need an owner and a plan?", "Otherwise it is ignored after the first week."]
+    - ["What is a shadow deployment?", "The new model runs along without affecting anyone, and you compare."]
+    - ["Does drift always mean retraining?", "No. First check for a broken pipeline and for an effect on quality."]
+    - ["What belongs in the logs?", "Inputs, output, model version and time, with care for personal data."]
   path:
     - ask: What is data drift?
       pick: The inputs look different from the training data
@@ -268,6 +295,15 @@ model-monitoring:
         hint: "Count the current run and reset it on a calm day."
         learned: "An alarm that rings every day is soon ignored. Waiting for a pattern keeps it useful."
 model-fairness:
+  recall:
+    - ["What does demographic parity demand?", "The same share of positive decisions in all groups."]
+    - ["What does equal opportunity demand?", "The same chance for everyone who deserves a positive decision."]
+    - ["Can all definitions hold at once?", "In general not, if the groups have different base rates."]
+    - ["Why is leaving out the group column not enough?", "Other columns, such as the postcode, can stand in for it."]
+    - ["Where does bias enter?", "In data collection, in labels, in the goal, and in how the model is used."]
+    - ["What can you change?", "The data, the training goal, or the thresholds after training."]
+    - ["Why do you need the group for checking?", "Without it you cannot measure the gap."]
+    - ["Who decides which definition is right?", "Not the model. It is a question for the people affected, the law and the organisation."]
   path:
     - ask: You remove the column "gender" from the data. Is the model fair now?
       pick: 'Not necessarily, other columns can reveal it'
@@ -363,6 +399,15 @@ model-fairness:
         hint: "Compare each group with the best one."
         learned: "A warning light and not a verdict. It says where to look closer."
 uncertainty-estimation:
+  recall:
+    - ["What are the two kinds of uncertainty?", "Noise in the data, which stays, and lack of knowledge, which more data reduces."]
+    - ["What does an ensemble show?", "Where several models disagree, knowledge is missing."]
+    - ["What does conformal prediction promise?", "Intervals that contain the truth in a chosen share of cases."]
+    - ["What does it need?", "Held-out data that resembles the new data."]
+    - ["Is a softmax value a measure of knowledge?", "Not a reliable one. It can be high for inputs that the model has never seen."]
+    - ["What is Monte Carlo dropout?", "Leave dropout on, predict several times, and look at the spread."]
+    - ["How do you use uncertainty in a product?", "Pass unsure cases to a person."]
+    - ["How do you check it?", "Unsure cases should really be wrong more often."]
   path:
     - ask: A coin is fair. You flip it a million times first. Can you predict the next flip better now?
       pick: 'No, this uncertainty stays'
@@ -443,6 +488,15 @@ uncertainty-estimation:
         hint: "Filter first and mind the empty case."
         learned: "In the example half of the work is automated without a mistake, and a person does the other half."
 ml-security-robustness-track:
+  recall:
+    - ["What is an evasion attack?", "A changed input that fools the finished model."]
+    - ["What is data poisoning?", "Harmful examples in the training data."]
+    - ["What is model extraction?", "Copying a model by asking it many questions."]
+    - ["What is membership inference?", "Finding out whether a certain record was in the training data."]
+    - ["How does FGSM build an attack?", "It moves every input a tiny step in the direction that raises the loss."]
+    - ["What is adversarial training?", "Training on attacked examples. It helps, but often costs some accuracy."]
+    - ["What is prompt injection?", "Text from outside that a language model takes for an instruction."]
+    - ["Why is secrecy a weak defence?", "Attackers can probe the system. A defence should hold even if it is known."]
   path:
     - ask: What is an adversarial example?
       pick: An input changed slightly to fool the model
@@ -526,6 +580,15 @@ ml-security-robustness-track:
         hint: "A Map from source to label keeps only the last report."
         learned: "Without this rule one busy source could teach your filter whatever it likes."
 ab-testing-foundations:
+  recall:
+    - ["Why do you assign users at random?", "The groups are then alike except for the change."]
+    - ["What is the unit of randomisation?", "What gets assigned, usually the user and not the page view."]
+    - ["What do you fix before the start?", "The main metric, the smallest effect that matters, and the length."]
+    - ["What is a guardrail metric?", "Something that must not get worse, such as loading time or complaints."]
+    - ["What is a sample ratio mismatch?", "The groups are not split as planned. It points to a bug, so do not trust the result."]
+    - ["What is the novelty effect?", "People click because something is new. It fades."]
+    - ["What do you do if users affect each other?", "Randomise whole groups, such as cities."]
+    - ["When is an A/B test not possible?", "With few users, for ethical reasons, or if the effect takes years."]
   path:
     - ask: Why are users assigned to A or B at random?
       pick: So that the groups differ only in the change
@@ -609,6 +672,15 @@ ab-testing-foundations:
         hint: "Type in the rule and test it with small and large numbers."
         learned: "800 missing users in 19,200 are almost certainly a bug. 20 missing in 80 can be chance."
 power-sample-size:
+  recall:
+    - ["What is power?", "The chance to detect an effect that is really there."]
+    - ["Which value is common?", "80%."]
+    - ["What drives the sample size?", "The size of the effect, the noise, the significance level, and the power."]
+    - ["What happens for half the effect?", "You need four times the users."]
+    - ["What is the minimum detectable effect?", "The smallest effect that your test is likely to find."]
+    - ["Why is a small test with a significant result suspicious?", "Only exaggerated effects can become significant in it."]
+    - ["How do you get by with fewer users?", "Reduce noise, for example with CUPED, or choose a more sensitive metric."]
+    - ["When do you calculate it?", "Before the test. Afterwards, look at the interval."]
   path:
     - ask: What is the power of a test?
       pick: The chance to notice an effect that exists
@@ -682,6 +754,15 @@ power-sample-size:
         hint: "Solve the rule of thumb for the effect."
         learned: "With 1,000 users a rate of 10% must change by almost 4 points. If no idea is that good, do not run the test."
 sequential-testing-peeking:
+  recall:
+    - ["What is peeking?", "Looking at the results early and stopping when they look good."]
+    - ["Why is it a problem?", "Every look is another chance for a false alarm."]
+    - ["How bad can it get?", "With daily looks at 5%, the false alarm rate can rise to 20% or more."]
+    - ["What does a sequential test do?", "It uses limits that stay valid however often you look."]
+    - ["What is the simplest honest rule?", "Fix the length in advance and decide only at the end."]
+    - ["May you stop early for harm?", "Yes, with a rule that you set before the start."]
+    - ["What is alpha spending?", "You divide the allowed error rate over the planned looks."]
+    - ["What about stopping because nothing seems to happen?", "That is allowed with a plan, and saves time. Otherwise you may miss real effects."]
   path:
     - ask: You check your test every day and stop as soon as p < 0.05. What is the problem?
       pick: You will find effects that do not exist
@@ -767,6 +848,15 @@ sequential-testing-peeking:
         hint: "findIndex gives you the position as well."
         learned: "Overwhelming evidence may stop the test early, and small lucky streaks may not. This is close to the Haybittle–Peto rule."
 cuped-variance-reduction:
+  recall:
+    - ["What does CUPED use?", "Data about the same users from before the test."]
+    - ["What does it subtract?", "The part of the result that the past already explains."]
+    - ["Why does it not distort the effect?", "Data from before the test cannot be affected by the change."]
+    - ["How much does it help?", "The variance falls by the square of the correlation. 0.7 roughly halves it."]
+    - ["What do you do with new users?", "Give them the average, or treat them as a group of their own."]
+    - ["Which mistake must you avoid?", "Using data from during the test."]
+    - ["What is θ?", "The slope of the line between before and during."]
+    - ["What do you gain in practice?", "Shorter tests or smaller detectable effects with the same traffic."]
   path:
     - ask: CUPED uses what users did before the test. What for?
       pick: To remove differences that were already there
@@ -852,6 +942,15 @@ cuped-variance-reduction:
         hint: "The number of users is proportional to the variance."
         learned: "With r = 0.7 the test needs about half the users. No new traffic, only old data."
 confounding-simpsons-paradox:
+  recall:
+    - ["What is a confounder?", "Something that influences both the supposed cause and the result."]
+    - ["What is Simpson's paradox?", "A trend in every group turns around when you put the groups together."]
+    - ["How can that happen?", "The groups are of different size and difficulty on the two sides."]
+    - ["Do you always trust the groups?", "No. It depends on how the data came about. A group can also be a result of the treatment."]
+    - ["What does adjusting mean?", "Comparing within groups and then averaging with common weights."]
+    - ["What does randomisation achieve?", "It cuts the link between confounders and treatment, even unknown ones."]
+    - ["What is left without an experiment?", "The risk of confounders that nobody measured."]
+    - ["What do you ask when you see a correlation?", "What else could cause both?"]
   path:
     - ask: Towns with more firefighters at a fire have more damage. Do firefighters cause damage?
       pick: 'No, big fires bring both'
@@ -947,6 +1046,15 @@ confounding-simpsons-paradox:
         hint: "One difference per group, then a weighted average."
         learned: "After the adjustment the treatment is about 5 points better. The sign has turned around."
 causal-graphs-dags:
+  recall:
+    - ["What does an arrow say?", "The first variable has a direct effect on the second."]
+    - ["Why no loops?", "A cause cannot be its own effect at the same time."]
+    - ["What is a fork?", "A common cause of two things. Adjust for it."]
+    - ["What is a chain?", "A step in between. Do not adjust if you want the total effect."]
+    - ["What is a collider?", "A common effect of two things. Adjusting creates a false link."]
+    - ["What is a backdoor path?", "A connection between cause and result that begins with an arrow into the cause."]
+    - ["How do you estimate an effect?", "Block all backdoor paths and leave the real ones open."]
+    - ["Where does the graph come from?", "From knowledge of the subject. Data alone rarely fixes it."]
   path:
     - ask: What does an arrow from A to B mean in a causal graph?
       pick: Changing A can change B
@@ -1044,6 +1152,15 @@ causal-graphs-dags:
         hint: "Look at the direction of both arrows."
         learned: "Adjusting closes forks and chains, but it opens colliders. That is why \"adjust for everything\" fails."
 treatment-effects:
+  recall:
+    - ["What is a counterfactual?", "What would have happened to the same person otherwise."]
+    - ["What is the average treatment effect?", "The mean difference between everyone treated and no one treated."]
+    - ["What is the effect on the treated?", "The average only for those who received it. It can be different."]
+    - ["What is uplift?", "How much a treatment changes the behaviour of a certain person or group."]
+    - ["Whom should you target?", "People whose behaviour changes, not those who would buy anyway."]
+    - ["What is intention to treat?", "You compare the groups as assigned, even if some did not take part."]
+    - ["How do you check an uplift model?", "Sort people by predicted uplift and measure the real effect in each group in an experiment."]
+    - ["Why are surprising subgroups risky?", "With many groups, some stand out by chance. Test them again."]
   path:
     - ask: Why can you never measure the effect of a pill on one person directly?
       pick: You see the person with or without it, never both
@@ -1131,6 +1248,15 @@ treatment-effects:
         hint: "Compare the effect with the cost."
         learned: "Loyal customers buy the most and need the mail the least. Aim at the effect and not at the profit."
 propensity-scores:
+  recall:
+    - ["What is a propensity score?", "The chance to receive the treatment, given the known features."]
+    - ["What is it used for?", "To make treated and untreated people comparable without an experiment."]
+    - ["Name three ways to use it.", "Matching, weighting and stratifying."]
+    - ["What does inverse weighting do?", "People who were unlikely to be in their group count more."]
+    - ["What does overlap mean?", "People like this exist in both groups."]
+    - ["What do you do with extreme weights?", "Limit them or leave those people out, and say so."]
+    - ["How do you check the result?", "Compare the features of both groups after weighting."]
+    - ["What can it never fix?", "Differences that were not measured."]
   path:
     - ask: What is a propensity score?
       pick: The chance to be treated, given what we know about a person

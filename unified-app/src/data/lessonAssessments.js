@@ -81,7 +81,6 @@ function buildAssessment(lessonId, assessment) {
     source: getAssessmentSource(withOverride.quiz || []),
     quiz: Object.freeze([...(withOverride.quiz || [])]),
     scenarioQuestions: Object.freeze(scenarioQuestions),
-    strategyReview: Object.freeze([...(withOverride.strategyReview || [])]),
     labs: Object.freeze([...(withOverride.labs || [])]),
   });
 }

@@ -1,4 +1,13 @@
 probability-distributions:
+  recall:
+    - ["What does a distribution describe?", "Which values can occur and how likely each one is."]
+    - ["What is the difference between a probability and a density?", "A density is a height, and it can exceed 1. Only the area below it is a probability."]
+    - ["When do you use a Bernoulli distribution?", "For one yes-or-no event."]
+    - ["When a binomial?", "For the number of successes in a fixed number of tries."]
+    - ["When a Poisson?", "For the number of events in a fixed time, if they happen independently."]
+    - ["Why is the normal distribution so common?", "Sums of many small independent effects approach it."]
+    - ["What does a heavy tail mean?", "Extreme values are far more common than under a normal distribution."]
+    - ["How do you choose one for your data?", "Ask what values are possible, then compare the mean, the spread and the extremes."]
   path:
     - ask: Which distribution describes the number of heads in 10 coin flips?
       pick: Binomial
@@ -89,6 +98,15 @@ probability-distributions:
         hint: "P(0) = e^−rate. Each next term is the last one × rate ÷ the next number."
         learned: "\"At least\" has endless cases, so count the few cases you do not want."
 conditional-probability:
+  recall:
+    - ["How do you compute P(A given B)?", "Divide the cases with both by all cases of B."]
+    - ["Is P(A given B) the same as P(B given A)?", "No. Most professional basketball players are tall, but most tall people do not play professionally."]
+    - ["What does independent mean?", "Knowing one event does not change the chance of the other."]
+    - ["How do you get the chance that both happen?", "P(A) times P(B given A)."]
+    - ["What does the law of total probability do?", "It adds up all the ways in which an event can happen."]
+    - ["Are two events that exclude each other independent?", "No. If one happens, you know that the other did not."]
+    - ["What is selection bias in these terms?", "You see only cases that meet a condition, and take the result for the whole."]
+    - ["What does a classifier estimate?", "The probability of a class, given the features."]
   path:
     - ask: What does P(rain | clouds) ask?
       pick: 'Among cloudy days, how many have rain?'
@@ -168,6 +186,15 @@ conditional-probability:
         hint: "After one red item both numbers fall by 1."
         learned: "Each draw changes the box, so every factor is a conditional probability."
 bayes-rule-ml:
+  recall:
+    - ["What are prior and posterior?", "Your belief before the evidence and after it."]
+    - ["What does the likelihood say?", "How probable the evidence would be if the hypothesis were true."]
+    - ["What is the rule in odds form?", "New odds = old odds × likelihood ratio."]
+    - ["What is base-rate neglect?", "Being impressed by a test and forgetting how rare the condition is."]
+    - ["Why can a good test for a rare disease be mostly wrong when positive?", "The many healthy people produce more false alarms than the few sick ones produce true ones."]
+    - ["What do two independent tests do?", "You multiply the odds twice."]
+    - ["How is the prior connected to regularisation?", "A penalty on weights acts like a prior belief that they are small."]
+    - ["What do you do if classes are rarer in real use than in training?", "Correct the prior, or recalibrate the probabilities."]
   path:
     - ask: What does Bayes' rule do?
       pick: It updates a belief with new evidence
@@ -254,6 +281,15 @@ bayes-rule-ml:
         hint: "Take the old starting odds out and put the new ones in."
         learned: "Balanced training data makes rare events look common. This formula repairs it afterwards."
 sampling-confidence-intervals:
+  recall:
+    - ["What is the difference between standard deviation and standard error?", "The first describes single values. The second describes how uncertain their mean is."]
+    - ["How does the standard error shrink?", "With the square root of the sample size. Four times the data halves it."]
+    - ["What does a 95% confidence interval mean?", "If you repeated the study many times, about 95% of such intervals would contain the true value."]
+    - ["How do you get it for a mean?", "Mean ± about 2 standard errors, for samples that are not tiny."]
+    - ["What does the bootstrap do?", "It draws many new samples from your own data and looks at how much the result varies."]
+    - ["Does a larger sample fix a biased one?", "No. It gives a more precise wrong answer."]
+    - ["May the intervals of two groups overlap although they differ significantly?", "Yes. Look at the interval of the difference instead."]
+    - ["What does the central limit theorem say?", "Means of large samples are roughly normally distributed, whatever the data looks like."]
   path:
     - ask: A poll says 52% ± 3. What does the ± 3 describe?
       pick: How far chance may have moved the result
@@ -343,6 +379,15 @@ sampling-confidence-intervals:
         hint: "Start from margin = 1.96 × sd ÷ √n and solve for n."
         learned: "Decide this before you collect data. Afterwards it is an excuse."
 hypothesis-testing-intuition:
+  recall:
+    - ["What is the null hypothesis?", "The assumption that nothing is going on."]
+    - ["What is a p-value?", "The chance of data at least this extreme if the null hypothesis were true."]
+    - ["What is a type I error?", "A false alarm."]
+    - ["What is a type II error?", "A real effect that you miss."]
+    - ["Does p = 0.2 prove that there is no effect?", "No. The sample may just be too small."]
+    - ["What happens if you test many things?", "Some will look significant by chance. Correct for the number of tests."]
+    - ["What is better to report than \"significant\"?", "The size of the effect with its interval."]
+    - ["What does a permutation test do?", "It shuffles the labels and checks how often chance alone gives such a difference."]
   path:
     - ask: What does a p-value of 0.03 mean?
       pick: 'If nothing were going on, data this extreme would be rare'
@@ -432,6 +477,15 @@ hypothesis-testing-intuition:
         hint: "The limit gets stricter with every test you run."
         learned: "Without this, 20 useless ideas give one \"discovery\" on average."
 maximum-likelihood-estimation:
+  recall:
+    - ["What does maximum likelihood choose?", "The parameters under which the observed data is most probable."]
+    - ["Is likelihood the probability of the parameters?", "No. It is the probability of the data, seen as a function of the parameters."]
+    - ["Why take the logarithm?", "Products become sums. That is stable and easy to differentiate."]
+    - ["What is the estimate for a coin?", "The share of heads."]
+    - ["What for the mean of a normal distribution?", "The average of the data."]
+    - ["How does it connect to training a classifier?", "Minimising cross-entropy is the same as maximising the likelihood."]
+    - ["When is it risky?", "With little data. It believes everything that it sees."]
+    - ["What does MAP add?", "A prior belief about the parameters."]
   path:
     - ask: What does maximum likelihood look for?
       pick: The settings that make the observed data most likely
@@ -523,6 +577,15 @@ maximum-likelihood-estimation:
         hint: "Score every candidate with the function from before and keep the best."
         learned: "Training is this search with millions of settings, and gradients replace the list of candidates."
 loss-functions-likelihoods:
+  recall:
+    - ["What does choosing a loss mean?", "Making an assumption about the errors."]
+    - ["Which noise belongs to squared error?", "Normally distributed noise."]
+    - ["Which one to absolute error?", "Laplace noise, which allows for more outliers."]
+    - ["What does each of them predict?", "Squared error leads to the mean, and absolute error to the median."]
+    - ["What does Huber combine?", "Squares for small errors and a straight line for large ones."]
+    - ["Which loss belongs to yes-or-no labels?", "Binary cross-entropy, from the Bernoulli distribution."]
+    - ["How do you predict a high quantile?", "With the pinball loss, which weights both sides differently."]
+    - ["Why may the business goal need another loss?", "Being too low can cost more than being too high."]
   path:
     - ask: Which loss belongs to normally distributed errors?
       pick: Squared error
@@ -607,6 +670,15 @@ loss-functions-likelihoods:
         hint: "Sketch each loss. How steep is it far out?"
         learned: "Only the squared loss shouts louder for larger misses. That is why one outlier can take over."
 expected-value-variance:
+  recall:
+    - ["What is an expected value?", "The average over many repetitions, with each result weighted by its probability."]
+    - ["Must it be a possible result?", "No. The expected value of a die is 3.5."]
+    - ["What is variance?", "The average squared distance from the mean."]
+    - ["Why use the standard deviation as well?", "It has the same unit as the data."]
+    - ["Do expected values always add up?", "Yes, even if the variables depend on each other."]
+    - ["Do variances?", "Only if they are uncorrelated. Otherwise add twice the covariance."]
+    - ["What does averaging n independent values do?", "The mean stays the same and the variance falls to 1/n."]
+    - ["Why does RL care about variance?", "Noisy returns give noisy gradients, so learning takes longer."]
   path:
     - ask: A game pays 10 euros with a chance of 1 in 10, otherwise nothing. What does "expected value 1 euro" mean?
       pick: The average per game over many games
@@ -693,6 +765,15 @@ expected-value-variance:
         hint: "Var(X + Y) = Var(X) + Var(Y) + 2 × Cov(X, Y)."
         learned: "Risk falls whenever the correlation is below 1. That is the point of a mixed basket."
 entropy:
+  recall:
+    - ["What does entropy measure?", "The average surprise, or how uncertain the outcome is."]
+    - ["When is it largest?", "When all outcomes are equally likely."]
+    - ["When is it 0?", "When the outcome is certain."]
+    - ["What is one bit?", "The uncertainty of a fair coin."]
+    - ["What does it say about compression?", "No code can use fewer bits per symbol on average than the entropy."]
+    - ["What is information gain in a tree?", "The fall in entropy after a split."]
+    - ["What is the entropy bonus in RL?", "A reward for staying undecided, so that the agent keeps exploring."]
+    - ["What does a low entropy in a language model mean?", "It is sure about the next token. That does not make it right."]
   path:
     - ask: What does entropy measure?
       pick: How uncertain an outcome is
@@ -795,6 +876,15 @@ entropy:
         hint: "Write entropy for a list once and use it before and after the split."
         learned: "A decision tree asks this question for each column and splits on the winner."
 cross-entropy:
+  recall:
+    - ["What does cross-entropy compare?", "The true distribution with the predicted one."]
+    - ["What is left of it with a single right class?", "Minus the logarithm of the probability for that class."]
+    - ["Why does it punish confident mistakes so hard?", "The logarithm goes to minus infinity as the probability goes to 0."]
+    - ["How is it related to entropy?", "Cross-entropy = entropy of the truth + KL divergence."]
+    - ["Why is minimising it the same as minimising KL?", "The entropy of the truth does not depend on the model."]
+    - ["What is the gradient for the scores after softmax?", "Prediction minus truth. That is simple and does not fade for mistakes."]
+    - ["What does label smoothing do?", "It aims for 0.9 instead of 1, so the model does not become too sure."]
+    - ["What do you compare a loss value with?", "With guessing, which gives ln(number of classes)."]
   path:
     - ask: When is the cross-entropy loss of a prediction large?
       pick: When the model is sure and wrong
@@ -881,6 +971,15 @@ cross-entropy:
         hint: "Look up the weight of each example first."
         learned: "This is how training on 1% fraud can care about fraud. Probabilities then need recalibration."
 cosine-similarity:
+  recall:
+    - ["What does cosine similarity measure?", "The angle between two vectors, whatever their length."]
+    - ["What do 1, 0 and −1 mean?", "Same direction, right angle, opposite direction."]
+    - ["How do you compute it?", "Dot product divided by both lengths."]
+    - ["When does it equal the dot product?", "When both vectors have length 1."]
+    - ["How is it related to distance?", "For vectors of length 1, squared distance = 2 − 2 × cosine."]
+    - ["When is it the wrong choice?", "When the length carries meaning, such as an amount."]
+    - ["Is 0.8 a high value?", "It depends on the model. Compare with values for unrelated pairs."]
+    - ["Why store normalised vectors?", "A search then needs only fast dot products."]
   path:
     - ask: Two vectors point the same way, but one is ten times longer. What is their cosine similarity?
       pick: 1
@@ -967,6 +1066,15 @@ cosine-similarity:
         hint: "Score each document, sort from high to low, keep the ids."
         learned: "Every vector database does this, with clever shortcuts for millions of rows."
 spearman-correlation:
+  recall:
+    - ["What does Spearman use in place of the values?", "Their ranks."]
+    - ["When is it 1?", "When one value always rises with the other, even along a curve."]
+    - ["How does Pearson differ?", "It measures how well a straight line fits."]
+    - ["What do outliers do to it?", "Little. A huge value is just the highest rank."]
+    - ["How do you handle ties?", "Give them the average of their ranks."]
+    - ["What can neither of them see?", "Relations that go up and then down."]
+    - ["When do you use it in ML?", "To compare a model's ranking with human ratings."]
+    - ["Does a high value prove a cause?", "No. It only shows a common pattern."]
   path:
     - ask: What does Spearman correlation compare?
       pick: The order of the values
@@ -1056,6 +1164,15 @@ spearman-correlation:
         hint: "Centre both lists, multiply them pair by pair, and divide by both spreads."
         learned: "The last example rises steadily, yet the result is below 1. Ranks would give exactly 1."
 markov-chains:
+  recall:
+    - ["What is the Markov property?", "The next state depends only on the present one."]
+    - ["What does a row of the transition matrix hold?", "The chances to go from one state to each other state. They add up to 1."]
+    - ["How do you look two steps ahead?", "Multiply the matrix by itself."]
+    - ["What is a stationary distribution?", "A mix of states that no longer changes from step to step."]
+    - ["When does a chain settle there from any start?", "If every state can be reached and it does not run in a fixed cycle."]
+    - ["How can you add memory to a chain?", "Put the recent history into the state."]
+    - ["What is MCMC?", "A chain built so that it settles on a distribution you want to sample from."]
+    - ["Where do you meet these chains?", "In PageRank, in RL, and in diffusion models."]
   path:
     - ask: What does a Markov chain remember?
       pick: Only where it is now
@@ -1148,6 +1265,15 @@ markov-chains:
         hint: "Compare each new list with the one before."
         learned: "The second chain jumps back and forth for ever, unless it starts perfectly balanced."
 bloom-filter:
+  recall:
+    - ["What question does a Bloom filter answer?", "Is this item possibly in the set, or surely not?"]
+    - ["Which mistake can it make?", "A false \"yes\". It never gives a false \"no\"."]
+    - ["How does it store an item?", "Several hash functions each set one bit."]
+    - ["What happens as it fills up?", "False alarms become more frequent."]
+    - ["Why can you not delete?", "A bit may belong to several items. Counting filters solve this."]
+    - ["How much space does it need for 1% false alarms?", "About 10 bits per item, however large the items are."]
+    - ["Can you list its contents?", "No. It stores only bits."]
+    - ["Where is it used?", "In databases, caches, and for removing duplicates from training data."]
   path:
     - ask: A Bloom filter says "not in the set". How sure is that?
       pick: Completely sure
@@ -1228,6 +1354,15 @@ bloom-filter:
         hint: "Find k first and use the rounded value for the rate."
         learned: "10 bits per item give less than 1% false alarms, whatever the size of the items."
 pagerank:
+  recall:
+    - ["What is the idea of PageRank?", "A page is important if important pages link to it."]
+    - ["What is the random surfer?", "Someone who follows links and sometimes jumps to a random page. The rank is the share of time spent on each page."]
+    - ["What does the damping factor do?", "It sets how often the surfer follows a link, usually 85% of the time."]
+    - ["Why is the jump needed?", "Otherwise the surfer could get stuck in a corner of the web."]
+    - ["How do you handle pages without links?", "Spread their rank over all pages."]
+    - ["How is it computed?", "By repeating the update until the ranks stop changing."]
+    - ["What is it in terms of linear algebra?", "The main eigenvector of the link matrix."]
+    - ["Where else can you use it?", "For papers, social networks, or finding key sentences."]
   path:
     - ask: What makes a page important in PageRank?
       pick: Links from important pages

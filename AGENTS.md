@@ -43,7 +43,9 @@ rtk node .agents/skills/visual-theme-audit/scripts/audit-unified-app.mjs
 - A question must not state the formula that it asks for, and each step should need more than one operation or a real idea. Wrong options must be mistakes that a learner could really make, never jokes. The length of an option must not give the answer away, which a test checks.
 - Drills are always a piece to write, a realistic bug to find (`broken`), and a step towards the build. Each has a `hint` and a sentence in `learned` that says why it matters. The task says what to compute, never the code. `warmups` maps the names of short exercises in `src/labs/lesson-code` to a `task` and a `hint` in plain language. Leave out exercises that repeat a drill or compute a value the function name does not promise.
 - `unified-app/src/labs/build/codingRamp.js` puts warm-ups, drills and build in order. `extraCases.js` adds cases to warm-ups with a single check.
-- Solving all five question steps completes a lesson. The older question bank is optional recall practice.
+- Solving all five question steps completes a lesson.
+- `recall` holds at least eight `[question, answer]` cards per lesson, from basics to interview questions. A card asks about the subject, never about the page, and the answer includes the reason.
+- The older question bank in `lessonAssessments.js` is not shown. `plugins/lessonExtras.js` takes only its situations and experiments into the build, one small file per lesson.
 - `src/data/practiceContent.test.mjs` runs every answer, solution, starter and example. No exercise may pass before the learner writes something.
 
 ## SEO Coverage

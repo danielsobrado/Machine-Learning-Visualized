@@ -1,4 +1,13 @@
 bag-of-words:
+  recall:
+    - ["What does a bag-of-words vector contain?", "One count for each word of the vocabulary."]
+    - ["What is lost?", "Word order and grammar."]
+    - ["What does TF-IDF change?", "It lowers the weight of words that appear in most documents."]
+    - ["Why are these vectors called sparse?", "Almost all of their entries are 0."]
+    - ["How does it treat synonyms?", "As completely different words."]
+    - ["What happens to words that are not in the vocabulary?", "They are ignored."]
+    - ["How can you add a little order?", "Count pairs or triples of words as well."]
+    - ["When is it still a good choice?", "For a quick baseline, for keyword search, and when you must explain the result."]
   path:
     - ask: '"dog bites man" and "man bites dog" go through a bag-of-words encoder. How do the two vectors compare?'
       pick: They are identical
@@ -92,6 +101,15 @@ bag-of-words:
         hint: "Count documents and not occurrences."
         learned: "A word that is in every document gets 0. It tells you nothing about any of them."
 word2vec:
+  recall:
+    - ["What is the core idea?", "Words that appear in similar surroundings have similar meanings."]
+    - ["What are the two variants?", "Skip-gram predicts the neighbours from a word. CBOW predicts a word from its neighbours."]
+    - ["What does negative sampling replace?", "A softmax over the whole vocabulary. The model only tells real pairs from a few random ones."]
+    - ["What does the window size change?", "Small windows capture grammar, and large ones capture topics."]
+    - ["Why does king − man + woman land near queen?", "Some relations become roughly constant directions."]
+    - ["How many vectors does a word get?", "One, whatever it means in the sentence."]
+    - ["What does it do with unknown words?", "Nothing. They have no vector."]
+    - ["Which risk comes from the training text?", "Its prejudices end up in the vectors."]
   path:
     - ask: Word2vec never sees a dictionary, yet "coffee" and "tea" end up close together. Why?
       pick: They keep appearing near the same words
@@ -173,6 +191,15 @@ word2vec:
         hint: "Raise first, then divide by the total."
         learned: "The power 0.75 lifts rare words a little. In the first example the rare word goes from 6% to 11%."
 glove:
+  recall:
+    - ["What does GloVe learn from?", "A table that counts how often words occur near each other in the whole corpus."]
+    - ["What should the dot product of two vectors match?", "The logarithm of their count, up to a bias for each word."]
+    - ["Why are ratios of counts informative?", "They show which of two words a third one belongs to, and they cancel out common words."]
+    - ["What does the weighting function do?", "It limits very frequent pairs and gives little weight to rare ones."]
+    - ["How does it differ from word2vec?", "It uses global counts, where word2vec reads one window at a time."]
+    - ["Which one is better?", "Their quality is similar. Data and settings matter more."]
+    - ["Why must pairs with a count of 0 be left out?", "The logarithm of 0 does not exist."]
+    - ["What do both have in common?", "One fixed vector for each word."]
   path:
     - ask: What does GloVe look at before it learns a single vector?
       pick: How often each pair of words appears together
@@ -259,6 +286,15 @@ glove:
         hint: "A dot product, two biases, and the log of the count."
         learned: "The model has to match the log, so 10 and 100 are as far apart as 100 and 1,000."
 fasttext:
+  recall:
+    - ["How does fastText build a word vector?", "It adds up vectors for short pieces of the word."]
+    - ["What are the pieces?", "Runs of about 3 to 6 letters, plus the word itself."]
+    - ["What is the big advantage?", "It can give vectors to new words and to typos."]
+    - ["For which languages does it help most?", "Those with many word forms, such as Finnish or Turkish."]
+    - ["Why are the border signs < and > added?", "So that \"her\" as a word differs from \"her\" inside \"where\"."]
+    - ["Why are pieces hashed into buckets?", "There are too many to store each one separately."]
+    - ["What is the price?", "More memory, and similarity between words that only look alike."]
+    - ["What else is fastText known for?", "A very fast text classifier."]
   path:
     - ask: fastText has never seen the word "unhappiest". Can it still give it a vector?
       pick: Yes, from its character pieces
@@ -348,6 +384,15 @@ fasttext:
         hint: "Work with two sets. Do not count the common pieces twice."
         learned: "This is why fastText copes with typos and endings that it has never seen."
 tokenization:
+  recall:
+    - ["What is a token?", "A piece of text from a fixed vocabulary: a word, a part of a word, or a sign."]
+    - ["Why not single letters?", "Texts would become very long, and attention gets expensive."]
+    - ["Why not whole words?", "There would always be unknown ones."]
+    - ["How many tokens does an English word have on average?", "About 1.3."]
+    - ["Why do other languages often cost more?", "The vocabulary was mostly learned from English, so their words are cut into more pieces."]
+    - ["Can you swap the tokenizer of a trained model?", "No. The embeddings belong to its ids."]
+    - ["What are special tokens?", "Signs with a fixed job, such as the end of a text or the start of an answer."]
+    - ["Name two model weaknesses that come from tokens.", "Counting letters and doing arithmetic with long numbers."]
   path:
     - ask: Why do language models use pieces of words instead of whole words?
       pick: Any text can be written with a fixed set of pieces
@@ -431,6 +476,15 @@ tokenization:
         hint: "Leave room for the end token before you cut."
         learned: "Cutting after you add the end token removes it, and the model then does not know that the text is over."
 embeddings:
+  recall:
+    - ["What is an embedding?", "A list of numbers that stands for a word, a text or an image."]
+    - ["What does closeness mean?", "Similar use or meaning, as far as the training data shows it."]
+    - ["How are embeddings trained inside a language model?", "Like all other weights, by gradient descent."]
+    - ["What is the difference between static and contextual ones?", "Static ones are fixed for each word. Contextual ones depend on the sentence."]
+    - ["Which similarity do you use?", "The one that the model was trained with, usually cosine."]
+    - ["May you compare vectors from two models?", "No. Each model has its own coordinates."]
+    - ["What must you do when you change the embedding model?", "Compute all stored vectors again."]
+    - ["Where are embeddings weak?", "With exact codes, numbers and negation."]
   path:
     - ask: What does an embedding layer actually do with token id 42?
       pick: Returns row 42 of a table

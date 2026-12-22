@@ -6,14 +6,13 @@ import {
   readCodeLabProgress,
   summarizeCodeLabProgress,
 } from '../../data/codeLabProgress';
-import { getLessonAssessment, hasAssessmentContent } from '../../data/lessonAssessments';
+import { useLessonExtras } from '../practice/useLessonExtras';
 import {
   getLessonProgress,
   isAssessmentComplete,
   readAssessmentProgress,
   updateLessonProgress,
 } from '../../data/learningProgress';
-import { buildRecallDeck } from '../../data/practice/recallDeck';
 import { createCodingRamp } from '../../labs/build/codingRamp';
 import { getLessonCodeLabExercises } from '../../labs/lesson-code/lessonCodeLabs';
 import PracticePath from '../practice/PracticePath';
@@ -21,7 +20,6 @@ import RecallDeck from '../practice/RecallDeck';
 import { usePractice } from '../practice/usePractice';
 import '../practice/practice.css';
 
-const REVIEW_ITEMS_PER_PAGE = 10;
 const SCENARIOS_PER_PAGE = 4;
 
 function renderAssessmentTitle(title) {
@@ -66,17 +64,13 @@ export default function AssessmentPanel({
   legacyAnswer,
   legacyExplanation,
 }) {
-  const assessment = useMemo(() => getLessonAssessment(lessonId), [lessonId]);
-  const scenarioItems = assessment.scenarioQuestions || [];
-  const reviewItems = assessment.strategyReview || [];
-  const recallDeck = useMemo(() => buildRecallDeck(assessment), [assessment]);
+  const assessment = useLessonExtras(lessonId);
+  const scenarioItems = assessment?.scenarioQuestions ?? [];
   const practice = usePractice(lessonId);
   const codeLabExercises = useMemo(() => (
     practice ? createCodingRamp(lessonId, getLessonCodeLabExercises(lessonId), practice) : []
   ), [lessonId, practice]);
   const [scenarioPage, setScenarioPage] = useState(0);
-  const [reviewPage, setReviewPage] = useState(0);
-  const [revealedReview, setRevealedReview] = useState(() => new Set());
   const [codeLabProgress, setCodeLabProgress] = useState(() => readCodeLabProgress());
   const [lessonProgress, setLessonProgress] = useState(() => (
     getLessonProgress(readAssessmentProgress(), lessonId)
@@ -84,8 +78,6 @@ export default function AssessmentPanel({
 
   useEffect(() => {
     setScenarioPage(0);
-    setReviewPage(0);
-    setRevealedReview(new Set());
     setLessonProgress(getLessonProgress(readAssessmentProgress(), lessonId));
   }, [lessonId]);
 
@@ -102,7 +94,9 @@ export default function AssessmentPanel({
     };
   }, [lessonId]);
 
-  const hasStructuredAssessment = hasAssessmentContent(assessment);
+  if (assessment === undefined) return null;
+
+  const hasStructuredAssessment = assessment !== null;
   const hasLegacyCheck = Boolean(legacyQuestion && legacyAnswer);
 
   if (!hasStructuredAssessment && !hasLegacyCheck) return null;
@@ -112,10 +106,6 @@ export default function AssessmentPanel({
   const activeScenarioPage = Math.min(scenarioPage, scenarioPageCount - 1);
   const scenarioPageStart = activeScenarioPage * SCENARIOS_PER_PAGE;
   const pageScenarioItems = scenarioItems.slice(scenarioPageStart, scenarioPageStart + SCENARIOS_PER_PAGE);
-  const reviewPageCount = Math.max(1, Math.ceil(reviewItems.length / REVIEW_ITEMS_PER_PAGE));
-  const activeReviewPage = Math.min(reviewPage, reviewPageCount - 1);
-  const reviewPageStart = activeReviewPage * REVIEW_ITEMS_PER_PAGE;
-  const pageReviewItems = reviewItems.slice(reviewPageStart, reviewPageStart + REVIEW_ITEMS_PER_PAGE);
   const codeLabSummary = codeLabExercises.length > 0
     ? summarizeCodeLabProgress(lessonId, codeLabExercises, codeLabProgress)
     : null;
@@ -189,10 +179,10 @@ export default function AssessmentPanel({
         <PracticePath key={lessonId} lessonId={lessonId} path={practice.path} lessonProgress={lessonProgress} onProgress={persist} />
       )}
 
-      {recallDeck.length > 0 && (
+      {practice && (
         <details className="ua-more-practice">
-          <summary>Recall cards <span>{recallDeck.length} short questions. Answer in your head, then check.</span></summary>
-          <div><RecallDeck key={lessonId} deck={recallDeck} recall={lessonProgress.recall} onProgress={persist} /></div>
+          <summary>Recall cards <span>{practice.recall.length} short questions. Answer in your head, then check.</span></summary>
+          <div><RecallDeck key={lessonId} cards={practice.recall} recall={lessonProgress.recall} onProgress={persist} /></div>
         </details>
       )}
 
@@ -285,7 +275,7 @@ export default function AssessmentPanel({
         </details>
       )}
 
-      {assessment.labs?.length > 0 && (
+      {assessment?.labs.length > 0 && (
         <details className="ua-more-practice">
           <summary>Try it in the lesson <span>Small experiments with the animation. Tick them off as you go.</span></summary>
           <div className="ua-lab-list">
@@ -310,76 +300,6 @@ export default function AssessmentPanel({
               </button>
             );
           })}
-          </div>
-        </details>
-      )}
-
-      {reviewItems.length > 0 && (
-        <details className="ua-more-practice">
-          <summary>Interview review <span>{reviewItems.length} longer prompts with a model answer.</span></summary>
-          <div className="ua-review-deck">
-              {reviewItems.length > REVIEW_ITEMS_PER_PAGE && (
-                <nav className="ua-assessment-pager" aria-label="Interview review pages">
-                  <button
-                    type="button"
-                    className="ua-pager-button"
-                    onClick={() => setReviewPage((value) => Math.max(0, value - 1))}
-                    disabled={activeReviewPage === 0}
-                  >
-                    ← Prev
-                  </button>
-                  <span>Review {reviewPageStart + 1}-{Math.min(reviewItems.length, reviewPageStart + pageReviewItems.length)} of {reviewItems.length}</span>
-                  <button
-                    type="button"
-                    className="ua-pager-button"
-                    onClick={() => setReviewPage((value) => Math.min(reviewPageCount - 1, value + 1))}
-                    disabled={activeReviewPage === reviewPageCount - 1}
-                  >
-                    Next →
-                  </button>
-                </nav>
-              )}
-
-              {pageReviewItems.map((question, questionIndex) => {
-                const reviewKey = `${question.id}-${reviewPageStart + questionIndex}`;
-                const revealed = revealedReview.has(reviewKey);
-
-                return (
-                  <article className="ua-quiz-card ua-review-card" key={question.id}>
-                    <div className="ua-quiz-meta">
-                      <span className="ua-quiz-kicker">Review {reviewPageStart + questionIndex + 1}</span>
-                      {question.level && <span className="ua-question-level">{question.level}</span>}
-                    </div>
-                    <h3><InlineMathText>{question.prompt}</InlineMathText></h3>
-                    <div className="ua-choice-list">
-                      {question.choices.map((choice, choiceIndex) => (
-                        <div
-                          key={choice}
-                          className={`ua-choice-button ${revealed && choiceIndex === question.answerIndex ? 'answer' : ''}`}
-                        >
-                          <span>{String.fromCharCode(65 + choiceIndex)}</span>
-                          <InlineMathText>{choice}</InlineMathText>
-                        </div>
-                      ))}
-                    </div>
-                    {!revealed && (
-                      <button
-                        type="button"
-                        className="ua-reveal-button ua-review-reveal"
-                        onClick={() => setRevealedReview((current) => new Set(current).add(reviewKey))}
-                      >
-                        Reveal answer
-                      </button>
-                    )}
-                    {revealed && (
-                      <div className="ua-answer-panel correct">
-                        <strong>Review answer: <InlineMathText>{question.choices[question.answerIndex]}</InlineMathText></strong>
-                        <p><InlineMathText>{question.explanation}</InlineMathText></p>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
           </div>
         </details>
       )}

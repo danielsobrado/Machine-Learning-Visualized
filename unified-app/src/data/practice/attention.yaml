@@ -1,4 +1,13 @@
 attention-mechanism:
+  recall:
+    - ["What are query, key and value?", "What a token looks for, what it offers for the match, and what it hands over."]
+    - ["How are the weights computed?", "Dot products of the query with all keys, divided by √d, then softmax."]
+    - ["What is the output?", "The average of the values, weighted by the match."]
+    - ["Why divide by √d?", "Dot products grow with the length of the vectors. Without it, softmax would become too sharp."]
+    - ["What does attention cost?", "Its scores grow with the square of the text length."]
+    - ["What did it replace in translation?", "One fixed vector for the whole sentence. The model can look back at each word instead."]
+    - ["Do high weights explain a decision?", "Only partly. Later layers mix the information further."]
+    - ["Explain attention in one sentence.", "Each token asks a question, compares it with all others, and collects an answer mixed from the best matches."]
   path:
     - ask: In attention, what decides how much token B contributes to token A?
       pick: How well A's query matches B's key
@@ -91,6 +100,15 @@ attention-mechanism:
         hint: "Entropy first, then the exponential."
         learned: "This one number shows at a glance whether a head is focused or blurry."
 self-attention:
+  recall:
+    - ["What is self-attention?", "Every token looks at the other tokens of the same text."]
+    - ["Why use several heads?", "Each can follow another relation, such as grammar or a reference."]
+    - ["Does a head get the full vector?", "It works with a smaller part, so more heads do not cost more in total."]
+    - ["What does self-attention know about order?", "Nothing. Positions have to be added."]
+    - ["How far can a token look in one layer?", "Anywhere in the text. A convolution sees only neighbours."]
+    - ["What happens after the heads?", "Their outputs are joined and mixed by one more matrix."]
+    - ["How does it handle \"it\" in a sentence?", "The query of \"it\" can match the noun that it refers to and copy its information."]
+    - ["What is its biggest weakness?", "Cost. Twice the text means four times the scores."]
   path:
     - ask: What makes attention "self"-attention?
       pick: Queries, keys and values come from the same sequence
@@ -177,6 +195,15 @@ self-attention:
         hint: "flat() joins the parts. The rest is a vector times a matrix."
         learned: "Without the last matrix the heads could never exchange what they have found."
 attention-masks:
+  recall:
+    - ["What does a mask do?", "It forbids some tokens to look at others."]
+    - ["What does a causal mask hide?", "All later tokens."]
+    - ["What does a padding mask hide?", "Filler tokens that only make texts equally long."]
+    - ["How is a mask applied?", "Forbidden scores are set to −∞ before the softmax, so their weight becomes 0."]
+    - ["Does an encoder need a causal mask?", "No. It reads a finished text."]
+    - ["What happens if you forget the causal mask?", "Training looks fantastic, and writing fails, because the answer was visible."]
+    - ["What if a whole row is masked?", "Softmax has nothing to share out and returns NaN."]
+    - ["How do you test a causal mask?", "Change a later token. The outputs before it must stay the same."]
   path:
     - ask: Why does a language model hide future tokens during training?
       pick: Otherwise it could copy the answer it must predict
@@ -260,6 +287,15 @@ attention-masks:
         hint: "The longest sentence sets the width."
         learned: "Combine it with the causal mask by \"and\": a token must be real and not in the future."
 positional-encoding:
+  recall:
+    - ["Why are positions needed?", "Attention alone would treat a sentence as a bag of words."]
+    - ["How does the original transformer do it?", "It adds sine and cosine waves of different lengths to the embeddings."]
+    - ["What is a learned position embedding?", "One trained vector for each position. It has no answer beyond the longest training text."]
+    - ["What is relative position?", "The distance between two tokens and not their place in the text."]
+    - ["What does ALiBi do?", "It lowers the score with the distance."]
+    - ["Where does RoPE put the position?", "In a rotation of queries and keys, not in the embedding."]
+    - ["Why use many wavelengths?", "Short waves tell neighbours apart, and long waves tell far places apart."]
+    - ["How do you extend a model to longer texts?", "Rescale the positions and train a little more on long texts."]
   path:
     - ask: Why does a transformer need position information at all?
       pick: Attention treats its input as an unordered set
@@ -349,6 +385,15 @@ positional-encoding:
         hint: "Use the difference of the positions. There is no need to build both encodings."
         learned: "The last two results are equal. Only the distance counts and not the place in the text."
 rope:
+  recall:
+    - ["What does RoPE stand for?", "Rotary position embedding."]
+    - ["What does it rotate?", "Pairs of numbers in queries and keys. Values are left alone."]
+    - ["Why does only the distance matter in the end?", "A dot product depends on the difference between two angles."]
+    - ["Do lengths change?", "No. A rotation keeps them."]
+    - ["Why do pairs rotate at different speeds?", "Fast ones show small distances and slow ones large distances."]
+    - ["Does it need extra weights?", "No. The angles are fixed."]
+    - ["How do you stretch RoPE to longer texts?", "Slow the rotation down, for example with position interpolation or YaRN."]
+    - ["What must a KV cache take care of?", "Each new token needs its true position, not 0."]
   path:
     - ask: How does RoPE tell attention where a token is?
       pick: It rotates the query and key by an angle that grows with position
@@ -441,6 +486,15 @@ rope:
         hint: "Positions for a full turn = 2π ÷ speed."
         learned: "The first pair is back after 6 tokens and the slow ones after hundreds or thousands. Longer contexts need a larger base."
 grouped-query-attention:
+  recall:
+    - ["What is shared in grouped-query attention?", "Several query heads use the same keys and values."]
+    - ["What are the two extremes?", "One group per head is ordinary attention. One group for all is multi-query attention."]
+    - ["What does it save?", "Memory for the KV cache, and the time to read it."]
+    - ["Does it save computation in training?", "Hardly. Its benefit shows when the model writes."]
+    - ["What does it cost?", "A little quality, more so with very few groups."]
+    - ["Why is it popular in open models?", "It keeps nearly all of the quality at a fraction of the cache."]
+    - ["Can you convert an existing model?", "Yes. Average the key and value heads of each group and train a little more."]
+    - ["Does each query see fewer tokens?", "No. It sees all of them, but through shared keys."]
   path:
     - ask: What do several query heads share in grouped-query attention?
       pick: One set of keys and values
@@ -522,6 +576,15 @@ grouped-query-attention:
         hint: "Try the numbers from the top down."
         learned: "Designers do it like this: start with the quality of full attention and share only as much as the memory demands."
 kv-cache:
+  recall:
+    - ["What is stored in a KV cache?", "The keys and values of all earlier tokens, for each layer."]
+    - ["Why can they be reused?", "Earlier tokens never see later ones, so nothing about them changes."]
+    - ["What is still computed for each new token?", "Its own query, key and value, and the scores against the whole cache."]
+    - ["How does the cache grow?", "Evenly with the text length, the layers and the users."]
+    - ["Why does the first token take longest?", "The whole prompt has to be read first."]
+    - ["What does prefix caching do?", "It reuses the cache of a shared start, such as a system prompt."]
+    - ["Name three ways to shrink it.", "Fewer key-value heads, fewer bits, or dropping old tokens."]
+    - ["Is the output the same with and without a cache?", "Yes, apart from tiny rounding differences. If not, there is a bug."]
   path:
     - ask: What does the KV cache save the model from doing?
       pick: Recomputing keys and values of earlier tokens
@@ -609,6 +672,15 @@ kv-cache:
         hint: "With a cache each token is processed exactly once. The last new one never has to be read."
         learned: "For 500 new tokens after a prompt of 1,000 the cache saves more than 99% of the work."
 flash-attention:
+  recall:
+    - ["Is FlashAttention an approximation?", "No. It gives the exact result."]
+    - ["What is the bottleneck that it attacks?", "Moving data between slow and fast memory, not the arithmetic."]
+    - ["How does it avoid the large score matrix?", "It works in small tiles and never writes all scores to memory."]
+    - ["How does memory grow then?", "In line with the text length and not with its square."]
+    - ["Does the amount of computation fall?", "No. The number of scores stays the same."]
+    - ["How is softmax possible with tiles?", "Each row keeps its running maximum and total."]
+    - ["What happens in the backward pass?", "Scores are computed again. That is faster than reading them from slow memory."]
+    - ["When do you notice the benefit?", "With long texts. For short ones the matrix is small anyway."]
   path:
     - ask: FlashAttention is faster than the usual implementation. What does it change?
       pick: The order of the work and the memory traffic
@@ -705,6 +777,15 @@ flash-attention:
         hint: "When a new maximum appears, rescale the total first. e^(−Infinity) is 0, so the start works as well."
         learned: "Two numbers replace a whole row of scores, however long it is."
 spec-sparse-attention:
+  recall:
+    - ["Which two ideas are combined?", "Speculative decoding and sparse attention."]
+    - ["What does each one save?", "The first saves passes of the large model. The second saves reads from the cache."]
+    - ["Why is checking a draft expensive with long texts?", "Each row of the check reads the whole cache."]
+    - ["Why should the rows agree on their blocks?", "A block that is loaded once serves them all."]
+    - ["What information is already there to choose blocks?", "The attention of the drafting step. It hints at what will matter."]
+    - ["What happens if a useful block is missed?", "The result can differ from full attention, so the quality has to be measured."]
+    - ["When does it bring little?", "With short texts or with poor drafts."]
+    - ["Which numbers would you report?", "Accepted tokens per pass, blocks read per pass, and quality against full attention."]
   path:
     - ask: Speculative decoding and sparse attention save different things. Which pairing is right?
       pick: Speculation saves target passes and sparsity saves cache reads
@@ -779,6 +860,15 @@ spec-sparse-attention:
         hint: "Set the time of a full pass to 1 and work out the time of the new one."
         learned: "The part of a pass that is not memory traffic limits the second factor, however little you read."
 turboquant:
+  recall:
+    - ["What does it compress?", "Vectors such as those in the KV cache, down to a few bits per number."]
+    - ["Why rotate the vectors first?", "A random rotation spreads outliers, so all numbers have a similar size."]
+    - ["What does the rotation leave unchanged?", "Dot products, if both sides are rotated in the same way."]
+    - ["What is the difference between scalar and vector quantisation?", "Scalar rounds each number alone. Vector picks one pattern for several numbers."]
+    - ["Why does it need no training on data?", "After the rotation the distribution is known in advance."]
+    - ["What must stay accurate?", "The scores between queries and keys."]
+    - ["What does 4 instead of 16 bits bring?", "A quarter of the memory, so about four times as many users or tokens."]
+    - ["How do you test it?", "On long-context tasks, not only by the average rounding error."]
   path:
     - ask: When you compress keys in the KV cache, what matters most to preserve?
       pick: Their dot products with the queries
@@ -868,6 +958,15 @@ turboquant:
         hint: "Walk through the vector in steps of two."
         learned: "The 10 became two values of 7.07, so the range shrinks and the levels get finer. Dot products stay the same if the query is transformed, too."
 native-sparse-attention:
+  recall:
+    - ["Why sparse attention at all?", "Most tokens hardly matter for a given query, and full attention reads them all."]
+    - ["What are the three branches?", "Compressed blocks for overview, selected blocks for detail, and a window for recent text."]
+    - ["How are the branches combined?", "A learned gate mixes their results."]
+    - ["Why whole blocks and not single tokens?", "GPUs read neighbouring data much faster."]
+    - ["What does \"native\" mean?", "The model is trained with the sparse pattern from the start."]
+    - ["How are blocks chosen?", "The query compares itself with a summary of each block."]
+    - ["What is the risk?", "An important block gets a poor summary and is never opened."]
+    - ["How would you test it?", "Hide facts at many depths, and compare with a dense model of the same size."]
   path:
     - ask: Native sparse attention combines three views of the context. What is each one for?
       pick: 'A rough map, the important blocks, and the recent tokens'
@@ -957,6 +1056,15 @@ native-sparse-attention:
         hint: "Three parts: summaries, blocks, window."
         learned: "For long texts the summaries dominate. Then larger blocks help more than fewer blocks."
 multi-head-latent-attention:
+  recall:
+    - ["What does MLA store per token?", "One small latent vector instead of keys and values for all heads."]
+    - ["How do the heads get their keys?", "From the latent, through learned matrices."]
+    - ["What is the trick at run time?", "The matrix is absorbed into the query, so keys need not be rebuilt."]
+    - ["Why is there a separate position key?", "A rotation in between would break this trick."]
+    - ["How does it compare with grouped-query attention?", "It often saves more memory and keeps more quality, but it is harder to build."]
+    - ["Which models made it known?", "DeepSeek V2 and V3."]
+    - ["What do you pay?", "A few more multiplications for each token."]
+    - ["When is it most useful?", "With long texts and many users, where the cache is the limit."]
   path:
     - ask: What does multi-head latent attention keep in its cache?
       pick: One small compressed vector per token

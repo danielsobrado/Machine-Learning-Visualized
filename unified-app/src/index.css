@@ -2394,34 +2394,6 @@ html.ua-concept-map-expanded .ua-concept-map--expanded:not(.ua-concept-map--cura
   line-height: 1.45;
 }
 
-.ua-review-deck {
-  display: grid;
-  gap: 12px;
-  border-top: var(--ds-border);
-  margin-top: 18px;
-  padding-top: 16px;
-}
-
-.ua-animation-page .ua-review-toggle {
-  justify-content: flex-start !important;
-  gap: 9px;
-  width: fit-content;
-  min-height: 38px;
-  background: var(--ds-paper) !important;
-}
-
-.ua-review-toggle span {
-  color: var(--ds-faint);
-  font-family: var(--ds-font-sans);
-  font-size: var(--ui-text-xs);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.ua-review-card {
-  border-top-style: dashed;
-}
-
 .ua-lesson-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2587,10 +2559,6 @@ html.ua-concept-map-expanded .ua-concept-map--expanded:not(.ua-concept-map--cura
   color: var(--ds-muted);
   font-size: 14px;
   line-height: 1.55;
-}
-
-.ua-review-reveal {
-  margin-top: 10px;
 }
 
 .ua-lesson-head {

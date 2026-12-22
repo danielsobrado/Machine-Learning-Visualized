@@ -6,7 +6,7 @@ import { evaluateFormula } from './practice/formula.js';
 import { PRACTICE_FILES } from './practice/practiceIndex.js';
 import { PATH_LENGTH, checkNumber, isNumeric, numberSets, presentQuestion } from './practice/practiceQuestions.js';
 import { recordPathAnswer, summarizePath } from './practice/practiceProgress.js';
-import { buildRecallDeck, nextRecallCard } from './practice/recallDeck.js';
+import { cardId, nextRecallCard } from './practice/recallDeck.js';
 import { isAssessmentComplete } from './learningProgress.js';
 import { getLessonAssessment } from './lessonAssessments.js';
 import { allAnimations } from './animations.js';
@@ -17,6 +17,8 @@ import { readDrafts, saveDraft } from './codeDrafts.js';
 
 const FOLDER = new URL('./practice/', import.meta.url);
 const MIN_NUMBER_SETS = 3;
+const MIN_RECALL_CARDS = 8;
+const MAX_RECALL_WORDS = 60;
 const EXAMPLE_TOLERANCE = 1e-3;
 const MIN_REVEALING_LENGTH = 6;
 const MAX_LENGTH_CLUE = 0.4;
@@ -168,13 +170,22 @@ test('a finished path completes a lesson', () => {
   assert.equal(isAssessmentComplete(getLessonAssessment('softmax'), finished), true);
 });
 
-test('recall cards do not repeat an idea and bring back missed ones last', () => {
-  const deck = buildRecallDeck(getLessonAssessment('softmax'));
-  assert.equal(new Set(deck.map(({ explanation }) => explanation)).size, deck.length);
-  const [first, second] = deck;
-  assert.equal(nextRecallCard([first, second], { [first.id]: 'missed' }), second);
-  assert.equal(nextRecallCard([first, second], { [first.id]: 'missed', [second.id]: 'known' }), first);
-  assert.equal(nextRecallCard([first], { [first.id]: 'known' }), null);
+test('every lesson has short recall cards with different questions', () => {
+  for (const [id, { recall }] of Object.entries(lessons)) {
+    assert.ok(recall.length >= MIN_RECALL_CARDS, id);
+    assert.equal(new Set(recall.map(cardId)).size, recall.length, id);
+    for (const card of recall) {
+      assert.equal(card.length, 2, `${id}: ${card[0]}`);
+      assert.ok(card.join(' ').split(' ').length <= MAX_RECALL_WORDS, `${id}: ${card[0]}`);
+    }
+  }
+});
+
+test('missed recall cards come back last', () => {
+  const [first, second] = lessons.softmax.recall;
+  assert.equal(nextRecallCard([first, second], { [cardId(first)]: 'missed' }), second);
+  assert.equal(nextRecallCard([first, second], { [cardId(first)]: 'missed', [cardId(second)]: 'known' }), first);
+  assert.equal(nextRecallCard([first], { [cardId(first)]: 'known' }), null);
 });
 
 test('drafts keep changed code only', () => {

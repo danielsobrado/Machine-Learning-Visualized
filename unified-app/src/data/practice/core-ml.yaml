@@ -1,4 +1,13 @@
 gradient-descent:
+  recall:
+    - ["What is the gradient?", "The direction in which the loss rises fastest. You step the other way."]
+    - ["What does the learning rate control?", "The length of each step."]
+    - ["How do you notice a learning rate that is too high?", "The loss jumps or grows."]
+    - ["And one that is too low?", "The loss falls very slowly and smoothly."]
+    - ["What is the difference between batch and stochastic gradient descent?", "Batch uses all data for a step. Stochastic uses a few examples, which is noisier but far cheaper."]
+    - ["Why can noise in the gradient help?", "It can shake the weights out of flat spots and sharp valleys."]
+    - ["Does gradient descent find the best solution?", "Only for bowl-shaped losses. In deep learning it finds one that is good enough."]
+    - ["How would you pick a learning rate?", "Raise it on a short run until the loss gets unstable, then take a value well below that."]
   path:
     - ask: The slope of the loss at your weight is positive. Where should the weight go?
       pick: Down
@@ -106,6 +115,15 @@ gradient-descent:
         hint: "Write the loss as a function of w and b. Nudge only one of them at a time."
         learned: "This check needs no calculus. Use it on every gradient that you derive by hand."
 optimization:
+  recall:
+    - ["What are the three parts of an optimisation problem?", "What you can change, what you want to minimise, and what is not allowed."]
+    - ["What does convex mean?", "The loss is shaped like a bowl. Every local minimum is the global one."]
+    - ["What is a saddle point?", "A flat point that goes up in one direction and down in another."]
+    - ["Why are saddles more common than bad minima in large networks?", "A minimum must go up in all of the millions of directions at once."]
+    - ["What does the second derivative tell you?", "How curved the loss is, and so how long a step may be."]
+    - ["Why does nobody use Newton's method for large networks?", "It needs a matrix with the square of the number of weights."]
+    - ["Why replace accuracy by cross-entropy in training?", "Accuracy is a staircase without a slope. Cross-entropy is smooth."]
+    - ["When should you stop?", "When the validation loss no longer improves, not when the gradient reaches 0."]
   path:
     - ask: What makes a bowl-shaped (convex) loss so pleasant?
       pick: Every low point is the lowest point
@@ -193,6 +211,15 @@ optimization:
         hint: "Loop as long as the step does not help."
         learned: "This is called backtracking. It replaces guessing by a cheap test."
 linear-regression:
+  recall:
+    - ["What does a coefficient mean?", "How much the prediction changes if this feature rises by 1 and all others stay the same."]
+    - ["What does the intercept mean?", "The prediction for all features at 0. That may be outside of anything real."]
+    - ["What does R² measure?", "The share of the variation that the model explains, compared with always guessing the mean."]
+    - ["Can R² be negative?", "Yes, on new data, if the model is worse than guessing the mean."]
+    - ["What happens if two features are nearly the same?", "Their coefficients become unstable. The predictions can still be fine."]
+    - ["What should a plot of the leftovers look like?", "A shapeless cloud around 0."]
+    - ["How do you model a curve with linear regression?", "Add columns such as x² or log x. \"Linear\" refers to the weights."]
+    - ["Can you read causes from the coefficients?", "No. A missing common cause can create or flip an effect."]
   path:
     - ask: 'A model says price = 50 + 3 × area. What does the 3 mean?'
       pick: One more unit of area adds 3 to the price
@@ -297,6 +324,15 @@ linear-regression:
         hint: "Compute all errors once. The intercept acts like a column of ones."
         learned: "Where this vector is 0 you have the least-squares solution, whichever way you found it."
 train-validation-test-split:
+  recall:
+    - ["What is each of the three sets for?", "Training fits the weights, validation picks the settings, and the test set gives the final number."]
+    - ["How often may you use the test set?", "Ideally once, at the very end."]
+    - ["What is a stratified split?", "Each set gets the same share of every class. This matters for rare classes."]
+    - ["How do you split data with a time axis?", "Train on the past and test on what comes later."]
+    - ["How do you split if one person has several rows?", "Keep all rows of a person in the same set."]
+    - ["Is 80/10/10 a rule?", "No. With millions of rows, 1% is enough for a test. What counts is the number of rows."]
+    - ["Validation is good and the test is much worse. What happened?", "You have tuned too much on the validation set, or the sets differ."]
+    - ["Where do you fit a scaler?", "On the training set only, like everything else that learns from data."]
   path:
     - ask: What is the validation set for?
       pick: Choosing between models and settings
@@ -386,6 +422,15 @@ train-validation-test-split:
         hint: "Two sets make this short. Remember that sort compares text unless you tell it otherwise."
         learned: "Run a check like this before every training. An empty list is the only good answer."
 cross-validation:
+  recall:
+    - ["How does k-fold cross-validation work?", "Cut the data into k parts. Each part is used once for checking and otherwise for training."]
+    - ["What do you report?", "The mean over the folds and how much they differ."]
+    - ["Why are 5 or 10 folds common?", "They balance cost against using enough data for training."]
+    - ["What is leave-one-out?", "As many folds as rows. It is costly and its result varies a lot."]
+    - ["What must be repeated inside each fold?", "Everything that learns from data: scaling, feature selection and filling gaps."]
+    - ["What is nested cross-validation for?", "An honest score when you also tune settings. The inner loop picks, and the outer loop measures."]
+    - ["When is a single validation set enough?", "When there is a lot of data or training is very expensive."]
+    - ["Which model do you ship at the end?", "A new one, trained on all training data with the chosen settings."]
   path:
     - ask: Why use cross-validation instead of one validation set?
       pick: Every row is used once for checking
@@ -474,6 +519,15 @@ cross-validation:
         hint: "Find the end of the last fold first and walk backwards."
         learned: "The training part grows from fold to fold, just as it will in real use."
 data-leakage-deep-dive:
+  recall:
+    - ["How do you recognise leakage?", "The results are too good to be true and fall apart in real use."]
+    - ["What is the key question for each feature?", "Would I know this value at the moment of the prediction?"]
+    - ["What is target leakage?", "A feature contains the answer or a result of it, such as \"date of cancellation\" for predicting cancellations."]
+    - ["What is contamination between training and test?", "Test rows influence training, for example through duplicates or a scaler that was fitted on everything."]
+    - ["How can feature selection leak?", "If you pick features on all rows, the choice has already seen the test answers."]
+    - ["How does a pipeline object help?", "It fits every step on training data only, also inside cross-validation."]
+    - ["A single feature explains almost everything. What do you do?", "Ask where it comes from and when it is written, before you celebrate."]
+    - ["How do you prevent leakage in a team?", "Split first, store the time of each value, and have someone review the features."]
   path:
     - ask: What is data leakage?
       pick: Training on information you will not have later
@@ -554,6 +608,15 @@ data-leakage-deep-dive:
         hint: "Turn each row into one text that keeps the borders between the values."
         learned: "Duplicates turn a test into a memory exercise. Remove them before you split."
 feature-scaling-preprocessing:
+  recall:
+    - ["Which models need scaled features?", "All that use distances, penalties or gradients: neighbours, SVMs, regularised linear models and networks."]
+    - ["Which do not?", "Trees. They only compare values with a threshold."]
+    - ["What does standardising do?", "It subtracts the mean and divides by the standard deviation."]
+    - ["When is min-max scaling risky?", "One extreme value squeezes all the others together."]
+    - ["What is one-hot encoding?", "One column per category, with a 1 in the matching one. It adds no false order."]
+    - ["What do you do with thousands of categories?", "Group rare ones, or use embeddings or target averages computed within the folds."]
+    - ["How do you handle missing values?", "Fill them with a value from the training data, and add a column that says \"was missing\"."]
+    - ["Does scaling change what a linear model can express?", "No, only without a penalty. With one, the scale decides which weights are punished."]
   path:
     - ask: Which model hardly cares about the scale of its features?
       pick: A decision tree
@@ -645,6 +708,15 @@ feature-scaling-preprocessing:
         hint: "First one scaler per column, then apply them to every row."
         learned: "You just wrote the core of StandardScaler: fit on one table, transform another."
 k-means:
+  recall:
+    - ["What does k-means minimise?", "The sum of squared distances from each point to its centre."]
+    - ["Does it always find the best grouping?", "No. It stops at the first grouping that no single step can improve."]
+    - ["How does k-means++ start?", "It picks centres that are far apart. That avoids many bad results."]
+    - ["How do you choose k?", "Look for a bend in the error curve, or see which grouping is useful."]
+    - ["Why does the error always fall with more groups?", "With one group per point it would be 0. So the lowest error is no guide."]
+    - ["Which shapes does it handle well?", "Round groups of similar size."]
+    - ["What must you do with the features first?", "Bring them to a similar scale. Otherwise the largest one decides alone."]
+    - ["How do you know whether the groups mean anything?", "Repeat it with other starts and samples. Real groups come back."]
   path:
     - ask: What are the two steps that k-means repeats?
       pick: 'Assign points to the nearest centre, move centres to the mean'
@@ -748,6 +820,15 @@ k-means:
         hint: "Write the cost of one set of centres as a helper."
         learned: "k-means only finds the nearest valley, so libraries try several starts and compare this number."
 overfitting:
+  recall:
+    - ["What is overfitting?", "The model learns details of the training data that do not hold for new data."]
+    - ["What is underfitting?", "The model is too simple even for the training data."]
+    - ["What do learning curves show?", "Training and validation error against the amount of data. A large gap means overfitting."]
+    - ["Name four remedies.", "More data, a simpler model, a penalty on weights, and stopping early."]
+    - ["Why does more data help?", "Chance patterns average out, and real ones remain."]
+    - ["Can a network with more weights than examples work?", "Yes. Training tends towards simple solutions, though not always."]
+    - ["What is data augmentation?", "Making new training examples by changes that keep the label, such as mirroring a photo."]
+    - ["How do you explain it to a non-expert?", "A student who learns old exams by heart fails when the questions change."]
   path:
     - ask: What is the clearest sign of overfitting?
       pick: Good on training data and bad on new data
@@ -838,6 +919,15 @@ overfitting:
         hint: "Find the best error first, then keep everything close to it."
         learned: "A tiny lead is often luck. The smaller model usually holds up better on new data."
 logistic-regression:
+  recall:
+    - ["Why is it called regression although it classifies?", "It fits a linear formula for the log-odds. The class comes from a threshold."]
+    - ["What does a weight of 0.7 mean?", "One more unit of the feature multiplies the odds by e^0.7, about 2."]
+    - ["What shape does the border have?", "A straight line or plane."]
+    - ["Which loss is used?", "Cross-entropy. It is convex, so there is a single best solution."]
+    - ["Is 0.5 always the right threshold?", "No. It depends on what the two kinds of errors cost."]
+    - ["How do you handle more than two classes?", "With softmax, which gives one score per class."]
+    - ["What if 99% of the data is one class?", "Look at precision and recall, and adjust the threshold or the class weights."]
+    - ["Why is it still used so much?", "It is fast, easy to explain, and often has good probabilities. It is a strong first model."]
   path:
     - ask: What does logistic regression output?
       pick: A probability between 0 and 1
@@ -929,6 +1019,15 @@ logistic-regression:
         hint: "For each row take the probability of what really happened."
         learned: "Watch this number and not the accuracy. It moves long before a label flips."
 classification-metrics:
+  recall:
+    - ["What does precision answer?", "Of all alarms, how many were right?"]
+    - ["What does recall answer?", "Of all real cases, how many were found?"]
+    - ["Why is accuracy misleading for rare classes?", "Always saying \"no\" gets a high score and finds nothing."]
+    - ["Why does F1 use the harmonic mean?", "It is low if either precision or recall is low."]
+    - ["What is specificity?", "The share of negatives that are correctly left alone."]
+    - ["What is the difference between macro and micro average?", "Macro treats all classes equally. Micro treats all examples equally."]
+    - ["How do you choose a metric?", "Ask what each kind of error costs, and who pays for it."]
+    - ["What should you always look at next to a single number?", "The confusion matrix. It shows which errors are made."]
   path:
     - ask: Only 1% of payments are fraud. A model says "never fraud". What is its accuracy?
       pick: 99%
@@ -1025,6 +1124,15 @@ classification-metrics:
         hint: "Treat one class at a time as \"positive\" and all others as \"negative\"."
         learned: "In the first example accuracy is 75%, but the macro F1 shows that class b is never found."
 roc-pr-curves:
+  recall:
+    - ["What do the axes of a ROC curve show?", "The share of false alarms among negatives and the share of positives found."]
+    - ["What does the diagonal mean?", "Random guessing."]
+    - ["What do the axes of a precision-recall curve show?", "Recall and precision, for every threshold."]
+    - ["When is the precision-recall curve better?", "When positives are rare. It shows how many alarms are false."]
+    - ["What is the baseline of a precision-recall curve?", "The share of positives in the data, not 0.5."]
+    - ["What does AUC ignore?", "The threshold, the costs, and whether the probabilities are right."]
+    - ["Does AUC change if you square all scores between 0 and 1?", "No. Only the order matters."]
+    - ["How do you pick a threshold from the curve?", "Decide which recall or precision you need, then read off the threshold on validation data."]
   path:
     - ask: An AUC of 0.8 means that…
       pick: a random positive outranks a random negative 80% of the time
@@ -1132,6 +1240,15 @@ roc-pr-curves:
         hint: "Walk down the sorted list and count the hits as you go."
         learned: "True negatives never appear here. That is why this number is honest when positives are rare."
 calibration:
+  recall:
+    - ["What does calibrated mean?", "Predictions of 70% come true in about 70% of cases."]
+    - ["How do you see it?", "In a reliability diagram: predicted against real frequency. The diagonal is perfect."]
+    - ["What does the expected calibration error measure?", "The average gap between prediction and reality over all bins."]
+    - ["What does temperature scaling do?", "It divides all scores by one number. The order stays the same."]
+    - ["Are modern networks usually calibrated?", "Often they are too sure, mainly after long training."]
+    - ["Can a useless model be calibrated?", "Yes. Always predicting the average rate is calibrated and does not separate anything."]
+    - ["On which data do you calibrate?", "On data that was not used for training."]
+    - ["When does it matter most?", "When someone acts on the number: medicine, insurance, or adding up expected costs."]
   path:
     - ask: What does it mean that a model is well calibrated?
       pick: Of the cases it calls 70%, about 70% happen
@@ -1215,6 +1332,15 @@ calibration:
         hint: "Divide first, then apply the sigmoid."
         learned: "The higher temperature wins in the example, because this model was too sure of itself."
 bias-variance-tradeoff:
+  recall:
+    - ["What is bias?", "The error that remains on average because the model is too simple."]
+    - ["What is variance?", "How much the model changes from one training set to another."]
+    - ["What is the third part of the error?", "Noise in the data. No model can remove it."]
+    - ["What does high bias look like?", "Training and validation error are both high and close together."]
+    - ["What does high variance look like?", "A low training error and a much higher validation error."]
+    - ["What does averaging many models reduce?", "Variance. The bias stays."]
+    - ["Which one does more data reduce?", "Variance."]
+    - ["Does the classic U-curve hold for huge networks?", "Not always. The error can fall again after the point where the model fits all the data."]
   path:
     - ask: A model has high variance. How do you notice?
       pick: It changes a lot when you retrain on other data
@@ -1297,6 +1423,15 @@ bias-variance-tradeoff:
         hint: "Type in the formula, then look closely at what remains for a very large n."
         learned: "With correlated trees more of them stop helping. Random forests therefore make their trees different on purpose."
 regularization:
+  recall:
+    - ["What does regularisation do?", "It makes a model prefer simple solutions, at the price of a slightly worse fit."]
+    - ["Why does L1 give zeros and L2 does not?", "The pull of L1 stays the same size near 0. The pull of L2 fades."]
+    - ["What does weight decay do?", "It shrinks all weights a little at each step."]
+    - ["How do you choose the strength?", "With validation data, on a scale of powers of ten."]
+    - ["Why must features be scaled?", "The penalty compares weights, and the scale of a feature changes its weight."]
+    - ["Is the intercept penalised?", "Usually not. It only shifts the predictions."]
+    - ["Name three forms without a penalty term.", "Early stopping, dropout, and data augmentation."]
+    - ["What does a penalty mean in terms of belief?", "You assume before seeing data that weights are small. L2 matches a normal prior and L1 a Laplace prior."]
   path:
     - ask: What does an L1 penalty do that L2 does not?
       pick: It sets some weights to exactly 0
@@ -1375,6 +1510,15 @@ regularization:
         hint: "Handle the size and the sign separately."
         learned: "Weak weights land exactly on 0. L2 only multiplies by a factor and never gets there."
 knn-naive-bayes-svm:
+  recall:
+    - ["How does k nearest neighbours predict?", "It looks up the most similar training points and lets them vote."]
+    - ["What is slow about it?", "Predicting. It has to compare with all stored points."]
+    - ["What is naive about Naive Bayes?", "It treats all features as independent within a class."]
+    - ["Why does it work anyway?", "The ranking of the classes is often right, even if the probabilities are too extreme."]
+    - ["What does an SVM maximise?", "The distance between the border and the nearest points of both classes."]
+    - ["What are support vectors?", "The points at the margin or on the wrong side. Only they decide the border."]
+    - ["What does the kernel trick do?", "It draws a curved border by comparing points as if they had many more features."]
+    - ["When is each a good choice?", "Neighbours for small data with good distances, Naive Bayes for text, SVMs for medium-sized data with clear margins."]
   path:
     - ask: Which of these models does almost no work during training?
       pick: k nearest neighbours
@@ -1465,6 +1609,15 @@ knn-naive-bayes-svm:
         hint: "First add up the hinge losses, then add the cost of the weights."
         learned: "Points far on the right side cost nothing. Only those near the border shape it."
 tree-ensembles:
+  recall:
+    - ["How does a tree choose a split?", "It tries thresholds and takes the one that makes the groups purest."]
+    - ["Why does a single tree overfit?", "It can go on until each leaf holds one example."]
+    - ["How do trees in a random forest differ?", "Each sees a random sample of rows and tries random features at each split."]
+    - ["Why does that help?", "Different trees make different errors, and averages cancel them out."]
+    - ["How does boosting work?", "Each small tree corrects what the earlier ones got wrong."]
+    - ["What limits overfitting in boosting?", "Small trees, a low learning rate, and stopping early."]
+    - ["Can trees predict values beyond the training range?", "No. A leaf returns an average of values that it has seen."]
+    - ["Why are boosted trees hard to beat on tables?", "They handle mixed units, gaps and thresholds without preparation."]
   path:
     - ask: Random forests and boosting both use many trees. What is the difference?
       pick: Boosting trees fix the errors of earlier ones
@@ -1567,6 +1720,15 @@ tree-ensembles:
         hint: "For two classes the Gini impurity is 2 × share × (1 − share)."
         learned: "A tree is this search, repeated for each column and then again in each part."
 time-series-forecasting-track:
+  recall:
+    - ["What makes time series different from other data?", "The rows depend on each other, and the order matters."]
+    - ["What are trend and seasonality?", "A long-term direction, and a pattern that repeats at fixed intervals."]
+    - ["Why may you not shuffle before splitting?", "The model would learn from the future."]
+    - ["What is a backtest?", "Pretend to be at several points in the past, forecast from there, and compare with what happened."]
+    - ["What is a lag feature?", "An earlier value of the series, such as sales one week ago."]
+    - ["Why is a percentage error risky?", "It explodes when the real value is near 0."]
+    - ["Why give a range and not only one number?", "Decisions such as stock levels depend on the risk, not on the middle."]
+    - ["What beats a complex model surprisingly often?", "The value from the last season. Always compare with it."]
   path:
     - ask: What should every forecast be compared with first?
       pick: A naive rule such as "same as last week"
@@ -1653,6 +1815,15 @@ time-series-forecasting-track:
         hint: "One helper for the error, used twice."
         learned: "Below 1 you beat the naive rule. The number has no unit, so you can compare different series."
 data-engineering-for-ml-track:
+  recall:
+    - ["What is a feature store for?", "Training and live use read the same features with the same definition."]
+    - ["What does \"point-in-time correct\" mean?", "Each training row contains only what was known at its own time."]
+    - ["What does idempotent mean?", "Running a job twice gives the same result as running it once."]
+    - ["What should you check when data arrives?", "Columns, types, ranges, missing values, and the number of rows."]
+    - ["Batch or streaming?", "Batch is simpler and cheaper. Use streaming if minutes matter for the decision."]
+    - ["Why version data as well as code?", "Without the data you cannot reproduce a model or find out what changed."]
+    - ["How does a join silently create rows?", "If the key appears several times on one side, every match is copied."]
+    - ["A model gets worse after a pipeline change. What do you do first?", "Compare the features before and after for the same rows."]
   path:
     - ask: What is training-serving skew?
       pick: A feature is computed differently in training and in use

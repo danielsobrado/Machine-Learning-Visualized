@@ -1,4 +1,13 @@
 rl-foundations:
+  recall:
+    - ["What are the parts of an RL problem?", "An agent, an environment, states, actions and rewards."]
+    - ["What is the goal?", "The highest sum of rewards over time, not the next reward."]
+    - ["What does the discount do?", "Later rewards count less."]
+    - ["What is a policy?", "A rule that says what to do in each state."]
+    - ["What is a value function?", "The return to expect from a state on."]
+    - ["How does it differ from supervised learning?", "Nobody shows the right action, and actions influence later data."]
+    - ["What is the credit assignment problem?", "A reward comes late, and it is unclear which action earned it."]
+    - ["What does \"exploration\" mean?", "Trying things that do not look best now, to learn more."]
   path:
     - ask: What tells a reinforcement learning agent what to do?
       pick: Rewards for what it did
@@ -89,6 +98,15 @@ rl-foundations:
         hint: "Multiply by gamma until the weight falls below the share."
         learned: "With 0.99 a reward 400 steps away still counts a little. With 0.9 half of the value is gone after 7 steps."
 mdp-formalism:
+  recall:
+    - ["Which parts define an MDP?", "States, actions, transition chances, rewards and a discount."]
+    - ["What does the Bellman equation say?", "The value now = reward + discounted value of what comes next."]
+    - ["What is the difference between V and Q?", "V rates a state. Q rates an action in a state."]
+    - ["What does the optimal Bellman equation add?", "It takes the best action."]
+    - ["What is a POMDP?", "The agent sees only part of the state."]
+    - ["How do you deal with that?", "Add history or a memory to the state."]
+    - ["Why must the discount be below 1 for endless tasks?", "Otherwise the sum of rewards may be infinite."]
+    - ["What is usually the hardest part in practice?", "Choosing states and rewards that match the real goal."]
   path:
     - ask: What does the Markov property demand of a state?
       pick: It holds everything that matters for the future
@@ -179,6 +197,15 @@ mdp-formalism:
         hint: "Two loops with Object.entries, one test for each action."
         learned: "Many mistakes in RL projects sit in the environment and not in the algorithm. Check it first."
 value-iteration:
+  recall:
+    - ["What does value iteration need to know?", "All transitions and rewards."]
+    - ["What does one sweep do?", "Each state looks one step ahead and takes the best result."]
+    - ["Why does it converge?", "Each sweep shrinks the error by at least the discount factor."]
+    - ["How do you get a plan from the values?", "In each state, take the action with the best next result."]
+    - ["When can you stop?", "When the largest change is tiny, or when the plan no longer changes."]
+    - ["What happens with a discount close to 1?", "It needs many more sweeps."]
+    - ["What limits it?", "It has to visit every state."]
+    - ["What is its relative without a model?", "Q-learning."]
   path:
     - ask: What happens in one sweep of value iteration?
       pick: Every state takes the value of its best action
@@ -279,6 +306,15 @@ value-iteration:
         hint: "For each tile compare the values of the places its actions lead to."
         learned: "The values are only a tool. What you want in the end is the plan."
 policy-iteration:
+  recall:
+    - ["What are its two steps?", "Judge the current plan, then act greedily on the result."]
+    - ["Why does the plan never get worse?", "Each change picks an action that is at least as good."]
+    - ["When is it finished?", "When the plan no longer changes. Then it is optimal."]
+    - ["How does it compare with value iteration?", "It needs fewer rounds, but each one costs more."]
+    - ["What is modified policy iteration?", "Judging only roughly, with a few sweeps."]
+    - ["What does it need to know?", "The model of the environment, like value iteration."]
+    - ["How can you judge a plan exactly?", "Solve a system of linear equations."]
+    - ["Where does the idea live on?", "In actor-critic methods: one part judges, the other improves."]
   path:
     - ask: Policy iteration repeats two steps. Which ones?
       pick: 'Judge the current plan, then improve it'
@@ -375,6 +411,15 @@ policy-iteration:
         hint: "Compare the chosen value with the best one in each state."
         learned: "If q belongs to this plan, an empty list proves that the plan is optimal."
 q-learning:
+  recall:
+    - ["What does Q-learning learn?", "The value of each action in each state."]
+    - ["What is the target?", "Reward + discount × the best Q value of the next state."]
+    - ["Why is it called off-policy?", "It learns about the best policy while following another one."]
+    - ["How does SARSA differ?", "It uses the action that is really taken next."]
+    - ["Why does it need exploration?", "Actions that are never tried keep a wrong value."]
+    - ["Why does it overestimate?", "The maximum over noisy values is too high on average. Double Q-learning helps."]
+    - ["What did DQN add?", "A network in place of the table, a memory of old steps, and a slow copy as target."]
+    - ["When does it not fit?", "With continuous actions, where a maximum is hard to find."]
   path:
     - ask: What does Q(state, action) stand for?
       pick: 'The return if you do this now and act well afterwards'
@@ -459,6 +504,15 @@ q-learning:
         hint: "Only one of them needs nextAction."
         learned: "Next to a cliff the first one stays brave and the second one gets careful."
 rl-exploration:
+  recall:
+    - ["What is the dilemma?", "Use what you know, or try something that may be better."]
+    - ["How does ε-greedy work?", "Mostly the best action, and with a small chance a random one."]
+    - ["What is its weakness?", "It tries clearly bad actions as often as promising ones."]
+    - ["What does UCB do?", "It adds a bonus for actions that were rarely tried."]
+    - ["What does Thompson sampling do?", "It draws a possible value for each action from its belief and takes the best."]
+    - ["What is regret?", "What you lost compared with always choosing the best."]
+    - ["Why is exploring hard with rare rewards?", "Random moves hardly ever reach the goal. Bonuses for new states help."]
+    - ["How do you explore safely?", "In a simulator, with limits, or only among tested actions."]
   path:
     - ask: Why should you sometimes go to a restaurant you do not know?
       pick: It may be better than your favourite
@@ -551,6 +605,15 @@ rl-exploration:
         hint: "Compare each pull with the best arm."
         learned: "A fixed epsilon makes regret grow for ever. Good methods let the curve flatten."
 policy-gradients:
+  recall:
+    - ["What is learned directly?", "The chances of the actions."]
+    - ["What is the basic idea?", "Make actions more likely if they led to a good return."]
+    - ["What is REINFORCE?", "Play an episode, then weight each action by its return."]
+    - ["What is its main problem?", "The gradient is very noisy."]
+    - ["What does a baseline do?", "It compares a return with the usual one. That cuts noise and does not distort the direction."]
+    - ["Does the policy have to be random?", "Yes, at least in training. Otherwise it would try nothing new."]
+    - ["When is it better than Q-learning?", "With continuous actions, or if chance is part of the best strategy."]
+    - ["How is it used for language models?", "Tokens are actions, and the quality of the answer is the reward."]
   path:
     - ask: What does a policy gradient method change?
       pick: The chances of the actions themselves
@@ -649,6 +712,15 @@ policy-gradients:
         hint: "First compare, then update."
         learned: "This costs one number of memory and removes much of the noise."
 actor-critic:
+  recall:
+    - ["What are the two roles?", "The actor chooses, and the critic estimates how good the situation is."]
+    - ["What is the advantage?", "How much better an action was than expected."]
+    - ["What is the TD error?", "Reward + discounted next value − value now."]
+    - ["What is the gain over REINFORCE?", "Less noise and learning at every step."]
+    - ["What is the price?", "The critic may be wrong, which adds bias."]
+    - ["What does GAE do?", "It mixes short and long looks ahead with one parameter, λ."]
+    - ["Why add an entropy bonus?", "So that the actor does not settle too early."]
+    - ["Name well-known members of the family.", "A2C, PPO and SAC."]
   path:
     - ask: Who does what in actor-critic?
       pick: 'The actor chooses, the critic predicts how it will go'
@@ -730,6 +802,15 @@ actor-critic:
         hint: "Add the real rewards first. Then ask whether there is a state left to estimate."
         learned: "n = 1 trusts the critic, a large n trusts the real rewards. GAE mixes all of them."
 ppo-clipped-policy-gradient:
+  recall:
+    - ["What problem does PPO solve?", "A policy that changes too much in one update can collapse."]
+    - ["What is the ratio?", "The new chance of an action divided by the old one."]
+    - ["What does clipping do?", "Beyond a limit, changing the action further brings no more gain."]
+    - ["Why take the minimum of the two terms?", "It gives a careful estimate. Bad news is not hidden by the clip."]
+    - ["Why can it reuse a batch several times?", "The clip keeps the policy close to the one that collected the data."]
+    - ["Does clipping guarantee small changes?", "No. Many good implementations also stop if the policy has moved too far."]
+    - ["What else is in the loss?", "The error of the critic and an entropy bonus."]
+    - ["Why is it so popular?", "It is simple and works well on many tasks, including language models."]
   path:
     - ask: Why does PPO clip its updates?
       pick: So that one batch cannot change the policy too much
@@ -820,6 +901,15 @@ ppo-clipped-policy-gradient:
         hint: "The pass that crosses the limit has already run."
         learned: "Clipping limits each action, but not the whole policy. Good PPO code has this second brake."
 reward-shaping:
+  recall:
+    - ["What is reward shaping?", "Extra rewards that guide the agent on the way."]
+    - ["What is the danger?", "The agent collects the extras and forgets the goal."]
+    - ["Which form leaves the best policy unchanged?", "A difference of potentials: discount × potential next − potential now."]
+    - ["Why are loops harmless then?", "Gains and losses along a circle cancel out."]
+    - ["What is a good potential?", "An estimate of how close the agent is to the goal."]
+    - ["What is reward hacking?", "The agent earns the reward in a way you did not intend."]
+    - ["How do you notice it?", "Watch what the agent does, not only the reward curve."]
+    - ["What can you try before shaping?", "Start with easy tasks and raise the difficulty, or show examples."]
   path:
     - ask: Why add extra rewards on the way to a goal?
       pick: The agent gets hints long before it reaches the goal
@@ -899,6 +989,15 @@ reward-shaping:
         hint: "Add up one full round."
         learned: "An agent will find every such loop. Look for them before training does."
 grpo-reasoning:
+  recall:
+    - ["What does GRPO stand for?", "Group Relative Policy Optimization."]
+    - ["What replaces the critic?", "The average reward of several answers to the same question."]
+    - ["How is an answer rated?", "By its distance from the group average, divided by the spread."]
+    - ["When does a group teach nothing?", "When all answers are equally good or equally bad."]
+    - ["Why does it suit maths and code?", "A program can check the answers."]
+    - ["What does it take from PPO?", "The clipped ratio."]
+    - ["What does it save?", "A second large network for the critic."]
+    - ["What do you watch during training?", "Reward on new problems, answer length, and attempts to cheat the checker."]
   path:
     - ask: What does GRPO use instead of a critic?
       pick: The average of a group of answers to the same question
@@ -988,6 +1087,15 @@ grpo-reasoning:
         hint: "Take away the two boring cases: all right and all wrong."
         learned: "For hard questions large groups pay off: 34% with 8 answers, and 81% with 32."
 dapo-reasoning-rl:
+  recall:
+    - ["What is DAPO?", "A set of improvements to GRPO for training reasoning at scale."]
+    - ["Why two clip limits?", "A higher upper one lets rare good answers grow and keeps the variety."]
+    - ["What is dynamic sampling?", "Groups that are all right or all wrong are replaced by useful ones."]
+    - ["What does the token-level loss change?", "Each token counts the same, so long answers are not underrated."]
+    - ["Why a soft length penalty?", "A hard cut punishes long answers suddenly and with a lot of noise."]
+    - ["What is entropy collapse?", "The model always writes the same and stops exploring."]
+    - ["Which of these would you test first?", "Look at your problem: useless groups, falling entropy, or growing length."]
+    - ["What stays as in GRPO?", "Rewards from a checker, and comparison within a group."]
   path:
     - ask: What does DAPO do with a group in which every answer is right?
       pick: It drops it and samples another question

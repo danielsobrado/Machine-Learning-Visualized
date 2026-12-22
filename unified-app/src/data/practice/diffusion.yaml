@@ -1,4 +1,13 @@
 diffusion-basics:
+  recall:
+    - ["What is the forward process?", "Noise is added to a picture step by step until nothing is left of it."]
+    - ["What is the reverse process?", "A network removes the noise step by step."]
+    - ["What does the network predict?", "Usually the noise. The clean picture or a mix of both also works."]
+    - ["What is ᾱ?", "The share of the original signal that is left at a step."]
+    - ["Why can training pick any step at random?", "A formula gives the noisy picture for any step directly."]
+    - ["Why does the network need the step number?", "Heavy and light noise need different treatment."]
+    - ["How do GANs compare?", "They need one step but are harder to train and cover less variety."]
+    - ["Why does the result not copy a training picture?", "It starts from random noise and follows general patterns. Copies can still happen, mostly for repeated pictures."]
   path:
     - ask: What is a diffusion model trained to do?
       pick: Find the noise in a noisy picture
@@ -79,6 +88,15 @@ diffusion-basics:
         hint: "Carry the product along."
         learned: "ᾱ falls from 1 towards 0. It says how much of the picture is left."
 diffusion-sampling:
+  recall:
+    - ["What does a sampler do?", "It decides how to walk from noise to a picture with the predictions of the model."]
+    - ["What is the difference between DDPM and DDIM?", "DDPM adds new noise in each step. DDIM does not and can skip steps."]
+    - ["Can you change the sampler without new training?", "Yes. The model stays the same."]
+    - ["What do higher-order solvers do?", "They use several predictions to follow the curve better, so they need fewer steps."]
+    - ["Why do pictures get worse with very few steps?", "Each step assumes a straight path, but the path bends."]
+    - ["What does distillation do here?", "It trains a model that needs only 1 to 4 steps."]
+    - ["What does a fixed seed do?", "The same start leads to the same picture, which helps to compare settings."]
+    - ["Where do fine details appear?", "In the last steps. The first ones set the composition."]
   path:
     - ask: You run DDIM twice from the same noise. What do you get?
       pick: The same picture
@@ -167,6 +185,15 @@ diffusion-sampling:
         hint: "Two factors under the root. Check the case next = 1."
         learned: "One number turns DDPM into DDIM. The last step adds no noise in either case."
 classifier-free-guidance:
+  recall:
+    - ["What is it for?", "It makes a picture follow the prompt more closely."]
+    - ["What is the formula?", "Without prompt + scale × (with prompt − without prompt)."]
+    - ["Why \"classifier-free\"?", "Earlier methods needed an extra classifier to steer."]
+    - ["What must happen in training?", "The prompt is dropped at random, about one time in ten."]
+    - ["What does it cost?", "Two runs of the model per step."]
+    - ["What happens with a high scale?", "Less variety, harsh colours and strange artefacts."]
+    - ["What is a negative prompt?", "It replaces the empty prompt, and the picture moves away from it."]
+    - ["How do you choose the scale?", "Compare a few values with the same seed. 4 to 8 is common for many models."]
   path:
     - ask: Guidance runs the model twice per step. What are the two runs?
       pick: One with the prompt and one without
@@ -243,6 +270,15 @@ classifier-free-guidance:
         hint: "One condition per step."
         learned: "Steps with scale 1 need only one run of the model, so this saves time as well."
 unet-vs-dit:
+  recall:
+    - ["How is a U-Net built?", "It shrinks the image, works on it, and enlarges it again, with shortcuts between equal sizes."]
+    - ["What do the shortcuts carry?", "Fine details that would get lost on the way down."]
+    - ["How does a DiT work?", "It cuts the latent into patches and treats them as tokens."]
+    - ["What does a U-Net know from the start?", "That neighbouring pixels belong together."]
+    - ["Why do large models use DiTs?", "They get better steadily with more weights and data."]
+    - ["What makes a DiT expensive?", "Attention between all patches. Its cost grows with the square of their number."]
+    - ["How does the prompt get in?", "Through cross-attention, or as extra tokens in the same sequence."]
+    - ["When would you choose a U-Net?", "With little data, small models or limited hardware."]
   path:
     - ask: How does a pixel in one corner influence the opposite corner in a single DiT layer?
       pick: Through attention between all patches
@@ -332,6 +368,15 @@ unet-vs-dit:
         hint: "Two loops for the corners, and slice for the rest."
         learned: "From here on a picture is a sentence, and the transformer does not know the difference."
 sd3-overview:
+  recall:
+    - ["What are the main parts of SD3?", "Text encoders, a transformer with joint attention, and a VAE."]
+    - ["Which text encoders does it use?", "Two CLIP models and T5."]
+    - ["What does T5 add?", "It understands long prompts and spelling better."]
+    - ["What is an MM-DiT?", "A transformer in which text and picture have their own weights but share attention."]
+    - ["Which training method is used?", "Rectified flow, which aims for straight paths from noise to picture."]
+    - ["Why 16 channels in the latent?", "More detail survives the compression than with 4."]
+    - ["What is the shift for large pictures?", "It moves the steps towards more noise, because large pictures need more to be hidden."]
+    - ["Which part paints the pixels?", "The decoder of the VAE, at the very end."]
   path:
     - ask: Stable Diffusion 3 does not paint pixels. What does it work on?
       pick: A small compressed version of the picture
@@ -408,6 +453,15 @@ sd3-overview:
         hint: "The ends 0 and 1 must stay where they are. Use that as a test."
         learned: "In a large picture neighbouring pixels are so alike that the same noise hides less. The shift makes up for it."
 flow-matching:
+  recall:
+    - ["What does the model learn?", "A velocity for each point and time, leading from noise to data."]
+    - ["What is the training target on a straight path?", "Data minus noise."]
+    - ["How do you create a picture?", "Start with noise and follow the velocity in small steps."]
+    - ["How does it differ from diffusion?", "The path is chosen directly. Diffusion can be seen as a special case with curved paths."]
+    - ["Why are straight paths good?", "They can be followed in few steps."]
+    - ["Why is the learned flow still curved?", "Where paths cross, the model learns their average direction."]
+    - ["What does \"reflow\" do?", "It trains again on pairs from the first model, which makes the paths straighter."]
+    - ["Which models use it?", "Stable Diffusion 3 and Flux, among others."]
   path:
     - ask: What does a flow matching model predict at each point?
       pick: Which way to move and how fast
@@ -494,6 +548,15 @@ flow-matching:
         hint: "Find the paths that are at x at this time, then average."
         learned: "Two crossing lines cancel out, so the model stands still there. That is why learned flows bend."
 diffusion-vae:
+  recall:
+    - ["What is the VAE for?", "It turns a picture into a small code and back."]
+    - ["How much smaller is the code?", "Often 8 times on each side, with a few channels instead of 3 colours."]
+    - ["When is it used while generating?", "Only at the end, to decode the finished code."]
+    - ["Why must codes be scaled?", "The noise schedule assumes a spread of about 1."]
+    - ["What does the VAE limit?", "The finest details. What it cannot restore, no generator can add."]
+    - ["Which losses keep it sharp?", "A perceptual loss and an adversarial one, next to the pixel error."]
+    - ["Is it trained together with the generator?", "No. It comes first and is then frozen."]
+    - ["What do more channels change?", "Better details, but a harder task for the generator."]
   path:
     - ask: Why do image generators run diffusion on a VAE code instead of pixels?
       pick: There are far fewer numbers to clean
@@ -577,6 +640,15 @@ diffusion-vae:
         hint: "Flatten first, then the usual steps."
         learned: "The famous 0.18215 of Stable Diffusion was found in this way."
 tokenizer-bpe:
+  recall:
+    - ["How does BPE start?", "With single letters or bytes."]
+    - ["What happens in each training step?", "The most frequent pair of neighbours becomes a new token."]
+    - ["When does it stop?", "When the vocabulary has the chosen size."]
+    - ["How is a new word encoded?", "The learned merges are applied in the order in which they were learned."]
+    - ["Why start from bytes?", "Every text can then be written, even emojis and unknown scripts."]
+    - ["What do frequent words become?", "A single token. Rare words are made of several."]
+    - ["What does a larger vocabulary change?", "Shorter texts, but a larger table and more rare tokens."]
+    - ["Why does a leading space matter?", "\" dog\" and \"dog\" are often two different tokens."]
   path:
     - ask: Which pair does byte-pair encoding merge next?
       pick: The one that occurs most often
@@ -696,6 +768,15 @@ tokenizer-bpe:
         hint: "Reuse the merge from before, once for each rule."
         learned: "The list of merges is the whole tokenizer. Nothing is counted for a new word."
 clip-encoder:
+  recall:
+    - ["What are the two halves of CLIP?", "An encoder for images and one for texts. Both end in the same space."]
+    - ["How is it trained?", "Matching pairs should be close and all other pairs in the batch far apart."]
+    - ["Why does a large batch help?", "It holds more wrong pairs to learn from."]
+    - ["What does zero-shot classification mean?", "Compare an image with descriptions of the classes, without any training."]
+    - ["What does the temperature do?", "It decides how strongly small differences in similarity count."]
+    - ["What is it used for in image generators?", "It turns the prompt into vectors that steer the picture."]
+    - ["What is it bad at?", "Counting, positions, and who does what to whom."]
+    - ["Where do its prejudices come from?", "From the pictures and captions of the internet."]
   path:
     - ask: What does CLIP learn from millions of pictures with captions?
       pick: To put a picture and its caption close together
@@ -785,6 +866,15 @@ clip-encoder:
         hint: "Score all labels, sort, and look at the first two."
         learned: "CLIP always finds a best label, even for a photo that fits none of them. A margin catches a part of that."
 t5-encoder:
+  recall:
+    - ["What does T5 stand for?", "Text-to-Text Transfer Transformer. Every task becomes text in, text out."]
+    - ["How is it pretrained?", "Spans of text are cut out, and the model writes them back."]
+    - ["Which half do image generators use?", "Only the encoder."]
+    - ["What does it give them?", "One vector for each token, with the context of the whole prompt."]
+    - ["How does it differ from CLIP's text encoder?", "It is larger, was trained on text only, and handles long sentences better."]
+    - ["Why has it no causal mask?", "The text is complete, so each word may use both sides."]
+    - ["Why is it often kept in 8 bits or left out?", "It is large and can need more memory than other parts."]
+    - ["Is it trained along with the image model?", "Usually not. It stays frozen."]
   path:
     - ask: What does the T5 encoder give an image generator?
       pick: One vector for every token of the prompt
@@ -875,6 +965,15 @@ t5-encoder:
         hint: "Count the hidden tokens first."
         learned: "Input and target together are only a little longer than the text."
 joint-attention:
+  recall:
+    - ["What is joint attention?", "Text and picture tokens form one sequence and look at each other."]
+    - ["How does it differ from cross-attention?", "There, only the picture looks at the text. Here, both sides change."]
+    - ["Why separate weights for text and picture?", "Their vectors mean different things."]
+    - ["What is still shared?", "The attention itself."]
+    - ["What does the text gain?", "Its vectors adapt to the picture that is emerging."]
+    - ["What does it cost?", "Text tokens add to the length, and the cost grows with its square."]
+    - ["Do you need a mask?", "Not a causal one. Only filler tokens may be hidden."]
+    - ["Where is it used?", "In SD3 and Flux."]
   path:
     - ask: What is joint about joint attention?
       pick: Text and picture tokens share one attention step
@@ -965,6 +1064,15 @@ joint-attention:
         hint: "Skip the text rows, and in each picture row look only at the text columns."
         learned: "Maps like this show which part of the picture belongs to which word."
 dit:
+  recall:
+    - ["What is a DiT?", "A diffusion model with a transformer in place of a U-Net."]
+    - ["How does a picture become a sequence?", "The latent is cut into patches, and each becomes a token."]
+    - ["What does a smaller patch size change?", "More detail and much more computation."]
+    - ["How does the model learn the time step?", "It produces a scale and a shift for each norm. This is called adaLN."]
+    - ["What does \"zero\" mean in adaLN-Zero?", "Gates start at 0, so each block does nothing at first."]
+    - ["Why does that help?", "Training starts calmly, as with residual networks."]
+    - ["How do patches know their place?", "Through position encodings in two dimensions."]
+    - ["What did the paper show?", "Quality rises steadily with the amount of computation."]
   path:
     - ask: How does a diffusion transformer see a picture?
       pick: As a sequence of patches
