@@ -72,7 +72,7 @@ export default function AssessmentPanel({
   const recallDeck = useMemo(() => buildRecallDeck(assessment), [assessment]);
   const practice = usePractice(lessonId);
   const codeLabExercises = useMemo(() => (
-    createCodingRamp(lessonId, getLessonCodeLabExercises(lessonId), practice?.build)
+    practice ? createCodingRamp(lessonId, getLessonCodeLabExercises(lessonId), practice) : []
   ), [lessonId, practice]);
   const [scenarioPage, setScenarioPage] = useState(0);
   const [reviewPage, setReviewPage] = useState(0);

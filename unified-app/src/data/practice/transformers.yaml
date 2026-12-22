@@ -46,6 +46,47 @@ transformer:
       return x
         .map((row) => addRows(row, attend(row)))
         .map((row) => addRows(row, times(times(row, up).map((value) => Math.max(0, value)), down)));
+  drills:
+    keep: ["residual-add-vector"]
+    steps:
+      - title: "Each token on its own"
+        task: "The MLP of a block widens a token, applies ReLU and brings it back: ReLU(token × up) × down. Return the result for one token."
+        fn: "mlp(token, up, down)"
+        example: [[[1,-1],[[1,0,2],[0,1,1]],[[1,0],[0,1],[1,1]]], [2,1]]
+        more: [[[2],[[1,-1]],[[3],[5]]]]
+        solution: |
+          const times = (vector, M) => M[0].map((_, col) => vector.reduce((sum, value, k) => sum + value * M[k][col], 0));
+          return times(times(token, up).map((value) => Math.max(0, value)), down);
+        hint: "Vector times matrix, bend, vector times matrix."
+        learned: "Attention moves information between tokens. This part thinks about each one alone."
+      - title: "The stream is normalised away"
+        task: "A pre-norm block should return x + part(norm(x)). The code adds the update to the normalised input, so the original values get lost."
+        fn: "block(x, scale)"
+        example: [[[3,4],2], [4.2,5.6]]
+        more: [[[0,2],1],[[6,8],0]]
+        broken: |
+          const length = Math.hypot(...x);
+          const normed = x.map((value) => value / length);
+          const update = normed.map((value) => value * scale);
+          return normed.map((value, i) => value + update[i]);
+        solution: |
+          const length = Math.hypot(...x);
+          const normed = x.map((value) => value / length);
+          const update = normed.map((value) => value * scale);
+          return x.map((value, i) => value + update[i]);
+        hint: "What goes past the layer, x or its normalised version?"
+        learned: "With scale 0 a block must return its input unchanged. That is the quickest test of a residual connection."
+      - title: "Where are all the weights?"
+        task: "Count the weights without biases: a token table (vocabulary × width) that is shared with the output, and for each layer attention with 4 × width² and an MLP with 8 × width². Return { table, layers, total }."
+        fn: "countWeights(vocabulary, width, layerCount)"
+        example: [[50000,768,12], {"table":38400000,"layers":84934656,"total":123334656}]
+        more: [[1000,10,1]]
+        solution: |
+          const table = vocabulary * width;
+          const layers = layerCount * 12 * width * width;
+          return { table, layers, total: table + layers };
+        hint: "Attention and MLP together have 12 × width² per layer."
+        learned: "In small models the table takes almost a third. In large ones it hardly matters."
 transformer-architecture-families:
   path:
     - ask: Which family fits "read a document and give it one label"?
@@ -87,6 +128,39 @@ transformer-architecture-families:
       return Array.from({ length: n }, (_, row) => Array.from({ length: n }, (__, column) => (
         family === 'encoder' || column <= row || (family === 'prefix' && column < prefix)
       )));
+  drills:
+    keep: []
+    steps:
+      - title: "Who looks at whom?"
+        task: "Return true if token i may look at token j in an \"encoder\" (everything) or a \"decoder\" (itself and the past)."
+        fn: "maySee(kind, i, j)"
+        example: [["encoder",0,5], true]
+        more: [["decoder",0,5],["decoder",3,3]]
+        solution: |
+          return kind === 'encoder' || j <= i;
+        hint: "The encoder has no rule at all."
+        learned: "One line separates BERT from GPT."
+      - title: "The source is hidden"
+        task: "In cross-attention every target token may look at the whole source. crossMask should return a targets × sources matrix. A causal mask slipped in."
+        fn: "crossMask(targets, sources)"
+        example: [[2,3], [[true,true,true],[true,true,true]]]
+        more: [[1,1],[3,2]]
+        broken: |
+          return Array.from({ length: targets }, (_, i) => Array.from({ length: sources }, (__, j) => j <= i));
+        solution: |
+          return Array.from({ length: targets }, () => Array.from({ length: sources }, () => true));
+        hint: "Is any part of the source not known yet?"
+        learned: "Only text that is still being written has a future to hide. The source is finished."
+      - title: "Which design needs fewer pairs?"
+        task: "A task has s source and t target tokens. Return { encoderDecoder, decoderOnly }, the number of allowed query-key pairs in one layer of each kind. The encoder sees s², and its decoder has a causal part and a cross part. The decoder-only model reads everything causally."
+        fn: "attentionPairs(s, t)"
+        example: [[100,20], {"encoderDecoder":12210,"decoderOnly":7260}]
+        more: [[10,10],[1,0]]
+        solution: |
+          const causal = (n) => (n * (n + 1)) / 2;
+          return { encoderDecoder: s * s + causal(t) + s * t, decoderOnly: causal(s + t) };
+        hint: "Causal means 1 + 2 + … + n pairs."
+        learned: "The decoder-only model needs fewer pairs and only one stack. That simplicity helped it win."
 llm-training-objectives:
   path:
     - ask: What is a base language model trained to do?
@@ -130,6 +204,41 @@ llm-training-objectives:
         if (i + 1 >= answerStart) losses.push(-Math.log(probabilities[i][tokens[i + 1]]));
       }
       return losses.reduce((sum, loss) => sum + loss, 0) / losses.length;
+  drills:
+    keep: ["sequence-nll-one-position"]
+    steps:
+      - title: "Shift by one"
+        task: "Return { inputs, targets } for training on a text: at each position the target is the next token."
+        fn: "shift(tokens)"
+        example: [[[5,6,7,8]], {"inputs":[5,6,7],"targets":[6,7,8]}]
+        more: [[[1,2]]]
+        solution: |
+          return { inputs: tokens.slice(0, -1), targets: tokens.slice(1) };
+        hint: "One list loses its end, the other its start."
+        learned: "Without the shift the model would only learn to copy, and the loss would drop to 0 within minutes."
+      - title: "The number looks too good"
+        task: "perplexity should turn a mean loss in natural-log units into the number of equally likely options. For a uniform guess among 8 tokens (loss ln 8) it must return 8."
+        fn: "perplexity(losses)"
+        example: [[[2.0794415416798357,2.0794415416798357]], 8]
+        more: [[[0,0]],[[1,3]]]
+        broken: |
+          const mean = losses.reduce((sum, loss) => sum + loss, 0) / losses.length;
+          return 2 ** mean;
+        solution: |
+          const mean = losses.reduce((sum, loss) => sum + loss, 0) / losses.length;
+          return Math.exp(mean);
+        hint: "Which base undoes the natural log?"
+        learned: "Base and logarithm belong together. Mixing them makes models look better than they are."
+      - title: "Learn from a preference"
+        task: "In DPO the model should raise the good answer more than the bad one, compared with a frozen copy. Return −ln σ(beta × ((good − frozenGood) − (bad − frozenBad))). All inputs are log-probabilities."
+        fn: "preferenceLoss(good, bad, frozenGood, frozenBad, beta)"
+        example: [[-10,-12,-10,-12,0.1], 0.6931]
+        more: [[-8,-14,-10,-12,0.5],[-12,-10,-10,-12,0.5]]
+        solution: |
+          const margin = beta * ((good - frozenGood) - (bad - frozenBad));
+          return Math.log(1 + Math.exp(-margin));
+        hint: "−ln σ(m) = ln(1 + e^−m)."
+        learned: "An untouched model pays ln 2 = 0.693. Below that it has started to learn the preference."
 transformer-token-generation:
   path:
     - ask: A model writes a sentence of 12 tokens. How often does it run?
@@ -183,6 +292,44 @@ transformer-token-generation:
         tokens.push(next);
       }
       return tokens.slice(prompt.length);
+  drills:
+    keep: ["lm-argmax-logit"]
+    steps:
+      - title: "Pick the next token"
+        task: "Return the index of the highest score, ignoring the ids in `banned`."
+        fn: "nextToken(scores, banned)"
+        example: [[[1,5,3],[]], 1]
+        more: [[[1,5,3],[1]],[[-2,-1],[]]]
+        solution: |
+          return scores.reduce((best, score, id) => (
+            !banned.includes(id) && (best === -1 || score > scores[best]) ? id : best
+          ), -1);
+        hint: "Start with \"nothing found yet\"."
+        learned: "Banning tokens at this point is the most reliable way to keep a model from saying something."
+      - title: "The last word is cut off"
+        task: "untilStop should return the tokens before the first stop token. If there is no stop token it should return everything, but the last token is missing."
+        fn: "untilStop(tokens, stop)"
+        example: [[[5,6,7],0], [5,6,7]]
+        more: [[[5,6,0,9],0],[[0,1],0]]
+        broken: |
+          return tokens.slice(0, tokens.indexOf(stop));
+        solution: |
+          const end = tokens.indexOf(stop);
+          return end === -1 ? tokens : tokens.slice(0, end);
+        hint: "What does indexOf return when nothing is found? And what does slice do with it?"
+        learned: "indexOf returns −1 when it finds nothing, and slice(0, −1) drops the last item. A classic trap."
+      - title: "Keep two ideas alive"
+        task: "beams are { tokens, score }, and options[b] lists the log-probability of each next token for beam b. Extend every beam by each token, add the scores, and return the `width` best beams, best first."
+        fn: "beamStep(beams, options, width)"
+        example: [[[{"tokens":[1],"score":0},{"tokens":[2],"score":-1}],[[-3,-2],[-0.5,-4]],2], [{"tokens":[2,0],"score":-1.5},{"tokens":[1,1],"score":-2}]]
+        more: [[[{"tokens":[],"score":0}],[[-1,-0.5,-2]],1]]
+        solution: |
+          return beams
+            .flatMap(({ tokens, score }, b) => options[b].map((logP, id) => ({ tokens: [...tokens, id], score: score + logP })))
+            .sort((a, b) => b.score - a.score)
+            .slice(0, width);
+        hint: "Make all the extensions first, then sort and cut."
+        learned: "In the example the weaker start wins in the end. Greedy decoding would have missed it."
 sampling-strategies:
   path:
     - ask: What does a lower temperature do to the next-token probabilities?
@@ -234,6 +381,55 @@ sampling-strategies:
         mass += probabilities[index];
       }
       return probabilities.map((value, index) => (kept.has(index) ? value / mass : 0));
+  drills:
+    keep: ["temperature-scale-logits"]
+    steps:
+      - title: "Turn a random number into a token"
+        task: "draw is a random number from 0 to 1. Add up the probabilities from the left and return the first index where the sum is larger than draw."
+        fn: "pick(probabilities, draw)"
+        example: [[[0.5,0.3,0.2],0.6], 1]
+        more: [[[0.5,0.3,0.2],0],[[0.5,0.3,0.2],0.95]]
+        solution: |
+          let sum = 0;
+          for (let i = 0; i < probabilities.length; i += 1) {
+            sum += probabilities[i];
+            if (draw < sum) return i;
+          }
+          return probabilities.length - 1;
+        hint: "Imagine the probabilities as pieces of a ruler from 0 to 1."
+        learned: "The last line catches rounding: the sum may end at 0.9999999."
+      - title: "Some draws find no token"
+        task: "topK should keep the k most likely tokens and set the rest to 0. The result must be a proper distribution again. All probabilities differ."
+        fn: "topK(probabilities, k)"
+        example: [[[0.5,0.3,0.15,0.05],2], [0.625,0.375,0,0]]
+        more: [[[0.1,0.9],1],[[0.2,0.3,0.5],3]]
+        broken: |
+          const limit = [...probabilities].sort((a, b) => b - a)[k - 1];
+          return probabilities.map((p) => (p >= limit ? p : 0));
+        solution: |
+          const limit = [...probabilities].sort((a, b) => b - a)[k - 1];
+          const kept = probabilities.map((p) => (p >= limit ? p : 0));
+          const total = kept.reduce((sum, p) => sum + p, 0);
+          return kept.map((p) => p / total);
+        hint: "What do the kept values add up to?"
+        learned: "After any cut the rest must be scaled up to 1 again. Otherwise a part of the draws hits nothing."
+      - title: "Keep enough, not a fixed number"
+        task: "Return the ids that top-p keeps: from the most likely token down, until their sum first reaches p. Use a tolerance of 1e-9."
+        fn: "topPIds(probabilities, p)"
+        example: [[[0.1,0.6,0.3],0.8], [1,2]]
+        more: [[[0.1,0.6,0.3],0.5],[[0.25,0.25,0.25,0.25],1]]
+        solution: |
+          const order = probabilities.map((_, id) => id).sort((a, b) => probabilities[b] - probabilities[a]);
+          const kept = [];
+          let sum = 0;
+          for (const id of order) {
+            kept.push(id);
+            sum += probabilities[id];
+            if (sum >= p - 1e-9) break;
+          }
+          return kept;
+        hint: "Sort the ids by probability, and check after each one that you add."
+        learned: "When the model is sure, one token is enough. When it is not, many stay in play."
 coconut-latent-reasoning:
   path:
     - ask: How does a continuous thought differ from a written reasoning step?
@@ -281,6 +477,48 @@ coconut-latent-reasoning:
       for (let done = 0; done < thoughts; done += 1) state = step(state);
       const scores = words.map((word) => word.reduce((sum, value, index) => sum + value * state[index], 0));
       return scores.indexOf(Math.max(...scores));
+  drills:
+    keep: []
+    steps:
+      - title: "Which word would it say?"
+        task: "words is a list of word vectors. Return the index of the one with the highest dot product with the state."
+        fn: "nearestWord(state, words)"
+        example: [[[1,2],[[1,0],[0,1]]], 1]
+        more: [[[-1,0],[[1,0],[-1,1],[-2,0]]]]
+        solution: |
+          const scores = words.map((word) => word.reduce((sum, value, i) => sum + value * state[i], 0));
+          return scores.indexOf(Math.max(...scores));
+        hint: "Score each word, take the best."
+        learned: "All the detail of the state is squeezed into one index. A latent thought skips this step."
+      - title: "The thought is turned into a word"
+        task: "A latent step should feed the state itself into the next step. Here it is replaced by the nearest word vector, so detail is lost. Each step doubles every number."
+        fn: "latentSteps(state, words, steps)"
+        example: [[[1,0.4],[[1,0],[0,1]],2], [4,1.6]]
+        more: [[[0.5,0.5],[[1,0],[0,1]],1],[[3],[[1]],0]]
+        broken: |
+          let current = state;
+          for (let i = 0; i < steps; i += 1) {
+            const scores = words.map((word) => word.reduce((sum, value, k) => sum + value * current[k], 0));
+            const word = words[scores.indexOf(Math.max(...scores))];
+            current = word.map((value) => value * 2);
+          }
+          return current;
+        solution: |
+          let current = state;
+          for (let i = 0; i < steps; i += 1) current = current.map((value) => value * 2);
+          return current;
+        hint: "Which lines force a decision that is not needed yet?"
+        learned: "Written reasoning makes this round trip at every token. Latent reasoning keeps the full vector."
+      - title: "From written to latent, bit by bit"
+        task: "A solution has `steps` written reasoning steps. At curriculum stage s the first s steps are replaced by `perStep` latent thoughts each. Return { latent, written } for a stage, which may be larger than the number of steps."
+        fn: "curriculum(steps, stage, perStep)"
+        example: [[3,1,2], {"latent":2,"written":2}]
+        more: [[3,0,2],[2,5,1]]
+        solution: |
+          const replaced = Math.min(stage, steps);
+          return { latent: replaced * perStep, written: steps - replaced };
+        hint: "You cannot replace more steps than there are."
+        learned: "Replacing everything at once makes training collapse. Each stage starts from a model that solves the last one."
 residual-stream:
   path:
     - ask: What does a layer do to the residual stream?
@@ -323,6 +561,58 @@ residual-stream:
         part.reduce((sum, value, index) => sum + value * word[index], 0)
       ));
       return [...contributions, contributions.reduce((sum, value) => sum + value, 0)];
+  drills:
+    keep: []
+    steps:
+      - title: "Listen to a single layer"
+        task: "A word is scored by the dot product of the final stream with its vector. The stream is a sum, so every part has its own share. Return the score that each part contributes."
+        fn: "contributions(parts, word)"
+        example: [[[[1,0],[0,2],[1,1]],[1,1]], [1,2,2]]
+        more: [[[[3]],[2]]]
+        solution: |
+          return parts.map((part) => part.reduce((sum, value, i) => sum + value * word[i], 0));
+        hint: "One dot product per part."
+        learned: "Because everything is added, you can ask each layer for its part of the answer."
+      - title: "All states look the same"
+        task: "streamStates should return the stream after each layer, starting with the embedding. The list shows the final state several times."
+        fn: "streamStates(embedding, updates)"
+        example: [[[1,1],[[1,0],[0,2]]], [[1,1],[2,1],[2,3]]]
+        more: [[[5],[[1]]]]
+        broken: |
+          const stream = [...embedding];
+          const states = [stream];
+          for (const update of updates) {
+            for (let i = 0; i < stream.length; i += 1) stream[i] += update[i];
+            states.push(stream);
+          }
+          return states;
+        solution: |
+          const states = [[...embedding]];
+          for (const update of updates) {
+            const stream = states[states.length - 1];
+            states.push(stream.map((value, i) => value + update[i]));
+          }
+          return states;
+        hint: "How many different lists does the code create?"
+        learned: "Pushing a list stores a reference and not a copy. The same trap waits in PyTorch and NumPy."
+      - title: "When does the model know it?"
+        task: "states holds the stream after each layer, and words maps a word to its vector. Return the first index from which the target has the highest dot product and keeps it until the end, or −1."
+        fn: "firstKnown(states, words, target)"
+        example: [[[[1,0],[0,1],[0,2]],{"cat":[1,0],"dog":[0,1]},"dog"], 1]
+        more: [[[[0,1],[1,0],[0,1]],{"cat":[1,0],"dog":[0,1]},"dog"],[[[0,1],[1,0]],{"cat":[1,0],"dog":[0,1]},"dog"]]
+        solution: |
+          const guess = (state) => {
+            const score = (word) => words[word].reduce((sum, value, i) => sum + value * state[i], 0);
+            return Object.keys(words).reduce((best, word) => (score(word) > score(best) ? word : best));
+          };
+          let first = -1;
+          states.forEach((state, i) => {
+            if (guess(state) !== target) first = -1;
+            else if (first === -1) first = i;
+          });
+          return first;
+        hint: "Reset your answer whenever another word wins."
+        learned: "This is the logit lens. It often shows that the answer is ready long before the last layer."
 bert:
   path:
     - ask: What does BERT practise during pretraining?
@@ -370,6 +660,45 @@ bert:
         input: tokens.map(show),
         targets: tokens.map((token, index) => (chosen[index] ? token : -100)),
       };
+  drills:
+    keep: []
+    steps:
+      - title: "The 80/10/10 rule"
+        task: "For each selected token there is a random number from 0 to 1. Return \"mask\" below 0.8, \"random\" below 0.9 and \"keep\" otherwise."
+        fn: "maskPlan(rolls)"
+        example: [[[0.1,0.85,0.95]], ["mask","random","keep"]]
+        more: [[[0.8,0.9]]]
+        solution: |
+          return rolls.map((roll) => {
+            if (roll < 0.8) return 'mask';
+            return roll < 0.9 ? 'random' : 'keep';
+          });
+        hint: "Check the smaller border first."
+        learned: "Because some tokens stay as they are, the model cannot rely on [MASK] to know where to work."
+      - title: "The model learns to copy"
+        task: "BERT should only be judged on the selected tokens. rightChances holds the probability of the right token at each position. The loss is close to 0 although the model fills the gaps badly."
+        fn: "maskedLoss(rightChances, selected)"
+        example: [[[0.99,0.1,0.99],[false,true,false]], 2.3026]
+        more: [[[0.5,0.5],[true,true]],[[0.9,0.2,0.4],[false,true,true]]]
+        broken: |
+          return rightChances.reduce((sum, p) => sum - Math.log(p), 0) / rightChances.length;
+        solution: |
+          const chosen = rightChances.filter((_, i) => selected[i]);
+          return chosen.reduce((sum, p) => sum - Math.log(p), 0) / chosen.length;
+        hint: "Which positions should count, in the sum and in the average?"
+        learned: "Visible tokens are easy to repeat. Counting them hides how bad the gaps are."
+      - title: "One vector for a sentence"
+        task: "Average the vectors of the real tokens and scale the result to length 1."
+        fn: "sentenceEmbedding(vectors, isReal)"
+        example: [[[[3,0],[3,8],[9,9]],[true,true,false]], [0.6,0.8]]
+        more: [[[[0,5]],[true]]]
+        solution: |
+          const real = vectors.filter((_, i) => isReal[i]);
+          const mean = vectors[0].map((_, d) => real.reduce((sum, vector) => sum + vector[d], 0) / real.length);
+          const length = Math.hypot(...mean);
+          return mean.map((value) => value / length);
+        hint: "Filter, average, normalise."
+        learned: "Most sentence-embedding models end with exactly this step."
 gpt2-comprehensive:
   path:
     - ask: What kind of transformer is GPT-2?
@@ -415,6 +744,42 @@ gpt2-comprehensive:
       const norm = 2 * width;
       const block = dense(width, 3 * width) + dense(width, width) + dense(width, 4 * width) + dense(4 * width, width) + 2 * norm;
       return (vocabulary + positions) * width + layers * block + norm;
+  drills:
+    keep: ["causal-input-label-pairs"]
+    steps:
+      - title: "The weights of one attention layer"
+        task: "GPT-2 makes queries, keys and values with one projection from width d to 3d, and a second one from d to d. Both have biases. Return the number of weights."
+        fn: "attentionWeights(d)"
+        example: [[768], 2362368]
+        more: [[2]]
+        solution: |
+          return d * 3 * d + 3 * d + d * d + d;
+        hint: "A layer from a to b has a × b weights and b biases."
+        learned: "The number of heads does not appear. Heads only share the width."
+      - title: "Forbidden words become more likely"
+        task: "To avoid loops, tokens that were already used get a penalty (above 1). Scores can be negative. The code makes negative scores better instead of worse."
+        fn: "penalise(scores, used, penalty)"
+        example: [[[4,-4,1],[0,1],2], [2,-8,1]]
+        more: [[[2,3],[],1.5],[[-1,-1],[1],4]]
+        broken: |
+          return scores.map((score, id) => (used.includes(id) ? score / penalty : score));
+        solution: |
+          return scores.map((score, id) => {
+            if (!used.includes(id)) return score;
+            return score > 0 ? score / penalty : score * penalty;
+          });
+        hint: "What does \"worse\" mean for a negative score?"
+        learned: "Dividing −4 by 2 gives −2, which is a higher score. Watch the sign when you scale."
+      - title: "The weights of one block"
+        task: "Add the MLP (from d to 4d and back, with biases) and two layer norms (each with d gains and d biases) to the attention weights. Return the total for one block."
+        fn: "blockWeights(d)"
+        example: [[768], 7087872]
+        more: [[1]]
+        solution: |
+          const layer = (from, to) => from * to + to;
+          return layer(d, 3 * d) + layer(d, d) + layer(d, 4 * d) + layer(4 * d, d) + 4 * d;
+        hint: "Write a helper for a linear layer. Four of them and two norms make a block."
+        learned: "Twelve of these blocks hold 85 of the 124 million weights of GPT-2 small. The rest are mostly tables."
 moe:
   path:
     - ask: What does the router in a mixture of experts decide?
@@ -460,6 +825,46 @@ moe:
       return x.map((value) => chosen.reduce((sum, index, rank) => (
         sum + (raised[rank] / total) * (value * experts[index].scale + experts[index].shift)
       ), 0));
+  drills:
+    keep: ["moe-topk-indices"]
+    steps:
+      - title: "Is the load balanced?"
+        task: "assignments holds the expert chosen for each token. Return { counts, worst }, where worst is the largest count divided by the average count."
+        fn: "loadReport(assignments, experts)"
+        example: [[[0,0,0,1],2], {"counts":[3,1],"worst":1.5}]
+        more: [[[0,1,2],3],[[2,2],4]]
+        solution: |
+          const counts = Array(experts).fill(0);
+          for (const expert of assignments) counts[expert] += 1;
+          return { counts, worst: Math.max(...counts) / (assignments.length / experts) };
+        hint: "Count first. The average is tokens ÷ experts."
+        learned: "1 is perfect. With 2, the busiest GPU needs twice as long and all others wait for it."
+      - title: "The output is too weak"
+        task: "gateWeights should return the weights of the k best experts, best first, so that they add up to 1. The skipped experts still take their share."
+        fn: "gateWeights(scores, k)"
+        example: [[[2,1,0],2], [0.7311,0.2689]]
+        more: [[[1,1,1,1],2],[[3,0],1]]
+        broken: |
+          const raised = scores.map((score) => Math.exp(score));
+          const total = raised.reduce((sum, value) => sum + value, 0);
+          return raised.map((value) => value / total).sort((a, b) => b - a).slice(0, k);
+        solution: |
+          const raised = scores.map((score) => Math.exp(score)).sort((a, b) => b - a).slice(0, k);
+          const total = raised.reduce((sum, value) => sum + value, 0);
+          return raised.map((value) => value / total);
+        hint: "What do the weights add up to?"
+        learned: "First choose, then normalise. The other order loses the part of the experts that never run."
+      - title: "What do you pay for?"
+        task: "A model has dense weights (always used) and `experts` experts of `size` weights each, and `active` of them run per token. Return { stored, used, share }, with share = used ÷ stored in percent."
+        fn: "moeCost({ dense, experts, size, active })"
+        example: [[{"dense":20,"experts":64,"size":5,"active":4}], {"stored":340,"used":40,"share":11.7647}]
+        more: [[{"dense":0,"experts":8,"size":10,"active":2}]]
+        solution: |
+          const stored = dense + experts * size;
+          const used = dense + active * size;
+          return { stored, used, share: (100 * used) / stored };
+        hint: "The dense part belongs to both numbers."
+        learned: "You need memory for the first number and compute for the second. Marketing likes to mention only one of them."
 fine-tuning:
   path:
     - ask: What does LoRA train?
@@ -503,6 +908,46 @@ fine-tuning:
       const scale = alpha / B.length;
       const correction = times(times(x, A), B);
       return times(x, W).map((value, index) => value + scale * correction[index]);
+  drills:
+    keep: ["lora-scaling-factor"]
+    steps:
+      - title: "Full or LoRA?"
+        task: "Return the share of weights that LoRA trains for an inputs × outputs matrix, in percent. Its two matrices are inputs × rank and rank × outputs."
+        fn: "loraShare(inputs, outputs, rank)"
+        example: [[1000,1000,8], 1.6]
+        more: [[4096,1024,16],[10,10,10]]
+        solution: |
+          return (100 * rank * (inputs + outputs)) / (inputs * outputs);
+        hint: "Count both small matrices and divide by the large one."
+        learned: "With a large rank LoRA has more weights than the original, as the last example shows."
+      - title: "The merged model behaves differently"
+        task: "merge should return W + (alpha ÷ rank) × A × B, so that the adapter is no longer needed. The merged model overreacts. rank is the number of columns of A."
+        fn: "merge(W, A, B, alpha)"
+        example: [[[[1,0],[0,1]],[[1,2],[0,1]],[[1,0],[0,1]],1], [[1.5,1],[0,1.5]]]
+        more: [[[[0]],[[2]],[[3]],4]]
+        broken: |
+          return W.map((row, i) => row.map((weight, j) => (
+            weight + A[i].reduce((sum, value, r) => sum + value * B[r][j], 0)
+          )));
+        solution: |
+          const scale = alpha / A[0].length;
+          return W.map((row, i) => row.map((weight, j) => (
+            weight + scale * A[i].reduce((sum, value, r) => sum + value * B[r][j], 0)
+          )));
+        hint: "One parameter is never used."
+        learned: "Test a merge by comparing outputs before and after. They must be equal up to rounding."
+      - title: "Train only on the answer"
+        task: "Return { tokens, labels } for one example. tokens is prompt plus answer. labels equals tokens, but every prompt position is −100, which the loss ignores."
+        fn: "trainingExample(prompt, answer)"
+        example: [[[5,6,7],[8,9]], {"tokens":[5,6,7,8,9],"labels":[-100,-100,-100,8,9]}]
+        more: [[[1],[2]]]
+        solution: |
+          return {
+            tokens: [...prompt, ...answer],
+            labels: [...prompt.map(() => -100), ...answer],
+          };
+        hint: "Both lists must have the same length."
+        learned: "Otherwise the model also learns to write questions. −100 is the value that PyTorch skips by default."
 eagle-3-1-speculative-decoding:
   path:
     - ask: In speculative decoding, does the small drafter change what the large model would say?
@@ -544,6 +989,49 @@ eagle-3-1-speculative-decoding:
       let accepted = 0;
       while (accepted < draft.length && draft[accepted] === targetChoices[accepted]) accepted += 1;
       return [...draft.slice(0, accepted), targetChoices[accepted]];
+  drills:
+    keep: []
+    steps:
+      - title: "How far does a draft get?"
+        task: "Each draft token is accepted with chance p, as long as all earlier ones were. Return the average number of accepted tokens in a draft of length k."
+        fn: "averageAccepted(p, k)"
+        example: [[0.8,3], 1.952]
+        more: [[0.5,1],[1,4]]
+        solution: |
+          let total = 0;
+          for (let i = 1; i <= k; i += 1) total += p ** i;
+          return total;
+        hint: "Token i counts if i tokens in a row are accepted."
+        learned: "The gain from the last draft token shrinks quickly. Long drafts only pay for predictable text."
+      - title: "The free token is lost"
+        task: "After the first mismatch the large model supplies the right token itself. produced should return all new tokens of a round. It returns too few when a draft is rejected."
+        fn: "produced(draft, target)"
+        example: [[[1,2,3],[1,5,6,7]], [1,5]]
+        more: [[[1],[9,8]],[[4,4],[4,4,2]]]
+        broken: |
+          const miss = draft.findIndex((token, i) => token !== target[i]);
+          return miss === -1 ? target.slice(0, draft.length + 1) : draft.slice(0, miss);
+        solution: |
+          const miss = draft.findIndex((token, i) => token !== target[i]);
+          return target.slice(0, (miss === -1 ? draft.length : miss) + 1);
+        hint: "What does the target say at the position of the mismatch?"
+        learned: "Even a useless draft gives one token, so speculation never produces less than plain decoding."
+      - title: "Choose the draft length"
+        task: "A pass of the large model takes `passMs`, and each draft token takes `draftMs`. A draft of length k yields 1 + p + p² + … + p^k tokens on average. Return the k from 0 to max with the most tokens per millisecond (the smallest one in a tie)."
+        fn: "bestDraftLength(p, passMs, draftMs, max)"
+        example: [[0.8,30,3,10], 6]
+        more: [[0.2,30,10,10],[1,10,1,5]]
+        solution: |
+          let best = { k: 0, speed: 0 };
+          let tokens = 0;
+          for (let k = 0; k <= max; k += 1) {
+            tokens += p ** k;
+            const speed = tokens / (passMs + k * draftMs);
+            if (speed > best.speed + 1e-12) best = { k, speed };
+          }
+          return best.k;
+        hint: "Add up the tokens as k grows and divide by the time of the round."
+        learned: "At 20% acceptance the best draft is no draft at all."
 recommender-systems-ranking-track:
   path:
     - ask: Why do large recommenders use two stages?
@@ -585,6 +1073,39 @@ recommender-systems-ranking-track:
       const dcg = (list) => list.slice(0, k).reduce((sum, value, index) => sum + (2 ** value - 1) / Math.log2(index + 2), 0);
       const best = dcg([...relevance].sort((left, right) => right - left));
       return best ? dcg(relevance) / best : 0;
+  drills:
+    keep: []
+    steps:
+      - title: "Found and shown"
+        task: "Return { precision, recall } for the first k results. results is a list of ids in order, and liked holds the ids that the user really likes."
+        fn: "topK(results, liked, k)"
+        example: [[["a","b","c","d"],["a","d","x"],2], {"precision":0.5,"recall":0.3333}]
+        more: [[["a","b"],["b"],2]]
+        solution: |
+          const hits = results.slice(0, k).filter((id) => liked.includes(id)).length;
+          return { precision: hits / k, recall: hits / liked.length };
+        hint: "Count the hits once and divide by two different numbers."
+        learned: "With a larger k recall can only rise, while precision usually falls."
+      - title: "The model is punished for being right"
+        task: "The hinge loss should be 0 if the liked item scores at least `margin` higher than the other one, and grow with the missing distance otherwise."
+        fn: "pairLoss(liked, other, margin)"
+        example: [[3,1,1], 0]
+        more: [[1,1.5,1],[2,1.5,1]]
+        broken: |
+          return Math.max(0, margin - (other - liked));
+        solution: |
+          return Math.max(0, margin - (liked - other));
+        hint: "For a perfect pair the bracket must be large and positive."
+        learned: "Pairs that are already in the right order need no more work. The model can spend its effort elsewhere."
+      - title: "Correct for the position"
+        task: "People click high positions more often. clicks are { position, clicked }, and seen[p] is the chance that position p is looked at. Return the average of clicked ÷ seen[position]."
+        fn: "fairClickRate(clicks, seen)"
+        example: [[[{"position":0,"clicked":1},{"position":1,"clicked":1},{"position":1,"clicked":0}],[1,0.5]], 1]
+        more: [[[{"position":2,"clicked":1}],[1,0.5,0.25]]]
+        solution: |
+          return clicks.reduce((sum, { position, clicked }) => sum + clicked / seen[position], 0) / clicks.length;
+        hint: "Each click gets a weight of 1 ÷ the chance to be seen."
+        learned: "A click at a place that few people see counts more. Without this the top results confirm themselves for ever."
 efficient-inference-compression-track:
   path:
     - ask: Quantisation, pruning and distillation all shrink a model. Which one trains a new, smaller model?
@@ -628,3 +1149,41 @@ efficient-inference-compression-track:
       const codes = weights.map((weight) => Math.round(weight / scale));
       const worstError = Math.max(...weights.map((weight, index) => Math.abs(weight - codes[index] * scale)));
       return { codes, scale, worstError };
+  drills:
+    keep: []
+    steps:
+      - title: "Gigabytes on disk"
+        task: "Return the size of a model in gigabytes, given its billions of weights and the bits per weight."
+        fn: "modelGigabytes(billions, bits)"
+        example: [[7,16], 14]
+        more: [[70,4],[1,8]]
+        solution: |
+          return (billions * bits) / 8;
+        hint: "8 bits are one byte, and a billion bytes are one gigabyte."
+        learned: "From 16 to 4 bits, a 70B model shrinks from 140 to 35 GB."
+      - title: "Small weights vanish"
+        task: "Each row of the matrix should get its own scale: largest absolute value ÷ 127. The code uses one scale for all rows, so a row of small weights is rounded to zeros. Return the rounded integers."
+        fn: "quantiseRows(M)"
+        example: [[[[100,-50],[0.1,0.05]]], [[127,-63],[127,63]]]
+        more: [[[[1,2]]],[[[1,0],[0,1000]]]]
+        broken: |
+          const scale = Math.max(...M.flat().map(Math.abs)) / 127;
+          return M.map((row) => row.map((value) => Math.round(value / scale)));
+        solution: |
+          return M.map((row) => {
+            const scale = Math.max(...row.map(Math.abs)) / 127;
+            return row.map((value) => Math.round(value / scale));
+          });
+        hint: "Where does the scale have to be computed?"
+        learned: "This is per-channel quantisation. A few more scales cost nothing and save a lot of accuracy."
+      - title: "Remove the least important"
+        task: "Return the weights with the given share set to 0, starting with the smallest in size. Round the number of removed weights down. All sizes differ."
+        fn: "prune(weights, share)"
+        example: [[[0.5,-0.1,0.9,-0.7],0.5], [0,0,0.9,-0.7]]
+        more: [[[3,-2,1],0.34],[[1,2],0]]
+        solution: |
+          const order = weights.map((_, i) => i).sort((a, b) => Math.abs(weights[a]) - Math.abs(weights[b]));
+          const removed = new Set(order.slice(0, Math.floor(weights.length * share)));
+          return weights.map((weight, i) => (removed.has(i) ? 0 : weight));
+        hint: "Sort the indexes by the size of the weight and keep the original order for the result."
+        learned: "Zeros only save time if the hardware skips them. Removing whole rows always helps."

@@ -44,6 +44,49 @@ bag-of-words:
       return documents.map((words) => vocabulary.map((word, column) => (
         (words.filter((item) => item === word).length / words.length) * idf[column]
       )));
+  drills:
+    keep: ["bow-count-word"]
+    steps:
+      - title: "Build the vocabulary"
+        task: "Return all different words of the documents in alphabetical order. Each document is a list of words."
+        fn: "vocabulary(documents)"
+        example: [[[["the","cat"],["a","cat"]]], ["a","cat","the"]]
+        more: [[[["b"],["a","b"]]],[[[]]]]
+        solution: |
+          return [...new Set(documents.flat())].sort();
+        hint: "A Set removes the repeats."
+        learned: "The position in this list becomes the column. Save it together with the model."
+      - title: "One word is counted too often"
+        task: "toVector should count the words of a document in vocabulary order and ignore words it does not know. The first word of the vocabulary gets counts that do not belong to it."
+        fn: "toVector(words, vocabulary)"
+        example: [[["cat","zebra","dog","cat"],["cat","the"]], [2,0]]
+        more: [[["zebra"],["cat","dog"]],[["the","cat"],["cat","the"]]]
+        broken: |
+          const vector = Array(vocabulary.length).fill(0);
+          for (const word of words) {
+            const column = Math.max(0, vocabulary.indexOf(word));
+            vector[column] += 1;
+          }
+          return vector;
+        solution: |
+          const vector = Array(vocabulary.length).fill(0);
+          for (const word of words) {
+            const column = vocabulary.indexOf(word);
+            if (column !== -1) vector[column] += 1;
+          }
+          return vector;
+        hint: "What does indexOf return for an unknown word, and where does Math.max send it?"
+        learned: "New texts always contain new words. Decide what happens to them before it happens."
+      - title: "Which words are special?"
+        task: "Return the idf of a word: ln(number of documents ÷ documents that contain it), or 0 if none does."
+        fn: "idf(documents, word)"
+        example: [[[["the","cat"],["the","dog"],["the","fish"]],"cat"], 1.0986]
+        more: [[[["the","cat"],["the","dog"]],"the"],[[["a"]],"b"]]
+        solution: |
+          const containing = documents.filter((words) => words.includes(word)).length;
+          return containing ? Math.log(documents.length / containing) : 0;
+        hint: "Count documents and not occurrences."
+        learned: "A word that is in every document gets 0. It tells you nothing about any of them."
 word2vec:
   path:
     - ask: Word2vec never sees a dictionary, yet "coffee" and "tea" end up close together. Why?
@@ -88,6 +131,44 @@ word2vec:
       return centre.map((value, index) => value - learningRate * pairs.reduce(
         (sum, [vector, label]) => sum + (sigmoid(dot(centre, vector)) - label) * vector[index], 0,
       ));
+  drills:
+    keep: ["word2vec-dot-similarity"]
+    steps:
+      - title: "Make training pairs"
+        task: "For each word return pairs [centre, neighbour] with all words at most `window` places away, from left to right."
+        fn: "trainingPairs(words, window)"
+        example: [[["the","cat","sat"],1], [["the","cat"],["cat","the"],["cat","sat"],["sat","cat"]]]
+        more: [[["a","b","c"],2],[["a"],3]]
+        solution: |
+          return words.flatMap((centre, i) => (
+            words.flatMap((neighbour, j) => (i !== j && Math.abs(i - j) <= window ? [[centre, neighbour]] : []))
+          ));
+        hint: "Compare the positions i and j, not the words."
+        learned: "Raw text becomes training data without a single label."
+      - title: "Everything collapses into one point"
+        task: "pairLoss should be low when a real pair has a high score and when a random pair has a low score. Random pairs are now pulled together, too."
+        fn: "pairLoss(score, isReal)"
+        example: [[2,true], 0.1269]
+        more: [[2,false],[-3,false]]
+        broken: |
+          const sigmoid = (value) => 1 / (1 + Math.exp(-value));
+          return -Math.log(sigmoid(score));
+        solution: |
+          const sigmoid = (value) => 1 / (1 + Math.exp(-value));
+          return -Math.log(sigmoid(isReal ? score : -score));
+        hint: "For a random pair a high score should be expensive. Flip something."
+        learned: "Negative samples are the only thing that pushes words apart."
+      - title: "Which words to draw as negatives?"
+        task: "Words are drawn with a chance proportional to count^0.75. Return the chance of every word, in the same order."
+        fn: "negativeChances(counts)"
+        example: [[[16,1]], [0.8889,0.1111]]
+        more: [[[5,5]],[[1000,10,1]]]
+        solution: |
+          const raised = counts.map((count) => count ** 0.75);
+          const total = raised.reduce((sum, value) => sum + value, 0);
+          return raised.map((value) => value / total);
+        hint: "Raise first, then divide by the total."
+        learned: "The power 0.75 lifts rare words a little. In the first example the rare word goes from 6% to 11%."
 glove:
   path:
     - ask: What does GloVe look at before it learns a single vector?
@@ -135,6 +216,46 @@ glove:
         loss += Math.min(1, (count / 100) ** 0.75) * error ** 2;
       }));
       return loss;
+  drills:
+    keep: ["glove-loss-weight"]
+    steps:
+      - title: "Count neighbours"
+        task: "Return how often b occurs at most `window` places away from a in the list of words."
+        fn: "together(words, a, b, window)"
+        example: [[["ice","is","cold","ice","cream"],"ice","cold",2], 2]
+        more: [[["a","b","a"],"a","b",1],[["a","x","x","b"],"a","b",2]]
+        solution: |
+          let count = 0;
+          words.forEach((word, i) => {
+            if (word !== a) return;
+            words.forEach((other, j) => {
+              if (other === b && i !== j && Math.abs(i - j) <= window) count += 1;
+            });
+          });
+          return count;
+        hint: "For each place of a, look at the words around it."
+        learned: "GloVe reads the text only once, to fill a table of these counts."
+      - title: "\"the\" dominates the training"
+        task: "The weight of a pair should be (count ÷ max)^0.75 but never more than 1. Very frequent pairs get huge weights."
+        fn: "pairWeight(count, max)"
+        example: [[1000,100], 1]
+        more: [[10,100],[100,100]]
+        broken: |
+          return (count / max) ** 0.75;
+        solution: |
+          return Math.min(1, (count / max) ** 0.75);
+        hint: "What should happen for a count above max?"
+        learned: "Beyond the limit, counting more often adds no more trust."
+      - title: "The error of one pair"
+        task: "Return the squared error (w · c + biasW + biasC − ln(count))²."
+        fn: "pairError(w, c, biasW, biasC, count)"
+        example: [[[1,2],[0.5,0.5],0.1,0.2,10], 0.2526]
+        more: [[[0,0],[1,1],0,0,1],[[1],[2],-1,-1,1]]
+        solution: |
+          const dot = w.reduce((sum, value, i) => sum + value * c[i], 0);
+          return (dot + biasW + biasC - Math.log(count)) ** 2;
+        hint: "A dot product, two biases, and the log of the count."
+        learned: "The model has to match the log, so 10 and 100 are as far apart as 100 and 1,000."
 fasttext:
   path:
     - ask: fastText has never seen the word "unhappiest". Can it still give it a vector?
@@ -182,6 +303,49 @@ fasttext:
       return Array.from({ length: dimensions }, (_, axis) => (
         known.length ? known.reduce((sum, vector) => sum + vector[axis], 0) / known.length : 0
       ));
+  drills:
+    keep: ["fasttext-embed-ngrams"]
+    steps:
+      - title: "Cut a word into pieces"
+        task: "Put < in front and > behind the word. Return all pieces of the given size."
+        fn: "pieces(word, size)"
+        example: [["cat",3], ["<ca","cat","at>"]]
+        more: [["a",3],["ab",4]]
+        solution: |
+          const marked = `<${word}>`;
+          return Array.from({ length: Math.max(0, marked.length - size + 1) }, (_, i) => marked.slice(i, i + size));
+        hint: "How many windows fit into the marked word?"
+        learned: "The marks keep \"<he\" (start of a word) apart from \"he\" in the middle."
+      - title: "Some pieces have no vector"
+        task: "bucket should return a row number from 0 to buckets − 1 for a piece. For longer pieces it is sometimes negative."
+        fn: "bucket(piece, buckets)"
+        example: [["embedding",10], 0]
+        more: [["<ca",4],["attention",100]]
+        broken: |
+          let hash = 5381;
+          for (const letter of piece) hash = (hash * 33 + letter.charCodeAt(0)) | 0;
+          return hash % buckets;
+        solution: |
+          let hash = 5381;
+          for (const letter of piece) hash = (hash * 33 + letter.charCodeAt(0)) | 0;
+          return (hash >>> 0) % buckets;
+        hint: "hash >>> 0 reads the same bits as a positive number."
+        learned: "\"| 0\" gives a signed 32-bit number that can be negative, and the remainder keeps the sign."
+      - title: "How similar are two spellings?"
+        task: "Return the share of common pieces: pieces in both words ÷ pieces in at least one of them. Count each different piece once."
+        fn: "spellingOverlap(first, second, size)"
+        example: [["walk","walks",3], 0.5]
+        more: [["cat","cat",3],["cat","dog",3]]
+        solution: |
+          const cut = (word) => {
+            const marked = `<${word}>`;
+            return new Set(Array.from({ length: Math.max(0, marked.length - size + 1) }, (_, i) => marked.slice(i, i + size)));
+          };
+          const [a, b] = [cut(first), cut(second)];
+          const common = [...a].filter((piece) => b.has(piece)).length;
+          return common / (a.size + b.size - common);
+        hint: "Work with two sets. Do not count the common pieces twice."
+        learned: "This is why fastText copes with typos and endings that it has never seen."
 tokenization:
   path:
     - ask: Why do language models use pieces of words instead of whole words?
@@ -230,6 +394,42 @@ tokenization:
         position += match ? match.length : 1;
       }
       return tokens;
+  drills:
+    keep: []
+    steps:
+      - title: "Text to numbers"
+        task: "Return the id of every character in the text. The id is its position in the vocabulary, and unknown characters get the id of \"?\"."
+        fn: "encode(text, vocabulary)"
+        example: [["cab",["?","a","b","c"]], [3,1,2]]
+        more: [["ab!",["?","a","b"]],["",["?"]]]
+        solution: |
+          const unknown = vocabulary.indexOf('?');
+          return [...text].map((letter) => {
+            const id = vocabulary.indexOf(letter);
+            return id === -1 ? unknown : id;
+          });
+        hint: "indexOf gives −1 for a letter that is not there."
+        learned: "The model never sees the text. It only sees this list of numbers."
+      - title: "The words fall apart"
+        task: "In the pieces, \"▁\" marks the start of a word. decode should return the original text without a space at the front. Right now it puts spaces inside words."
+        fn: "decode(pieces)"
+        example: [[["▁un","happi","ness","▁wins"]], "unhappiness wins"]
+        more: [[["▁a"]],[["▁New","▁York","er"]]]
+        broken: |
+          return pieces.join(' ').replaceAll('▁', '').trim();
+        solution: |
+          return pieces.join('').replaceAll('▁', ' ').trim();
+        hint: "Which character says where a word begins?"
+        learned: "Spaces are part of the tokens. That is why a stray space at the end of a prompt can change the answer."
+      - title: "Make it fit"
+        task: "The model reads at most `limit` tokens, and the last one must be endId. Cut the ids if needed and add endId at the end."
+        fn: "fitToLimit(ids, limit, endId)"
+        example: [[[5,6,7,8],3,0], [5,6,0]]
+        more: [[[5,6],10,0],[[5,6,7],4,0]]
+        solution: |
+          return [...ids.slice(0, limit - 1), endId];
+        hint: "Leave room for the end token before you cut."
+        learned: "Cutting after you add the end token removes it, and the model then does not know that the text is over."
 embeddings:
   path:
     - ask: What does an embedding layer actually do with token id 42?
@@ -277,3 +477,41 @@ embeddings:
         .sort((left, right) => right.score - left.score)
         .slice(0, k)
         .map(({ word }) => word);
+  drills:
+    keep: ["transformer-token-embedding-lookup"]
+    steps:
+      - title: "Look up a sentence"
+        task: "Return the vectors for a list of token ids. Row i of the table belongs to id i. Return copies, so that no one can change the table by accident."
+        fn: "lookup(ids, table)"
+        example: [[[2,0],[[1,1],[2,2],[3,3]]], [[3,3],[1,1]]]
+        more: [[[1,1],[[0],[5]]]]
+        solution: |
+          return ids.map((id) => [...table[id]]);
+        hint: "Each id picks one row."
+        learned: "An embedding layer is a table with a gradient. There is no other magic in it."
+      - title: "Short sentences look alike"
+        task: "sentenceVector should average the vectors of the real tokens. Padding tokens pull short sentences towards the padding vector."
+        fn: "sentenceVector(ids, table, padId)"
+        example: [[[1,0,0],[[0,0],[2,4]],0], [2,4]]
+        more: [[[1,2],[[0,0],[2,4],[4,0]],0]]
+        broken: |
+          const vectors = ids.map((id) => table[id]);
+          return table[0].map((_, d) => vectors.reduce((sum, vector) => sum + vector[d], 0) / vectors.length);
+        solution: |
+          const vectors = ids.filter((id) => id !== padId).map((id) => table[id]);
+          return table[0].map((_, d) => vectors.reduce((sum, vector) => sum + vector[d], 0) / vectors.length);
+        hint: "Leave the padding out before you average, both in the sum and in the count."
+        learned: "The same sentence in a longer batch must give the same vector. That is a test worth writing."
+      - title: "King − man + woman"
+        task: "words maps each word to a vector. Compute b − a + c and return the word with the highest dot product, leaving out a, b and c."
+        fn: "analogy(words, a, b, c)"
+        example: [[{"man":[1,0],"woman":[-1,0],"king":[1,1],"queen":[-1,1],"apple":[0,-1]},"man","king","woman"], "queen"]
+        more: [[{"small":[0,1],"big":[0,3],"cold":[1,1],"icy":[1,3],"dog":[-2,0]},"small","big","cold"]]
+        solution: |
+          const target = words[a].map((_, i) => words[b][i] - words[a][i] + words[c][i]);
+          const score = (word) => words[word].reduce((sum, value, i) => sum + value * target[i], 0);
+          return Object.keys(words)
+            .filter((word) => ![a, b, c].includes(word))
+            .reduce((best, word) => (score(word) > score(best) ? word : best));
+        hint: "Build the target vector, then compare all the other words with it."
+        learned: "Without leaving out the three words, the answer is often just one of them. Many demos do not mention that."

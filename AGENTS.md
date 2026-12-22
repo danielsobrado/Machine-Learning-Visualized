@@ -38,11 +38,13 @@ rtk node .agents/skills/visual-theme-audit/scripts/audit-unified-app.mjs
 
 ## Questions and Coding Exercises
 
-- Each lesson has a five-step question path and one build task in `unified-app/src/data/practice/*.yaml`, listed in `practiceIndex.js`. A number question gives values in `with`, a formula in `answer`, a reason for each typical wrong result in `traps`, and the working in `steps`. Values rotate, so write text with `{name}` or `{= formula}`. A choice question gives a reason for every wrong option.
+- Each lesson has a five-step question path, three drills and one build task in `unified-app/src/data/practice/*.yaml`, listed in `practiceIndex.js`.
+- A number question gives values in `with`, a formula in `answer`, a reason for each typical wrong result in `traps`, and the working in `steps`. Values rotate, so write text with `{name}` or `{= formula}`. A choice question gives a reason for every wrong option.
 - Wrong options must be real mistakes. The length of an option must not give the answer away, which a test checks.
-- Solving all five steps completes a lesson. The older question bank is optional recall practice.
-- `unified-app/src/labs/build/codingRamp.js` turns the raw exercises into a ramp: easy to hard, answers moved from the instructions to the hints, then the build task. `exerciseRepairs.js` holds extra cases for exercises whose own checks are too weak, and `exerciseTasks.js` holds tasks that do not contain the code.
-- `src/data/practiceContent.test.mjs` runs every answer, solution, and starter. No exercise may pass before the learner writes something.
+- Drills are always a piece to write, a realistic bug to find (`broken`), and a step towards the build. Each has a `hint` and a sentence in `learned` that says why it matters. The task says what to compute, never the code. `keep` lists short exercises from `src/labs/lesson-code` that serve as warm-ups, and only on-topic ones belong there.
+- `unified-app/src/labs/build/codingRamp.js` puts warm-ups, drills and build in order. `extraCases.js` adds cases to warm-ups with a single check.
+- Solving all five question steps completes a lesson. The older question bank is optional recall practice.
+- `src/data/practiceContent.test.mjs` runs every answer, solution, starter and example. No exercise may pass before the learner writes something.
 
 ## SEO Coverage
 

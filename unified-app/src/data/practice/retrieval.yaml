@@ -48,6 +48,41 @@ rag:
         prompt: [...chosen.map(({ id, text }) => `[${id}] ${text}`), `Question: ${question}`].join('\n'),
         sources: chosen.map(({ id }) => id),
       };
+  drills:
+    keep: ["retrieval-dot-score"]
+    steps:
+      - title: "Words that count"
+        task: "Turn a text into a list of different lower-case words. Everything that is not a letter or a digit separates words."
+        fn: "words(text)"
+        example: [["How much is the XK-4401?"], ["how","much","is","the","xk","4401"]]
+        more: [["The cat, the hat"],[""]]
+        solution: |
+          return [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean))];
+        hint: "Lower-case, split, drop the empty parts, remove repeats."
+        learned: "Good cleaning decides more searches than a better formula."
+      - title: "The answer ignores the documents"
+        task: "buildPrompt should put the passages before the question and tell the model to use only them. passages are { id, text }, and each line should read \"[id] text\". The texts never reach the model."
+        fn: "buildPrompt(question, passages)"
+        example: [["What does it cost?",[{"id":"a","text":"It costs 40 euros."}]], "Answer only from these passages:\n[a] It costs 40 euros.\n\nQuestion: What does it cost?"]
+        more: [["Who?",[{"id":"x","text":"Ann"},{"id":"y","text":"Bob"}]]]
+        broken: |
+          const sources = passages.map(({ id }) => `[${id}]`).join('\n');
+          return `Answer only from these passages:\n${sources}\n\nQuestion: ${question}`;
+        solution: |
+          const sources = passages.map(({ id, text }) => `[${id}] ${text}`).join('\n');
+          return `Answer only from these passages:\n${sources}\n\nQuestion: ${question}`;
+        hint: "Print the prompt. What stands behind each id?"
+        learned: "Always read the final prompt with your own eyes. Many RAG bugs are visible there at once."
+      - title: "Search or model?"
+        task: "The retriever finds the passage in a share r of the cases. The model is right with chance a when it has the passage and b when it does not. Return { accuracy, gainSearch, gainModel }: the accuracy now, and by how much it would rise with perfect search (r = 1) and with a perfect reader (a = 1)."
+        fn: "whereToImprove(r, a, b)"
+        example: [[0.6,0.9,0.2], {"accuracy":0.62,"gainSearch":0.28,"gainModel":0.06}]
+        more: [[0.95,0.6,0.1]]
+        solution: |
+          const accuracy = r * a + (1 - r) * b;
+          return { accuracy, gainSearch: a - accuracy, gainModel: r + (1 - r) * b - accuracy };
+        hint: "Compute the accuracy three times with different numbers."
+        learned: "In the first case work on the search, in the second one on the model. Measure before you optimise."
 rag-chunking-context:
   path:
     - ask: Why are documents cut into chunks before they are embedded?
@@ -101,6 +136,47 @@ rag-chunking-context:
         used += size;
       });
       return groups.map((group) => `${title}: ${group.join(' ')}`);
+  drills:
+    keep: ["rag-count-tokens"]
+    steps:
+      - title: "Overlapping chunks"
+        task: "Return the chunks of a list of tokens. Each has `size` tokens and starts `size − overlap` after the last one. Stop as soon as a chunk reaches the end."
+        fn: "chunk(tokens, size, overlap)"
+        example: [[[1,2,3,4,5,6,7],3,1], [[1,2,3],[3,4,5],[5,6,7]]]
+        more: [[[1,2],5,2],[[1,2,3,4],2,0]]
+        solution: |
+          const chunks = [];
+          for (let start = 0; ; start += size - overlap) {
+            chunks.push(tokens.slice(start, start + size));
+            if (start + size >= tokens.length) return chunks;
+          }
+        hint: "Think about when the last chunk is done. Many versions add one that holds only the overlap."
+        learned: "The overlap saves sentences that would be cut in half."
+      - title: "No one knows what \"it\" is"
+        task: "Sections are { heading, paragraphs }. Each paragraph should become a chunk that starts with its own heading. All chunks get the first heading."
+        fn: "withHeadings(sections)"
+        example: [[[{"heading":"Price","paragraphs":["It costs 40 euros."]},{"heading":"Size","paragraphs":["It is 2 m long.","It folds."]}]], ["Price: It costs 40 euros.","Size: It is 2 m long.","Size: It folds."]]
+        more: [[[{"heading":"A","paragraphs":[]},{"heading":"B","paragraphs":["x"]}]]]
+        broken: |
+          return sections.flatMap(({ paragraphs }) => paragraphs.map((text) => `${sections[0].heading}: ${text}`));
+        solution: |
+          return sections.flatMap(({ heading, paragraphs }) => paragraphs.map((text) => `${heading}: ${text}`));
+        hint: "Which heading belongs to a paragraph?"
+        learned: "A chunk has to make sense on its own, because that is how it will be read."
+      - title: "Fill the prompt"
+        task: "chunks are { id, tokens }, best first. Return the ids that fit into limit − reserved tokens. Skip a chunk that is too long and go on with the next."
+        fn: "fillPrompt(chunks, limit, reserved)"
+        example: [[[{"id":"a","tokens":300},{"id":"b","tokens":500},{"id":"c","tokens":200}],1000,400], ["a","c"]]
+        more: [[[{"id":"a","tokens":10}],10,5]]
+        solution: |
+          let free = limit - reserved;
+          return chunks.filter(({ tokens }) => {
+            if (tokens > free) return false;
+            free -= tokens;
+            return true;
+          }).map(({ id }) => id);
+        hint: "Keep track of the free space while you go through the list."
+        learned: "Reserve room for the answer first. Otherwise the model stops in the middle of a sentence."
 rag-vector-indexing:
   path:
     - ask: Why use an approximate index instead of comparing with every vector?
@@ -147,6 +223,49 @@ rag-vector-indexing:
       const open = new Set(nearest(centres.keys(), centres, probes));
       const candidates = [...vectors.keys()].filter((id) => open.has(assignment[id]));
       return { ids: nearest(candidates, vectors, k), compared: candidates.length };
+  drills:
+    keep: ["retrieval-cosine-score"]
+    steps:
+      - title: "The honest search"
+        task: "Return the indexes of the k vectors nearest to the query by squared distance, nearest first."
+        fn: "exactSearch(query, vectors, k)"
+        example: [[[0,0],[[3,4],[1,0],[0,2]],2], [1,2]]
+        more: [[[1],[[5],[0]],1]]
+        solution: |
+          const distance = (vector) => vector.reduce((sum, value, i) => sum + (value - query[i]) ** 2, 0);
+          return vectors.map((_, i) => i).sort((a, b) => distance(vectors[a]) - distance(vectors[b])).slice(0, k);
+        hint: "Sort the indexes by the distance of their vectors."
+        learned: "It is slow for millions of vectors, but always right. Every fast index is judged against it."
+      - title: "The filter comes too late"
+        task: "Items are { id, year, score }. search should return the ids of the k best items of the given year. It often returns fewer than k, although there are enough."
+        fn: "search(items, year, k)"
+        example: [[[{"id":"a","year":2023,"score":9},{"id":"b","year":2024,"score":5},{"id":"c","year":2024,"score":7},{"id":"d","year":2023,"score":8}],2024,2], ["c","b"]]
+        more: [[[{"id":"x","year":2024,"score":1}],2024,3]]
+        broken: |
+          return [...items]
+            .sort((a, b) => b.score - a.score)
+            .slice(0, k)
+            .filter((item) => item.year === year)
+            .map(({ id }) => id);
+        solution: |
+          return items
+            .filter((item) => item.year === year)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, k)
+            .map(({ id }) => id);
+        hint: "In which order do cutting and filtering happen?"
+        learned: "Real indexes have the same problem. Look for \"pre-filtering\" in the manual of your database."
+      - title: "How much does the shortcut miss?"
+        task: "exact and fast hold the result ids of several queries. Return the average share of the exact results that the fast index also found."
+        fn: "indexRecall(exact, fast)"
+        example: [[[[1,2,3,4],[5,6,7,8]],[[1,2,3,9],[5,6,7,8]]], 0.875]
+        more: [[[[1]],[[2]]]]
+        solution: |
+          return exact.reduce((sum, ids, i) => (
+            sum + ids.filter((id) => fast[i].includes(id)).length / ids.length
+          ), 0) / exact.length;
+        hint: "One share per query, then the average."
+        learned: "0.95 is a common target. Test it again after you add many new vectors."
 rag-reranking-grounding:
   path:
     - ask: What does a reranker do better than vector search?
@@ -193,6 +312,47 @@ rag-reranking-grounding:
       }));
       const best = [...scores.keys()].sort((left, right) => scores.get(right) - scores.get(left));
       return best.find((id) => clean(texts[id]).includes(clean(quote))) ?? null;
+  drills:
+    keep: ["grounding-answer-phrase-check"]
+    steps:
+      - title: "Merge two rankings"
+        task: "Each list holds ids from best to worst. An id scores 1 ÷ (60 + rank) in each list where it appears, with ranks from 1. Return all ids, best first. In a tie the id that appears first in the lists wins."
+        fn: "fuse(lists)"
+        example: [[[["a","b","c"],["c","a"]]], ["a","c","b"]]
+        more: [[[["x"],["y"]]]]
+        solution: |
+          const scores = new Map();
+          for (const list of lists) {
+            list.forEach((id, i) => scores.set(id, (scores.get(id) ?? 0) + 1 / (61 + i)));
+          }
+          return [...scores].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+        hint: "A Map from id to score. sort keeps the order of equal entries."
+        learned: "Only the ranks count, so keyword scores and cosines never have to be compared."
+      - title: "Invented sources pass the check"
+        task: "An answer cites passages as [id]. validCitations should return true only if there is at least one citation and every one belongs to a given passage."
+        fn: "validCitations(answer, ids)"
+        example: [["It costs 40 [a] euros [z].",["a","b"]], false]
+        more: [["It costs 40 [a].",["a","b"]],["It costs 40.",["a"]]]
+        broken: |
+          const cited = [...answer.matchAll(/\[(\w+)\]/g)].map((match) => match[1]);
+          return cited.some((id) => ids.includes(id));
+        solution: |
+          const cited = [...answer.matchAll(/\[(\w+)\]/g)].map((match) => match[1]);
+          return cited.length > 0 && cited.every((id) => ids.includes(id));
+        hint: "One right source does not excuse a wrong one."
+        learned: "every() on an empty list is true. That is why the length must be checked as well."
+      - title: "Does the source say so?"
+        task: "Return the share of the different words of the claim that occur in the passage. Compare in lower case, and split at everything that is not a letter or a digit."
+        fn: "supportShare(claim, passage)"
+        example: [["The lamp costs 40 euros","Price list: the lamp, 40 euros"], 0.8]
+        more: [["It is waterproof","The lamp costs 40 euros"]]
+        solution: |
+          const words = (text) => [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean))];
+          const source = new Set(words(passage));
+          const claimed = words(claim);
+          return claimed.filter((word) => source.has(word)).length / claimed.length;
+        hint: "Clean both texts in the same way."
+        learned: "A crude check, but it catches bold inventions. A second model can judge the finer cases."
 rag-failure-modes:
   path:
     - ask: A RAG system gives a wrong answer. What is the first question to settle?
@@ -240,6 +400,52 @@ rag-failure-modes:
         if (!answered) return 'refused';
         return used.includes(needed) ? 'misread' : 'ignored';
       });
+  drills:
+    keep: []
+    steps:
+      - title: "Which half failed?"
+        task: "Return \"ok\" if the answer is correct, \"search\" if the right passage was not in the prompt, and \"answer\" if it was there and the answer is still wrong."
+        fn: "blame({ correct, passageInPrompt })"
+        example: [[{"correct":false,"passageInPrompt":false}], "search"]
+        more: [[{"correct":true,"passageInPrompt":false}],[{"correct":false,"passageInPrompt":true}]]
+        solution: |
+          if (correct) return 'ok';
+          return passageInPrompt ? 'answer' : 'search';
+        hint: "Only wrong answers need a culprit."
+        learned: "This simple split tells you where to look next."
+      - title: "Old prices come back"
+        task: "documents are { id, title, version }. latest should return the ids of the newest version of each title, in the order in which the titles first appear. At the moment the first version wins."
+        fn: "latest(documents)"
+        example: [[[{"id":1,"title":"prices","version":1},{"id":2,"title":"returns","version":1},{"id":3,"title":"prices","version":2}]], [3,2]]
+        more: [[[{"id":9,"title":"a","version":3},{"id":8,"title":"a","version":2}]]]
+        broken: |
+          const byTitle = new Map();
+          for (const document of documents) {
+            if (!byTitle.has(document.title)) byTitle.set(document.title, document);
+          }
+          return [...byTitle.values()].map(({ id }) => id);
+        solution: |
+          const byTitle = new Map();
+          for (const document of documents) {
+            const known = byTitle.get(document.title);
+            if (!known || document.version > known.version) byTitle.set(document.title, document);
+          }
+          return [...byTitle.values()].map(({ id }) => id);
+        hint: "When should a document replace the one you already have?"
+        learned: "If two versions stay in the index, the model may pick either one. Clean the index, not the prompt."
+      - title: "Count the causes"
+        task: "causes is a list of labels, one per failure. Return [label, percent] pairs, largest first, with whole percent. Equal counts stay in the order of first appearance."
+        fn: "breakdown(causes)"
+        example: [[["search","answer","search","stale"]], [["search",50],["answer",25],["stale",25]]]
+        more: [[["search"]],[["a","b","b"]]]
+        solution: |
+          const counts = new Map();
+          for (const cause of causes) counts.set(cause, (counts.get(cause) ?? 0) + 1);
+          return [...counts]
+            .sort((a, b) => b[1] - a[1])
+            .map(([cause, count]) => [cause, Math.round((100 * count) / causes.length)]);
+        hint: "Count with a Map, sort, turn into percent."
+        learned: "Label 50 failures by hand, and this list tells you what to fix first."
 rag-retrieval-evaluation:
   path:
     - ask: What do you need to measure retrieval by itself?
@@ -288,6 +494,42 @@ rag-retrieval-evaluation:
       });
       const mean = (key) => scores.reduce((sum, score) => sum + score[key], 0) / scores.length;
       return { recall: mean('recall'), mrr: mean('mrr') };
+  drills:
+    keep: ["retrieval-hit-at-k"]
+    steps:
+      - title: "Precision and recall at k"
+        task: "Return { precision, recall } for the first k results, given the ids that are relevant."
+        fn: "atK(results, relevant, k)"
+        example: [[["a","b","c","d","e"],["a","c","z"],5], {"precision":0.4,"recall":0.6667}]
+        more: [[["a","b"],["b"],1]]
+        solution: |
+          const hits = results.slice(0, k).filter((id) => relevant.includes(id)).length;
+          return { precision: hits / k, recall: hits / relevant.length };
+        hint: "One count, two divisions."
+        learned: "For RAG recall comes first. The model can skip a useless passage, but it cannot read a missing one."
+      - title: "Failed questions vanish"
+        task: "firstRanks holds the rank of the first right passage for each question, or null if none was found. The mean reciprocal rank must count those as 0."
+        fn: "meanReciprocalRank(firstRanks)"
+        example: [[[1,2,null]], 0.5]
+        more: [[[null,4]],[[1,1]]]
+        broken: |
+          const found = firstRanks.filter((rank) => rank !== null);
+          return found.reduce((sum, rank) => sum + 1 / rank, 0) / found.length;
+        solution: |
+          return firstRanks.reduce((sum, rank) => sum + (rank === null ? 0 : 1 / rank), 0) / firstRanks.length;
+        hint: "By how many questions should you divide?"
+        learned: "Dropping the failures makes every system look good. Always ask what the denominator is."
+      - title: "Early hits count more"
+        task: "relevance lists the grade of each result, in order. DCG is the sum of grade ÷ log2(position + 1), with positions from 1. Return the DCG divided by the DCG of the best order, or 0 if all grades are 0."
+        fn: "ndcg(relevance)"
+        example: [[[3,0,1]], 0.9639]
+        more: [[[0,0]],[[1,2]]]
+        solution: |
+          const dcg = (grades) => grades.reduce((sum, grade, i) => sum + grade / Math.log2(i + 2), 0);
+          const best = dcg([...relevance].sort((a, b) => b - a));
+          return best === 0 ? 0 : dcg(relevance) / best;
+        hint: "Write DCG once and use it for both orders."
+        learned: "1 means that no other order would be better."
 multimodal-llm:
   path:
     - ask: How does an image get into a language model?
@@ -334,3 +576,40 @@ multimodal-llm:
         }
       }
       return tokens;
+  drills:
+    keep: ["multimodal-project-bias"]
+    steps:
+      - title: "What does a picture cost?"
+        task: "Return the number of image tokens. Divide each side by the patch size and round up. Then groups of merge × merge patches become one token, so divide by merge and round up again."
+        fn: "imageTokens(width, height, patch, merge)"
+        example: [[448,448,14,2], 256]
+        more: [[224,224,14,1],[100,50,14,2]]
+        solution: |
+          const side = (length) => Math.ceil(Math.ceil(length / patch) / merge);
+          return side(width) * side(height);
+        hint: "Treat both sides alike with a small helper."
+        learned: "Merging 2 × 2 patches cuts the cost to a quarter and still keeps most of the detail."
+      - title: "The picture is not where the model expects it"
+        task: "The prompt contains the placeholder \"<image>\". insertImage should replace it by the image tokens at the same place. They always end up at the end."
+        fn: "insertImage(tokens, imageTokens)"
+        example: [[["What","is","<image>","?"],["i1","i2"]], ["What","is","i1","i2","?"]]
+        more: [[["<image>"],["i1"]]]
+        broken: |
+          return [...tokens.filter((token) => token !== '<image>'), ...imageTokens];
+        solution: |
+          return tokens.flatMap((token) => (token === '<image>' ? imageTokens : [token]));
+        hint: "flatMap can replace one item by several."
+        learned: "With two pictures the position decides which one \"the first picture\" is."
+      - title: "Does it invent objects?"
+        task: "questions are { present, answer }: whether the object is in the picture, and whether the model said yes. Return { missed, invented }: the share of present objects it denies and of absent ones it claims to see. Both kinds occur."
+        fn: "objectReport(questions)"
+        example: [[[{"present":true,"answer":true},{"present":false,"answer":true},{"present":false,"answer":false}]], {"missed":0,"invented":0.5}]
+        more: [[[{"present":true,"answer":false},{"present":false,"answer":true}]]]
+        solution: |
+          const share = (group, wrong) => group.filter(({ answer }) => answer === wrong).length / group.length;
+          return {
+            missed: share(questions.filter(({ present }) => present), false),
+            invented: share(questions.filter(({ present }) => !present), true),
+          };
+        hint: "Two groups, and \"wrong\" means something different in each."
+        learned: "Models like to say yes. Without questions about absent objects you would never notice."

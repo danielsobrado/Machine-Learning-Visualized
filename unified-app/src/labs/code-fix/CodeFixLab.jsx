@@ -13,8 +13,9 @@ import './CodeFixLab.css';
 
 const JS_TOKEN_PATTERN = /(\/\/.*|\/\*[\s\S]*?\*\/|(["'`])(?:\\.|(?!\2)[^\\])*\2|\b(?:const|let|var|function|return|if|else|for|while|new|throw|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_$][\w$]*(?=\s*\())/g;
 
+const EDITOR_TITLES = Object.freeze({ fix: 'Fix the code', build: 'Write the function' });
 const DIFFICULTY_NAMES = Object.freeze({
-  warmup: 'Warm-up', core: 'Core step', challenge: 'Challenge', build: 'Build it yourself',
+  warmup: 'Warm-up', core: 'Write a piece', fix: 'Find the bug', challenge: 'Go further', build: 'Build it yourself',
 });
 
 function firstOpenExercise(exercises, scopeId) {
@@ -29,9 +30,17 @@ function statusForResults(results, error) {
   return results.every((result) => result.passed) ? 'passed' : 'failed';
 }
 
+const SHOWN_DIGITS = 8;
+
+// JSON turns NaN and Infinity into null, which would hide the mistake from the learner.
 function formatValue(value) {
   if (typeof value === 'string') return value;
-  return JSON.stringify(value);
+  if (typeof value === 'number') return String(Number(value.toPrecision(SHOWN_DIGITS)));
+  if (Array.isArray(value)) return `[${value.map(formatValue).join(', ')}]`;
+  if (value && typeof value === 'object') {
+    return `{ ${Object.entries(value).map(([key, item]) => `${key}: ${formatValue(item)}`).join(', ')} }`;
+  }
+  return String(value);
 }
 
 function feedbackTitle(status) {
@@ -399,7 +408,7 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
             <div className="ua-codefix-card-head">
               <div>
                 <span>Editor</span>
-                <h3>{activeExercise.difficulty === 'build' ? 'Write the function' : 'Complete the code'}</h3>
+                <h3>{EDITOR_TITLES[activeExercise.difficulty] ?? 'Complete the code'}</h3>
               </div>
               <div className="ua-codefix-card-head-actions">
                 {activeExercise.blankCode && code !== activeExercise.blankCode && (

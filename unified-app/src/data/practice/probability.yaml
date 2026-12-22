@@ -47,6 +47,48 @@ probability-distributions:
         logFactorial(n) - logFactorial(k) - logFactorial(n - k) + k * Math.log(p) + (n - k) * Math.log(1 - p)
       ));
       return { poisson, binomial, better: binomial > poisson ? 'binomial' : 'poisson' };
+  drills:
+    keep: ["dist-value-bernoulli"]
+    steps:
+      - title: "Exactly k successes"
+        task: "Return the chance of exactly k successes in n independent tries, each with probability p."
+        fn: "binomial(n, k, p)"
+        example: [[3,2,0.5], 0.375]
+        more: [[10,0,0.1],[5,5,0.9]]
+        solution: |
+          let ways = 1;
+          for (let i = 0; i < k; i += 1) ways = (ways * (n - i)) / (i + 1);
+          return ways * p ** k * (1 - p) ** (n - k);
+        hint: "First the chance of one particular order, then the number of orders."
+        learned: "One order times the number of orders. Most mistakes with this formula forget the second part."
+      - title: "The bell has the wrong width"
+        task: "normalDensity should return the height of the bell curve at x. It is right for a standard deviation of 1."
+        fn: "normalDensity(x, mean, sd)"
+        example: [[3,1,2], 0.121]
+        more: [[0,0,1],[5,5,0.5]]
+        broken: |
+          const distance = x - mean;
+          return Math.exp(-(distance * distance) / (2 * sd)) / (sd * Math.sqrt(2 * Math.PI));
+        solution: |
+          const distance = x - mean;
+          return Math.exp(-(distance * distance) / (2 * sd * sd)) / (sd * Math.sqrt(2 * Math.PI));
+        hint: "Distance and spread must be compared in the same unit."
+        learned: "A test with sd = 1 cannot tell sd from sd². Pick test values that keep things apart."
+      - title: "A busy hour"
+        task: "Orders arrive at an average of `rate` per hour (Poisson). Return the chance of at least k orders in one hour."
+        fn: "atLeast(k, rate)"
+        example: [[1,2], 0.8647]
+        more: [[3,2],[0,5]]
+        solution: |
+          let term = Math.exp(-rate);
+          let below = 0;
+          for (let i = 0; i < k; i += 1) {
+            below += term;
+            term = (term * rate) / (i + 1);
+          }
+          return 1 - below;
+        hint: "P(0) = e^−rate. Each next term is the last one × rate ÷ the next number."
+        learned: "\"At least\" has endless cases, so count the few cases you do not want."
 conditional-probability:
   path:
     - ask: What does P(rain | clouds) ask?
@@ -91,6 +133,41 @@ conditional-probability:
       const both = share((row) => matches(event)(row) && matches(given)(row));
       const base = share(matches(given));
       return { conditional: base ? both / base : null, independent: Math.abs(both - share(matches(event)) * base) < 0.01 };
+  drills:
+    keep: []
+    steps:
+      - title: "Look only at the group"
+        task: "Each row is { event, given } with true or false. Return the share of rows with the event among the rows where given is true, or null if there are none."
+        fn: "conditional(rows)"
+        example: [[[{"event":true,"given":true},{"event":false,"given":true},{"event":true,"given":false}]], 0.5]
+        more: [[[{"event":true,"given":false}]],[[{"event":true,"given":true}]]]
+        solution: |
+          const group = rows.filter(({ given }) => given);
+          return group.length ? group.filter(({ event }) => event).length / group.length : null;
+        hint: "Filter first, count second."
+        learned: "The condition decides who is counted at the bottom of the fraction."
+      - title: "The wrong way round"
+        task: "A table counts people as { both, onlySick, onlyPositive, neither }. sickIfPositive should return P(sick | positive). It returns the hit rate of the test instead."
+        fn: "sickIfPositive({ both, onlySick, onlyPositive, neither })"
+        example: [[{"both":9,"onlySick":1,"onlyPositive":89,"neither":901}], 0.0918]
+        more: [[{"both":1,"onlySick":3,"onlyPositive":1,"neither":5}]]
+        broken: |
+          return both / (both + onlySick);
+        solution: |
+          return both / (both + onlyPositive);
+        hint: "Who tested positive? That is the group for the bottom."
+        learned: "P(A | B) and P(B | A) share the top of the fraction and differ in the bottom. Doctors mix them up, too."
+      - title: "Drawing without putting back"
+        task: "A box holds `total` items, and `hits` of them are red. Return the chance that all of `draws` items you take are red."
+        fn: "allRed(total, hits, draws)"
+        example: [[52,4,2], 0.0045]
+        more: [[10,3,3],[5,2,3]]
+        solution: |
+          let chance = 1;
+          for (let i = 0; i < draws; i += 1) chance *= Math.max(0, hits - i) / (total - i);
+          return chance;
+        hint: "After one red item both numbers fall by 1."
+        learned: "Each draw changes the box, so every factor is a conditional probability."
 bayes-rule-ml:
   path:
     - ask: What does Bayes' rule do?
@@ -138,6 +215,46 @@ bayes-rule-ml:
       });
       const reached = history.findIndex((value) => value >= goal);
       return { history, needed: reached === -1 ? null : reached + 1 };
+  drills:
+    keep: ["bayes-posterior-numerator"]
+    steps:
+      - title: "Update a belief"
+        task: "Return the probability of the hypothesis after the evidence. ifTrue and ifFalse are the chances of the evidence when the hypothesis is true or false."
+        fn: "posterior(prior, ifTrue, ifFalse)"
+        example: [[0.01,0.9,0.05], 0.1538]
+        more: [[0.5,0.8,0.2],[0.3,0.4,0.4]]
+        solution: |
+          const yes = prior * ifTrue;
+          const no = (1 - prior) * ifFalse;
+          return yes / (yes + no);
+        hint: "There are two ways to see the evidence. Compare one with the sum of both."
+        learned: "Evidence that is equally likely both ways changes nothing."
+      - title: "A negative test makes you ill"
+        task: "afterNegative should return the chance of being ill after a negative test. hitRate is the share of ill people who test positive, and clearRate the share of healthy people who test negative. The result goes up instead of down."
+        fn: "afterNegative(prior, hitRate, clearRate)"
+        example: [[0.1,0.9,0.95], 0.0116]
+        more: [[0.5,0.8,0.6],[0.01,0.99,0.9]]
+        broken: |
+          const ill = prior * hitRate;
+          const healthy = (1 - prior) * (1 - clearRate);
+          return ill / (ill + healthy);
+        solution: |
+          const ill = prior * (1 - hitRate);
+          const healthy = (1 - prior) * clearRate;
+          return ill / (ill + healthy);
+        hint: "Ask for each group: how often does it test negative?"
+        learned: "Use the chance of what really happened. A negative test needs the miss rate."
+      - title: "Move to another population"
+        task: "A model was trained where a share of `trainRate` was positive and gives probability p. In real use the share is `realRate`. Return the corrected probability by adjusting the odds."
+        fn: "correctForRate(p, trainRate, realRate)"
+        example: [[0.8,0.5,0.01], 0.0388]
+        more: [[0.3,0.2,0.2],[0.9,0.5,0.7]]
+        solution: |
+          const odds = (rate) => rate / (1 - rate);
+          const corrected = (odds(p) * odds(realRate)) / odds(trainRate);
+          return corrected / (1 + corrected);
+        hint: "Take the old starting odds out and put the new ones in."
+        learned: "Balanced training data makes rare events look common. This formula repairs it afterwards."
 sampling-confidence-intervals:
   path:
     - ask: A poll says 52% ± 3. What does the ± 3 describe?
@@ -187,6 +304,43 @@ sampling-confidence-intervals:
         low: medians[Math.floor(0.025 * medians.length)],
         high: medians[Math.ceil(0.975 * medians.length) - 1],
       };
+  drills:
+    keep: ["experiment-sample-variance"]
+    steps:
+      - title: "The standard error"
+        task: "Return the standard error of the mean of the values. Divide the squared distances by n − 1 for the variance."
+        fn: "standardError(values)"
+        example: [[[2,4,6]], 1.1547]
+        more: [[[1,1,1,5]],[[10,12]]]
+        solution: |
+          const n = values.length;
+          const mean = values.reduce((a, b) => a + b, 0) / n;
+          const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (n - 1);
+          return Math.sqrt(variance / n);
+        hint: "Mean, variance, then the root of variance ÷ n."
+        learned: "It describes how far the mean may be off, not how far single values spread."
+      - title: "Too good to be true"
+        task: "interval should return the 95% interval [low, high] around the mean, given the standard deviation sd and the sample size n. For large samples it is far too narrow."
+        fn: "interval(mean, sd, n)"
+        example: [[50,10,100], [48.04,51.96]]
+        more: [[0,2,4],[7,3,1]]
+        broken: |
+          const margin = (1.96 * sd) / n;
+          return [mean - margin, mean + margin];
+        solution: |
+          const margin = (1.96 * sd) / Math.sqrt(n);
+          return [mean - margin, mean + margin];
+        hint: "How much does the margin shrink when the sample gets four times larger?"
+        learned: "Precision grows with the root of n. Four times the data only halves the margin."
+      - title: "How many people do you need?"
+        task: "Return the smallest sample size for which the 95% margin of a mean is at most `margin`. Use 1.96 standard errors."
+        fn: "neededSample(sd, margin)"
+        example: [[10,2], 97]
+        more: [[10,1],[3,6]]
+        solution: |
+          return Math.ceil(((1.96 * sd) / margin) ** 2);
+        hint: "Start from margin = 1.96 × sd ÷ √n and solve for n."
+        learned: "Decide this before you collect data. Afterwards it is an excuse."
 hypothesis-testing-intuition:
   path:
     - ask: What does a p-value of 0.03 mean?
@@ -242,6 +396,39 @@ hypothesis-testing-intuition:
       };
       choose(0, a.length, 0);
       return extreme / all;
+  drills:
+    keep: []
+    steps:
+      - title: "The size of the effect"
+        task: "Return the difference between the means of b and a."
+        fn: "meanDifference(a, b)"
+        example: [[[1,2,3],[3,4,5]], 2]
+        more: [[[5],[2,4]],[[0,0],[0,0]]]
+        solution: |
+          const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+          return mean(b) - mean(a);
+        hint: "Write a small helper for the mean."
+        learned: "A test needs one number that would be near 0 if nothing were going on. This is a natural choice."
+      - title: "Only one side counts"
+        task: "simulated holds differences that arose by pure chance. pValue should return the share that is at least as far from 0 as the observed one, in either direction. For negative differences the result is nonsense."
+        fn: "pValue(observed, simulated)"
+        example: [[-2,[-3,-1,0,1,2.5]], 0.4]
+        more: [[2,[-3,-1,0,1,2.5]],[1,[0,0.5,-0.5,0.2]]]
+        broken: |
+          return simulated.filter((value) => value >= observed).length / simulated.length;
+        solution: |
+          return simulated.filter((value) => Math.abs(value) >= Math.abs(observed)).length / simulated.length;
+        hint: "\"Far from 0\" has nothing to do with the sign."
+        learned: "If you would have been excited by an effect in either direction, both must count."
+      - title: "Twenty tests at once"
+        task: "You ran several tests. Return the indexes of the results that are still significant when alpha is shared equally among all tests (Bonferroni)."
+        fn: "discoveries(pValues, alpha)"
+        example: [[[0.001,0.02,0.04],0.05], [0]]
+        more: [[[0.04],0.05],[[0.03,0.2,0.5,0.6],0.1]]
+        solution: |
+          return pValues.flatMap((p, index) => (p <= alpha / pValues.length ? [index] : []));
+        hint: "The limit gets stricter with every test you run."
+        learned: "Without this, 20 useless ideas give one \"discovery\" on average."
 maximum-likelihood-estimation:
   path:
     - ask: What does maximum likelihood look for?
@@ -290,6 +477,45 @@ maximum-likelihood-estimation:
         sum - 0.5 * Math.log(2 * Math.PI * variance) - (value - mean) ** 2 / (2 * variance)
       ), 0);
       return { mean, sd: Math.sqrt(variance), logLikelihood, climbed };
+  drills:
+    keep: ["mle-loglik-term"]
+    steps:
+      - title: "How well does p explain the flips?"
+        task: "flips is a list of 1 (heads) and 0 (tails). Return the natural log of the chance to see exactly this list if heads has probability p."
+        fn: "logLikelihood(flips, p)"
+        example: [[[1,1,0],0.5], -2.0794]
+        more: [[[1,0,1,1],0.7],[[0,0],0.1]]
+        solution: |
+          return flips.reduce((sum, flip) => sum + Math.log(flip ? p : 1 - p), 0);
+        hint: "Add the log of the chance of each single flip."
+        learned: "The log turns a product of many small numbers into a sum that a computer can hold."
+      - title: "The wrong kind of spread"
+        task: "fitNormal should return the most likely { mean, sd } for the values. The mean is right, but sd is far too large for spread-out data."
+        fn: "fitNormal(values)"
+        example: [[[0,10]], {"mean":5,"sd":5}]
+        more: [[[2,4,6,8]],[[5,5]]]
+        broken: |
+          const n = values.length;
+          const mean = values.reduce((sum, value) => sum + value, 0) / n;
+          const sd = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
+          return { mean, sd };
+        solution: |
+          const n = values.length;
+          const mean = values.reduce((sum, value) => sum + value, 0) / n;
+          const sd = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n);
+          return { mean, sd };
+        hint: "What unit does a squared distance have?"
+        learned: "If the data is in metres, sd must be in metres, too. Units catch many bugs."
+      - title: "Search for the best setting"
+        task: "Return the candidate for p with the highest likelihood for the flips. In a tie the first one wins."
+        fn: "bestCandidate(flips, candidates)"
+        example: [[[1,1,0],[0.2,0.5,0.7,0.9]], 0.7]
+        more: [[[0,0,0,1],[0.1,0.3,0.5]],[[1,0],[0.4,0.6]]]
+        solution: |
+          const score = (p) => flips.reduce((sum, flip) => sum + Math.log(flip ? p : 1 - p), 0);
+          return candidates.reduce((best, p) => (score(p) > score(best) + 1e-12 ? p : best));
+        hint: "Score every candidate with the function from before and keep the best."
+        learned: "Training is this search with millions of settings, and gradients replace the list of candidates."
 loss-functions-likelihoods:
   path:
     - ask: Which loss belongs to normally distributed errors?
@@ -339,6 +565,43 @@ loss-functions-likelihoods:
         const totals = candidates.map((guess) => values.reduce((sum, value) => sum + loss(value - guess), 0));
         return [name, candidates[totals.indexOf(Math.min(...totals))]];
       }));
+  drills:
+    keep: ["cross-entropy-one-hot"]
+    steps:
+      - title: "Calm about outliers"
+        task: "Return the Huber loss: ½ × error² up to a size of delta, and delta × (|error| − ½ × delta) beyond it."
+        fn: "huber(error, delta)"
+        example: [[0.5,1], 0.125]
+        more: [[-4,1],[3,2]]
+        solution: |
+          const size = Math.abs(error);
+          return size <= delta ? 0.5 * error * error : delta * (size - 0.5 * delta);
+        hint: "Work with the size of the error, so that signs do not matter."
+        learned: "Close to 0 it is smooth like a square, far away it grows in a straight line."
+      - title: "It prefers the wrong side"
+        task: "quantileLoss should make a forecast that is too low cost q per unit and one that is too high cost 1 − q per unit. With q = 0.9 the model still learns to forecast too low."
+        fn: "quantileLoss(actual, forecast, q)"
+        example: [[10,8,0.9], 1.8]
+        more: [[8,10,0.9],[5,5,0.3]]
+        broken: |
+          const miss = actual - forecast;
+          return miss >= 0 ? (1 - q) * miss : -q * miss;
+        solution: |
+          const miss = actual - forecast;
+          return miss >= 0 ? q * miss : (q - 1) * miss;
+        hint: "If actual is above the forecast, was the forecast too low or too high?"
+        learned: "With q = 0.9 the cheapest forecast is the one that is high enough 9 times out of 10."
+      - title: "What each loss tells the model"
+        task: "Return the slope of the loss at the given error for \"squared\" (error²), \"absolute\" (|error|) and \"huber\" (delta 1). At error 0 every slope is 0."
+        fn: "lossSlope(kind, error)"
+        example: [["squared",3], 6]
+        more: [["absolute",-7],["huber",0.4],["huber",-5]]
+        solution: |
+          if (kind === 'squared') return 2 * error;
+          if (kind === 'absolute') return Math.sign(error);
+          return Math.max(-1, Math.min(1, error));
+        hint: "Sketch each loss. How steep is it far out?"
+        learned: "Only the squared loss shouts louder for larger misses. That is why one outlier can take over."
 expected-value-variance:
   path:
     - ask: A game pays 10 euros with a chance of 1 in 10, otherwise nothing. What does "expected value 1 euro" mean?
@@ -388,6 +651,44 @@ expected-value-variance:
       const shares = Array.from({ length: 11 }, (_, index) => index / 10);
       const risks = shares.map((share) => measure([share, 1 - share]).sd);
       return { ...measure(weights), bestWeight: shares[risks.indexOf(Math.min(...risks))] };
+  drills:
+    keep: []
+    steps:
+      - title: "The long-run average"
+        task: "Return the expected value of a game, given its outcomes as { value, probability }."
+        fn: "expectedValue(outcomes)"
+        example: [[[{"value":10,"probability":0.1},{"value":0,"probability":0.9}]], 1]
+        more: [[[{"value":-5,"probability":0.5},{"value":20,"probability":0.5}]]]
+        solution: |
+          return outcomes.reduce((sum, { value, probability }) => sum + value * probability, 0);
+        hint: "Weight each value by its chance."
+        learned: "It is a balance point, and often not a value that can happen."
+      - title: "Negative variance?"
+        task: "variance should return E[x²] − (E[x])². Sometimes the result is negative, which cannot be."
+        fn: "variance(outcomes)"
+        example: [[[{"value":10,"probability":0.5},{"value":0,"probability":0.5}]], 25]
+        more: [[[{"value":0.5,"probability":1}]],[[{"value":-1,"probability":0.5},{"value":1,"probability":0.5}]]]
+        broken: |
+          const mean = outcomes.reduce((sum, { value, probability }) => sum + value * probability, 0);
+          const square = outcomes.reduce((sum, { value, probability }) => sum + value * value * probability, 0);
+          return square - mean;
+        solution: |
+          const mean = outcomes.reduce((sum, { value, probability }) => sum + value * probability, 0);
+          const square = outcomes.reduce((sum, { value, probability }) => sum + value * value * probability, 0);
+          return square - mean * mean;
+        hint: "Compare the formula in the task with the last line."
+        learned: "An impossible result, such as a negative variance, is a gift. It proves that there is a bug."
+      - title: "Two shares in one basket"
+        task: "A share of w goes into A and the rest into B. Return the standard deviation of the basket. The covariance is correlation × sdA × sdB."
+        fn: "basketRisk(w, sdA, sdB, correlation)"
+        example: [[0.5,10,10,1], 10]
+        more: [[0.5,10,10,0],[0.5,10,10,-1],[0.3,20,10,0.2]]
+        solution: |
+          const a = w * sdA;
+          const b = (1 - w) * sdB;
+          return Math.sqrt(Math.max(0, a * a + b * b + 2 * correlation * a * b));
+        hint: "Var(X + Y) = Var(X) + Var(Y) + 2 × Cov(X, Y)."
+        learned: "Risk falls whenever the correlation is below 1. That is the point of a mixed basket."
 entropy:
   path:
     - ask: What does entropy measure?
@@ -442,6 +743,55 @@ entropy:
           return { column, gain: base - remaining };
         })
         .reduce((best, question) => (question.gain > best.gain ? question : best));
+  drills:
+    keep: []
+    steps:
+      - title: "Average surprise"
+        task: "Return the entropy of a distribution in bits. A probability of 0 adds nothing."
+        fn: "entropy(probabilities)"
+        example: [[[0.5,0.5]], 1]
+        more: [[[1,0]],[[0.5,0.25,0.25]]]
+        solution: |
+          return probabilities.reduce((sum, p) => (p > 0 ? sum - p * Math.log2(p) : sum), 0);
+        hint: "The surprise of an event is −log2(p). Weight it by p."
+        learned: "Each bit is one yes/no question that you need on average."
+      - title: "Tiny groups count too much"
+        task: "After a split, each group is a list of class counts. splitEntropy should return the entropy in bits that is left on average per example. One example in a pure group already halves the result."
+        fn: "splitEntropy(groups)"
+        example: [[[[50,50],[1,0]]], 0.9901]
+        more: [[[[2,2],[4,0]]],[[[3,3],[3,3]]]]
+        broken: |
+          const total = (counts) => counts.reduce((sum, count) => sum + count, 0);
+          const entropy = (counts) => counts.reduce((sum, count) => (
+            count > 0 ? sum - (count / total(counts)) * Math.log2(count / total(counts)) : sum
+          ), 0);
+          return groups.reduce((sum, group) => sum + entropy(group), 0) / groups.length;
+        solution: |
+          const total = (counts) => counts.reduce((sum, count) => sum + count, 0);
+          const entropy = (counts) => counts.reduce((sum, count) => (
+            count > 0 ? sum - (count / total(counts)) * Math.log2(count / total(counts)) : sum
+          ), 0);
+          const all = groups.reduce((sum, group) => sum + total(group), 0);
+          return groups.reduce((sum, group) => sum + (total(group) / all) * entropy(group), 0);
+        hint: "Weight each group by its share of all examples."
+        learned: "Per example means that a group counts as much as it is large."
+      - title: "What does a feature tell you?"
+        task: "Return the information gain in bits: the entropy of the labels minus the average entropy of the labels within each value of the feature."
+        fn: "informationGain(labels, feature)"
+        example: [[["y","y","n","n"],["a","a","b","b"]], 1]
+        more: [[["y","n","y","n"],["a","a","b","b"]],[["y","y","y","n"],["a","a","b","b"]]]
+        solution: |
+          const entropy = (list) => [...new Set(list)].reduce((sum, value) => {
+            const share = list.filter((item) => item === value).length / list.length;
+            return sum - share * Math.log2(share);
+          }, 0);
+          const left = [...new Set(feature)].reduce((sum, value) => {
+            const group = labels.filter((_, i) => feature[i] === value);
+            return sum + (group.length / labels.length) * entropy(group);
+          }, 0);
+          return entropy(labels) - left;
+        hint: "Write entropy for a list once and use it before and after the split."
+        learned: "A decision tree asks this question for each column and splits on the winner."
 cross-entropy:
   path:
     - ask: When is the cross-entropy loss of a prediction large?
@@ -489,6 +839,41 @@ cross-entropy:
         }, 0);
       });
       return losses.reduce((sum, loss) => sum + loss, 0) / losses.length;
+  drills:
+    keep: ["cross-entropy-one-hot"]
+    steps:
+      - title: "How wrong is one guess?"
+        task: "Return the cross-entropy (natural log) between the true distribution and the prediction. Terms with a true share of 0 add nothing."
+        fn: "crossEntropy(truth, prediction)"
+        example: [[[0,1,0],[0.2,0.7,0.1]], 0.3567]
+        more: [[[0.5,0.5],[0.9,0.1]],[[1,0],[1,0]]]
+        solution: |
+          return truth.reduce((sum, share, i) => (share > 0 ? sum - share * Math.log(prediction[i]) : sum), 0);
+        hint: "Skip the zeros, or 0 × log 0 gives NaN."
+        learned: "With a one-hot truth, only the probability of the right class is left."
+      - title: "One disaster goes unnoticed"
+        task: "rightChances holds the probability that the model gave to the right answer in each example. meanLoss should average the losses. One example with a chance of 0.0001 hardly shows."
+        fn: "meanLoss(rightChances)"
+        example: [[[0.9,0.9,0.0001]], 3.1404]
+        more: [[[0.5,0.5]],[[0.2,0.8]]]
+        broken: |
+          const mean = rightChances.reduce((sum, p) => sum + p, 0) / rightChances.length;
+          return -Math.log(mean);
+        solution: |
+          return rightChances.reduce((sum, p) => sum - Math.log(p), 0) / rightChances.length;
+        hint: "First the loss of each example, then the average."
+        learned: "The log of an average is not the average of the logs. Confident mistakes must stay expensive."
+      - title: "Rare classes count more"
+        task: "Return the weighted mean loss: each example counts with the weight of its true class, and you divide by the sum of the weights used."
+        fn: "weightedLoss(rightChances, classes, classWeights)"
+        example: [[[0.9,0.5],[0,1],[1,10]], 0.6397]
+        more: [[[0.5,0.5],[0,0],[2,1]],[[0.8,0.1,0.4],[0,1,1],[1,3]]]
+        solution: |
+          const weights = classes.map((name) => classWeights[name]);
+          const total = weights.reduce((sum, weight) => sum + weight, 0);
+          return rightChances.reduce((sum, p, i) => sum - weights[i] * Math.log(p), 0) / total;
+        hint: "Look up the weight of each example first."
+        learned: "This is how training on 1% fraud can care about fraud. Probabilities then need recalibration."
 cosine-similarity:
   path:
     - ask: Two vectors point the same way, but one is ten times longer. What is their cosine similarity?
@@ -539,6 +924,43 @@ cosine-similarity:
         .filter(({ score }) => score >= threshold)
         .sort((left, right) => right.score - left.score)
         .map(({ pair }) => pair);
+  drills:
+    keep: ["cosine-dot"]
+    steps:
+      - title: "Compare directions"
+        task: "Return the cosine similarity of two vectors that are not zero."
+        fn: "cosine(u, v)"
+        example: [[[3,4],[1,0]], 0.6]
+        more: [[[1,2],[2,4]],[[1,0],[0,5]]]
+        solution: |
+          const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+          return dot(u, v) / Math.sqrt(dot(u, u) * dot(v, v));
+        hint: "A dot product, divided by both lengths."
+        learned: "The second pair points the same way, so the result is 1 although the lengths differ."
+      - title: "Long documents always lose"
+        task: "After normalising, each vector should have length 1. Long vectors end up far too short."
+        fn: "normalise(v)"
+        example: [[[3,4]], [0.6,0.8]]
+        more: [[[0,2]],[[1,1,1,1]]]
+        broken: |
+          const length2 = v.reduce((sum, value) => sum + value * value, 0);
+          return v.map((value) => value / length2);
+        solution: |
+          const length2 = v.reduce((sum, value) => sum + value * value, 0);
+          return v.map((value) => value / Math.sqrt(length2));
+        hint: "What is the length of [3, 4]?"
+        learned: "Check it with one line: the length of the result must be 1."
+      - title: "A tiny search engine"
+        task: "documents are { id, vector }. Return the ids of all documents, most similar to the query first."
+        fn: "search(query, documents)"
+        example: [[[1,0],[{"id":"a","vector":[0,1]},{"id":"b","vector":[5,1]},{"id":"c","vector":[1,1]}]], ["b","c","a"]]
+        more: [[[1,1],[{"id":"x","vector":[-1,-1]},{"id":"y","vector":[0.1,0.1]}]]]
+        solution: |
+          const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+          const similarity = ({ vector }) => dot(query, vector) / Math.sqrt(dot(query, query) * dot(vector, vector));
+          return [...documents].sort((a, b) => similarity(b) - similarity(a)).map(({ id }) => id);
+        hint: "Score each document, sort from high to low, keep the ids."
+        learned: "Every vector database does this, with clever shortcuts for millions of rows."
 spearman-correlation:
   path:
     - ask: What does Spearman correlation compare?
@@ -589,6 +1011,46 @@ spearman-correlation:
       const [a, b] = [centre(rank(x)), centre(rank(y))];
       const size = Math.sqrt(dot(a, a) * dot(b, b));
       return size ? dot(a, b) / size : null;
+  drills:
+    keep: []
+    steps:
+      - title: "From values to ranks"
+        task: "All values are different. Return the rank of each one, with 1 for the smallest."
+        fn: "ranks(values)"
+        example: [[[30,10,20]], [3,1,2]]
+        more: [[[5]],[[-1,100,3,2]]]
+        solution: |
+          return values.map((value) => values.filter((other) => other <= value).length);
+        hint: "The rank of a value is the number of values that are not larger."
+        learned: "Ranks forget the distances. That makes them immune to outliers."
+      - title: "Ties are treated unfairly"
+        task: "Equal values must share the average of the ranks they occupy. For [10, 20, 20, 30] the ranks should be 1, 2.5, 2.5 and 4."
+        fn: "ranksWithTies(values)"
+        example: [[[10,20,20,30]], [1,2.5,2.5,4]]
+        more: [[[7,7,7]],[[3,1,2]]]
+        broken: |
+          return values.map((value) => values.filter((other) => other <= value).length);
+        solution: |
+          return values.map((value) => {
+            const smaller = values.filter((other) => other < value).length;
+            const equal = values.filter((other) => other === value).length;
+            return smaller + (equal + 1) / 2;
+          });
+        hint: "Two equal values take the places after all the smaller ones. What is the middle of these places?"
+        learned: "With the average, the sum of all ranks stays the same whether or not there are ties."
+      - title: "Correlation of two lists"
+        task: "Return the Pearson correlation of x and y. Applied to ranks it becomes the Spearman correlation."
+        fn: "pearson(x, y)"
+        example: [[[1,2,3],[2,4,6]], 1]
+        more: [[[1,2,3],[3,1,2]],[[1,2,3,4],[1,8,27,64]]]
+        solution: |
+          const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
+          const [mx, my] = [mean(x), mean(y)];
+          const product = x.reduce((sum, value, i) => sum + (value - mx) * (y[i] - my), 0);
+          const spread = (list, middle) => Math.sqrt(list.reduce((sum, value) => sum + (value - middle) ** 2, 0));
+          return product / (spread(x, mx) * spread(y, my));
+        hint: "Centre both lists, multiply them pair by pair, and divide by both spreads."
+        learned: "The last example rises steadily, yet the result is below 1. Ranks would give exactly 1."
 markov-chains:
   path:
     - ask: What does a Markov chain remember?
@@ -640,6 +1102,48 @@ markov-chains:
         steady = steady.map((share, j) => 0.5 * share + 0.5 * moved[j]);
       }
       return { states, matrix, steady };
+  drills:
+    keep: []
+    steps:
+      - title: "One step ahead"
+        task: "shares[i] is the share of state i, and matrix[i][j] the chance to go from i to j. Return the shares after one step."
+        fn: "stepAhead(shares, matrix)"
+        example: [[[1,0],[[0.7,0.3],[0.4,0.6]]], [0.7,0.3]]
+        more: [[[0.25,0.75],[[0,1],[1,0]]]]
+        solution: |
+          return matrix[0].map((_, j) => shares.reduce((sum, share, i) => sum + share * matrix[i][j], 0));
+        hint: "For state j, collect what arrives from every state i."
+        learned: "This is a row vector times a matrix."
+      - title: "Rows do not add up to 1"
+        task: "counts[i][j] says how often state i was followed by state j. transitions should return the chances. Leaving a state must have a total chance of 1, and a state that never occurs stays where it is."
+        fn: "transitions(counts)"
+        example: [[[[3,1],[2,2]]], [[0.75,0.25],[0.5,0.5]]]
+        more: [[[[0,0],[5,5]]],[[[1,1],[0,4]]]]
+        broken: |
+          const total = counts.flat().reduce((sum, count) => sum + count, 0);
+          return counts.map((row) => row.map((count) => count / total));
+        solution: |
+          return counts.map((row, i) => {
+            const total = row.reduce((sum, count) => sum + count, 0);
+            return row.map((count, j) => (total ? count / total : Number(i === j)));
+          });
+        hint: "Which total belongs to state i?"
+        learned: "P(next | now) looks only at the rows where \"now\" is true. The broken version returned joint chances."
+      - title: "Does it settle down?"
+        task: "Return true if the shares stop changing: some step up to `rounds` changes no entry by more than 1e-9."
+        fn: "settles(shares, matrix, rounds)"
+        example: [[[1,0],[[0.7,0.3],[0.4,0.6]],100], true]
+        more: [[[1,0],[[0,1],[1,0]],100],[[0.5,0.5],[[0,1],[1,0]],1]]
+        solution: |
+          let current = shares;
+          for (let round = 0; round < rounds; round += 1) {
+            const next = matrix[0].map((_, j) => current.reduce((sum, share, i) => sum + share * matrix[i][j], 0));
+            if (next.every((share, j) => Math.abs(share - current[j]) <= 1e-9)) return true;
+            current = next;
+          }
+          return false;
+        hint: "Compare each new list with the one before."
+        learned: "The second chain jumps back and forth for ever, unless it starts perfectly balanced."
 bloom-filter:
   path:
     - ask: A Bloom filter says "not in the set". How sure is that?
@@ -688,6 +1192,39 @@ bloom-filter:
       const positions = (item) => Array.from({ length: k }, (_, seed) => hash(item, seed) % m);
       const bits = new Set(items.flatMap(positions));
       return { bits: bits.size, maybe: queries.map((query) => positions(query).every((position) => bits.has(position))) };
+  drills:
+    keep: []
+    steps:
+      - title: "How full is it?"
+        task: "Return the expected share of set bits, 1 − e^(−k × n ÷ m), for m bits, k hash functions and n items."
+        fn: "fillShare(m, k, n)"
+        example: [[1000,3,100], 0.2592]
+        more: [[1000,3,1000],[10,1,0]]
+        solution: |
+          return 1 - Math.exp((-k * n) / m);
+        hint: "Type the formula and check n = 0."
+        learned: "A filter that is half full works best. Beyond that false alarms rise quickly."
+      - title: "It finds items that were never added"
+        task: "bits is a list of 0 and 1, and places are the bits that belong to an item. maybeInSet should return true only if all of them are set."
+        fn: "maybeInSet(bits, places)"
+        example: [[[1,0,1,0],[0,1]], false]
+        more: [[[1,0,1,0],[0,2]],[[0,0],[1]]]
+        broken: |
+          return places.some((place) => bits[place] === 1);
+        solution: |
+          return places.every((place) => bits[place] === 1);
+        hint: "Adding an item sets all its bits."
+        learned: "One missing bit is proof that the item was never added. The other way round there is no proof."
+      - title: "The best number of hash functions"
+        task: "Return { k, falseAlarms } for m bits and n items: k = (m ÷ n) × ln 2, rounded but at least 1, and the false alarm rate (1 − e^(−k × n ÷ m))^k."
+        fn: "bestHashes(m, n)"
+        example: [[1000,100], {"k":7,"falseAlarms":0.0082}]
+        more: [[10,100],[960,100]]
+        solution: |
+          const k = Math.max(1, Math.round((m / n) * Math.LN2));
+          return { k, falseAlarms: (1 - Math.exp((-k * n) / m)) ** k };
+        hint: "Find k first and use the rounded value for the rate."
+        learned: "10 bits per item give less than 1% false alarms, whatever the size of the items."
 pagerank:
   path:
     - ask: What makes a page important in PageRank?
@@ -739,3 +1276,54 @@ pagerank:
         if (change <= 1e-9) break;
       }
       return ranks;
+  drills:
+    keep: []
+    steps:
+      - title: "Share your rank"
+        task: "Page i passes its rank evenly to all pages that it links to. links[i] lists them. Return what each page receives. Pages without links pass on nothing."
+        fn: "received(ranks, links)"
+        example: [[[0.4,0.6],[[1],[0,1]]], [0.3,0.7]]
+        more: [[[0.5,0.3,0.2],[[1,2],[],[0]]]]
+        solution: |
+          const out = ranks.map(() => 0);
+          links.forEach((targets, i) => {
+            for (const target of targets) out[target] += ranks[i] / targets.length;
+          });
+          return out;
+        hint: "Go through the givers and add to the receivers."
+        learned: "A link from a page with few links is worth more than one from a link farm."
+      - title: "Rank leaks away"
+        task: "step should return the new ranks: 0.15 ÷ n + 0.85 × (received + rank of dead ends ÷ n). The total must stay 1, but it falls when a page has no links."
+        fn: "step(ranks, links)"
+        example: [[[0.5,0.5],[[1],[]]], [0.2875,0.7125]]
+        more: [[[0.4,0.6],[[1],[0]]],[[0.2,0.3,0.5],[[1,2],[],[]]]]
+        broken: |
+          const n = ranks.length;
+          const received = Array(n).fill(0);
+          links.forEach((targets, i) => {
+            for (const target of targets) received[target] += ranks[i] / targets.length;
+          });
+          return received.map((value) => 0.15 / n + 0.85 * value);
+        solution: |
+          const n = ranks.length;
+          const received = Array(n).fill(0);
+          let deadEnds = 0;
+          links.forEach((targets, i) => {
+            if (!targets.length) deadEnds += ranks[i];
+            for (const target of targets) received[target] += ranks[i] / targets.length;
+          });
+          return received.map((value) => 0.15 / n + 0.85 * (value + deadEnds / n));
+        hint: "Collect the rank of pages without links and spread it over everyone."
+        learned: "Adding up the ranks after each round is a free test. It must give 1."
+      - title: "The search result"
+        task: "pages are { id, matches, rank }. Return the ids of pages with at least one match, ordered by matches × rank, highest first."
+        fn: "searchOrder(pages)"
+        example: [[[{"id":"a","matches":3,"rank":0.1},{"id":"b","matches":1,"rank":0.5},{"id":"c","matches":0,"rank":0.9}]], ["b","a"]]
+        more: [[[{"id":"x","matches":1,"rank":0.2}]]]
+        solution: |
+          return pages
+            .filter(({ matches }) => matches > 0)
+            .sort((a, b) => b.matches * b.rank - a.matches * a.rank)
+            .map(({ id }) => id);
+        hint: "Filter, sort, keep the ids. filter already makes a copy."
+        learned: "PageRank alone would show the same famous pages for every question."

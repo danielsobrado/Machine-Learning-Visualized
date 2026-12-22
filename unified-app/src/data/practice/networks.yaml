@@ -39,6 +39,41 @@ relu:
       const dot = (a, b) => a.reduce((sum, value, index) => sum + value * b[index], 0);
       const hidden = W1.map((weights, index) => Math.max(0, dot(weights, x) + b1[index]));
       return dot(hidden, v) + c;
+  drills:
+    keep: ["relu-derivative"]
+    steps:
+      - title: "Apply it to a layer"
+        task: "Return the ReLU of every value in the list."
+        fn: "relu(values)"
+        example: [[[-2,0,3]], [0,0,3]]
+        more: [[[1.5]],[[-1,-1]]]
+        solution: |
+          return values.map((value) => Math.max(0, value));
+        hint: "Each value is treated on its own."
+        learned: "One comparison per number. That simplicity made deep networks practical."
+      - title: "The gradient is scaled by the input"
+        task: "reluBackward should pass on the arriving gradient where the input was positive, and 0 elsewhere. The gradients are far too large for large inputs."
+        fn: "reluBackward(inputs, gradients)"
+        example: [[[5,-1,0.5],[2,3,4]], [2,0,4]]
+        more: [[[0],[7]],[[100],[-1]]]
+        broken: |
+          return inputs.map((input, i) => Math.max(0, input) * gradients[i]);
+        solution: |
+          return inputs.map((input, i) => (input > 0 ? gradients[i] : 0));
+        hint: "You need the slope of ReLU here and not its output."
+        learned: "ReLU is a gate for gradients: open or closed, and never louder."
+      - title: "Find the dead neurons"
+        task: "Row i of W and entry i of b belong to neuron i. Return the indexes of the neurons that output 0 for every example in X."
+        fn: "deadNeurons(X, W, b)"
+        example: [[[[1],[2]],[[1],[-1]],[0,0]], [1]]
+        more: [[[[1,0],[0,1]],[[1,1],[-1,-1],[1,-1]],[0,0,-2]],[[[3]],[[1]],[-3]]]
+        solution: |
+          return W.flatMap((weights, i) => {
+            const alive = X.some((x) => weights.reduce((sum, weight, j) => sum + weight * x[j], b[i]) > 0);
+            return alive ? [] : [i];
+          });
+        hint: "A neuron is alive as soon as one example makes it positive."
+        learned: "A dead neuron gets no gradient from any example. Count them when a ReLU network stops improving."
 leaky-relu:
   path:
     - ask: What problem does leaky ReLU solve?
@@ -84,6 +119,39 @@ leaky-relu:
         output: inputs.map((value, index) => value * slopes[index]),
         gradient: incoming.map((value, index) => value * slopes[index]),
       };
+  drills:
+    keep: []
+    steps:
+      - title: "A small leak"
+        task: "Return leaky ReLU for each value. Negative values are multiplied by slope."
+        fn: "leakyRelu(values, slope)"
+        example: [[[-5,3],0.01], [-0.05,3]]
+        more: [[[-2,0],0.2],[[1],0.5]]
+        solution: |
+          return values.map((value) => (value > 0 ? value : slope * value));
+        hint: "Two cases, positive and not positive."
+        learned: "With slope 0 it is ReLU, and with slope 1 it is no activation at all."
+      - title: "The leak only works forwards"
+        task: "leakyBackward should return the gradients for the inputs. Neurons with negative inputs still never learn."
+        fn: "leakyBackward(inputs, gradients, slope)"
+        example: [[[-5,3],[2,2],0.1], [0.2,2]]
+        more: [[[-1],[-4],0.25],[[2],[1],0.1]]
+        broken: |
+          return inputs.map((input, i) => (input > 0 ? gradients[i] : 0));
+        solution: |
+          return inputs.map((input, i) => (input > 0 ? gradients[i] : slope * gradients[i]));
+        hint: "What is the slope of the function on the negative side?"
+        learned: "The whole benefit of leaky ReLU lies in the backward pass."
+      - title: "Let the network choose the slope"
+        task: "In PReLU the slope is learned. For negative inputs the output is slope × input, so the slope collects gradient × input from them. Return the slope after one step."
+        fn: "slopeStep(inputs, gradients, slope, rate)"
+        example: [[[-2,3],[1,1],0.25,0.1], 0.45]
+        more: [[[-1,-1],[2,-2],0.1,1],[[5],[9],0.3,0.1]]
+        solution: |
+          const gradient = inputs.reduce((sum, input, i) => (input < 0 ? sum + gradients[i] * input : sum), 0);
+          return slope - rate * gradient;
+        hint: "Only negative inputs depend on the slope."
+        learned: "Anything in the formula that has a slope can be learned."
 softmax:
   path:
     - ask: What does softmax turn a list of scores into?
@@ -131,6 +199,49 @@ softmax:
         loss: Math.log(total) - (scores[target] - top),
         gradient: probabilities.map((value, index) => value - (index === target ? 1 : 0)),
       };
+  drills:
+    keep: ["one-hot-target"]
+    steps:
+      - title: "Scores to probabilities"
+        task: "Return the softmax of a list of moderate scores."
+        fn: "softmax(scores)"
+        example: [[[1,0,0]], [0.5761,0.2119,0.2119]]
+        more: [[[2,2]],[[0,1,2]]]
+        solution: |
+          const raised = scores.map((score) => Math.exp(score));
+          const total = raised.reduce((sum, value) => sum + value, 0);
+          return raised.map((value) => value / total);
+        hint: "Exponentials first, then divide by their sum."
+        learned: "Adding the same number to every score changes nothing. Try it."
+      - title: "NaN for large scores"
+        task: "For [1000, 1001] this softmax returns NaN. Change it so that it works for scores of any size, with the same result for small ones."
+        fn: "stableSoftmax(scores)"
+        example: [[[1000,1001]], [0.2689,0.7311]]
+        more: [[[1,0,0]],[[-1000,-1000]]]
+        broken: |
+          const raised = scores.map((score) => Math.exp(score));
+          const total = raised.reduce((sum, value) => sum + value, 0);
+          return raised.map((value) => value / total);
+        solution: |
+          const top = Math.max(...scores);
+          const raised = scores.map((score) => Math.exp(score - top));
+          const total = raised.reduce((sum, value) => sum + value, 0);
+          return raised.map((value) => value / total);
+        hint: "You may subtract the same number from all scores. Which one makes the largest score harmless?"
+        learned: "After the shift the largest exponential is 1, so nothing can overflow. Every library does this."
+      - title: "Turn up the temperature"
+        task: "Return the softmax of scores ÷ temperature. At temperature 0 return 1 for the largest score and 0 elsewhere (the first one in a tie)."
+        fn: "withTemperature(scores, temperature)"
+        example: [[[2,0],1], [0.8808,0.1192]]
+        more: [[[2,0],0.5],[[1,3,3],0],[[5,1],100]]
+        solution: |
+          const top = Math.max(...scores);
+          if (temperature === 0) return scores.map((_, i) => (i === scores.indexOf(top) ? 1 : 0));
+          const raised = scores.map((score) => Math.exp((score - top) / temperature));
+          const total = raised.reduce((sum, value) => sum + value, 0);
+          return raised.map((value) => value / total);
+        hint: "Treat 0 as a special case before you divide."
+        learned: "Low temperatures sharpen, high ones flatten. The order of the options never changes."
 optimizers:
   path:
     - ask: What does momentum add to gradient descent?
@@ -179,6 +290,51 @@ optimizers:
         weight -= (rate * (m / (1 - b1 ** t))) / (Math.sqrt(s / (1 - b2 ** t)) + eps);
       });
       return weight;
+  drills:
+    keep: ["optimizers-sgd-step"]
+    steps:
+      - title: "A step with momentum"
+        task: "Return { w, v } after one step: v = beta × v + g, then w = w − rate × v."
+        fn: "momentumStep(w, v, g, rate, beta)"
+        example: [[1,0,2,0.1,0.9], {"w":0.8,"v":2}]
+        more: [[0.8,2,2,0.1,0.9],[0,1,0,0.5,0.5]]
+        solution: |
+          const nextV = beta * v + g;
+          return { w: w - rate * nextV, v: nextV };
+        hint: "Use the new velocity for the weight and not the old one."
+        learned: "In the last example the gradient is 0 and the weight still moves. That is momentum."
+      - title: "Adam crawls at the start"
+        task: "adamStep should return the new weight for step t (from 1). Both averages start at 0 and must be corrected: divide m by 1 − b1^t and s by 1 − b2^t. The first steps have the wrong size."
+        fn: "adamStep(w, m, s, g, t, rate)"
+        example: [[1,0,0,5,1,0.1], 0.9]
+        more: [[1,0.5,0.025,5,2,0.1],[0,0,0,-0.01,1,0.01]]
+        broken: |
+          const [b1, b2, eps] = [0.9, 0.999, 1e-8];
+          const nextM = b1 * m + (1 - b1) * g;
+          const nextS = b2 * s + (1 - b2) * g * g;
+          return w - (rate * nextM) / (Math.sqrt(nextS) + eps);
+        solution: |
+          const [b1, b2, eps] = [0.9, 0.999, 1e-8];
+          const nextM = b1 * m + (1 - b1) * g;
+          const nextS = b2 * s + (1 - b2) * g * g;
+          const correctedM = nextM / (1 - b1 ** t);
+          const correctedS = nextS / (1 - b2 ** t);
+          return w - (rate * correctedM) / (Math.sqrt(correctedS) + eps);
+        hint: "The last line has to use the corrected values."
+        learned: "With the correction the very first step has the size of the learning rate, whatever the gradient is."
+      - title: "A rate for each weight"
+        task: "RMSProp keeps a running mean of squared gradients per weight: cache = decay × cache + (1 − decay) × g². Then w = w − rate × g ÷ (√cache + 1e-8). Return { weights, cache } for lists."
+        fn: "rmsStep(weights, gradients, cache, rate, decay)"
+        example: [[[1,1],[10,0.1],[0,0],0.1,0.9], {"weights":[0.6838,0.6838],"cache":[10,0.001]}]
+        more: [[[0],[2],[4],0.5,0.5]]
+        solution: |
+          const nextCache = cache.map((value, i) => decay * value + (1 - decay) * gradients[i] ** 2);
+          return {
+            weights: weights.map((w, i) => w - (rate * gradients[i]) / (Math.sqrt(nextCache[i]) + 1e-8)),
+            cache: nextCache,
+          };
+        hint: "Update the cache first and use the new one."
+        learned: "Both weights move equally far, although one gradient is 100 times larger. Adam adds momentum to this."
 layer-normalization:
   path:
     - ask: Layer norm and batch norm both rescale numbers. What does layer norm average over?
@@ -222,6 +378,46 @@ layer-normalization:
         const variance = row.reduce((sum, value) => sum + (value - mean) ** 2, 0) / row.length;
         return row.map((value, index) => ((value - mean) / Math.sqrt(variance + eps)) * gain[index] + bias[index]);
       });
+  drills:
+    keep: ["layernorm-feature-mean"]
+    steps:
+      - title: "Normalise one token"
+        task: "Return the numbers with mean 0 and variance 1 (divide by n, and add eps to the variance)."
+        fn: "layerNorm(token, eps)"
+        example: [[[1,3],0], [-1,1]]
+        more: [[[2,4,6],0.00001],[[7,7],0.00001]]
+        solution: |
+          const mean = token.reduce((sum, value) => sum + value, 0) / token.length;
+          const variance = token.reduce((sum, value) => sum + (value - mean) ** 2, 0) / token.length;
+          return token.map((value) => (value - mean) / Math.sqrt(variance + eps));
+        hint: "The same steps as standardising a column, but across one row."
+        learned: "Only the token itself is used, so it works for any batch size."
+      - title: "It mixes the tokens"
+        task: "Rows are tokens, columns are features. subtractMeans should remove the mean of each token. Changing one token must not affect the others, but it does."
+        fn: "subtractMeans(tokens)"
+        example: [[[[1,3],[10,20]]], [[-1,1],[-5,5]]]
+        more: [[[[5,5]]],[[[0,1,2],[3,3,3]]]]
+        broken: |
+          return tokens.map((token) => token.map((value, j) => (
+            value - tokens.reduce((sum, other) => sum + other[j], 0) / tokens.length
+          )));
+        solution: |
+          return tokens.map((token) => {
+            const mean = token.reduce((sum, value) => sum + value, 0) / token.length;
+            return token.map((value) => value - mean);
+          });
+        hint: "Along which direction does the sum run now?"
+        learned: "You turned batch norm into layer norm by changing the direction of the average."
+      - title: "The lean version"
+        task: "RMSNorm skips the mean: divide by √(mean of the squares + eps), then multiply entry by entry with gain."
+        fn: "rmsNorm(token, gain, eps)"
+        example: [[[3,4],[1,1],0], [0.8485,1.1314]]
+        more: [[[1,1],[2,0.5],0],[[0,0],[1,1],0.000001]]
+        solution: |
+          const size = Math.sqrt(token.reduce((sum, value) => sum + value * value, 0) / token.length + eps);
+          return token.map((value, i) => (value / size) * gain[i]);
+        hint: "One number for the size, then one multiplication per entry."
+        learned: "Llama and many other models use it. It is cheaper and works just as well."
 lstm:
   path:
     - ask: What does the forget gate of an LSTM control?
@@ -271,6 +467,38 @@ lstm:
         h = show * Math.tanh(c);
         return h;
       });
+  drills:
+    keep: []
+    steps:
+      - title: "One gate"
+        task: "A gate looks at the input x and the last output h. Return the sigmoid of w × x + u × h + b."
+        fn: "gate(x, h, { w, u, b })"
+        example: [[1,0,{"w":0,"u":0,"b":0}], 0.5]
+        more: [[2,1,{"w":1,"u":-1,"b":0}],[0,0,{"w":5,"u":5,"b":3}]]
+        solution: |
+          return 1 / (1 + Math.exp(-(w * x + u * h + b)));
+        hint: "All three gates use this formula with their own weights."
+        learned: "The last example has no input at all, and the gate is 95% open. That is the effect of a positive bias."
+      - title: "New information is forgotten at once"
+        task: "The new memory is forget × old memory + input × candidate. The forget gate must not touch the candidate. With forget = 0 the memory should be replaced, but it is empty."
+        fn: "updateMemory(memory, forget, input, candidate)"
+        example: [[5,0,1,2], 2]
+        more: [[2,1,0.5,4],[1,0.5,0,9]]
+        broken: |
+          return forget * (memory + input * candidate);
+        solution: |
+          return forget * memory + input * candidate;
+        hint: "Move one bracket."
+        learned: "Two separate gates let the cell replace its memory in a single step."
+      - title: "What survives a long text?"
+        task: "The gates are constant. Start with memory 0 and update it for each value with memory = forget × memory + input × value. Return the memory at the end."
+        fn: "memoryAfter(values, forget, input)"
+        example: [[[1,0,0,0],0.5,1], 0.125]
+        more: [[[1,0,0,0],0.99,1],[[1,1,1],1,0.5]]
+        solution: |
+          return values.reduce((memory, value) => forget * memory + input * value, 0);
+        hint: "This is a reduce with one line."
+        learned: "With 0.5 the first value is almost gone after three steps, and with 0.99 it is still there."
 conv2d:
   path:
     - ask: Why does a convolution need so few weights?
@@ -318,6 +546,66 @@ conv2d:
           ), 0), 0)
         ))
       ));
+  drills:
+    keep: ["conv2d-step-outdim"]
+    steps:
+      - title: "One stop of the filter"
+        task: "Return the sum of products of the kernel and the image patch whose top left corner is at (row, col)."
+        fn: "response(image, kernel, row, col)"
+        example: [[[[1,2,3],[4,5,6],[7,8,9]],[[1,0],[0,1]],0,0], 6]
+        more: [[[[1,2,3],[4,5,6],[7,8,9]],[[1,0],[0,1]],1,1],[[[2,0]],[[1,-1]],0,0]]
+        solution: |
+          return kernel.reduce((sum, weights, i) => (
+            sum + weights.reduce((total, weight, j) => total + weight * image[row + i][col + j], 0)
+          ), 0);
+        hint: "The kernel position (i, j) lies on the image position (row + i, col + j)."
+        learned: "A convolution is this one step, repeated at each position with the same weights."
+      - title: "The last row is missing"
+        task: "convolve should slide the kernel over every position where it fits completely. For a 3 × 3 image and a 2 × 2 kernel the result must be 2 × 2."
+        fn: "convolve(image, kernel)"
+        example: [[[[1,2,3],[4,5,6],[7,8,9]],[[1,0],[0,1]]], [[6,8],[12,14]]]
+        more: [[[[1,2],[3,4]],[[1,1],[1,1]]],[[[1,2,3]],[[1]]]]
+        broken: |
+          const out = [];
+          for (let row = 0; row < image.length - kernel.length; row += 1) {
+            const line = [];
+            for (let col = 0; col < image[0].length - kernel[0].length; col += 1) {
+              let sum = 0;
+              for (let i = 0; i < kernel.length; i += 1) {
+                for (let j = 0; j < kernel[0].length; j += 1) sum += kernel[i][j] * image[row + i][col + j];
+              }
+              line.push(sum);
+            }
+            out.push(line);
+          }
+          return out;
+        solution: |
+          const out = [];
+          for (let row = 0; row <= image.length - kernel.length; row += 1) {
+            const line = [];
+            for (let col = 0; col <= image[0].length - kernel[0].length; col += 1) {
+              let sum = 0;
+              for (let i = 0; i < kernel.length; i += 1) {
+                for (let j = 0; j < kernel[0].length; j += 1) sum += kernel[i][j] * image[row + i][col + j];
+              }
+              line.push(sum);
+            }
+            out.push(line);
+          }
+          return out;
+        hint: "Is there a position for the kernel if it is as large as the image?"
+        learned: "The + 1 in the size formula is exactly this last position."
+      - title: "What does a layer cost?"
+        task: "Return { weights, multiplications } for a layer without biases: square kernel k, channels in and out, square image of side n, with padding and stride."
+        fn: "layerCost(n, k, channelsIn, channelsOut, padding, stride)"
+        example: [[32,3,3,16,1,1], {"weights":432,"multiplications":442368}]
+        more: [[28,5,1,6,0,1],[64,3,64,128,1,2]]
+        solution: |
+          const side = Math.floor((n + 2 * padding - k) / stride) + 1;
+          const weights = k * k * channelsIn * channelsOut;
+          return { weights, multiplications: weights * side * side };
+        hint: "Find the output side first. Every output position uses all the weights once per channel pair."
+        learned: "Few weights can still mean a lot of work, because each one is used at every position."
 max-pooling:
   path:
     - ask: What does max pooling keep from each small window?
@@ -368,6 +656,68 @@ max-pooling:
         return image[bestRow][bestColumn];
       }));
       return { output, gradient };
+  drills:
+    keep: ["max-pooling-2d-top"]
+    steps:
+      - title: "Pool one row"
+        task: "Cut the row into neighbouring windows of the given size and return the largest value of each. The length is a multiple of the size."
+        fn: "poolRow(row, size)"
+        example: [[[1,5,2,2],2], [5,2]]
+        more: [[[3,1,2],3],[[4,4],1]]
+        solution: |
+          return Array.from({ length: row.length / size }, (_, i) => Math.max(...row.slice(i * size, (i + 1) * size)));
+        hint: "Window i starts at i × size."
+        learned: "Half of the numbers are gone, but the strongest signal of each window is still there."
+      - title: "Negative maps come out as zeros"
+        task: "pool should return the largest value of each 2 × 2 window. It fails for maps with negative numbers."
+        fn: "pool(map)"
+        example: [[[[-5,-2],[-9,-3]]], [[-2]]]
+        more: [[[[1,2,0,0],[3,4,0,-1]]],[[[-1,1],[0,0]]]]
+        broken: |
+          const out = [];
+          for (let row = 0; row < map.length; row += 2) {
+            const line = [];
+            for (let col = 0; col < map[0].length; col += 2) {
+              let best = 0;
+              for (const value of [map[row][col], map[row][col + 1], map[row + 1][col], map[row + 1][col + 1]]) {
+                if (value > best) best = value;
+              }
+              line.push(best);
+            }
+            out.push(line);
+          }
+          return out;
+        solution: |
+          const out = [];
+          for (let row = 0; row < map.length; row += 2) {
+            const line = [];
+            for (let col = 0; col < map[0].length; col += 2) {
+              let best = -Infinity;
+              for (const value of [map[row][col], map[row][col + 1], map[row + 1][col], map[row + 1][col + 1]]) {
+                if (value > best) best = value;
+              }
+              line.push(best);
+            }
+            out.push(line);
+          }
+          return out;
+        hint: "With what does the search for the best value begin?"
+        learned: "A search for a maximum must start below everything, not at 0. After ReLU this bug would never show."
+      - title: "Does a small shift matter?"
+        task: "Shift the row one place to the right (a 0 comes in, the last value drops out). Return how many of the pooled values change."
+        fn: "changedByShift(row, size)"
+        example: [[[0,9,0,0],2], 2]
+        more: [[[9,0,0,0],2],[[0,0,9,0,0,0],3]]
+        solution: |
+          const pool = (values) => Array.from(
+            { length: values.length / size },
+            (_, i) => Math.max(...values.slice(i * size, (i + 1) * size)),
+          );
+          const before = pool(row);
+          const after = pool([0, ...row.slice(0, -1)]);
+          return before.filter((value, i) => value !== after[i]).length;
+        hint: "Pool both versions and compare them."
+        learned: "Pooling ignores a shift only while the signal stays inside its window. It is less stable than its reputation."
 conv-relu:
   path:
     - ask: Why is a convolution almost always followed by ReLU?
@@ -411,6 +761,44 @@ conv-relu:
         row.slice(1).map((value, index) => Math.max(0, sign * (value - row[index]) + bias))
       ));
       return { rising: respond(1), falling: respond(-1) };
+  drills:
+    keep: ["conv-relu-activation"]
+    steps:
+      - title: "An edge detector in one row"
+        task: "Apply the filter [−1, 1] to neighbouring pixels of the row and then ReLU. Return the map."
+        fn: "risingEdges(row)"
+        example: [[[0,0,9,9,2]], [0,9,0,0]]
+        more: [[[5,5]],[[1,4,2,8]]]
+        solution: |
+          return row.slice(1).map((pixel, i) => Math.max(0, pixel - row[i]));
+        hint: "Pixel minus its left neighbour."
+        learned: "The map shows where brightness jumps up, and it is silent everywhere else."
+      - title: "Weak responses are not suppressed"
+        task: "The bias should make the neuron ignore responses below a threshold. With a bias of −3 the map must be 0 for a response of 2. The code returns −1."
+        fn: "activate(responses, bias)"
+        example: [[[2,5,-4],-3], [0,2,0]]
+        more: [[[1,-1],0],[[-2],1]]
+        broken: |
+          return responses.map((response) => Math.max(0, response) + bias);
+        solution: |
+          return responses.map((response) => Math.max(0, response + bias));
+        hint: "In which order do you add and bend?"
+        learned: "The bias belongs inside the bend. Outside, it only shifts the whole map."
+      - title: "How far can a neuron see?"
+        task: "layers are { kernel, stride } from first to last. Return the width of the input area that one output depends on. Start with 1 and jump 1. For each layer add (kernel − 1) × jump, then multiply the jump by the stride."
+        fn: "receptiveField(layers)"
+        example: [[[{"kernel":3,"stride":1},{"kernel":3,"stride":1}]], 5]
+        more: [[[{"kernel":3,"stride":2},{"kernel":3,"stride":1}]],[[{"kernel":7,"stride":1}]]]
+        solution: |
+          let field = 1;
+          let jump = 1;
+          for (const { kernel, stride } of layers) {
+            field += (kernel - 1) * jump;
+            jump *= stride;
+          }
+          return field;
+        hint: "Carry two numbers through the loop."
+        learned: "Two 3 × 3 layers see 5 pixels, and a stride of 2 in the first one makes it 7."
 neural-network:
   path:
     - ask: What does one neuron compute?
@@ -465,6 +853,45 @@ neural-network:
           c: c - rate * average(({ error }) => 2 * error),
         },
       };
+  drills:
+    keep: ["neuron-forward-full"]
+    steps:
+      - title: "One neuron with tanh"
+        task: "Return the output of one neuron: a weighted sum plus the bias, sent through tanh."
+        fn: "neuron(x, weights, bias)"
+        example: [[[1,2],[0.5,-0.25],0], 0]
+        more: [[[1],[1],1],[[0,0],[3,4],-1]]
+        solution: |
+          return Math.tanh(x.reduce((sum, value, i) => sum + value * weights[i], bias));
+        hint: "Start the sum with the bias."
+        learned: "Every layer of every network repeats this step."
+      - title: "All neurons share a bias"
+        task: "layer should return the ReLU outputs of all neurons. Row i of W and entry i of b belong to neuron i. Only the first neuron is right."
+        fn: "layer(x, W, b)"
+        example: [[[1,1],[[1,0],[0,1]],[0,5]], [1,6]]
+        more: [[[2],[[1],[-1],[1]],[1,1,-1]]]
+        broken: |
+          return W.map((weights) => (
+            Math.max(0, weights.reduce((sum, weight, j) => sum + weight * x[j], b[0]))
+          ));
+        solution: |
+          return W.map((weights, i) => (
+            Math.max(0, weights.reduce((sum, weight, j) => sum + weight * x[j], b[i]))
+          ));
+        hint: "Which bias does neuron 2 need?"
+        learned: "If all biases are 0 in your test, this bug stays hidden."
+      - title: "The whole forward pass"
+        task: "layers is a list of { W, b }. Send x through all of them with ReLU after each layer except the last. Return the output."
+        fn: "forward(x, layers)"
+        example: [[[1,2],[{"W":[[1,-1],[1,1]],"b":[0,0]},{"W":[[1,2]],"b":[1]}]], [7]]
+        more: [[[3],[{"W":[[-2]],"b":[1]}]],[[1],[{"W":[[1],[-1]],"b":[0,0]},{"W":[[1,1],[2,0]],"b":[0,0]},{"W":[[1,-1]],"b":[0]}]]]
+        solution: |
+          return layers.reduce((values, { W, b }, index) => {
+            const sums = W.map((weights, i) => weights.reduce((sum, weight, j) => sum + weight * values[j], b[i]));
+            return index === layers.length - 1 ? sums : sums.map((value) => Math.max(0, value));
+          }, x);
+        hint: "The output of one layer is the input of the next. reduce fits well."
+        learned: "A deep network is a loop. The last layer stays linear so that it can output any number."
 computation-graph-backprop:
   path:
     - ask: What does backpropagation compute?
@@ -519,6 +946,43 @@ computation-graph-backprop:
         }
       }
       return gradients;
+  drills:
+    keep: ["backprop-weight-vector"]
+    steps:
+      - title: "A chain of steps"
+        task: "A value passes several steps. slopes holds the slope of each step at this point. Return the slope from the start to the end."
+        fn: "chain(slopes)"
+        example: [[[2,3,0.5]], 3]
+        more: [[[4]],[[0.25,0.25,0.25]]]
+        solution: |
+          return slopes.reduce((product, slope) => product * slope, 1);
+        hint: "What is the effect of a small change after the first step? And after the second?"
+        learned: "One slope near 0 is enough to silence everything before it."
+      - title: "One path is forgotten"
+        task: "L = (a·x + b)·x uses x twice. slopeOf should return dL/dx, but it only follows one path. Compare with a nudge: at a = 1, b = 0, x = 3 the slope is 6."
+        fn: "slopeOf(a, b, x)"
+        example: [[1,0,3], 6]
+        more: [[2,1,1],[0,5,2]]
+        broken: |
+          const inner = a * x + b;
+          return inner;
+        solution: |
+          const inner = a * x + b;
+          return inner + a * x;
+        hint: "Product rule: keep one factor fixed and change the other, then swap."
+        learned: "When a value is used twice, its gradients add up. That is why frameworks accumulate gradients."
+      - title: "Back through a layer"
+        task: "A layer computes y[i] = Σ W[i][j] × x[j]. Given the gradient for y, return { x, W }: the gradients for the input and for the weights."
+        fn: "layerBackward(x, W, gradY)"
+        example: [[[1,2],[[1,0],[3,1]],[1,1]], {"x":[4,1],"W":[[1,2],[1,2]]}]
+        more: [[[2],[[5]],[3]],[[1,0],[[1,2]],[-1]]]
+        solution: |
+          return {
+            x: x.map((_, j) => gradY.reduce((sum, gradient, i) => sum + gradient * W[i][j], 0)),
+            W: W.map((row, i) => row.map((_, j) => gradY[i] * x[j])),
+          };
+        hint: "W[i][j] only affects y[i]. But x[j] affects every y."
+        learned: "Two short lines are the heart of training. The first passes the message on, the second teaches the weights."
 initialization:
   path:
     - ask: Why not start all weights at 0?
@@ -565,6 +1029,43 @@ initialization:
         signal = matrix.map((row) => Math.max(0, row.reduce((sum, weight, index) => sum + weight * input[index], 0)));
         return Math.sqrt(signal.reduce((sum, value) => sum + value ** 2, 0) / signal.length);
       });
+  drills:
+    keep: ["init-he-variance"]
+    steps:
+      - title: "The right spread"
+        task: "Return the standard deviation for weights that lead into ReLU neurons with the given number of inputs. The variance is 2 ÷ inputs."
+        fn: "heDeviation(inputs)"
+        example: [[50], 0.2]
+        more: [[2],[800]]
+        solution: |
+          return Math.sqrt(2 / inputs);
+        hint: "The deviation is the root of the variance."
+        learned: "More inputs add up to a larger sum, so each weight has to be smaller."
+      - title: "The signal fades in deep networks"
+        task: "draws are random numbers with standard deviation 1. initialise should scale them so that their variance becomes 2 ÷ inputs. The weights are too small."
+        fn: "initialise(draws, inputs)"
+        example: [[[1,-2],8], [0.5,-1]]
+        more: [[[0.5],2],[[3],200]]
+        broken: |
+          const variance = 2 / inputs;
+          return draws.map((draw) => draw * variance);
+        solution: |
+          const variance = 2 / inputs;
+          return draws.map((draw) => draw * Math.sqrt(variance));
+        hint: "If you double all numbers, what happens to their variance?"
+        learned: "Multiplying by f multiplies the variance by f². This mistake costs many people a day."
+      - title: "One deviation per layer"
+        task: "sizes lists the neurons per layer, for example [784, 256, 10]. Return the deviation for each weight matrix: √(2 ÷ inputs) for hidden ReLU layers, and √(1 ÷ inputs) for the last, linear one."
+        fn: "deviations(sizes)"
+        example: [[[784,256,10]], [0.0505,0.0625]]
+        more: [[[4,1]],[[2,8,32,2]]]
+        solution: |
+          return sizes.slice(0, -1).map((inputs, i) => {
+            const isLast = i === sizes.length - 2;
+            return Math.sqrt((isLast ? 1 : 2) / inputs);
+          });
+        hint: "Three sizes make two matrices. The inputs are the size on the left."
+        learned: "The factor 2 only makes up for the half that ReLU cuts away. A linear layer cuts nothing."
 training-loop-dynamics:
   path:
     - ask: What is the right order inside a training step?
@@ -612,6 +1113,48 @@ training-loop-dynamics:
         if (error < best.error) best = { error, w, epoch };
       }
       return { w: best.w, epoch: best.epoch };
+  drills:
+    keep: ["training-loop-one-loss"]
+    steps:
+      - title: "Cut the data into batches"
+        task: "Return the batches of an epoch as [start, end) pairs. The last one may be smaller."
+        fn: "batches(rows, size)"
+        example: [[10,4], [[0,4],[4,8],[8,10]]]
+        more: [[6,3],[2,5]]
+        solution: |
+          return Array.from({ length: Math.ceil(rows / size) }, (_, i) => [i * size, Math.min(rows, (i + 1) * size)]);
+        hint: "How many batches are there, counting a partial one?"
+        learned: "Forgetting the last partial batch means that some rows are never seen."
+      - title: "Old gradients pile up"
+        task: "Each item of batches holds the gradients of its examples. stepSizes should return the mean gradient of each batch. After the first one the numbers are wrong."
+        fn: "stepSizes(batches)"
+        example: [[[[1,3],[2,2]]], [2,2]]
+        more: [[[[4],[4],[4]]],[[[1,2,3]]]]
+        broken: |
+          let total = 0;
+          return batches.map((gradients) => {
+            for (const gradient of gradients) total += gradient;
+            return total / gradients.length;
+          });
+        solution: |
+          return batches.map((gradients) => {
+            let total = 0;
+            for (const gradient of gradients) total += gradient;
+            return total / gradients.length;
+          });
+        hint: "When does the total have to start again?"
+        learned: "This is the famous missing zero_grad(). The loss may even fall for a while, which makes it hard to notice."
+      - title: "Warm up, then cool down"
+        task: "Return the learning rate at a step: rise evenly from 0 to peak during the first `warmup` steps, then follow half a cosine down to 0 at step `total`."
+        fn: "learningRate(step, warmup, total, peak)"
+        example: [[5,10,100,1], 0.5]
+        more: [[10,10,100,1],[55,10,100,1],[100,10,100,1]]
+        solution: |
+          if (step < warmup) return (peak * step) / warmup;
+          const progress = (step - warmup) / (total - warmup);
+          return (peak * (1 + Math.cos(Math.PI * progress))) / 2;
+        hint: "After the warm-up let progress run from 0 to 1. cos then goes from 1 to −1."
+        learned: "Most large models use this schedule. The warm-up protects the first, noisy steps."
 dropout-batchnorm:
   path:
     - ask: What does dropout do during training?
@@ -659,6 +1202,45 @@ dropout-batchnorm:
         mean: follow(running.mean, batchMean),
         variance: follow(running.variance, batchVariance),
       };
+  drills:
+    keep: ["regularization-inverted-dropout"]
+    steps:
+      - title: "Normalise a batch"
+        task: "Return the values of one feature with mean 0 and variance 1 (divide by n). Add 1e-5 to the variance before you take the root."
+        fn: "normaliseBatch(values)"
+        example: [[[1,3]], [-1,1]]
+        more: [[[5,5,5]],[[0,10,20]]]
+        solution: |
+          const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+          const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+          return values.map((value) => (value - mean) / Math.sqrt(variance + 1e-5));
+        hint: "Mean, variance, shift, scale."
+        learned: "The small number saves you when all the values of a batch are equal."
+      - title: "The answer depends on the other customers"
+        task: "In use, batch norm must work with the stored mean and variance, not with those of the current batch. A single value always comes out as 0."
+        fn: "normaliseInUse(values, stored)"
+        example: [[[12],{"mean":10,"variance":4}], [1]]
+        more: [[[0,10],{"mean":0,"variance":1}]]
+        broken: |
+          const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+          const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+          return values.map((value) => (value - mean) / Math.sqrt(variance + 1e-5));
+        solution: |
+          return values.map((value) => (value - stored.mean) / Math.sqrt(stored.variance + 1e-5));
+        hint: "What does the parameter `stored` contain?"
+        learned: "This is what model.eval() switches. Without it a prediction changes with its neighbours in the batch."
+      - title: "Keep a running average"
+        task: "Start with mean 0. For each batch update stored = (1 − momentum) × stored + momentum × batch mean. Return the stored mean after all batches."
+        fn: "runningMean(batches, momentum)"
+        example: [[[[10,10],[10,10]],0.1], 1.9]
+        more: [[[[1,3]],1],[[[4],[8]],0.5]]
+        solution: |
+          return batches.reduce((stored, batch) => {
+            const mean = batch.reduce((sum, value) => sum + value, 0) / batch.length;
+            return (1 - momentum) * stored + momentum * mean;
+          }, 0);
+        hint: "Carry the stored value from batch to batch."
+        learned: "After two batches the stored mean is only 1.9 and not 10. Very short training leaves these numbers unusable."
 gradient-problems:
   path:
     - ask: Why do gradients vanish in deep networks?
@@ -708,6 +1290,41 @@ gradient-problems:
       const size = Math.abs(gradients[0]);
       const verdict = size < 0.001 ? 'vanishing' : size > 1000 ? 'exploding' : 'healthy';
       return { gradients, verdict };
+  drills:
+    keep: ["numerical-derivative"]
+    steps:
+      - title: "Cut the spikes"
+        task: "If the gradient is longer than limit, shrink it to that length and keep its direction. Otherwise return it unchanged."
+        fn: "clip(gradient, limit)"
+        example: [[[3,4],1], [0.6,0.8]]
+        more: [[[0.3,0.4],1],[[0,-10],5]]
+        solution: |
+          const length = Math.hypot(...gradient);
+          return length > limit ? gradient.map((value) => (value * limit) / length) : gradient;
+        hint: "One factor for all entries."
+        learned: "Clipping each number on its own would change the direction. Scaling keeps it."
+      - title: "The shortcut is in the wrong place"
+        task: "Each layer computes output = input + f(input), and slopes holds the slope of f per layer. throughShortcuts should return the total slope. For two layers with slope 0.5 it must be 2.25."
+        fn: "throughShortcuts(slopes)"
+        example: [[[0.5,0.5]], 2.25]
+        more: [[[0,0,0]],[[0.1]]]
+        broken: |
+          return 1 + slopes.reduce((product, slope) => product * slope, 1);
+        solution: |
+          return slopes.reduce((product, slope) => product * (1 + slope), 1);
+        hint: "Work out one layer first: what is the slope of x + f(x)?"
+        learned: "Each layer has its own shortcut. Even layers that do nothing pass the gradient on in full."
+      - title: "Read the gradient norms"
+        task: "norms holds the gradient length per layer, from the first to the last. Return \"vanishing\" if the first is below 1% of the last, \"exploding\" if it is above 100 times the last, and \"healthy\" otherwise."
+        fn: "diagnose(norms)"
+        example: [[[0.00001,0.01,1]], "vanishing"]
+        more: [[[500,20,1]],[[0.3,0.5,1]]]
+        solution: |
+          const ratio = norms[0] / norms[norms.length - 1];
+          if (ratio < 0.01) return 'vanishing';
+          return ratio > 100 ? 'exploding' : 'healthy';
+        hint: "Gradients travel from the last layer to the first. Compare these two."
+        learned: "Log these numbers in every training run. They tell you more than the loss alone."
 vae:
   path:
     - ask: The encoder of a VAE does not give one point. What does it give?
@@ -750,3 +1367,38 @@ vae:
       const reconstruction = x.reduce((sum, value, index) => sum + (value - decoded[index]) ** 2, 0);
       const kl = mean.reduce((sum, m, index) => sum + 0.5 * (m ** 2 + Math.exp(logVariance[index]) - 1 - logVariance[index]), 0);
       return { reconstruction, kl, total: reconstruction + beta * kl };
+  drills:
+    keep: []
+    steps:
+      - title: "A random point near the centre"
+        task: "The encoder gives a mean and the log of the variance. Return mean + standard deviation × noise."
+        fn: "sample(mean, logVariance, noise)"
+        example: [[1,0,2], 3]
+        more: [[0,2,1.5],[3,-2,0]]
+        solution: |
+          return mean + Math.exp(logVariance / 2) * noise;
+        hint: "The standard deviation is the root of the variance. What is the root of e^x?"
+        learned: "The randomness sits in the noise, so gradients can flow through mean and variance."
+      - title: "The penalty rewards strange codes"
+        task: "kl should return ½ × (mean² + variance − 1 − logVariance). It must be positive for everything except mean 0 and variance 1."
+        fn: "kl(mean, logVariance)"
+        example: [[0,1.5], 0.9908]
+        more: [[1,-1],[0,0]]
+        broken: |
+          return 0.5 * (mean * mean + logVariance - 1 - Math.exp(logVariance));
+        solution: |
+          return 0.5 * (mean * mean + Math.exp(logVariance) - 1 - logVariance);
+        hint: "Variance and log-variance have changed places."
+        learned: "A distance that is negative, or not 0 at the target, is always a bug. Test that point first."
+      - title: "Is a code number used?"
+        task: "codes[i] lists { mean, logVariance } for code number i over many pictures. A number is dead if its average KL penalty is below 0.01. Return the indexes of the dead ones."
+        fn: "deadCodes(codes)"
+        example: [[[[{"mean":0,"logVariance":0},{"mean":0.01,"logVariance":0}],[{"mean":2,"logVariance":-3},{"mean":-2,"logVariance":-3}]]], [0]]
+        more: [[[[{"mean":1,"logVariance":0}]]]]
+        solution: |
+          const kl = ({ mean, logVariance }) => 0.5 * (mean * mean + Math.exp(logVariance) - 1 - logVariance);
+          return codes.flatMap((samples, i) => (
+            samples.reduce((sum, sample) => sum + kl(sample), 0) / samples.length < 0.01 ? [i] : []
+          ));
+        hint: "Average the penalty for each code number."
+        learned: "If all numbers are dead, the decoder ignores the code. That is posterior collapse."

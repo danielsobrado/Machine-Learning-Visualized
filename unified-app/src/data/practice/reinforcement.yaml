@@ -44,6 +44,51 @@ rl-foundations:
       const mean = returns.reduce((sum, value) => sum + value, 0) / returns.length;
       const spread = Math.sqrt(returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / returns.length) || 1;
       return { returns, advantages: returns.map((value) => (value - mean) / spread) };
+  drills:
+    keep: []
+    steps:
+      - title: "What is it worth today?"
+        task: "Return the discounted sum of the rewards. Each step later counts gamma times as much."
+        fn: "discounted(rewards, gamma)"
+        example: [[[1,1,1],0.5], 1.75]
+        more: [[[0,0,10],0.9],[[5],0.1]]
+        solution: |
+          return rewards.reduce((sum, reward, t) => sum + reward * gamma ** t, 0);
+        hint: "The first reward is not discounted."
+        learned: "A reward of 10 in two steps is worth 8.1 now. The discount makes the agent hurry."
+      - title: "The past counts as well"
+        task: "returnsToGo[t] should be the discounted sum of the rewards from step t on. Every step gets the return of the whole episode instead."
+        fn: "returnsToGo(rewards, gamma)"
+        example: [[[1,2,4],0.5], [3,4,4]]
+        more: [[[0,1],1],[[3,1],0.9]]
+        broken: |
+          const total = rewards.reduce((sum, reward, t) => sum + reward * gamma ** t, 0);
+          return rewards.map(() => total);
+        solution: |
+          const out = [];
+          let sum = 0;
+          for (let t = rewards.length - 1; t >= 0; t -= 1) {
+            sum = rewards[t] + gamma * sum;
+            out[t] = sum;
+          }
+          return out;
+        hint: "Start at the end: return[t] = reward[t] + gamma × return[t + 1]."
+        learned: "An action cannot change rewards that came before it. Walking backwards makes this a single loop."
+      - title: "How far does it look ahead?"
+        task: "Return the number of steps after which a reward counts for less than `share` of its value."
+        fn: "horizon(gamma, share)"
+        example: [[0.9,0.5], 7]
+        more: [[0.99,0.01],[0.5,0.3]]
+        solution: |
+          let steps = 0;
+          let weight = 1;
+          while (weight >= share) {
+            weight *= gamma;
+            steps += 1;
+          }
+          return steps;
+        hint: "Multiply by gamma until the weight falls below the share."
+        learned: "With 0.99 a reward 400 steps away still counts a little. With 0.9 half of the value is gone after 7 steps."
 mdp-formalism:
   path:
     - ask: What does the Markov property demand of a state?
@@ -97,6 +142,44 @@ mdp-formalism:
         change = Math.max(...Object.keys(values).map((state) => Math.abs(values[state] - old[state])));
       }
       return values;
+  drills:
+    keep: []
+    steps:
+      - title: "The value of an action"
+        task: "outcomes are { probability, reward, next }, where next is the value of the next state. Return the average of reward + gamma × next."
+        fn: "actionValue(outcomes, gamma)"
+        example: [[[{"probability":0.8,"reward":1,"next":10},{"probability":0.2,"reward":0,"next":0}],0.9], 8]
+        more: [[[{"probability":1,"reward":-1,"next":5}],1]]
+        solution: |
+          return outcomes.reduce((sum, { probability, reward, next }) => sum + probability * (reward + gamma * next), 0);
+        hint: "Each outcome counts with its probability."
+        learned: "Everything in reinforcement learning is built on this line."
+      - title: "Every policy looks perfect"
+        task: "The value of a state under a policy is the average over the actions, weighted by how often the policy takes them. The code takes the best action instead."
+        fn: "stateValue(actionValues, policy)"
+        example: [[[10,0],[0.5,0.5]], 5]
+        more: [[[3,5,1],[0.2,0.2,0.6]],[[4],[1]]]
+        broken: |
+          return Math.max(...actionValues);
+        solution: |
+          return actionValues.reduce((sum, value, i) => sum + value * policy[i], 0);
+        hint: "What would you earn if you really follow this policy?"
+        learned: "Judging a policy and improving it are two different questions. Only the second one uses a maximum."
+      - title: "Check the model of a world"
+        task: "model[state][action] is a list of { probability, next }. Return the \"state/action\" names whose probabilities do not add up to 1 (within 1e-9) or that lead to a state that is not in the model."
+        fn: "brokenEntries(model)"
+        example: [[{"a":{"go":[{"probability":0.5,"next":"b"},{"probability":0.4,"next":"a"}],"stay":[{"probability":1,"next":"a"}]},"b":{"jump":[{"probability":1,"next":"z"}]}}], ["a/go","b/jump"]]
+        more: [[{"a":{"stay":[{"probability":1,"next":"a"}]}}]]
+        solution: |
+          return Object.entries(model).flatMap(([state, actions]) => (
+            Object.entries(actions).flatMap(([action, outcomes]) => {
+              const total = outcomes.reduce((sum, { probability }) => sum + probability, 0);
+              const known = outcomes.every(({ next }) => next in model);
+              return Math.abs(total - 1) < 1e-9 && known ? [] : [`${state}/${action}`];
+            })
+          ));
+        hint: "Two loops with Object.entries, one test for each action."
+        learned: "Many mistakes in RL projects sit in the environment and not in the algorithm. Check it first."
 value-iteration:
   path:
     - ask: What happens in one sweep of value iteration?
@@ -155,6 +238,49 @@ value-iteration:
         }));
       }
       return values;
+  drills:
+    keep: []
+    steps:
+      - title: "Update one state"
+        task: "options are { reward, next } for each action, where next is the current value of the state it leads to. Return the new value: the best reward + gamma × next."
+        fn: "backup(options, gamma)"
+        example: [[[{"reward":0,"next":10},{"reward":5,"next":0}],0.9], 9]
+        more: [[[{"reward":-1,"next":0}],0.5]]
+        solution: |
+          return Math.max(...options.map(({ reward, next }) => reward + gamma * next));
+        hint: "Value each action, then take the best."
+        learned: "One look ahead, and the state knows what its neighbours know."
+      - title: "News travels too fast"
+        task: "On a line of tiles, each tile takes gamma × the best neighbour, and the goal (last tile) stays 1. sweep should use only values from before the sweep, so that news moves one tile at a time. The code reads values that it has just changed."
+        fn: "sweep(values, gamma)"
+        example: [[[0,0,0,1],0.5], [0,0,0.5,1]]
+        more: [[[0,0.5,0,1],0.9],[[0,1],0.9]]
+        broken: |
+          const next = [...values];
+          for (let i = values.length - 2; i >= 0; i -= 1) {
+            next[i] = gamma * Math.max(next[i - 1] ?? 0, next[i + 1]);
+          }
+          return next;
+        solution: |
+          const next = [...values];
+          for (let i = values.length - 2; i >= 0; i -= 1) {
+            next[i] = gamma * Math.max(values[i - 1] ?? 0, values[i + 1]);
+          }
+          return next;
+        hint: "From which list does the loop read?"
+        learned: "Both versions find the same values in the end. But only one matches the textbook sweep, and you should know which one you run."
+      - title: "Read the plan from the values"
+        task: "values maps tiles to numbers, and moves maps each tile to { action: tile }. Return for every tile the action that leads to the highest value (the first one in a tie)."
+        fn: "greedyPlan(values, moves)"
+        example: [[{"a":1,"b":5,"c":9},{"a":{"stay":"a","right":"b"},"b":{"left":"a","right":"c"}}], {"a":"right","b":"right"}]
+        more: [[{"x":2,"y":2},{"x":{"stay":"x","go":"y"}}]]
+        solution: |
+          return Object.fromEntries(Object.entries(moves).map(([tile, actions]) => {
+            const names = Object.keys(actions);
+            return [tile, names.reduce((best, name) => (values[actions[name]] > values[actions[best]] ? name : best))];
+          }));
+        hint: "For each tile compare the values of the places its actions lead to."
+        learned: "The values are only a tool. What you want in the end is the plan."
 policy-iteration:
   path:
     - ask: Policy iteration repeats two steps. Which ones?
@@ -219,6 +345,39 @@ policy-iteration:
         }
       }
       return { policy, rounds };
+  drills:
+    keep: []
+    steps:
+      - title: "Judge a fixed plan"
+        task: "In every state the plan pays `reward` and leads to `next` (an index, or −1 for the end). Do one sweep: return reward + gamma × old value of next for each state."
+        fn: "judge(plan, values, gamma)"
+        example: [[[{"reward":1,"next":1},{"reward":10,"next":-1}],[0,0],0.9], [1,10]]
+        more: [[[{"reward":1,"next":1},{"reward":10,"next":-1}],[1,10],0.9]]
+        solution: |
+          return plan.map(({ reward, next }) => reward + gamma * (next === -1 ? 0 : values[next]));
+        hint: "The end is worth 0."
+        learned: "No maximum anywhere. The plan is fixed, so you only add up what it earns."
+      - title: "It switches for ever"
+        task: "improve should return the best action, but keep the current one unless another is better by more than 1e-9. With two equal actions the plan keeps changing."
+        fn: "improve(current, actionValues)"
+        example: [[1,[5,5]], 1]
+        more: [[0,[1,3,2]],[2,[4,4,4]]]
+        broken: |
+          return actionValues.indexOf(Math.max(...actionValues));
+        solution: |
+          const best = Math.max(...actionValues);
+          return best > actionValues[current] + 1e-9 ? actionValues.indexOf(best) : current;
+        hint: "When is there a real reason to switch?"
+        learned: "Policy iteration stops when the plan no longer changes. Unstable ties would keep it running."
+      - title: "Where is the plan wrong?"
+        task: "plan[s] is the chosen action and q[s] lists the action values. Return the states in which another action is better by more than 1e-9."
+        fn: "improvable(plan, q)"
+        example: [[[0,1],[[1,2],[0,5]]], [0]]
+        more: [[[0],[[3,3]]],[[2,0],[[1,1,0],[9,1]]]]
+        solution: |
+          return plan.flatMap((action, state) => (Math.max(...q[state]) > q[state][action] + 1e-9 ? [state] : []));
+        hint: "Compare the chosen value with the best one in each state."
+        learned: "If q belongs to this plan, an empty list proves that the plan is optimal."
 q-learning:
   path:
     - ask: What does Q(state, action) stand for?
@@ -269,6 +428,41 @@ q-learning:
       return Object.fromEntries([...new Set(log.map(({ state }) => state))].map((state) => [
         state, actions.find((action) => read(state, action) === best(state)),
       ]));
+  drills:
+    keep: []
+    steps:
+      - title: "Learn from one step"
+        task: "Return the new Q value: move from q towards target by the share rate."
+        fn: "towards(q, target, rate)"
+        example: [[2,10,0.5], 6]
+        more: [[0,-1,0.1],[5,5,0.9]]
+        solution: |
+          return q + rate * (target - q);
+        hint: "Take the gap and walk a part of it."
+        learned: "The rate says how much you trust a single experience."
+      - title: "The end of the episode is ignored"
+        task: "target should be reward + gamma × the best next Q, but only the reward if the episode is over. Values near the end are far too high."
+        fn: "target(reward, nextQ, gamma, done)"
+        example: [[1,[5,8],0.9,true], 1]
+        more: [[1,[5,8],0.9,false],[-10,[0],0.5,true]]
+        broken: |
+          return reward + gamma * Math.max(...nextQ);
+        solution: |
+          return done ? reward : reward + gamma * Math.max(...nextQ);
+        hint: "Which parameter is not used?"
+        learned: "After the end there is no future. This is one of the most common bugs in RL code."
+      - title: "Two ways to see the future"
+        task: "Return { qLearning, sarsa }: the target with the best next action, and the target with the action that is really taken next."
+        fn: "targets(reward, nextQ, nextAction, gamma)"
+        example: [[0,[-100,10],0,0.9], {"qLearning":9,"sarsa":-90}]
+        more: [[1,[2,3],1,0.5]]
+        solution: |
+          return {
+            qLearning: reward + gamma * Math.max(...nextQ),
+            sarsa: reward + gamma * nextQ[nextAction],
+          };
+        hint: "Only one of them needs nextAction."
+        learned: "Next to a cliff the first one stays brave and the second one gets careful."
 rl-exploration:
   path:
     - ask: Why should you sometimes go to a restaurant you do not know?
@@ -328,6 +522,39 @@ rl-exploration:
         pulls[arm] += 1;
       }
       return { pulls, wins };
+  drills:
+    keep: []
+    steps:
+      - title: "Explore or exploit?"
+        task: "If roll is below epsilon, return randomAction. Otherwise return the index of the highest value (the first one in a tie)."
+        fn: "epsilonGreedy(values, epsilon, roll, randomAction)"
+        example: [[[1,5,2],0.1,0.05,2], 2]
+        more: [[[1,5,2],0.1,0.5,2],[[3,3],0,0,1]]
+        solution: |
+          return roll < epsilon ? randomAction : values.indexOf(Math.max(...values));
+        hint: "One question, two answers."
+        learned: "With epsilon 0 it never explores, not even for a roll of 0."
+      - title: "Rare arms get no bonus"
+        task: "ucb should return the average plus √(2 × ln(total) ÷ tries), and Infinity for an arm that was never tried. Well-known arms get the largest bonus now."
+        fn: "ucb(average, tries, total)"
+        example: [[0.5,10,100], 1.4597]
+        more: [[0.5,50,100],[0,0,10]]
+        broken: |
+          return average + Math.sqrt((2 * Math.log(total) * tries) / total);
+        solution: |
+          return tries === 0 ? Infinity : average + Math.sqrt((2 * Math.log(total)) / tries);
+        hint: "What should happen to the bonus when tries grows?"
+        learned: "The bonus measures doubt, and doubt shrinks with every try."
+      - title: "What did exploring cost?"
+        task: "means holds the true average of each arm and pulls the arm chosen in each round. Return the total regret: how much more the best arm would have paid on average."
+        fn: "regret(means, pulls)"
+        example: [[[0.2,0.8],[0,1,1,0]], 1.2]
+        more: [[[1],[0,0]],[[0.5,0.4,0.1],[2,1,0]]]
+        solution: |
+          const best = Math.max(...means);
+          return pulls.reduce((sum, arm) => sum + best - means[arm], 0);
+        hint: "Compare each pull with the best arm."
+        learned: "A fixed epsilon makes regret grow for ever. Good methods let the curve flatten."
 policy-gradients:
   path:
     - ask: What does a policy gradient method change?
@@ -387,6 +614,46 @@ policy-gradients:
         total += rewards[action];
       });
       return softmax();
+  drills:
+    keep: []
+    steps:
+      - title: "Scores to chances"
+        task: "Return the chances of all actions: the softmax of the scores."
+        fn: "policy(scores)"
+        example: [[[1,0,0]], [0.5761,0.2119,0.2119]]
+        more: [[[0,0]],[[1000,999]]]
+        solution: |
+          const top = Math.max(...scores);
+          const raised = scores.map((score) => Math.exp(score - top));
+          const total = raised.reduce((sum, value) => sum + value, 0);
+          return raised.map((value) => value / total);
+        hint: "Subtract the maximum to be safe."
+        learned: "The agent does not store what is good. It stores how likely it is to do it."
+      - title: "Everything becomes more likely"
+        task: "update should return the new scores: score + rate × (reward − baseline) × (1 for the chosen action or 0, minus its chance). With only positive rewards, bad actions grow as well."
+        fn: "update(scores, chances, action, reward, baseline, rate)"
+        example: [[[0,0],[0.5,0.5],0,1,3,0.1], [-0.1,0.1]]
+        more: [[[0,0],[0.5,0.5],1,5,3,0.1],[[1,2],[0.3,0.7],0,3,3,1]]
+        broken: |
+          return scores.map((score, i) => score + rate * reward * (Number(i === action) - chances[i]));
+        solution: |
+          return scores.map((score, i) => score + rate * (reward - baseline) * (Number(i === action) - chances[i]));
+        hint: "One parameter is missing in the formula."
+        learned: "A reward of 1 is bad news if you normally get 3. The baseline tells you what is normal."
+      - title: "Learn the baseline on the way"
+        task: "Keep a running average of the rewards, starting with the first one: b = b + rate × (reward − b). Return the advantage of each reward over the baseline before it is updated. The first advantage is 0."
+        fn: "advantages(rewards, rate)"
+        example: [[[3,5,1],0.5], [0,2,-3]]
+        more: [[[2],0.1],[[1,1,4],0.3]]
+        solution: |
+          let baseline = rewards[0];
+          return rewards.map((reward) => {
+            const advantage = reward - baseline;
+            baseline += rate * advantage;
+            return advantage;
+          });
+        hint: "First compare, then update."
+        learned: "This costs one number of memory and removes much of the noise."
 actor-critic:
   path:
     - ask: Who does what in actor-critic?
@@ -431,6 +698,44 @@ actor-critic:
         advantages[t] = next;
       }
       return { advantages, targets: advantages.map((advantage, t) => advantage + values[t]) };
+  drills:
+    keep: []
+    steps:
+      - title: "The surprise"
+        task: "Return the TD error: reward + gamma × value of the next state − value of this state. After the end the next value is 0."
+        fn: "surprise(reward, value, nextValue, gamma, done)"
+        example: [[1,5,4,0.9,false], -0.4]
+        more: [[1,5,4,0.9,true],[0,2,2,1,false]]
+        solution: |
+          return reward + gamma * (done ? 0 : nextValue) - value;
+        hint: "What you got plus what you still expect, minus what you had expected."
+        learned: "Better than expected is positive, worse is negative, and as expected teaches nothing."
+      - title: "The critic runs away from the truth"
+        task: "criticStep should move the estimate towards what really happened: value + rate × surprise. The estimates get worse with each step."
+        fn: "criticStep(value, surprise, rate)"
+        example: [[5,-2,0.5], 4]
+        more: [[0,3,0.1],[1,0,1]]
+        broken: |
+          return value - rate * surprise;
+        solution: |
+          return value + rate * surprise;
+        hint: "Try it with a surprise of −2."
+        learned: "A negative surprise means that the estimate was too high, so it must fall."
+      - title: "Look a few steps further"
+        task: "Return the n-step target for step t: the discounted rewards of up to n steps from t on, plus gamma^n × values[t + n] if the episode is that long. values has one entry per step, and after the last step nothing follows."
+        fn: "nStepTarget(rewards, values, t, n, gamma)"
+        example: [[[1,1,1,1],[5,5,5,5],0,2,0.9], 5.95]
+        more: [[[1,1,1,1],[5,5,5,5],3,2,0.9],[[2,4],[0,10],0,1,0.5]]
+        solution: |
+          let total = 0;
+          let weight = 1;
+          for (let i = t; i < Math.min(t + n, rewards.length); i += 1) {
+            total += weight * rewards[i];
+            weight *= gamma;
+          }
+          return t + n < rewards.length ? total + weight * values[t + n] : total;
+        hint: "Add the real rewards first. Then ask whether there is a state left to estimate."
+        learned: "n = 1 trusts the critic, a large n trusts the real rewards. GAE mixes all of them."
 ppo-clipped-policy-gradient:
   path:
     - ask: Why does PPO clip its updates?
@@ -482,6 +787,41 @@ ppo-clipped-policy-gradient:
         loss: -mean(gains) + 0.5 * mean(samples.map(({ value, target }) => (value - target) ** 2)) - 0.01 * mean(samples.map(({ entropy }) => entropy)),
         clipFraction: ratios.filter((ratio) => Math.abs(ratio - 1) > clip).length / ratios.length,
       };
+  drills:
+    keep: ["ppo-clip-ratio-bounds"]
+    steps:
+      - title: "How much has the policy changed?"
+        task: "Return the ratio between the new and the old chance of an action, given their natural logs."
+        fn: "ratio(newLog, oldLog)"
+        example: [[-1,-1.5], 1.6487]
+        more: [[-1,-1],[-2,-1]]
+        solution: |
+          return Math.exp(newLog - oldLog);
+        hint: "Dividing chances means subtracting logs."
+        learned: "Logs are stored because products of small chances would vanish."
+      - title: "Bad actions are not limited"
+        task: "objective should return the smaller one of ratio × A and clipped ratio × A. For a negative advantage the code picks the wrong side."
+        fn: "objective(ratio, advantage, clip)"
+        example: [[1.5,-2,0.2], -3]
+        more: [[1.5,2,0.2],[0.5,-2,0.2]]
+        broken: |
+          const clipped = Math.max(1 - clip, Math.min(1 + clip, ratio));
+          return Math.min(ratio, clipped) * advantage;
+        solution: |
+          const clipped = Math.max(1 - clip, Math.min(1 + clip, ratio));
+          return Math.min(ratio * advantage, clipped * advantage);
+        hint: "Compute both products for ratio 1.5 and A = −2."
+        learned: "Multiplying by a negative number reverses the order, so take the minimum after the multiplication."
+      - title: "Stop before it goes wrong"
+        task: "kls holds the measured change of the policy after each pass over the batch. Return the number of passes that you run: stop after the first one above 1.5 × target."
+        fn: "passesRun(kls, target)"
+        example: [[[0.002,0.008,0.02,0.05],0.01], 3]
+        more: [[[0.001,0.002],0.01],[[0.9],0.01]]
+        solution: |
+          const stop = kls.findIndex((kl) => kl > 1.5 * target);
+          return stop === -1 ? kls.length : stop + 1;
+        hint: "The pass that crosses the limit has already run."
+        learned: "Clipping limits each action, but not the whole policy. Good PPO code has this second brake."
 reward-shaping:
   path:
     - ask: Why add extra rewards on the way to a goal?
@@ -529,6 +869,38 @@ reward-shaping:
       const shaped = paths.map((path) => total(path, true));
       const winner = (list) => list.indexOf(Math.max(...list));
       return { plain, shaped, sameWinner: winner(plain) === winner(shaped) };
+  drills:
+    keep: []
+    steps:
+      - title: "A bonus from a potential"
+        task: "Return the bonus for moving from one state to the next: gamma × potential of next − potential of here."
+        fn: "bonus(here, next, gamma)"
+        example: [[2,5,1], 3]
+        more: [[5,2,1],[4,4,0.9]]
+        solution: |
+          return gamma * next - here;
+        hint: "What you gain minus what you had."
+        learned: "Going there and back adds up to 0 for gamma = 1, so running in circles does not pay."
+      - title: "The agent dances around the goal"
+        task: "distances lists the distance to the goal after each step. progress should pay for getting closer and charge for losing ground. Now it only pays."
+        fn: "progress(distances)"
+        example: [[[5,4,5,4]], 1]
+        more: [[[3,2,1,0]],[[1,2]]]
+        broken: |
+          return distances.slice(1).reduce((sum, distance, i) => sum + Math.max(0, distances[i] - distance), 0);
+        solution: |
+          return distances.slice(1).reduce((sum, distance, i) => sum + distances[i] - distance, 0);
+        hint: "What does Math.max(0, …) do with a step backwards?"
+        learned: "Back and forth earned 2 points before and now earns 1, the real progress."
+      - title: "Can you earn money by going in circles?"
+        task: "rewards[i] is the bonus for the step from state i to the next one on a loop. Return \"exploitable\" if a round pays more than 1e-9, otherwise \"safe\"."
+        fn: "loopCheck(rewards)"
+        example: [[[1,1,-1]], "exploitable"]
+        more: [[[2,-3,1]],[[0.5,0.5]]]
+        solution: |
+          return rewards.reduce((sum, reward) => sum + reward, 0) > 1e-9 ? 'exploitable' : 'safe';
+        hint: "Add up one full round."
+        learned: "An agent will find every such loop. Look for them before training does."
 grpo-reasoning:
   path:
     - ask: What does GRPO use instead of a critic?
@@ -580,6 +952,45 @@ grpo-reasoning:
         });
       });
       return { objective: mean(objectives), useful };
+  drills:
+    keep: ["grpo-reasoning-mean"]
+    steps:
+      - title: "Better than your siblings"
+        task: "Return for each reward how far it lies above the average of the group."
+        fn: "relative(rewards)"
+        example: [[[1,0,0,0]], [0.75,-0.25,-0.25,-0.25]]
+        more: [[[1,1]],[[2,4,6]]]
+        solution: |
+          const mean = rewards.reduce((sum, reward) => sum + reward, 0) / rewards.length;
+          return rewards.map((reward) => reward - mean);
+        hint: "One average for the whole group."
+        learned: "The group replaces the critic. The advantages always add up to 0."
+      - title: "NaN when all answers are right"
+        task: "scaled should divide each distance from the mean by the standard deviation (divide by n). For equal rewards it must return zeros."
+        fn: "scaled(rewards)"
+        example: [[[1,1,1]], [0,0,0]]
+        more: [[[1,0]],[[2,4,6]]]
+        broken: |
+          const n = rewards.length;
+          const mean = rewards.reduce((sum, reward) => sum + reward, 0) / n;
+          const sd = Math.sqrt(rewards.reduce((sum, reward) => sum + (reward - mean) ** 2, 0) / n);
+          return rewards.map((reward) => (reward - mean) / sd);
+        solution: |
+          const n = rewards.length;
+          const mean = rewards.reduce((sum, reward) => sum + reward, 0) / n;
+          const sd = Math.sqrt(rewards.reduce((sum, reward) => sum + (reward - mean) ** 2, 0) / n);
+          return rewards.map((reward) => (sd === 0 ? 0 : (reward - mean) / sd));
+        hint: "What is sd when all rewards are equal?"
+        learned: "One NaN reaches all the weights with the next update. And groups of equal rewards are common."
+      - title: "How often is a group useful?"
+        task: "An answer is right with chance p. Return the chance that a group of n answers holds both right and wrong ones."
+        fn: "usefulChance(p, n)"
+        example: [[0.05,8], 0.3366]
+        more: [[0.05,32],[0.5,2]]
+        solution: |
+          return 1 - p ** n - (1 - p) ** n;
+        hint: "Take away the two boring cases: all right and all wrong."
+        learned: "For hard questions large groups pay off: 34% with 8 answers, and 81% with 32."
 dapo-reasoning-rl:
   path:
     - ask: What does DAPO do with a group in which every answer is right?
@@ -637,3 +1048,38 @@ dapo-reasoning-rl:
           });
         });
       return objectives.length ? mean(objectives) : 0;
+  drills:
+    keep: []
+    steps:
+      - title: "Clip with two limits"
+        task: "Return the ratio clipped to the range from 1 − low to 1 + high."
+        fn: "clipRatio(ratio, low, high)"
+        example: [[1.5,0.2,0.28], 1.28]
+        more: [[0.5,0.2,0.28],[1.1,0.2,0.28]]
+        solution: |
+          return Math.max(1 - low, Math.min(1 + high, ratio));
+        hint: "A maximum around a minimum."
+        learned: "A higher upper limit lets rare good answers grow faster. The lower limit stays strict."
+      - title: "Long answers hardly count"
+        task: "losses holds one list of token losses per answer. batchLoss should be the mean over all tokens of the batch, so that each token has the same weight."
+        fn: "batchLoss(losses)"
+        example: [[[[1],[3,3,3]]], 2.5]
+        more: [[[[2,4]]],[[[0,0,0,0],[8]]]]
+        broken: |
+          const means = losses.map((tokens) => tokens.reduce((sum, loss) => sum + loss, 0) / tokens.length);
+          return means.reduce((sum, mean) => sum + mean, 0) / means.length;
+        solution: |
+          const all = losses.flat();
+          return all.reduce((sum, loss) => sum + loss, 0) / all.length;
+        hint: "Put all tokens into one list."
+        learned: "An average of averages is not the average. In the broken version a token of the long answer had only a third of the weight."
+      - title: "A soft limit for the length"
+        task: "Return the penalty for an answer: 0 up to `budget − margin` tokens, then falling evenly to −1 at `budget`, and −1 beyond."
+        fn: "lengthPenalty(length, budget, margin)"
+        example: [[900,1000,200], -0.5]
+        more: [[700,1000,200],[1500,1000,200]]
+        solution: |
+          const over = length - (budget - margin);
+          return -Math.min(1, Math.max(0, over / margin));
+        hint: "How far into the margin does the answer reach, as a share?"
+        learned: "A hard cut-off tells the model nothing about how close it was. A slope does."

@@ -47,6 +47,41 @@ model-debugging:
         }))
         .filter(({ size }) => size >= minimum);
       return slices.length ? slices.reduce((best, slice) => (slice.impact > best.impact ? slice : best)) : null;
+  drills:
+    keep: ["debug-causal-leak"]
+    steps:
+      - title: "Can it learn ten examples?"
+        task: "losses holds the loss while training on one tiny batch. Return true if the last loss is below 1% of the first one."
+        fn: "canOverfit(losses)"
+        example: [[[2.3,0.5,0.01]], true]
+        more: [[[2.3,2.2,2.1]],[[1,0.02]]]
+        solution: |
+          return losses[losses.length - 1] < 0.01 * losses[0];
+        hint: "Compare the end with the start."
+        learned: "If not, there is probably a bug in the code. More data or layers will not help."
+      - title: "The largest slice always wins"
+        task: "slices are { name, size, errors }. worstSlice should return the name of the slice with the highest error rate, among those with at least `minimum` rows."
+        fn: "worstSlice(slices, minimum)"
+        example: [[[{"name":"day","size":1000,"errors":50},{"name":"night","size":100,"errors":30},{"name":"fog","size":3,"errors":3}],20], "night"]
+        more: [[[{"name":"a","size":10,"errors":1},{"name":"b","size":10,"errors":2}],1]]
+        broken: |
+          return slices.reduce((worst, slice) => (slice.errors > worst.errors ? slice : worst)).name;
+        solution: |
+          return slices
+            .filter(({ size }) => size >= minimum)
+            .reduce((worst, slice) => (slice.errors / slice.size > worst.errors / worst.size ? slice : worst)).name;
+        hint: "Compare rates, and leave out groups that are too small to judge."
+        learned: "The number of errors mostly tells you how large a group is. And 3 of 3 may be bad luck."
+      - title: "What is worth fixing?"
+        task: "slices are { name, size, errorRate, reachable }, where reachable is the error rate you could get to. Return the names ordered by the number of errors you would save, largest first."
+        fn: "fixOrder(slices)"
+        example: [[[{"name":"fog","size":100,"errorRate":0.5,"reachable":0.2},{"name":"day","size":5000,"errorRate":0.05,"reachable":0.03}]], ["day","fog"]]
+        more: [[[{"name":"a","size":10,"errorRate":0.4,"reachable":0.4},{"name":"b","size":1,"errorRate":1,"reachable":0}]]]
+        solution: |
+          const saved = ({ size, errorRate, reachable }) => size * (errorRate - reachable);
+          return [...slices].sort((a, b) => saved(b) - saved(a)).map(({ name }) => name);
+        hint: "Work out the saved errors for each slice."
+        learned: "Two points on a large group can beat thirty points on a small one."
 model-interpretability:
   path:
     - ask: You shuffle one column and the error hardly changes. What does that suggest?
@@ -101,6 +136,41 @@ model-interpretability:
         totals[name] += (value([...before, name]) - value(before)) / all.length;
       }));
       return totals;
+  drills:
+    keep: []
+    steps:
+      - title: "What does a column contribute?"
+        task: "after maps each column to the error after shuffling it. Return the importance of each column: that error minus the error before."
+        fn: "importance(before, after)"
+        example: [[10,{"age":14,"city":10.1,"noise":9.9}], {"age":4,"city":0.1,"noise":-0.1}]
+        more: [[0.5,{"x":0.5}]]
+        solution: |
+          return Object.fromEntries(Object.entries(after).map(([name, error]) => [name, error - before]));
+        hint: "Object.entries and Object.fromEntries make this one line."
+        learned: "A small negative value is noise. The model does not need the column."
+      - title: "Two equal columns look useless"
+        task: "Two columns carry the same information. Shuffling one hardly hurts, because the model uses the other. groupImportance should use the error after shuffling both together."
+        fn: "groupImportance({ before, afterFirst, afterSecond, afterBoth })"
+        example: [[{"before":10,"afterFirst":10.2,"afterSecond":10.3,"afterBoth":18}], 8]
+        more: [[{"before":1,"afterFirst":2,"afterSecond":3,"afterBoth":4}]]
+        broken: |
+          return Math.max(afterFirst, afterSecond) - before;
+        solution: |
+          return afterBoth - before;
+        hint: "Which number tells you what happens without this information?"
+        learned: "Before you delete a \"useless\" column, look for its twin."
+      - title: "Fair shares for two"
+        task: "A model gives `none` without features, `a` or `b` with one of them, and `both` with both. Return the Shapley values { a, b }: for each one the average of what it adds when it comes first and when it comes second."
+        fn: "fairShares({ none, a, b, both })"
+        example: [[{"none":0,"a":20,"b":15,"both":50}], {"a":27.5,"b":22.5}]
+        more: [[{"none":10,"a":10,"b":30,"both":30}]]
+        solution: |
+          return {
+            a: ((a - none) + (both - b)) / 2,
+            b: ((b - none) + (both - a)) / 2,
+          };
+        hint: "There are only two orders."
+        learned: "Together the shares always give both − none. Check it with the first example: 27.5 + 22.5 = 50."
 model-monitoring:
   path:
     - ask: What is data drift?
@@ -149,6 +219,49 @@ model-monitoring:
       const old = shares(reference);
       const psi = shares(current).reduce((sum, share, bin) => sum + (share - old[bin]) * Math.log(share / old[bin]), 0);
       return { psi, alarm: psi > 0.2 };
+  drills:
+    keep: ["drift-standardized-mean-shift"]
+    steps:
+      - title: "Into bins"
+        task: "Return the share of values in each bin. Bin i holds values from edges[i − 1] up to but not including edges[i], and the outer bins are open."
+        fn: "binShares(values, edges)"
+        example: [[[1,5,9,12],[4,10]], [0.25,0.5,0.25]]
+        more: [[[3],[3]],[[1,2],[5]]]
+        solution: |
+          const counts = Array(edges.length + 1).fill(0);
+          for (const value of values) counts[edges.filter((edge) => value >= edge).length] += 1;
+          return counts.map((count) => count / values.length);
+        hint: "The bin number is the number of edges that a value has passed."
+        learned: "Fix the edges on the training data. If they move with the data, you will never see a drift."
+      - title: "An empty bin breaks the alarm"
+        task: "psi should add up (new − old) × ln(new ÷ old). Shares of 0 give Infinity. Raise all shares below 0.0001 to 0.0001 first."
+        fn: "psi(oldShares, newShares)"
+        example: [[[0.5,0.5],[0,1]], 4.6043]
+        more: [[[0.5,0.5],[0.5,0.5]],[[0.2,0.8],[0.4,0.6]]]
+        broken: |
+          return oldShares.reduce((sum, old, i) => sum + (newShares[i] - old) * Math.log(newShares[i] / old), 0);
+        solution: |
+          const safe = (share) => Math.max(0.0001, share);
+          return oldShares.reduce((sum, old, i) => {
+            const [before, after] = [safe(old), safe(newShares[i])];
+            return sum + (after - before) * Math.log(after / before);
+          }, 0);
+        hint: "ln(0) is −Infinity. Protect both lists."
+        learned: "Below 0.1 is calm, above 0.25 is worth a look. Those are habits and not laws."
+      - title: "Fewer false alarms"
+        task: "values holds one measurement per day. Return the first day of the first run of `days` days in a row above `limit`, or −1."
+        fn: "alarmDay(values, limit, days)"
+        example: [[[0.1,0.4,0.1,0.3,0.4,0.5],0.25,3], 3]
+        more: [[[0.3,0.1,0.3],0.25,2],[[0.9],0.25,1]]
+        solution: |
+          let run = 0;
+          for (let day = 0; day < values.length; day += 1) {
+            run = values[day] > limit ? run + 1 : 0;
+            if (run === days) return day - days + 1;
+          }
+          return -1;
+        hint: "Count the current run and reset it on a calm day."
+        learned: "An alarm that rings every day is soon ignored. Waiting for a pattern keeps it useful."
 model-fairness:
   path:
     - ask: You remove the column "gender" from the data. Is the model fair now?
@@ -199,6 +312,51 @@ model-fairness:
         selectionRatio: Math.min(...list('selected')) / Math.max(...list('selected')),
         recallGap: Math.max(...list('recall')) - Math.min(...list('recall')),
       };
+  drills:
+    keep: []
+    steps:
+      - title: "Who gets a yes?"
+        task: "Return the share of approved rows for each group. rows are { group, approved }."
+        fn: "approvalRates(rows)"
+        example: [[[{"group":"A","approved":true},{"group":"A","approved":false},{"group":"B","approved":false}]], {"A":0.5,"B":0}]
+        more: [[[{"group":"X","approved":true}]]]
+        solution: |
+          const groups = [...new Set(rows.map(({ group }) => group))];
+          return Object.fromEntries(groups.map((name) => {
+            const own = rows.filter(({ group }) => group === name);
+            return [name, own.filter(({ approved }) => approved).length / own.length];
+          }));
+        hint: "First the list of groups, then one share for each."
+        learned: "You need the group column for this, even if the model must not use it."
+      - title: "The gap disappears"
+        task: "Equal opportunity looks at people who would repay. repaidGap should return the approval rate of group A minus that of group B among rows with repays = true. The code mixes in everyone."
+        fn: "repaidGap(rows)"
+        example: [[[{"group":"A","repays":true,"approved":true},{"group":"A","repays":false,"approved":false},{"group":"B","repays":true,"approved":false},{"group":"B","repays":false,"approved":true}]], 1]
+        more: [[[{"group":"A","repays":true,"approved":true},{"group":"B","repays":true,"approved":true}]]]
+        broken: |
+          const rate = (name) => {
+            const own = rows.filter(({ group }) => group === name);
+            return own.filter(({ approved }) => approved).length / own.length;
+          };
+          return rate('A') - rate('B');
+        solution: |
+          const rate = (name) => {
+            const own = rows.filter(({ group, repays }) => group === name && repays);
+            return own.filter(({ approved }) => approved).length / own.length;
+          };
+          return rate('A') - rate('B');
+        hint: "Who belongs in the comparison?"
+        learned: "Both groups had 50% approval. But in B the wrong half was approved."
+      - title: "The four-fifths rule"
+        task: "rates maps groups to approval rates. Return the names of the groups whose rate is below 80% of the highest one, in alphabetical order."
+        fn: "belowFourFifths(rates)"
+        example: [[{"A":0.6,"B":0.45,"C":0.5}], ["B"]]
+        more: [[{"A":0.5,"B":0.5}],[{"Z":0.1,"Y":0.9,"X":0.2}]]
+        solution: |
+          const best = Math.max(...Object.values(rates));
+          return Object.keys(rates).filter((name) => rates[name] < 0.8 * best).sort();
+        hint: "Compare each group with the best one."
+        learned: "A warning light and not a verdict. It says where to look closer."
 uncertainty-estimation:
   path:
     - ask: A coin is fair. You flip it a million times first. Can you predict the next flip better now?
@@ -240,6 +398,46 @@ uncertainty-estimation:
       const errors = predictions.map((value, index) => Math.abs(value - truths[index])).sort((left, right) => left - right);
       const q = errors[Math.ceil((errors.length + 1) * coverage) - 1] ?? Infinity;
       return { width: 2 * q, intervals: fresh.map((value) => [value - q, value + q]) };
+  drills:
+    keep: []
+    steps:
+      - title: "Do the models agree?"
+        task: "Several models predict the same case. Return { mean, spread }, where spread is the standard deviation (divide by n)."
+        fn: "ensemble(predictions)"
+        example: [[[8,9,10,12,11]], {"mean":10,"spread":1.4142}]
+        more: [[[5,5]],[[1,9]]]
+        solution: |
+          const mean = predictions.reduce((sum, value) => sum + value, 0) / predictions.length;
+          const spread = Math.sqrt(predictions.reduce((sum, value) => sum + (value - mean) ** 2, 0) / predictions.length);
+          return { mean, spread };
+        hint: "Mean first, then the typical distance from it."
+        learned: "Models tend to agree where they saw data and to disagree where they are guessing."
+      - title: "The interval is too narrow"
+        task: "errors holds absolute errors on held-out data. reach should return the error at rank ⌈(n + 1) × coverage⌉ in ascending order. Fewer cases than promised fall inside."
+        fn: "reach(errors, coverage)"
+        example: [[[5,1,4,2,3,9,7,8,6],0.9], 9]
+        more: [[[10,2,30],0.5],[[1,2,3,4],0.8]]
+        broken: |
+          const sorted = [...errors].sort((a, b) => a - b);
+          return sorted[Math.floor(sorted.length * coverage) - 1];
+        solution: |
+          const sorted = [...errors].sort((a, b) => a - b);
+          return sorted[Math.ceil((sorted.length + 1) * coverage) - 1];
+        hint: "Compare the rank in the code with the one in the task."
+        learned: "The + 1 stands for the new case. With it the promise holds even for small samples."
+      - title: "When to call a person"
+        task: "cases are { sure, correct }, with sure from 0 to 1. Answer only the cases with sure ≥ limit. Return { answered, accuracy }: the share of cases answered, and the accuracy among them or null if there are none."
+        fn: "selective(cases, limit)"
+        example: [[[{"sure":0.9,"correct":true},{"sure":0.8,"correct":true},{"sure":0.4,"correct":false},{"sure":0.6,"correct":true}],0.7], {"answered":0.5,"accuracy":1}]
+        more: [[[{"sure":0.2,"correct":false}],0.5]]
+        solution: |
+          const kept = cases.filter(({ sure }) => sure >= limit);
+          return {
+            answered: kept.length / cases.length,
+            accuracy: kept.length ? kept.filter(({ correct }) => correct).length / kept.length : null,
+          };
+        hint: "Filter first and mind the empty case."
+        learned: "In the example half of the work is automated without a mistake, and a person does the other half."
 ml-security-robustness-track:
   path:
     - ask: What is an adversarial example?
@@ -285,6 +483,45 @@ ml-security-robustness-track:
       const direction = label === 1 ? -1 : 1;
       const attacked = x.map((value, index) => Math.min(1, Math.max(0, value + direction * epsilon * Math.sign(w[index]))));
       return { attacked, before: probability(x), after: probability(attacked) };
+  drills:
+    keep: ["adv-perturb-sign"]
+    steps:
+      - title: "The worst case"
+        task: "A linear score has the given weights. Each input may change by at most epsilon. Return the largest change of the score."
+        fn: "worstShift(weights, epsilon)"
+        example: [[[2,-3],0.1], 0.5]
+        more: [[[0.01,0.01,-0.01],1],[[0],5]]
+        solution: |
+          return epsilon * weights.reduce((sum, weight) => sum + Math.abs(weight), 0);
+        hint: "The worst case picks the direction of each input to match the sign of its weight."
+        learned: "With 50,000 inputs, changes that no one can see add up to a different answer."
+      - title: "The limit is not kept"
+        task: "An attacked pixel may differ from the original by at most epsilon, and it must stay between 0 and 1. To test a defence fairly both rules must hold, but the code only keeps the second one."
+        fn: "limitAttack(original, attacked, epsilon)"
+        example: [[[0.5,0.02],[0.9,-0.2],0.1], [0.6,0]]
+        more: [[[1],[1.05],0.1],[[0.3],[0.35],0.1]]
+        broken: |
+          return attacked.map((value) => Math.max(0, Math.min(1, value)));
+        solution: |
+          return attacked.map((value, i) => {
+            const near = Math.max(original[i] - epsilon, Math.min(original[i] + epsilon, value));
+            return Math.max(0, Math.min(1, near));
+          });
+        hint: "Two limits, one after the other."
+        learned: "A robustness score is only meaningful together with its limit. Always report both."
+      - title: "One source, one vote"
+        task: "reports are { source, label }. Return the label that most sources support. Each source counts once, with its last report. In a tie return \"unclear\"."
+        fn: "trustedLabel(reports)"
+        example: [[[{"source":"a","label":"spam"},{"source":"b","label":"ok"},{"source":"b","label":"ok"},{"source":"c","label":"spam"},{"source":"b","label":"ok"}]], "spam"]
+        more: [[[{"source":"a","label":"spam"},{"source":"b","label":"ok"}]],[[{"source":"a","label":"ok"},{"source":"a","label":"spam"}]]]
+        solution: |
+          const last = new Map(reports.map(({ source, label }) => [source, label]));
+          const votes = new Map();
+          for (const label of last.values()) votes.set(label, (votes.get(label) ?? 0) + 1);
+          const ranked = [...votes].sort((a, b) => b[1] - a[1]);
+          return ranked.length > 1 && ranked[0][1] === ranked[1][1] ? 'unclear' : ranked[0][0];
+        hint: "A Map from source to label keeps only the last report."
+        learned: "Without this rule one busy source could teach your filter whatever it likes."
 ab-testing-foundations:
   path:
     - ask: Why are users assigned to A or B at random?
@@ -330,6 +567,41 @@ ab-testing-foundations:
       const margin = 1.96 * Math.sqrt(parts[0].variance + parts[1].variance);
       const [low, high] = [lift - margin, lift + margin];
       return { lift, low, high, decision: low > 0 ? 'ship' : high < 0 ? 'stop' : 'unclear' };
+  drills:
+    keep: ["experiment-count-treatment"]
+    steps:
+      - title: "The lift"
+        task: "Return { points, percent }: the difference of the buying rates in percentage points, and relative to A in percent."
+        fn: "lift(a, b)"
+        example: [[{"users":1000,"buyers":50},{"users":1000,"buyers":60}], {"points":1,"percent":20}]
+        more: [[{"users":200,"buyers":20},{"users":400,"buyers":20}]]
+        solution: |
+          const [rateA, rateB] = [a.buyers / a.users, b.buyers / b.users];
+          return { points: 100 * (rateB - rateA), percent: (100 * (rateB - rateA)) / rateA };
+        hint: "Work with rates, since the groups can differ in size."
+        learned: "\"+20%\" and \"+1 point\" describe the same result. Always say which one you mean."
+      - title: "Too sure of the result"
+        task: "The standard error of a difference of two rates is √(pA(1 − pA) ÷ nA + pB(1 − pB) ÷ nB). The code forgets one of the groups."
+        fn: "differenceError(a, b)"
+        example: [[{"users":1000,"buyers":100},{"users":1000,"buyers":120}], 0.014]
+        more: [[{"users":100,"buyers":50},{"users":10000,"buyers":5000}]]
+        broken: |
+          const p = a.buyers / a.users;
+          return Math.sqrt((p * (1 - p)) / a.users);
+        solution: |
+          const variance = ({ users, buyers }) => ((buyers / users) * (1 - buyers / users)) / users;
+          return Math.sqrt(variance(a) + variance(b));
+        hint: "Both groups are samples, so both are uncertain."
+        learned: "The smaller group decides how much you can know. A 99/1 split wastes most of the traffic."
+      - title: "Was the split fair?"
+        task: "You planned 50/50. Return true if the split is suspicious: |usersA − usersB| ÷ √(usersA + usersB) is above 3."
+        fn: "suspiciousSplit(usersA, usersB)"
+        example: [[10000,9200], true]
+        more: [[5000,5100],[50,30]]
+        solution: |
+          return Math.abs(usersA - usersB) / Math.sqrt(usersA + usersB) > 3;
+        hint: "Type in the rule and test it with small and large numbers."
+        learned: "800 missing users in 19,200 are almost certainly a bug. 20 missing in 80 can be chance."
 power-sample-size:
   path:
     - ask: What is the power of a test?
@@ -372,6 +644,38 @@ power-sample-size:
       const variance = base * (1 - base) + target * (1 - target);
       const perGroup = Math.ceil(((1.96 + 0.84) ** 2 * variance) / (target - base) ** 2);
       return { perGroup, days: Math.max(1, Math.ceil((2 * perGroup) / dailyUsers / 7)) * 7 };
+  drills:
+    keep: []
+    steps:
+      - title: "The rule of thumb"
+        task: "Return the users per group for 80% power: 16 × p × (1 − p) ÷ effect², rounded to a whole number. effect is the difference of the rates."
+        fn: "usersPerGroup(p, effect)"
+        example: [[0.1,0.01], 14400]
+        more: [[0.5,0.1],[0.02,0.002]]
+        solution: |
+          return Math.round((16 * p * (1 - p)) / effect ** 2);
+        hint: "p × (1 − p) is the variance of a yes/no outcome."
+        learned: "To see a rate move from 10% to 11% you need 14,400 users per group."
+      - title: "Half the effect, twice the users?"
+        task: "You need n users for an effect. scaledUsers should return how many you need for an effect that is `times` times smaller."
+        fn: "scaledUsers(n, times)"
+        example: [[1000,2], 4000]
+        more: [[500,10],[800,1]]
+        broken: |
+          return n * times;
+        solution: |
+          return n * times ** 2;
+        hint: "How does the effect enter the rule of thumb?"
+        learned: "Small effects are expensive. Half the effect needs four times the users."
+      - title: "What can you see?"
+        task: "Return the smallest difference of rates that you can detect with n users per group and 80% power: √(16 × p(1 − p) ÷ n)."
+        fn: "visibleEffect(p, n)"
+        example: [[0.1,14400], 0.01]
+        more: [[0.1,1000],[0.5,400]]
+        solution: |
+          return Math.sqrt((16 * p * (1 - p)) / n);
+        hint: "Solve the rule of thumb for the effect."
+        learned: "With 1,000 users a rate of 10% must change by almost 4 points. If no idea is that good, do not run the test."
 sequential-testing-peeking:
   path:
     - ask: You check your test every day and stop as soon as p < 0.05. What is the problem?
@@ -422,6 +726,38 @@ sequential-testing-peeking:
       });
       const share = (test) => verdicts.filter(test).length / experiments.length;
       return { once: share((days) => days.at(-1)), peeking: share((days) => days.includes(true)) };
+  drills:
+    keep: ["ab-z-statistic"]
+    steps:
+      - title: "Every look is a chance"
+        task: "Return the chance of at least one false alarm in k independent looks with a false alarm rate of alpha."
+        fn: "falseAlarm(alpha, k)"
+        example: [[0.05,1], 0.05]
+        more: [[0.05,14],[0.01,14]]
+        solution: |
+          return 1 - (1 - alpha) ** k;
+        hint: "Chance that nothing happens in k looks, then the rest."
+        learned: "Independent looks would turn 5% into about 50% in two weeks. Real looks overlap, which lowers it, but it stays far too high."
+      - title: "It stops at the first lucky day"
+        task: "zScores holds the test statistic for each day. The plan was to look only on the last day. decision should return \"significant\" if the last value is above 1.96 in size, else \"not significant\"."
+        fn: "decision(zScores)"
+        example: [[[0.5,2.1,1.2,0.4]], "not significant"]
+        more: [[[0.1,1,2.5]],[[-3]]]
+        broken: |
+          return zScores.some((z) => Math.abs(z) > 1.96) ? 'significant' : 'not significant';
+        solution: |
+          return Math.abs(zScores[zScores.length - 1]) > 1.96 ? 'significant' : 'not significant';
+        hint: "Which day did you promise to look at?"
+        learned: "Day 2 looked great, and on day 4 nothing was left of it."
+      - title: "Look often, the honest way"
+        task: "A strict limit for all early looks and the usual one at the end keeps the error rate low. Return the index of the first look where |z| is above its limit (3.3 for all but the last, 1.96 for the last), or −1."
+        fn: "stopAt(zScores)"
+        example: [[[1,2.5,3.5,3]], 2]
+        more: [[[1,2.5,2.1]],[[0.2,0.3]]]
+        solution: |
+          return zScores.findIndex((z, i) => Math.abs(z) > (i === zScores.length - 1 ? 1.96 : 3.3));
+        hint: "findIndex gives you the position as well."
+        learned: "Overwhelming evidence may stop the test early, and small lucky streaks may not. This is close to the Haybittle–Peto rule."
 cuped-variance-reduction:
   path:
     - ask: CUPED uses what users did before the test. What for?
@@ -471,6 +807,43 @@ cuped-variance-reduction:
       const [left, right] = [adjust(a), adjust(b)];
       const adjusted = [...left, ...right];
       return { theta, difference: mean(right) - mean(left), reduction: 1 - covariance(adjusted, adjusted) / covariance(during, during) };
+  drills:
+    keep: ["cuped-centered-adjustment"]
+    steps:
+      - title: "How strong is the link?"
+        task: "Return theta: the covariance of before and during, divided by the variance of before."
+        fn: "theta(before, during)"
+        example: [[[1,2,3],[2,4,6]], 2]
+        more: [[[0,10],[5,5]],[[1,2,3,4],[2,1,4,3]]]
+        solution: |
+          const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
+          const [mb, md] = [mean(before), mean(during)];
+          const covariance = before.reduce((sum, value, i) => sum + (value - mb) * (during[i] - md), 0);
+          return covariance / before.reduce((sum, value) => sum + (value - mb) ** 2, 0);
+        hint: "You may leave out the division by n, because it cancels."
+        learned: "It is the slope of a regression line: how much of the past continues."
+      - title: "The averages move"
+        task: "adjust should return during − theta × (before − mean of before). The adjusted values must keep the same average, but it shifts."
+        fn: "adjust(before, during, theta)"
+        example: [[[10,20,30],[12,18,33],0.8], [20,18,25]]
+        more: [[[1,3],[5,5],0.5]]
+        broken: |
+          return during.map((value, i) => value - theta * before[i]);
+        solution: |
+          const mean = before.reduce((sum, value) => sum + value, 0) / before.length;
+          return during.map((value, i) => value - theta * (before[i] - mean));
+        hint: "What should happen to a user with an average past?"
+        learned: "With the centred version you can still report the numbers in euros."
+      - title: "What does it buy you?"
+        task: "Return { variance, users }: the share of the variance that is left for a correlation r between before and during (1 − r²), and the users you need instead of n, rounded to a whole number."
+        fn: "savedUsers(r, n)"
+        example: [[0.7,10000], {"variance":0.51,"users":5100}]
+        more: [[0,500],[0.9,1000]]
+        solution: |
+          const variance = 1 - r * r;
+          return { variance, users: Math.round(n * variance) };
+        hint: "The number of users is proportional to the variance."
+        learned: "With r = 0.7 the test needs about half the users. No new traffic, only old data."
 confounding-simpsons-paradox:
   path:
     - ask: Towns with more firefighters at a fire have more damage. Do firefighters cause damage?
@@ -521,6 +894,52 @@ confounding-simpsons-paradox:
         return sum + (members.length / rows.length) * difference(members);
       }, 0);
       return { naive: difference(rows), adjusted };
+  drills:
+    keep: []
+    steps:
+      - title: "Look inside the groups"
+        task: "rows are { group, treated, success, count }: how many people of this kind there are and how many of them were cured. Return the cure rate within one group as { treated, untreated }."
+        fn: "ratesIn(rows, name)"
+        example: [[[{"group":"small","treated":true,"success":81,"count":87},{"group":"small","treated":false,"success":234,"count":270},{"group":"large","treated":true,"success":192,"count":263}],"small"], {"treated":0.931,"untreated":0.8667}]
+        more: [[[{"group":"x","treated":true,"success":1,"count":2},{"group":"x","treated":false,"success":0,"count":4}],"x"]]
+        solution: |
+          const rate = (wanted) => {
+            const row = rows.find(({ group, treated }) => group === name && treated === wanted);
+            return row.success / row.count;
+          };
+          return { treated: rate(true), untreated: rate(false) };
+        hint: "Find the right row and divide."
+        learned: "These numbers come from a well-known study of kidney stones. Within each group the treatment wins."
+      - title: "A rate that no one ever had"
+        task: "overallRates should return the success rate of treated and untreated people over all groups. Averaging the group rates ignores how large the groups are."
+        fn: "overallRates(rows)"
+        example: [[[{"treated":true,"success":81,"count":87},{"treated":true,"success":192,"count":263},{"treated":false,"success":234,"count":270},{"treated":false,"success":55,"count":80}]], {"treated":0.78,"untreated":0.8257}]
+        more: [[[{"treated":true,"success":1,"count":1},{"treated":true,"success":0,"count":3},{"treated":false,"success":1,"count":2}]]]
+        broken: |
+          const rate = (wanted) => {
+            const own = rows.filter(({ treated }) => treated === wanted);
+            return own.reduce((sum, { success, count }) => sum + success / count, 0) / own.length;
+          };
+          return { treated: rate(true), untreated: rate(false) };
+        solution: |
+          const rate = (wanted) => {
+            const own = rows.filter(({ treated }) => treated === wanted);
+            const sum = (key) => own.reduce((total, row) => total + row[key], 0);
+            return sum('success') / sum('count');
+          };
+          return { treated: rate(true), untreated: rate(false) };
+        hint: "Add up the people first, then divide once."
+        learned: "78% against 83%: overall the treatment looks worse, because it got the hard cases. That is Simpson’s paradox."
+      - title: "Compare like with like"
+        task: "groups are { size, treated, untreated } with the two rates. Return the effect (treated − untreated) averaged over the groups, weighted by their size."
+        fn: "adjustedEffect(groups)"
+        example: [[[{"size":357,"treated":0.931,"untreated":0.8667},{"size":343,"treated":0.73,"untreated":0.6875}]], 0.0536]
+        more: [[[{"size":1,"treated":0.5,"untreated":0.5}]]]
+        solution: |
+          const total = groups.reduce((sum, { size }) => sum + size, 0);
+          return groups.reduce((sum, { size, treated, untreated }) => sum + (size / total) * (treated - untreated), 0);
+        hint: "One difference per group, then a weighted average."
+        learned: "After the adjustment the treatment is about 5 points better. The sign has turned around."
 causal-graphs-dags:
   path:
     - ask: What does an arrow from A to B mean in a causal graph?
@@ -567,6 +986,54 @@ causal-graphs-dags:
         const collider = points(path[index], node) && points(path[index + 2], node);
         return collider ? reachesAdjusted(node) : !adjusted.includes(node);
       });
+  drills:
+    keep: ["dag-is-parent"]
+    steps:
+      - title: "What does it affect?"
+        task: "edges are [from, to] pairs without loops. Return all nodes that can be reached from the start by following arrows, in alphabetical order."
+        fn: "effectsOf(edges, start)"
+        example: [[[["smoking","tar"],["tar","cancer"],["age","cancer"]],"smoking"], ["cancer","tar"]]
+        more: [[[["a","b"]],"b"]]
+        solution: |
+          const found = new Set();
+          const visit = (node) => {
+            for (const [from, to] of edges) {
+              if (from === node && !found.has(to)) {
+                found.add(to);
+                visit(to);
+              }
+            }
+          };
+          visit(start);
+          return [...found].sort();
+        hint: "Follow the arrows and remember where you have been."
+        learned: "Whatever is not in this list cannot change when you act on the start."
+      - title: "It adjusts for a step in between"
+        task: "To estimate the total effect, adjust for common causes: nodes with an arrow into both the treatment and the outcome. The code picks nodes that the treatment itself changes."
+        fn: "commonCauses(edges, treatment, outcome)"
+        example: [[[["age","smoking"],["age","cancer"],["smoking","tar"],["tar","cancer"]],"smoking","cancer"], ["age"]]
+        more: [[[["x","y"]],"x","y"]]
+        broken: |
+          const nodes = [...new Set(edges.flat())];
+          const has = (from, to) => edges.some(([a, b]) => a === from && b === to);
+          return nodes.filter((node) => has(treatment, node) && has(node, outcome)).sort();
+        solution: |
+          const nodes = [...new Set(edges.flat())];
+          const has = (from, to) => edges.some(([a, b]) => a === from && b === to);
+          return nodes.filter((node) => has(node, treatment) && has(node, outcome)).sort();
+        hint: "In which direction must the first arrow point?"
+        learned: "In this graph tar is how smoking causes cancer. Adjusting for it would remove the very effect you are looking for."
+      - title: "Name the middle"
+        task: "For a path a – m – b return the role of m: \"collider\" if both arrows point to m, \"fork\" if both start there, and \"chain\" otherwise."
+        fn: "roleOf(edges, a, m, b)"
+        example: [[[["talent","fame"],["beauty","fame"]],"talent","fame","beauty"], "collider"]
+        more: [[[["age","smoking"],["age","cancer"]],"smoking","age","cancer"],[[["a","m"],["m","b"]],"a","m","b"]]
+        solution: |
+          const has = (from, to) => edges.some(([x, y]) => x === from && y === to);
+          if (has(a, m) && has(b, m)) return 'collider';
+          return has(m, a) && has(m, b) ? 'fork' : 'chain';
+        hint: "Look at the direction of both arrows."
+        learned: "Adjusting closes forks and chains, but it opens colliders. That is why \"adjust for everything\" fails."
 treatment-effects:
   path:
     - ask: Why can you never measure the effect of a pill on one person directly?
@@ -616,6 +1083,41 @@ treatment-effects:
         average: groups.reduce((sum, { share, effect }) => sum + share * effect, 0),
         gain: groups.reduce((sum, { share, effect }) => sum + share * Math.max(0, effect), 0),
       };
+  drills:
+    keep: ["experiment-difference-in-means"]
+    steps:
+      - title: "The average effect"
+        task: "people are { withPill, withoutPill } (we can only see both in a thought experiment). Return the average effect."
+        fn: "averageEffect(people)"
+        example: [[[{"withPill":10,"withoutPill":7},{"withPill":6,"withoutPill":5}]], 2]
+        more: [[[{"withPill":1,"withoutPill":3}]]]
+        solution: |
+          return people.reduce((sum, { withPill, withoutPill }) => sum + withPill - withoutPill, 0) / people.length;
+        hint: "One difference per person, then the mean."
+        learned: "In real life one of the two numbers is always missing. All of causal inference is about filling it in."
+      - title: "Volunteers are not everyone"
+        task: "rows are { signedUp, gain }, where gain is the true effect of a course on this person. effects should return { volunteers, everyone }: the average effect on those who signed up and on all people. Both are equal now."
+        fn: "effects(rows)"
+        example: [[[{"signedUp":true,"gain":10},{"signedUp":true,"gain":8},{"signedUp":false,"gain":0},{"signedUp":false,"gain":2}]], {"volunteers":9,"everyone":5}]
+        more: [[[{"signedUp":true,"gain":4}]]]
+        broken: |
+          const mean = (list) => list.reduce((sum, { gain }) => sum + gain, 0) / list.length;
+          const volunteers = mean(rows.filter(({ signedUp }) => signedUp));
+          return { volunteers, everyone: volunteers };
+        solution: |
+          const mean = (list) => list.reduce((sum, { gain }) => sum + gain, 0) / list.length;
+          return { volunteers: mean(rows.filter(({ signedUp }) => signedUp)), everyone: mean(rows) };
+        hint: "Which rows belong to \"everyone\"?"
+        learned: "People often sign up because they expect to gain. Making this course compulsory would help much less."
+      - title: "Who should get the mail?"
+        task: "groups are { name, withMail, withoutMail } with average profits, and a mail costs `cost`. Return the names of the groups where the mail pays off."
+        fn: "worthMailing(groups, cost)"
+        example: [[[{"name":"new","withMail":5,"withoutMail":3},{"name":"loyal","withMail":9,"withoutMail":9},{"name":"annoyed","withMail":1,"withoutMail":4}],0.5], ["new"]]
+        more: [[[{"name":"x","withMail":2,"withoutMail":1}],1]]
+        solution: |
+          return groups.filter(({ withMail, withoutMail }) => withMail - withoutMail > cost).map(({ name }) => name);
+        hint: "Compare the effect with the cost."
+        learned: "Loyal customers buy the most and need the mail the least. Aim at the effect and not at the profit."
 propensity-scores:
   path:
     - ask: What is a propensity score?
@@ -664,3 +1166,42 @@ propensity-scores:
         return members.reduce((sum, { outcome, weight }) => sum + outcome * weight, 0) / members.reduce((sum, { weight }) => sum + weight, 0);
       };
       return { effect: weightedMean(true) - weightedMean(false), dropped: rows.length - usable.length };
+  drills:
+    keep: ["propensity-inverse-weight"]
+    steps:
+      - title: "How likely was the treatment?"
+        task: "rows are { segment, treated }. Return the share of treated rows for each segment."
+        fn: "propensity(rows)"
+        example: [[[{"segment":"young","treated":true},{"segment":"young","treated":false},{"segment":"old","treated":true}]], {"young":0.5,"old":1}]
+        more: [[[{"segment":"a","treated":false}]]]
+        solution: |
+          const segments = [...new Set(rows.map(({ segment }) => segment))];
+          return Object.fromEntries(segments.map((name) => {
+            const own = rows.filter(({ segment }) => segment === name);
+            return [name, own.filter(({ treated }) => treated).length / own.length];
+          }));
+        hint: "Group the rows, then take a share."
+        learned: "The segment \"old\" has a score of 1. There is no one to compare these people with."
+      - title: "Untreated people get the wrong weight"
+        task: "The weight is 1 ÷ the chance of what really happened to this person. p is the chance to be treated."
+        fn: "weight(p, treated)"
+        example: [[0.2,false], 1.25]
+        more: [[0.2,true],[0.5,false]]
+        broken: |
+          return 1 / p;
+        solution: |
+          return 1 / (treated ? p : 1 - p);
+        hint: "What was the chance to stay untreated?"
+        learned: "Rare cases stand for many others like them. That balances the two groups."
+      - title: "Is there enough overlap?"
+        task: "treated and untreated hold propensity scores. Return { low, high, dropped }: the range that both groups cover, and how many people lie outside of it."
+        fn: "overlap(treated, untreated)"
+        example: [[[0.3,0.6,0.95],[0.05,0.2,0.7]], {"low":0.3,"high":0.7,"dropped":3}]
+        more: [[[0.4,0.5],[0.4,0.5]]]
+        solution: |
+          const low = Math.max(Math.min(...treated), Math.min(...untreated));
+          const high = Math.min(Math.max(...treated), Math.max(...untreated));
+          const dropped = [...treated, ...untreated].filter((score) => score < low || score > high).length;
+          return { low, high, dropped };
+        hint: "The range starts at the larger of the two minimums."
+        learned: "In the example half of the people have no counterpart. The result then only holds for the other half, and you should say so."

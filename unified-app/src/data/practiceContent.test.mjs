@@ -11,21 +11,21 @@ import { isAssessmentComplete } from './learningProgress.js';
 import { getLessonAssessment } from './lessonAssessments.js';
 import { allAnimations } from './animations.js';
 import { createCodingRamp } from '../labs/build/codingRamp.js';
-import { EXERCISE_TASKS } from '../labs/build/exerciseTasks.js';
-import { EXTRA_CASES, SKIPPED_EXERCISES, WHOLE_FUNCTION_TASKS } from '../labs/build/exerciseRepairs.js';
+import { EXTRA_CASES } from '../labs/build/extraCases.js';
 import { getLessonCodeLabExercises } from '../labs/lesson-code/lessonCodeLabs.js';
 import { readDrafts, saveDraft } from './codeDrafts.js';
 
 const FOLDER = new URL('./practice/', import.meta.url);
 const MIN_NUMBER_SETS = 3;
+const EXAMPLE_TOLERANCE = 1e-3;
 const MAX_LENGTH_CLUE = 0.4;
-const RAMP_ORDER = ['warmup', 'core', 'challenge', 'build'];
+const RAMP_ORDER = ['warmup', 'core', 'fix', 'challenge', 'build'];
 
 const files = readdirSync(FOLDER).filter((name) => name.endsWith('.yaml'));
 const content = Object.fromEntries(files.map((name) => [name.slice(0, -5), load(readFileSync(new URL(name, FOLDER), 'utf8'))]));
 const lessons = Object.assign({}, ...Object.values(content));
-const ramps = Object.fromEntries(Object.entries(lessons).map(([id, { build }]) => (
-  [id, createCodingRamp(id, getLessonCodeLabExercises(id), build)]
+const ramps = Object.fromEntries(Object.entries(lessons).map(([id, practice]) => (
+  [id, createCodingRamp(id, getLessonCodeLabExercises(id), practice)]
 )));
 
 const passes = (code, testCode) => {
@@ -99,29 +99,46 @@ test('every exercise needs work and accepts its solution', () => {
   }
 });
 
+const nearlyEqual = (actual, shown) => {
+  if (typeof actual === 'number' && typeof shown === 'number') {
+    return Object.is(actual, shown) || Math.abs(actual - shown) <= EXAMPLE_TOLERANCE * Math.max(1, Math.abs(shown));
+  }
+  if (actual === null || typeof actual !== 'object') return actual === shown;
+  return shown !== null && Object.keys(actual).length === Object.keys(shown).length
+    && Object.keys(actual).every((key) => nearlyEqual(actual[key], shown[key]));
+};
+
 test('examples show what the solution returns', () => {
-  const digits = (value) => JSON.stringify(value, (key, item) => (typeof item === 'number' && Number.isFinite(item) ? Number(item.toFixed(2)) + 0 : item));
   for (const exercise of Object.values(ramps).flat()) {
     for (const { call, result } of exercise.examples) {
       const [actual, shown] = new Function(`${exercise.solution}\nreturn [${call}, ${result}];`)();
-      const close = typeof actual === 'number' && Math.abs(actual - shown) < 0.01;
-      assert.ok(close || digits(actual) === digits(shown), `${exercise.id}: ${call}`);
+      assert.ok(nearlyEqual(actual, shown), `${exercise.id}: ${call}`);
     }
   }
 });
 
-test('later exercises hint before they show code', () => {
-  for (const exercise of Object.values(ramps).flat()) {
-    assert.ok(exercise.hints.length > 0, `${exercise.id} has no hint`);
-    assert.doesNotMatch(exercise.objective, /idea below/, exercise.id);
+test('drills keep existing warm-ups and teach three steps with a real bug', () => {
+  for (const [id, { drills }] of Object.entries(lessons)) {
+    const raw = getLessonCodeLabExercises(id).map((exercise) => exercise.id.split('--').at(-1));
+    for (const name of drills.keep) assert.ok(raw.includes(name), `${id}: ${name}`);
+    const [piece, bug, step] = drills.steps;
+    assert.equal(drills.steps.length, 3, id);
+    assert.ok(bug.broken && !piece.broken && !step.broken, id);
+    for (const task of drills.steps) assert.ok(task.learned && task.hint, `${id}: ${task.title}`);
   }
 });
 
-test('repairs refer to existing exercises', () => {
-  const ids = new Set(Object.keys(lessons).flatMap((id) => getLessonCodeLabExercises(id).map((exercise) => exercise.id)));
-  for (const id of [...Object.keys(EXTRA_CASES), ...Object.keys(WHOLE_FUNCTION_TASKS), ...SKIPPED_EXERCISES]) assert.ok(ids.has(id), id);
-  const names = new Set([...ids].map((id) => id.split('--')[1]));
-  for (const name of Object.keys(EXERCISE_TASKS)) assert.ok(names.has(name), name);
+test('every exercise has a hint, an example, and at least two checks', () => {
+  for (const exercise of Object.values(ramps).flat()) {
+    assert.ok(exercise.hints.length > 0, `${exercise.id} has no hint`);
+    assert.ok(exercise.examples.length > 0, `${exercise.id} has no example`);
+    assert.ok(new Function(`${exercise.solution}\n${exercise.testCode}`)().length > 1, `${exercise.id} has a single check`);
+  }
+});
+
+test('extra cases belong to warm-ups in use', () => {
+  const ids = new Set(Object.values(ramps).flat().map(({ id }) => id));
+  for (const id of Object.keys(EXTRA_CASES)) assert.ok(ids.has(id), id);
 });
 
 test('only unaided right answers solve a step, and later tries keep it solved', () => {

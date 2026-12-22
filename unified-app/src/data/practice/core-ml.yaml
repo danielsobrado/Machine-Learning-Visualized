@@ -50,6 +50,55 @@ gradient-descent:
         b -= rate * slopeB;
       }
       return { w, b, losses };
+  drills:
+    keep: ["derivative-square","derivative-squared-error"]
+    steps:
+      - title: "One step downhill"
+        task: "The model is y = w × x, and the loss is the mean of (w·x − y)². Return w after one step."
+        fn: "step(w, x, y, rate)"
+        example: [[0,[1,2],[2,4],0.1], 1]
+        more: [[2,[1,2],[2,4],0.1],[1,[3],[0],0.05]]
+        solution: |
+          const gradient = x.reduce((sum, value, i) => sum + 2 * (w * value - y[i]) * value, 0) / x.length;
+          return w - rate * gradient;
+        hint: "Slope of one square: 2 × error × x. Take the mean, then step against it."
+        learned: "At the perfect weight the gradient is 0, so the step leaves it alone."
+      - title: "The loss climbs"
+        task: "minimise should find the lowest point of (w − 3)². Instead it runs away from it."
+        fn: "minimise(start, rate, steps)"
+        example: [[0,0.1,50], 3]
+        more: [[10,0.25,4],[3,0.1,5]]
+        broken: |
+          let w = start;
+          for (let step = 0; step < steps; step += 1) {
+            const gradient = 2 * (w - 3);
+            w += rate * gradient;
+          }
+          return w;
+        solution: |
+          let w = start;
+          for (let step = 0; step < steps; step += 1) {
+            const gradient = 2 * (w - 3);
+            w -= rate * gradient;
+          }
+          return w;
+        hint: "The gradient points uphill."
+        learned: "If the loss grows at a tiny learning rate as well, suspect the sign and not the rate."
+      - title: "Check a gradient by nudging"
+        task: "The loss is the mean of (w·x + b − y)². Return [slope for w, slope for b], measured by moving each one by ±h and dividing the change of the loss by 2h."
+        fn: "numericGradient(w, b, x, y, h)"
+        example: [[1,0,[1,2],[3,5],0.001], [-8,-5]]
+        more: [[2,1,[0,1],[1,3],0.001],[0,0,[1],[4],0.01]]
+        solution: |
+          const loss = (weight, bias) => (
+            x.reduce((sum, value, i) => sum + (weight * value + bias - y[i]) ** 2, 0) / x.length
+          );
+          return [
+            (loss(w + h, b) - loss(w - h, b)) / (2 * h),
+            (loss(w, b + h) - loss(w, b - h)) / (2 * h),
+          ];
+        hint: "Write the loss as a function of w and b. Nudge only one of them at a time."
+        learned: "This check needs no calculus. Use it on every gradient that you derive by hand."
 optimization:
   path:
     - ask: What makes a bowl-shaped (convex) loss so pleasant?
@@ -97,6 +146,43 @@ optimization:
         position = position.map((value, axis) => value - rate * velocity[axis]);
       }
       return position.reduce((sum, value, axis) => sum + 0.5 * curvature[axis] * value ** 2, 0);
+  drills:
+    keep: ["optimizer-sgd-update"]
+    steps:
+      - title: "What kind of flat spot?"
+        task: "The slope is 0. Given the curvature in two directions, return \"minimum\", \"maximum\" or \"saddle\", or \"unclear\" if one of them is 0."
+        fn: "flatSpot(a, b)"
+        example: [[2,5], "minimum"]
+        more: [[2,-1],[-3,-1],[0,4]]
+        solution: |
+          if (a === 0 || b === 0) return 'unclear';
+          if (a > 0 && b > 0) return 'minimum';
+          return a < 0 && b < 0 ? 'maximum' : 'saddle';
+        hint: "Look at the signs only."
+        learned: "With a million directions, all of them would have to curve upwards for a minimum. Saddles are far more common."
+      - title: "It works until it explodes"
+        task: "On a bowl with the given curvatures, gradient descent stays stable below 2 ÷ curvature for each direction. maxRate should return the limit that is safe for all directions."
+        fn: "maxRate(curvatures)"
+        example: [[[1,10]], 0.2]
+        more: [[[4]],[[0.5,2,8]]]
+        broken: |
+          return 2 / Math.min(...curvatures);
+        solution: |
+          return 2 / Math.max(...curvatures);
+        hint: "Try the result on the steepest direction."
+        learned: "The steepest direction sets the speed limit, and the flat ones have to crawl along. Momentum and scaling fight exactly this."
+      - title: "Find a rate that works"
+        task: "The loss is w⁴ with gradient 4w³. Start with `rate` and halve it until one step from w really lowers the loss. Return that rate."
+        fn: "backtrack(w, rate)"
+        example: [[2,1], 0.0625]
+        more: [[0.5,1],[3,0.5]]
+        solution: |
+          const loss = (x) => x ** 4;
+          let current = rate;
+          while (loss(w - current * 4 * w ** 3) >= loss(w)) current /= 2;
+          return current;
+        hint: "Loop as long as the step does not help."
+        learned: "This is called backtracking. It replaces guessing by a cheap test."
 linear-regression:
   path:
     - ask: 'A model says price = 50 + 3 × area. What does the 3 mean?'
@@ -160,6 +246,44 @@ linear-regression:
       const mean = y.reduce((sum, value) => sum + value, 0) / y.length;
       const missed = Z.reduce((sum, row, index) => sum + (y[index] - dot(row, weights)) ** 2, 0);
       return { weights, r2: 1 - missed / y.reduce((sum, value) => sum + (value - mean) ** 2, 0) };
+  drills:
+    keep: ["line-fit-predict-one"]
+    steps:
+      - title: "Better than the mean?"
+        task: "Return R²: 1 minus the squared misses of the predictions divided by the squared misses of always guessing the mean of y."
+        fn: "rSquared(y, predictions)"
+        example: [[[1,2,3],[1,2,3]], 1]
+        more: [[[1,2,3],[2,2,2]],[[1,2,3],[3,2,1]]]
+        solution: |
+          const mean = y.reduce((sum, value) => sum + value, 0) / y.length;
+          const missed = y.reduce((sum, value, i) => sum + (value - predictions[i]) ** 2, 0);
+          const spread = y.reduce((sum, value) => sum + (value - mean) ** 2, 0);
+          return 1 - missed / spread;
+        hint: "You need two sums of squares, one for the model and one for the mean."
+        learned: "A negative value is possible. The model is then worse than a constant guess."
+      - title: "Every prediction is shifted"
+        task: "weights[0] is the intercept, and weights[1], weights[2], … belong to the columns of X. predict pairs the weights with the wrong columns."
+        fn: "predict(X, weights)"
+        example: [[[[1,2],[3,4]],[10,1,2]], [15,21]]
+        more: [[[[5]],[1,3]],[[[0,0]],[7,1,1]]]
+        broken: |
+          return X.map((row) => weights[0] + row.reduce((sum, value, j) => sum + value * weights[j], 0));
+        solution: |
+          return X.map((row) => weights[0] + row.reduce((sum, value, j) => sum + value * weights[j + 1], 0));
+        hint: "Which weight belongs to column 0?"
+        learned: "Shifted indexes rarely crash. They only give slightly wrong numbers, which is worse."
+      - title: "The slope for every weight"
+        task: "Return the gradient of the mean squared error for all weights, with the intercept first as before."
+        fn: "gradient(X, y, weights)"
+        example: [[[[1],[2]],[3,5],[0,0]], [-8,-13]]
+        more: [[[[1],[2]],[3,5],[1,2]],[[[1,0],[0,2]],[1,1],[0,1,1]]]
+        solution: |
+          const errors = X.map((row, i) => weights[0] + row.reduce((sum, value, j) => sum + value * weights[j + 1], 0) - y[i]);
+          return weights.map((_, j) => (
+            (2 / X.length) * errors.reduce((sum, error, i) => sum + error * (j === 0 ? 1 : X[i][j - 1]), 0)
+          ));
+        hint: "Compute all errors once. The intercept acts like a column of ones."
+        learned: "Where this vector is 0 you have the least-squares solution, whichever way you found it."
 train-validation-test-split:
   path:
     - ask: What is the validation set for?
@@ -207,6 +331,45 @@ train-validation-test-split:
         sets[name].push(...indexes);
       });
       return sets;
+  drills:
+    keep: ["split-pipeline-leak-check"]
+    steps:
+      - title: "How many rows for each part?"
+        task: "Return { train, validation, test } as numbers of rows. Round the first two down, and give the rest to the test set."
+        fn: "splitSizes(rows, trainShare, validationShare)"
+        example: [[1000,0.7,0.15], {"train":700,"validation":150,"test":150}]
+        more: [[7,0.6,0.2],[10,0.5,0.5]]
+        solution: |
+          const train = Math.floor(rows * trainShare);
+          const validation = Math.floor(rows * validationShare);
+          return { train, validation, test: rows - train - validation };
+        hint: "Do not round three times. One part has to absorb the remainder."
+        learned: "Computing the last part as the rest makes sure that no row is lost."
+      - title: "The model has seen the future"
+        task: "Rows are { time, value } in random order. splitByTime should put the earliest share of the rows into train and the later ones into test. Return the times. Right now the two parts overlap in time."
+        fn: "splitByTime(rows, trainShare)"
+        example: [[[{"time":3,"value":1},{"time":1,"value":5},{"time":4,"value":2},{"time":2,"value":9}],0.5], {"train":[1,2],"test":[3,4]}]
+        more: [[[{"time":1,"value":0},{"time":2,"value":0}],0.5],[[{"time":9,"value":0},{"time":8,"value":0},{"time":7,"value":0}],0.67]]
+        broken: |
+          const times = rows.map(({ time }) => time);
+          const cut = Math.floor(rows.length * trainShare);
+          return { train: times.slice(0, cut), test: times.slice(cut) };
+        solution: |
+          const times = rows.map(({ time }) => time).sort((a, b) => a - b);
+          const cut = Math.floor(rows.length * trainShare);
+          return { train: times.slice(0, cut), test: times.slice(cut) };
+        hint: "The latest training row must come before the earliest test row."
+        learned: "A random split of time data asks the model to fill gaps, which is much easier than to forecast."
+      - title: "Who is on both sides?"
+        task: "Rows have a `patient`. Return the patients that appear in both sets, sorted by number, each one once."
+        fn: "sharedPatients(train, test)"
+        example: [[[{"patient":3},{"patient":1},{"patient":3}],[{"patient":3},{"patient":2},{"patient":1}]], [1,3]]
+        more: [[[{"patient":1}],[{"patient":2}]],[[{"patient":20},{"patient":7}],[{"patient":7},{"patient":20}]]]
+        solution: |
+          const known = new Set(train.map(({ patient }) => patient));
+          return [...new Set(test.map(({ patient }) => patient))].filter((id) => known.has(id)).sort((a, b) => a - b);
+        hint: "Two sets make this short. Remember that sort compares text unless you tell it otherwise."
+        learned: "Run a check like this before every training. An empty list is the only good answer."
 cross-validation:
   path:
     - ask: Why use cross-validation instead of one validation set?
@@ -255,6 +418,47 @@ cross-validation:
         return (mean(nearest.map((index) => y[index])) - y[held]) ** 2;
       })));
       return { scores, best: candidates[scores.indexOf(Math.min(...scores))] };
+  drills:
+    keep: ["kfold-split-bounds"]
+    steps:
+      - title: "Who is held out?"
+        task: "Row i belongs to fold i % folds. Return { train, validation } with the row numbers for one fold."
+        fn: "foldRows(rows, folds, fold)"
+        example: [[6,3,0], {"train":[1,2,4,5],"validation":[0,3]}]
+        more: [[5,2,1],[4,4,3]]
+        solution: |
+          const all = Array.from({ length: rows }, (_, i) => i);
+          return {
+            train: all.filter((i) => i % folds !== fold),
+            validation: all.filter((i) => i % folds === fold),
+          };
+        hint: "Build the list of all rows, then filter it twice."
+        learned: "Across all folds each row is held out exactly once."
+      - title: "A lucky fold wins"
+        task: "scores[s] holds the accuracy of setting s in every fold. pickSetting should return the setting that is best on average. It falls for a single lucky fold."
+        fn: "pickSetting(scores)"
+        example: [[[[0.7,0.71,0.95],[0.85,0.84,0.86]]], 1]
+        more: [[[[0.5,0.6],[0.4,0.5]]],[[[0.1,1],[0.6,0.6],[0.2,0.2]]]]
+        broken: |
+          const value = scores.map((folds) => Math.max(...folds));
+          return value.indexOf(Math.max(...value));
+        solution: |
+          const value = scores.map((folds) => folds.reduce((sum, score) => sum + score, 0) / folds.length);
+          return value.indexOf(Math.max(...value));
+        hint: "Why do we use several folds at all?"
+        learned: "The best fold tells you how lucky a setting can be. The average tells you how good it is."
+      - title: "Folds for a forecast"
+        task: "For time series, train only on the past. Return `folds` items { trainEnd, validationEnd }: the last fold ends at `rows`, each fold checks `size` rows right after its training rows, and the folds follow each other."
+        fn: "forwardFolds(rows, folds, size)"
+        example: [[10,3,2], [{"trainEnd":4,"validationEnd":6},{"trainEnd":6,"validationEnd":8},{"trainEnd":8,"validationEnd":10}]]
+        more: [[100,2,10],[8,1,3]]
+        solution: |
+          return Array.from({ length: folds }, (_, i) => {
+            const validationEnd = rows - (folds - 1 - i) * size;
+            return { trainEnd: validationEnd - size, validationEnd };
+          });
+        hint: "Find the end of the last fold first and walk backwards."
+        learned: "The training part grows from fold to fold, just as it will in real use."
 data-leakage-deep-dive:
   path:
     - ask: What is data leakage?
@@ -298,6 +502,44 @@ data-leakage-deep-dive:
         const total = past.reduce((sum, { amount }) => sum + amount, 0);
         return { count: past.length, average: past.length ? total / past.length : null };
       });
+  drills:
+    keep: []
+    steps:
+      - title: "Known in time?"
+        task: "Columns are { name, knownAt }, in hours before (negative) or after (positive) the event. Return the names of the columns that you know when you predict, `hoursBefore` hours before the event."
+        fn: "usableColumns(columns, hoursBefore)"
+        example: [[[{"name":"age","knownAt":-999},{"name":"invoice","knownAt":5},{"name":"visits","knownAt":-2}],1], ["age","visits"]]
+        more: [[[{"name":"visits","knownAt":-2}],3],[[{"name":"plan","knownAt":-3}],3]]
+        solution: |
+          return columns.filter(({ knownAt }) => knownAt <= -hoursBefore).map(({ name }) => name);
+        hint: "A column known 2 hours before is of no use 3 hours before."
+        learned: "Most leaks are found by asking one question for each column: when is this value written?"
+      - title: "The test set helps to train"
+        task: "scaleTest should standardise the test values with the mean and standard deviation (divide by n) of the training values only. The current code looks at everything."
+        fn: "scaleTest(train, test)"
+        example: [[[1,3],[10]], [8]]
+        more: [[[0,4],[2,6]],[[5,7,9],[7]]]
+        broken: |
+          const all = [...train, ...test];
+          const mean = all.reduce((sum, value) => sum + value, 0) / all.length;
+          const sd = Math.sqrt(all.reduce((sum, value) => sum + (value - mean) ** 2, 0) / all.length);
+          return test.map((value) => (value - mean) / sd);
+        solution: |
+          const mean = train.reduce((sum, value) => sum + value, 0) / train.length;
+          const sd = Math.sqrt(train.reduce((sum, value) => sum + (value - mean) ** 2, 0) / train.length);
+          return test.map((value) => (value - mean) / sd);
+        hint: "In real use you will not have the test values when you compute the mean."
+        learned: "Everything that is learned, even a mean, must come from the training rows."
+      - title: "Twins in both sets"
+        task: "Rows are lists of values. Return the number of test rows that also occur in the training set, value by value."
+        fn: "twins(train, test)"
+        example: [[[[1,2],[3,4]],[[3,4],[5,6],[3,4]]], 2]
+        more: [[[[1,2]],[[2,1]]],[[[1,23]],[[12,3]]]]
+        solution: |
+          const known = new Set(train.map((row) => JSON.stringify(row)));
+          return test.filter((row) => known.has(JSON.stringify(row))).length;
+        hint: "Turn each row into one text that keeps the borders between the values."
+        learned: "Duplicates turn a test into a memory exercise. Remove them before you split."
 feature-scaling-preprocessing:
   path:
     - ask: Which model hardly cares about the scale of its features?
@@ -351,6 +593,45 @@ feature-scaling-preprocessing:
         return (value) => [((value ?? median) - centre) / spread];
       });
       return rows.map((row) => columns.flatMap(({ name }, index) => encoders[index](row[name])));
+  drills:
+    keep: ["scale-standardize"]
+    steps:
+      - title: "Learn the scale once"
+        task: "Return { mean, sd } of the training values (divide by n). Use an sd of 1 if all values are equal, so that no one divides by 0 later."
+        fn: "fitScaler(values)"
+        example: [[[2,4,6]], {"mean":4,"sd":1.633}]
+        more: [[[5,5]],[[0,10]]]
+        solution: |
+          const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+          const sd = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
+          return { mean, sd: sd || 1 };
+        hint: "Think of a column in which every value is the same."
+        learned: "Fitting and applying are two steps. Keeping them apart prevents leaks."
+      - title: "City 3 is three times city 1"
+        task: "oneHot should give each category its own column with 0 or 1. An unknown value gets only zeros. The current code invents an order."
+        fn: "oneHot(value, categories)"
+        example: [["Rome",["Oslo","Rome","Lima"]], [0,1,0]]
+        more: [["Paris",["Oslo","Rome"]],["Oslo",["Oslo"]]]
+        broken: |
+          return [categories.indexOf(value) + 1];
+        solution: |
+          return categories.map((category) => (category === value ? 1 : 0));
+        hint: "The result needs as many numbers as there are categories."
+        learned: "A linear model takes numbers literally. One column per category makes no false claims."
+      - title: "Scale a whole table"
+        task: "Standardise every column of rows with the mean and sd (divide by n) of the same column in train. Use an sd of 1 for constant columns."
+        fn: "scaleTable(train, rows)"
+        example: [[[[1,10],[3,30]],[[2,20],[5,10]]], [[0,0],[3,-1]]]
+        more: [[[[1,7],[2,7]],[[2,8]]]]
+        solution: |
+          const scalers = train[0].map((_, j) => {
+            const mean = train.reduce((sum, row) => sum + row[j], 0) / train.length;
+            const sd = Math.sqrt(train.reduce((sum, row) => sum + (row[j] - mean) ** 2, 0) / train.length);
+            return { mean, sd: sd || 1 };
+          });
+          return rows.map((row) => row.map((value, j) => (value - scalers[j].mean) / scalers[j].sd));
+        hint: "First one scaler per column, then apply them to every row."
+        learned: "You just wrote the core of StandardScaler: fit on one table, transform another."
 k-means:
   path:
     - ask: What are the two steps that k-means repeats?
@@ -405,6 +686,52 @@ k-means:
         });
       }
       return { centres, assignment, inertia: points.reduce((sum, point, index) => sum + distance(point, centres[assignment[index]]), 0) };
+  drills:
+    keep: ["kmeans-nearest-centroid"]
+    steps:
+      - title: "Everyone picks a centre"
+        task: "Return for every point the index of the nearest centre. In a tie the first centre wins."
+        fn: "assign(points, centres)"
+        example: [[[[0,0],[5,5],[1,0]],[[0,1],[5,4]]], [0,1,0]]
+        more: [[[[1],[3]],[[2],[2]]],[[[0,0]],[[3,4],[6,0],[0,5]]]]
+        solution: |
+          return points.map((point) => {
+            const distances = centres.map((centre) => centre.reduce((sum, value, i) => sum + (value - point[i]) ** 2, 0));
+            return distances.indexOf(Math.min(...distances));
+          });
+        hint: "For one point, compute all squared distances and find the smallest."
+        learned: "Squared distances give the same winner, so you can skip the root."
+      - title: "A centre turns into NaN"
+        task: "moveCentres should put each centre at the mean of its points. A centre without points should stay where it is."
+        fn: "moveCentres(points, labels, centres)"
+        example: [[[[0,0],[2,2]],[0,0],[[1,0],[9,9]]], [[1,1],[9,9]]]
+        more: [[[[1],[3],[8]],[0,0,1],[[0],[5]]]]
+        broken: |
+          return centres.map((centre, k) => {
+            const own = points.filter((_, i) => labels[i] === k);
+            return centre.map((_, d) => own.reduce((sum, point) => sum + point[d], 0) / own.length);
+          });
+        solution: |
+          return centres.map((centre, k) => {
+            const own = points.filter((_, i) => labels[i] === k);
+            if (!own.length) return centre;
+            return centre.map((_, d) => own.reduce((sum, point) => sum + point[d], 0) / own.length);
+          });
+        hint: "What is own.length for a centre that no one chose?"
+        learned: "0 ÷ 0 is NaN, and NaN then spreads to every distance. Empty groups happen in real data."
+      - title: "Which start is better?"
+        task: "starts is a list of centre sets. For each, add up the squared distance from every point to its nearest centre. Return the index of the best start."
+        fn: "bestStart(points, starts)"
+        example: [[[[0],[1],[10]],[[[0],[1]],[[0],[10]]]], 1]
+        more: [[[[0,0],[4,4]],[[[0,0],[4,4]],[[2,2],[9,9]]]]]
+        solution: |
+          const cost = (centres) => points.reduce((sum, point) => (
+            sum + Math.min(...centres.map((centre) => centre.reduce((total, value, i) => total + (value - point[i]) ** 2, 0)))
+          ), 0);
+          const costs = starts.map(cost);
+          return costs.indexOf(Math.min(...costs));
+        hint: "Write the cost of one set of centres as a helper."
+        learned: "k-means only finds the nearest valley, so libraries try several starts and compare this number."
 overfitting:
   path:
     - ask: What is the clearest sign of overfitting?
@@ -446,6 +773,55 @@ overfitting:
       const bestEpoch = validation.indexOf(Math.min(...validation));
       if (validation[bestEpoch] <= target) return { bestEpoch, verdict: 'good' };
       return { bestEpoch, verdict: training[bestEpoch] > target ? 'underfitting' : 'overfitting' };
+  drills:
+    keep: []
+    steps:
+      - title: "Watch the gap"
+        task: "Return the first epoch (from 0) in which validation loss is more than `limit` above training loss, or −1 if that never happens."
+        fn: "gapOpens(training, validation, limit)"
+        example: [[[1,0.6,0.3,0.1],[1.1,0.7,0.6,0.7],0.25], 2]
+        more: [[[1,0.5],[1,0.5],0.1],[[0.5],[0.9],0.3]]
+        solution: |
+          return training.findIndex((loss, epoch) => validation[epoch] - loss > limit);
+        hint: "Compare the two losses of the same epoch."
+        learned: "A gap that grows is the signal. A small and steady gap is normal."
+      - title: "It stops far too early"
+        task: "Training should stop once validation loss has not improved for `patience` epochs in a row. Return the epoch with the best loss up to then. The counter does not work as intended."
+        fn: "earlyStop(losses, patience)"
+        example: [[[1,1.1,0.8,0.9,0.5,0.6,0.7],2], 4]
+        more: [[[1,2,3,0.1],2],[[3,2,1],1]]
+        broken: |
+          let best = 0;
+          let waiting = 0;
+          for (let epoch = 1; epoch < losses.length; epoch += 1) {
+            if (losses[epoch] < losses[best]) best = epoch;
+            else waiting += 1;
+            if (waiting >= patience) break;
+          }
+          return best;
+        solution: |
+          let best = 0;
+          let waiting = 0;
+          for (let epoch = 1; epoch < losses.length; epoch += 1) {
+            if (losses[epoch] < losses[best]) {
+              best = epoch;
+              waiting = 0;
+            } else waiting += 1;
+            if (waiting >= patience) break;
+          }
+          return best;
+        hint: "What should happen to the counter when the loss reaches a new low?"
+        learned: "\"In a row\" means that the counter starts again after each improvement."
+      - title: "The simplest model that is good enough"
+        task: "Models are { size, error }. Return the size of the smallest model whose error is at most `tolerance` above the best error."
+        fn: "simplest(models, tolerance)"
+        example: [[[{"size":3,"error":0.21},{"size":10,"error":0.2},{"size":1,"error":0.4}],0.02], 3]
+        more: [[[{"size":5,"error":0.1},{"size":2,"error":0.3}],0],[[{"size":9,"error":0.5}],0.1]]
+        solution: |
+          const best = Math.min(...models.map(({ error }) => error));
+          return Math.min(...models.filter(({ error }) => error <= best + tolerance).map(({ size }) => size));
+        hint: "Find the best error first, then keep everything close to it."
+        learned: "A tiny lead is often luck. The smaller model usually holds up better on new data."
 logistic-regression:
   path:
     - ask: What does logistic regression output?
@@ -495,6 +871,45 @@ logistic-regression:
       }
       const threshold = falseAlarmCost / (falseAlarmCost + missCost);
       return { weights, bias, labels: X.map((row) => (predict(row) >= threshold ? 1 : 0)) };
+  drills:
+    keep: ["logistic-sigmoid"]
+    steps:
+      - title: "From features to a probability"
+        task: "Return the probability that logistic regression gives for the features x."
+        fn: "probability(weights, bias, x)"
+        example: [[[1,-1],0,[2,1]], 0.7311]
+        more: [[[0.5],-1,[2]],[[2,3],1,[-1,0]]]
+        solution: |
+          const score = weights.reduce((sum, weight, i) => sum + weight * x[i], bias);
+          return 1 / (1 + Math.exp(-score));
+        hint: "A weighted sum plus the bias, then the sigmoid."
+        learned: "A score of 0 means 50%. The weights decide how fast you leave the middle."
+      - title: "The model learns the opposite"
+        task: "gradientFor should return the gradient of the cross-entropy for one example as { weights, bias }. Training with it makes the loss grow."
+        fn: "gradientFor(probability, label, x)"
+        example: [[0.8,1,[2,3]], {"weights":[-0.4,-0.6],"bias":-0.2}]
+        more: [[0.8,0,[2,3]],[0.5,1,[0,1]]]
+        broken: |
+          const error = label - probability;
+          return { weights: x.map((value) => error * value), bias: error };
+        solution: |
+          const error = probability - label;
+          return { weights: x.map((value) => error * value), bias: error };
+        hint: "You subtract the gradient later. If the prediction is too high, the bias must go down."
+        learned: "The gradient of sigmoid with cross-entropy is simply prediction minus truth, times the input."
+      - title: "The loss on a data set"
+        task: "Return the mean cross-entropy (natural log) over all rows of X with labels y."
+        fn: "meanLoss(X, y, weights, bias)"
+        example: [[[[0],[2]],[0,1],[1],-1], 0.3133]
+        more: [[[[1,1]],[1],[0,0],0],[[[3],[-3]],[1,0],[2],0]]
+        solution: |
+          return X.reduce((sum, row, i) => {
+            const score = weights.reduce((total, weight, j) => total + weight * row[j], bias);
+            const p = 1 / (1 + Math.exp(-score));
+            return sum - Math.log(y[i] ? p : 1 - p);
+          }, 0) / X.length;
+        hint: "For each row take the probability of what really happened."
+        learned: "Watch this number and not the accuracy. It moves long before a label flips."
 classification-metrics:
   path:
     - ask: Only 1% of payments are fraud. A model says "never fraud". What is its accuracy?
@@ -547,6 +962,47 @@ classification-metrics:
       return [Infinity, ...[...new Set(scores)].sort((left, right) => right - left)]
         .map(evaluate)
         .reduce((best, candidate) => (candidate.cost < best.cost ? candidate : best));
+  drills:
+    keep: ["eval-confusion-counts"]
+    steps:
+      - title: "Two views of the alarms"
+        task: "Return { precision, recall } from the counts. Use null where the formula would divide by 0."
+        fn: "precisionRecall({ hits, falseAlarms, misses })"
+        example: [[{"hits":30,"falseAlarms":10,"misses":20}], {"precision":0.75,"recall":0.6}]
+        more: [[{"hits":0,"falseAlarms":0,"misses":5}],[{"hits":0,"falseAlarms":3,"misses":0}]]
+        solution: |
+          return {
+            precision: hits + falseAlarms ? hits / (hits + falseAlarms) : null,
+            recall: hits + misses ? hits / (hits + misses) : null,
+          };
+        hint: "Precision looks at all alarms, recall at all real cases."
+        learned: "A model that never raises an alarm has no precision at all. Reporting 0 or 1 would mislead."
+      - title: "F1 is too kind"
+        task: "f1 should return the F1 score. For precision 1 and recall 0.01 it reports 0.505, although the model finds almost nothing."
+        fn: "f1(precision, recall)"
+        example: [[1,0.01], 0.0198]
+        more: [[0.5,0.5],[0,0]]
+        broken: |
+          return (precision + recall) / 2;
+        solution: |
+          return precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
+        hint: "F1 is the harmonic mean. Take care of the case 0 and 0."
+        learned: "The harmonic mean stays close to the weaker value, so you cannot buy a good F1 with one of the two."
+      - title: "Fair to rare classes"
+        task: "Return the macro F1: the F1 of each class that occurs in labels, averaged with equal weight. F1 is 2 × hits ÷ (2 × hits + falseAlarms + misses)."
+        fn: "macroF1(labels, predictions)"
+        example: [[["a","a","a","b"],["a","a","a","a"]], 0.4286]
+        more: [[["a","b"],["a","b"]],[["a","b","c"],["b","b","c"]]]
+        solution: |
+          const classes = [...new Set(labels)];
+          return classes.reduce((sum, name) => {
+            const hits = labels.filter((label, i) => label === name && predictions[i] === name).length;
+            const falseAlarms = labels.filter((label, i) => label !== name && predictions[i] === name).length;
+            const misses = labels.filter((label, i) => label === name && predictions[i] !== name).length;
+            return sum + (2 * hits) / (2 * hits + falseAlarms + misses);
+          }, 0) / classes.length;
+        hint: "Treat one class at a time as \"positive\" and all others as \"negative\"."
+        learned: "In the first example accuracy is 75%, but the macro F1 shows that class b is never found."
 roc-pr-curves:
   path:
     - ask: An AUC of 0.8 means that…
@@ -595,6 +1051,62 @@ roc-pr-curves:
       ), 0), 0);
       const top = scores.map((_, index) => index).sort((left, right) => scores[right] - scores[left]).slice(0, k);
       return { auc: wins / (positives.length * negatives.length), precisionAtK: top.filter((index) => labels[index] === 1).length / k };
+  drills:
+    keep: ["threshold-predict"]
+    steps:
+      - title: "One point of the curve"
+        task: "Predict 1 if score ≥ threshold. Return { tpr, fpr }: the share of positives and the share of negatives that raise an alarm."
+        fn: "ratesAt(scores, labels, threshold)"
+        example: [[[0.9,0.6,0.4,0.2],[1,0,1,0],0.5], {"tpr":0.5,"fpr":0.5}]
+        more: [[[0.9,0.6,0.4,0.2],[1,0,1,0],0.3],[[0.5,0.5],[1,0],0.5]]
+        solution: |
+          const share = (wanted) => {
+            const group = scores.filter((_, i) => labels[i] === wanted);
+            return group.filter((score) => score >= threshold).length / group.length;
+          };
+          return { tpr: share(1), fpr: share(0) };
+        hint: "Both rates do the same thing for a different group."
+        learned: "Each threshold is one point. The ROC curve connects them all."
+      - title: "The curve runs backwards"
+        task: "rocPoints should list [fpr, tpr] after each example, starting with the highest score. The curve must begin at the best guesses, but it starts with the worst. All scores differ."
+        fn: "rocPoints(scores, labels)"
+        example: [[[0.1,0.9,0.5],[0,1,0]], [[0,1],[0.5,1],[1,1]]]
+        more: [[[0.8,0.7,0.2,0.4],[1,0,0,1]]]
+        broken: |
+          const order = scores.map((_, i) => i).sort((a, b) => scores[a] - scores[b]);
+          const positives = labels.filter((label) => label === 1).length;
+          let hits = 0;
+          return order.map((i, done) => {
+            hits += labels[i];
+            return [(done + 1 - hits) / (labels.length - positives), hits / positives];
+          });
+        solution: |
+          const order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
+          const positives = labels.filter((label) => label === 1).length;
+          let hits = 0;
+          return order.map((i, done) => {
+            hits += labels[i];
+            return [(done + 1 - hits) / (labels.length - positives), hits / positives];
+          });
+        hint: "Lowering the threshold lets in the highest scores first."
+        learned: "An AUC far below 0.5 almost always means that a sign or a sort order is reversed."
+      - title: "Good hits come early"
+        task: "Return the average precision: sort by score, highest first, take the precision at the position of each positive, and average these values. All scores differ."
+        fn: "averagePrecision(scores, labels)"
+        example: [[[0.9,0.8,0.7],[1,0,1]], 0.8333]
+        more: [[[0.9,0.8,0.7],[0,0,1]],[[0.2,0.9],[1,1]]]
+        solution: |
+          const order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
+          let hits = 0;
+          let total = 0;
+          order.forEach((i, position) => {
+            if (labels[i] !== 1) return;
+            hits += 1;
+            total += hits / (position + 1);
+          });
+          return total / hits;
+        hint: "Walk down the sorted list and count the hits as you go."
+        learned: "True negatives never appear here. That is why this number is honest when positives are rare."
 calibration:
   path:
     - ask: What does it mean that a model is well calibrated?
@@ -638,6 +1150,43 @@ calibration:
         gaps[Math.min(bins - 1, Math.floor(probability * bins))] += probability - labels[index];
       });
       return gaps.reduce((sum, gap) => sum + Math.abs(gap), 0) / probabilities.length;
+  drills:
+    keep: ["calibration-bin-index"]
+    steps:
+      - title: "Promise against result"
+        task: "A bin holds pairs { p, happened } with happened 0 or 1. Return { promised, observed, gap }, where gap is the size of the difference."
+        fn: "binReport(pairs)"
+        example: [[[{"p":0.8,"happened":1},{"p":0.9,"happened":0}]], {"promised":0.85,"observed":0.5,"gap":0.35}]
+        more: [[[{"p":0.5,"happened":1}]],[[{"p":0.2,"happened":0},{"p":0.3,"happened":1},{"p":0.1,"happened":0}]]]
+        solution: |
+          const promised = pairs.reduce((sum, { p }) => sum + p, 0) / pairs.length;
+          const observed = pairs.reduce((sum, { happened }) => sum + happened, 0) / pairs.length;
+          return { promised, observed, gap: Math.abs(promised - observed) };
+        hint: "Two averages and the distance between them."
+        learned: "One case cannot be calibrated. You always need a group."
+      - title: "Being careful does not pay"
+        task: "brier should return the mean squared difference between probability and result. With the current version a forecaster does best by always saying 0 or 1."
+        fn: "brier(probabilities, results)"
+        example: [[[0.7,0.7],[1,0]], 0.29]
+        more: [[[1,0],[1,0]],[[0.2],[1]]]
+        broken: |
+          return probabilities.reduce((sum, p, i) => sum + Math.abs(p - results[i]), 0) / probabilities.length;
+        solution: |
+          return probabilities.reduce((sum, p, i) => sum + (p - results[i]) ** 2, 0) / probabilities.length;
+        hint: "The name of the measure is not in the code, but its definition is in the task."
+        learned: "Squares reward honest probabilities. With absolute differences, exaggerating is the best strategy."
+      - title: "Less sure, same ranking"
+        task: "Divide every score by the temperature t, turn it into a probability with the sigmoid, and return the mean cross-entropy (natural log). Calibrating means finding the t with the lowest value."
+        fn: "lossAt(scores, labels, t)"
+        example: [[[4,4,4,-4],[1,1,0,0],1], 1.0181]
+        more: [[[4,4,4,-4],[1,1,0,0],3],[[0],[1],2]]
+        solution: |
+          return scores.reduce((sum, score, i) => {
+            const p = 1 / (1 + Math.exp(-score / t));
+            return sum - Math.log(labels[i] ? p : 1 - p);
+          }, 0) / scores.length;
+        hint: "Divide first, then apply the sigmoid."
+        learned: "The higher temperature wins in the example, because this model was too sure of itself."
 bias-variance-tradeoff:
   path:
     - ask: A model has high variance. How do you notice?
@@ -687,6 +1236,40 @@ bias-variance-tradeoff:
         };
       });
       return Object.fromEntries(['bias2', 'variance', 'error'].map((key) => [key, mean(parts.map((part) => part[key]))]));
+  drills:
+    keep: []
+    steps:
+      - title: "Systematically off"
+        task: "predictions come from models that were trained on different samples, all for the same point. Return the squared bias: the squared distance between their average and the truth."
+        fn: "squaredBias(predictions, truth)"
+        example: [[[8,9,13],10], 0]
+        more: [[[4,6],5],[[1,1,1],3]]
+        solution: |
+          const mean = predictions.reduce((sum, value) => sum + value, 0) / predictions.length;
+          return (mean - truth) ** 2;
+        hint: "Average first, compare with the truth second."
+        learned: "Single models can be far off while the bias is 0. Bias is about their average."
+      - title: "Variance looks at the wrong target"
+        task: "varianceOf should measure how much the models disagree with each other (divide by n). Three models that all say 1 have variance 0, even if the truth is 3."
+        fn: "varianceOf(predictions, truth)"
+        example: [[[1,1,1],3], 0]
+        more: [[[8,9,13],10],[[2,4],3]]
+        broken: |
+          return predictions.reduce((sum, value) => sum + (value - truth) ** 2, 0) / predictions.length;
+        solution: |
+          const mean = predictions.reduce((sum, value) => sum + value, 0) / predictions.length;
+          return predictions.reduce((sum, value) => sum + (value - mean) ** 2, 0) / predictions.length;
+        hint: "Disagreement is measured around their own average."
+        learned: "The broken version returned the full error, which is bias² plus variance."
+      - title: "Why forests grow different trees"
+        task: "You average n models with the same variance, and each pair has the same correlation. Return the variance of the average: correlation × variance + (1 − correlation) × variance ÷ n."
+        fn: "averagedVariance(variance, correlation, n)"
+        example: [[10,0,10], 1]
+        more: [[10,1,10],[10,0.3,100]]
+        solution: |
+          return correlation * variance + ((1 - correlation) * variance) / n;
+        hint: "Type in the formula, then look closely at what remains for a very large n."
+        learned: "With correlated trees more of them stop helping. Random forests therefore make their trees different on purpose."
 regularization:
   path:
     - ask: What does an L1 penalty do that L2 does not?
@@ -730,6 +1313,38 @@ regularization:
         const lasso = z.map((value) => Math.sign(value) * Math.max(0, Math.abs(value) - lambda) + 0);
         return { lambda, ridge: z.map((value) => value / (1 + lambda)), lasso, zeros: lasso.filter((weight) => weight === 0).length };
       });
+  drills:
+    keep: ["regularization-l2-penalty"]
+    steps:
+      - title: "The price of large weights"
+        task: "Return the data loss plus l1 × (sum of the sizes) plus l2 × (sum of the squares) of the weights."
+        fn: "penalisedLoss(loss, weights, l1, l2)"
+        example: [[2,[1,-3],0.1,0], 2.4]
+        more: [[2,[1,-3],0,0.1],[0,[0,2],0.5,0.5]]
+        solution: |
+          return loss + weights.reduce((sum, weight) => sum + l1 * Math.abs(weight) + l2 * weight * weight, 0);
+        hint: "A sum of sizes ignores the sign."
+        learned: "With both parts it is called an elastic net."
+      - title: "The intercept is punished, too"
+        task: "weights[0] is the intercept and should not be shrunk. step should do one gradient step with an extra pull of 2 × l2 × weight on all other weights. The model now predicts too low for everyone."
+        fn: "step(weights, gradients, rate, l2)"
+        example: [[[10,2],[0,0],0.1,0.5], [10,1.8]]
+        more: [[[1,1,1],[1,0,-1],0.5,0],[[5,-4,4],[0,1,1],0.1,1]]
+        broken: |
+          return weights.map((weight, i) => weight - rate * (gradients[i] + 2 * l2 * weight));
+        solution: |
+          return weights.map((weight, i) => weight - rate * (gradients[i] + (i === 0 ? 0 : 2 * l2 * weight)));
+        hint: "One entry of the list needs different treatment."
+        learned: "The intercept only sets the general level. Pulling it to 0 adds bias and removes no complexity."
+      - title: "How L1 deletes a weight"
+        task: "Return the weight after an L1 pull of size `pull`: move it towards 0 by that much, and stop at 0 instead of crossing it."
+        fn: "softThreshold(weight, pull)"
+        example: [[3,1], 2]
+        more: [[-3,1],[0.5,1]]
+        solution: |
+          return Math.sign(weight) * Math.max(0, Math.abs(weight) - pull);
+        hint: "Handle the size and the sign separately."
+        learned: "Weak weights land exactly on 0. L2 only multiplies by a factor and never gets there."
 knn-naive-bayes-svm:
   path:
     - ask: Which of these models does almost no work during training?
@@ -784,6 +1399,43 @@ knn-naive-bayes-svm:
       const top = Math.max(...scores);
       const total = scores.reduce((sum, score) => sum + Math.exp(score - top), 0);
       return { label: classes[scores.indexOf(top)], probability: 1 / total };
+  drills:
+    keep: []
+    steps:
+      - title: "Ask the neighbours"
+        task: "rows are { x, label } with x as a list of numbers. Return the labels of the k rows nearest to the point, nearest first."
+        fn: "nearestLabels(point, rows, k)"
+        example: [[[0,0],[{"x":[3,4],"label":"a"},{"x":[1,0],"label":"b"},{"x":[0,2],"label":"c"}],2], ["b","c"]]
+        more: [[[5],[{"x":[1],"label":"low"},{"x":[9],"label":"high"},{"x":[6],"label":"mid"}],1]]
+        solution: |
+          const distance = ({ x }) => x.reduce((sum, value, i) => sum + (value - point[i]) ** 2, 0);
+          return [...rows].sort((a, b) => distance(a) - distance(b)).slice(0, k).map(({ label }) => label);
+        hint: "Sort a copy. sort changes the list it is called on."
+        learned: "All the work happens when you ask, so large data makes this model slow to use."
+      - title: "Chances above 100%"
+        task: "wordChance should return (count + 1) ÷ (words in the class + size of the vocabulary). Over the whole vocabulary the chances must add up to 1, but they add up to more."
+        fn: "wordChance(count, classWords, vocabularySize)"
+        example: [[3,10,5], 0.2667]
+        more: [[0,10,5],[10,10,2]]
+        broken: |
+          return (count + 1) / (classWords + 1);
+        solution: |
+          return (count + 1) / (classWords + vocabularySize);
+        hint: "How many ones did you add in total?"
+        learned: "You added 1 for each word of the vocabulary, so the total grew by the size of the vocabulary."
+      - title: "What an SVM minimises"
+        task: "Labels are +1 and −1. Return ½ × |w|² + C × Σ max(0, 1 − label × (w · x + b))."
+        fn: "svmLoss(X, labels, w, b, C)"
+        example: [[[[2],[-2]],[1,-1],[1],0,1], 0.5]
+        more: [[[[0.5],[-2]],[1,-1],[1],0,10],[[[1,1]],[-1],[1,0],0,1]]
+        solution: |
+          const slack = X.reduce((sum, x, i) => {
+            const score = x.reduce((total, value, j) => total + value * w[j], b);
+            return sum + Math.max(0, 1 - labels[i] * score);
+          }, 0);
+          return 0.5 * w.reduce((sum, weight) => sum + weight * weight, 0) + C * slack;
+        hint: "First add up the hinge losses, then add the cost of the weights."
+        learned: "Points far on the right side cost nothing. Only those near the border shape it."
 tree-ensembles:
   path:
     - ask: Random forests and boosting both use many trees. What is the difference?
@@ -837,6 +1489,56 @@ tree-ensembles:
         predictions = predictions.map((value, index) => value + rate * best.correction[index]);
       }
       return predictions;
+  drills:
+    keep: []
+    steps:
+      - title: "How mixed is a node?"
+        task: "counts holds the number of examples per class. Return the Gini impurity: 1 minus the sum of the squared shares."
+        fn: "gini(counts)"
+        example: [[[5,5]], 0.5]
+        more: [[[8,2]],[[4,0,0]]]
+        solution: |
+          const total = counts.reduce((sum, count) => sum + count, 0);
+          return 1 - counts.reduce((sum, count) => sum + (count / total) ** 2, 0);
+        hint: "Turn the counts into shares first."
+        learned: "It is the chance that two random examples of the node have different classes."
+      - title: "One example decides the split"
+        task: "splitQuality should return the impurity after a split, averaged over all examples. A split that isolates a single example looks far too good."
+        fn: "splitQuality(left, right)"
+        example: [[[1,0],[49,50]], 0.4949]
+        more: [[[5,0],[0,5]],[[2,2],[6,2]]]
+        broken: |
+          const total = (counts) => counts.reduce((sum, count) => sum + count, 0);
+          const gini = (counts) => 1 - counts.reduce((sum, count) => sum + (count / total(counts)) ** 2, 0);
+          return (gini(left) + gini(right)) / 2;
+        solution: |
+          const total = (counts) => counts.reduce((sum, count) => sum + count, 0);
+          const gini = (counts) => 1 - counts.reduce((sum, count) => sum + (count / total(counts)) ** 2, 0);
+          const all = total(left) + total(right);
+          return (total(left) * gini(left) + total(right) * gini(right)) / all;
+        hint: "Each side should count as much as it holds."
+        learned: "Without weights a tree would peel off one example after the other."
+      - title: "Find the best question"
+        task: "Labels are 0 or 1. Try each value of x except the largest as the question \"x ≤ t?\" and return the t with the lowest weighted Gini impurity. In a tie take the smallest t."
+        fn: "bestThreshold(x, labels)"
+        example: [[[1,2,3,4],[0,0,1,1]], 2]
+        more: [[[5,1,3],[1,0,1]],[[1,2,3,4],[0,1,0,1]]]
+        solution: |
+          const gini = (list) => {
+            const share = list.reduce((sum, label) => sum + label, 0) / list.length;
+            return 2 * share * (1 - share);
+          };
+          const values = [...new Set(x)].sort((a, b) => a - b).slice(0, -1);
+          let best = { cost: Infinity };
+          for (const t of values) {
+            const left = labels.filter((_, i) => x[i] <= t);
+            const right = labels.filter((_, i) => x[i] > t);
+            const cost = left.length * gini(left) + right.length * gini(right);
+            if (cost < best.cost - 1e-12) best = { t, cost };
+          }
+          return best.t;
+        hint: "For two classes the Gini impurity is 2 × share × (1 − share)."
+        learned: "A tree is this search, repeated for each column and then again in each part."
 time-series-forecasting-track:
   path:
     - ask: What should every forecast be compared with first?
@@ -881,6 +1583,46 @@ time-series-forecasting-track:
       const seasonal = score((t) => series[t - season]);
       const average = score((t) => mean(series.slice(t - window, t)));
       return { seasonal, average, winner: seasonal <= average ? 'seasonal' : 'average' };
+  drills:
+    keep: []
+    steps:
+      - title: "Same as last week"
+        task: "Return a forecast for the next `steps` values by repeating the last full season."
+        fn: "seasonalNaive(series, season, steps)"
+        example: [[[1,2,3,4,5,6],3,4], [4,5,6,4]]
+        more: [[[7,8],1,2],[[1,2,3,4],2,5]]
+        solution: |
+          const last = series.slice(-season);
+          return Array.from({ length: steps }, (_, i) => last[i % season]);
+        hint: "Cut out the last season and walk around it in a circle."
+        learned: "Any model that cannot beat this one is not worth running."
+      - title: "The average already knows the answer"
+        task: "For every day from `window` on, pastMean should return the mean of the `window` days before that day. It includes the day itself, which you do not know when you forecast."
+        fn: "pastMean(series, window)"
+        example: [[[1,2,3,10],2], [1.5,2.5]]
+        more: [[[5,5,8],1],[[1,2,3,4,5],3]]
+        broken: |
+          return series.slice(window).map((_, i) => {
+            const day = i + window;
+            return series.slice(day - window + 1, day + 1).reduce((sum, value) => sum + value, 0) / window;
+          });
+        solution: |
+          return series.slice(window).map((_, i) => {
+            const day = i + window;
+            return series.slice(day - window, day).reduce((sum, value) => sum + value, 0) / window;
+          });
+        hint: "slice stops before its second argument. Which day is the last one allowed?"
+        learned: "One index too far, and the test error looks wonderful. This is the most common leak in forecasting."
+      - title: "Better than naive?"
+        task: "Return the mean absolute error of the forecast divided by the mean absolute error of the naive forecast."
+        fn: "scaledError(actual, forecast, naive)"
+        example: [[[10,12],[11,12],[8,10]], 0.25]
+        more: [[[5,5],[5,7],[4,5]],[[3],[3],[4]]]
+        solution: |
+          const error = (guess) => actual.reduce((sum, value, i) => sum + Math.abs(value - guess[i]), 0) / actual.length;
+          return error(forecast) / error(naive);
+        hint: "One helper for the error, used twice."
+        learned: "Below 1 you beat the naive rule. The number has no unit, so you can compare different series."
 data-engineering-for-ml-track:
   path:
     - ask: What is training-serving skew?
@@ -937,3 +1679,43 @@ data-engineering-for-ml-track:
         return found.length === 0;
       });
       return { valid, problems };
+  drills:
+    keep: []
+    steps:
+      - title: "Which rows look wrong?"
+        task: "Return the indexes of values that are missing (null) or outside min to max."
+        fn: "suspicious(values, min, max)"
+        example: [[[20,null,300,35],0,120], [1,2]]
+        more: [[[1,2],0,5],[[0,-1,120],0,120]]
+        solution: |
+          return values.flatMap((value, i) => (value === null || value < min || value > max ? [i] : []));
+        hint: "Check for null on its own."
+        learned: "null < 0 is false and null > 120 is false, too. Missing values slip through unless you ask for them."
+      - title: "Sales are counted twice"
+        task: "joinCountry should add the country of the customer to each order. A customer can appear twice by mistake, and orders of unknown customers get null. The result has more rows than there are orders."
+        fn: "joinCountry(orders, customers)"
+        example: [[[{"id":1,"customer":7},{"id":2,"customer":9}],[{"customer":7,"country":"ES"},{"customer":7,"country":"ES"}]], [{"id":1,"customer":7,"country":"ES"},{"id":2,"customer":9,"country":null}]]
+        more: [[[{"id":5,"customer":1}],[{"customer":1,"country":"PH"}]]]
+        broken: |
+          return orders.flatMap((order) => (
+            customers
+              .filter(({ customer }) => customer === order.customer)
+              .map(({ country }) => ({ ...order, country }))
+          ));
+        solution: |
+          return orders.map((order) => {
+            const match = customers.find(({ customer }) => customer === order.customer);
+            return { ...order, country: match ? match.country : null };
+          });
+        hint: "Each order must give exactly one row, whatever the customer table looks like."
+        learned: "Count the rows before and after each join. If the number changes, find out why."
+      - title: "Safe to run twice"
+        task: "Merge new rows into the table by id. A new row replaces an old one with the same id. Return the table sorted by id. Doing it twice must give the same result."
+        fn: "upsert(table, rows)"
+        example: [[[{"id":1,"v":"a"},{"id":2,"v":"b"}],[{"id":2,"v":"c"},{"id":3,"v":"d"}]], [{"id":1,"v":"a"},{"id":2,"v":"c"},{"id":3,"v":"d"}]]
+        more: [[[],[{"id":10,"v":"x"},{"id":9,"v":"y"}]],[[{"id":1,"v":"a"}],[{"id":1,"v":"a"}]]]
+        solution: |
+          const byId = new Map([...table, ...rows].map((row) => [row.id, row]));
+          return [...byId.values()].sort((a, b) => a.id - b.id);
+        hint: "A Map keeps the last value that you set for a key."
+        learned: "If a failed job can simply run again, you sleep better."

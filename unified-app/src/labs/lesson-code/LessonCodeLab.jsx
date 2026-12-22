@@ -8,7 +8,7 @@ import { getLessonCodeLabExercises } from './lessonCodeLabs.js';
 export default function LessonCodeLab({ lessonId, toolbarAction = <Link to="/labs">All labs</Link> }) {
   const practice = usePractice(lessonId);
   const exercises = useMemo(
-    () => (practice === undefined ? [] : createCodingRamp(lessonId, getLessonCodeLabExercises(lessonId), practice?.build)),
+    () => (practice ? createCodingRamp(lessonId, getLessonCodeLabExercises(lessonId), practice) : []),
     [lessonId, practice],
   );
 

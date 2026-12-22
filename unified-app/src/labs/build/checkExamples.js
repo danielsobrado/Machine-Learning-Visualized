@@ -28,7 +28,8 @@ function splitArguments(source) {
 
 const usesOnly = (expression, allowed) => {
   const names = expression.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '').replace(/\bMath\.\w+|\.[a-zA-Z_]\w*/g, '').replace(/[{,]\s*\w+\s*:/g, '').match(/[a-zA-Z_$][\w$]*/g) ?? [];
-  return names.every((name) => LITERAL_NAMES.has(name) || allowed.has(name));
+  const parameters = new Set([...expression.matchAll(/\((\w+)\) =>/g)].map(([, name]) => name));
+  return names.every((name) => LITERAL_NAMES.has(name) || allowed.has(name) || parameters.has(name));
 };
 
 // Replaces the named values of a test, such as "const out = step(2)", by what they stand for.

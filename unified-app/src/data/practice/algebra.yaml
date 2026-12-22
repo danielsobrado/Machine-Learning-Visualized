@@ -43,6 +43,48 @@ matrix-multiplication:
       return left <= right
         ? { product: matmul(matmul(A, B), C), cost: left }
         : { product: matmul(A, matmul(B, C)), cost: right };
+  drills:
+    keep: ["matrix-shape-read","matrix-shape-can-multiply"]
+    steps:
+      - title: "One entry of a product"
+        task: "Return the entry of A × B in the given row and column, without computing the rest."
+        fn: "productEntry(A, B, row, col)"
+        example: [[[[1,2],[3,4]],[[2,1],[0,3]],1,0], 6]
+        more: [[[[1,2],[3,4]],[[2,1],[0,3]],0,1],[[[1,0,2]],[[4],[5],[6]],0,0]]
+        solution: |
+          return A[row].reduce((sum, value, k) => sum + value * B[k][col], 0);
+        hint: "Walk along the row of A and down the column of B at the same time."
+        learned: "One entry needs one row of A and one column of B, and nothing else."
+      - title: "A column goes missing"
+        task: "multiply should return A × B. It works for square matrices, but for a 2 × 2 times a 2 × 3 matrix the last column is missing. Find out why."
+        fn: "multiply(A, B)"
+        example: [[[[1,2],[3,4]],[[1,0,2],[0,1,3]]], [[1,2,8],[3,4,18]]]
+        more: [[[[1,2,3]],[[1],[2],[3]]],[[[1,2],[3,4]],[[0,1],[1,0]]]]
+        broken: |
+          return A.map((row) => (
+            B.map((_, col) => row.reduce((sum, value, k) => sum + value * B[k][col], 0))
+          ));
+        solution: |
+          return A.map((row) => (
+            B[0].map((_, col) => row.reduce((sum, value, k) => sum + value * B[k][col], 0))
+          ));
+        hint: "How many columns must the result have? What does B.map count?"
+        learned: "Square test cases hide mixed-up dimensions. Always test with a shape that is not square."
+      - title: "Count the work"
+        task: "shapes lists [rows, columns] of matrices that are multiplied from left to right. Return the number of single multiplications, or null if two neighbours do not fit."
+        fn: "chainCost(shapes)"
+        example: [[[[2,3],[3,4]]], 24]
+        more: [[[[10,2],[2,50],[50,1]]],[[[2,3],[4,5]]],[[[5,5]]]]
+        solution: |
+          const [rows] = shapes[0];
+          let cost = 0;
+          for (let i = 1; i < shapes.length; i += 1) {
+            if (shapes[i - 1][1] !== shapes[i][0]) return null;
+            cost += rows * shapes[i][0] * shapes[i][1];
+          }
+          return cost;
+        hint: "Multiplying from the left keeps the number of rows of the first matrix."
+        learned: "The first matrix fixes the rows of every result in between, so the order decides the price."
 matrix-decompositions:
   path:
     - ask: What is the point of splitting a matrix into factors?
@@ -100,6 +142,66 @@ matrix-decompositions:
         x[row] = (rows[row][n] - known) / rows[row][row];
       }
       return x;
+  drills:
+    keep: ["transpose-full"]
+    steps:
+      - title: "Solve from the bottom up"
+        task: "U is upper triangular with a non-zero diagonal. Return x with U × x = y. The last row has only one unknown, so start there."
+        fn: "backSubstitute(U, y)"
+        example: [[[[2,1],[0,4]],[5,4]], [2,1]]
+        more: [[[[1,2,3],[0,1,4],[0,0,2]],[14,14,6]],[[[5]],[10]]]
+        solution: |
+          const x = Array(y.length).fill(0);
+          for (let row = y.length - 1; row >= 0; row -= 1) {
+            let rest = y[row];
+            for (let col = row + 1; col < y.length; col += 1) rest -= U[row][col] * x[col];
+            x[row] = rest / U[row][row];
+          }
+          return x;
+        hint: "Subtract everything you already know from the right side, then divide by the diagonal."
+        learned: "A triangular system needs no elimination. That is why factorisations aim for triangles."
+      - title: "Elimination forgets half of the equation"
+        task: "eliminate should clear the entries of column col below the diagonal and return { A, b }, so that the solution of A × x = b does not change. The matrix looks right, but the solutions are wrong."
+        fn: "eliminate(A, b, col)"
+        example: [[[[2,1],[4,5]],[3,9],0], {"A":[[2,1],[0,3]],"b":[3,3]}]
+        more: [[[[1,1,1],[2,3,1],[1,0,4]],[6,11,13],0],[[[1,2],[0,3]],[4,6],0]]
+        broken: |
+          const nextA = A.map((row) => [...row]);
+          const nextB = [...b];
+          for (let row = col + 1; row < A.length; row += 1) {
+            const factor = A[row][col] / A[col][col];
+            nextA[row] = A[row].map((value, k) => value - factor * A[col][k]);
+          }
+          return { A: nextA, b: nextB };
+        solution: |
+          const nextA = A.map((row) => [...row]);
+          const nextB = [...b];
+          for (let row = col + 1; row < A.length; row += 1) {
+            const factor = A[row][col] / A[col][col];
+            nextA[row] = A[row].map((value, k) => value - factor * A[col][k]);
+            nextB[row] = b[row] - factor * b[col];
+          }
+          return { A: nextA, b: nextB };
+        hint: "Compare what happens to a row of A with what happens to its number in b."
+        learned: "A row is an equation. Whatever you do to the left side you must do to the right side."
+      - title: "Split into L and U"
+        task: "Return { L, U } with L × U = A. U is what elimination leaves, and L holds the factors you used, with ones on the diagonal. No row swaps are needed here."
+        fn: "splitLU(A)"
+        example: [[[[2,1],[4,5]]], {"L":[[1,0],[2,1]],"U":[[2,1],[0,3]]}]
+        more: [[[[1,2,0],[3,8,1],[0,4,5]]],[[[3]]]]
+        solution: |
+          const U = A.map((row) => [...row]);
+          const L = A.map((row, i) => row.map((_, j) => (i === j ? 1 : 0)));
+          for (let col = 0; col < A.length; col += 1) {
+            for (let row = col + 1; row < A.length; row += 1) {
+              const factor = U[row][col] / U[col][col];
+              L[row][col] = factor;
+              U[row] = U[row].map((value, k) => value - factor * U[col][k]);
+            }
+          }
+          return { L, U };
+        hint: "Store each factor at the place of the entry that it removes."
+        learned: "L is a logbook of the elimination. With it, a new right side costs only two triangular solves."
 fundamental-subspaces:
   path:
     - ask: The null space of A holds all x for which…
@@ -163,6 +265,52 @@ fundamental-subspaces:
         return vector;
       });
       return { rank: pivots.length, nullity: free.length, basis };
+  drills:
+    keep: ["matrix-vector-full"]
+    steps:
+      - title: "Is it in the null space?"
+        task: "Return true if A sends x to the zero vector. Allow an error of 1e-9 for each entry."
+        fn: "inNullSpace(A, x)"
+        example: [[[[1,2],[2,4]],[2,-1]], true]
+        more: [[[[1,2],[2,4]],[1,1]],[[[0.1,0.2,-0.3]],[1,1,1]]]
+        solution: |
+          return A.every((row) => Math.abs(row.reduce((sum, value, i) => sum + value * x[i], 0)) < 1e-9);
+        hint: "Every row of A must give 0 with x."
+        learned: "With decimals an exact 0 is rare, so compare with a small tolerance."
+      - title: "Same line or not?"
+        task: "sameLine should say whether two vectors that are not zero lie on one line. It fails as soon as an entry is 0."
+        fn: "sameLine(u, v)"
+        example: [[[1,0],[3,0]], true]
+        more: [[[1,2],[2,4]],[[0,1],[1,0]],[[1,2,3],[2,4,7]]]
+        broken: |
+          const ratio = u[0] / v[0];
+          return u.every((value, i) => Math.abs(value / v[i] - ratio) < 1e-9);
+        solution: |
+          return u.every((a, i) => v.every((_, j) => Math.abs(a * v[j] - u[j] * v[i]) < 1e-9));
+        hint: "u[i] / v[i] = u[j] / v[j] can be written without any division."
+        learned: "Multiply crosswise instead of dividing, and zeros stop being a special case."
+      - title: "Count the independent rows"
+        task: "Return the rank of A. Clear one column at a time, always using the largest entry that is left in that column. Treat values below 1e-9 as 0."
+        fn: "rank(A)"
+        example: [[[[1,2],[2,4]]], 1]
+        more: [[[[0,1,2],[1,0,3],[1,1,5]]],[[[1,0],[0,1],[1,1]]],[[[0,0]]]]
+        solution: |
+          const M = A.map((row) => [...row]);
+          let found = 0;
+          for (let col = 0; col < M[0].length && found < M.length; col += 1) {
+            let best = found;
+            for (let row = found; row < M.length; row += 1) if (Math.abs(M[row][col]) > Math.abs(M[best][col])) best = row;
+            if (Math.abs(M[best][col]) < 1e-9) continue;
+            [M[found], M[best]] = [M[best], M[found]];
+            for (let row = found + 1; row < M.length; row += 1) {
+              const factor = M[row][col] / M[found][col];
+              M[row] = M[row].map((value, k) => value - factor * M[found][k]);
+            }
+            found += 1;
+          }
+          return found;
+        hint: "Keep a counter of pivots. It is also the next row to fill."
+        learned: "Columns without a pivot are free, and each of them adds one direction to the null space."
 least-squares-projection:
   path:
     - ask: Least squares cannot hit all points. What does it minimise?
@@ -213,6 +361,53 @@ least-squares-projection:
         leftover,
         checks: [leftover.reduce((sum, value) => sum + value, 0), leftover.reduce((sum, value, i) => sum + value * x[i], 0)],
       };
+  drills:
+    keep: ["least-squares-prediction","least-squares-residual-vector"]
+    steps:
+      - title: "The best line through zero"
+        task: "Return the slope w of y = w × x with the smallest sum of squared misses. Weight every point by its x."
+        fn: "bestSlope(x, y)"
+        example: [[[1,2],[3,4]], 2.2]
+        more: [[[1,2,3],[2,4,6]],[[-1,2],[1,1]]]
+        solution: |
+          const xy = x.reduce((sum, value, i) => sum + value * y[i], 0);
+          const xx = x.reduce((sum, value) => sum + value * value, 0);
+          return xy / xx;
+        hint: "The slope is one sum divided by another. Both contain x."
+        learned: "This is the projection of y onto x, written with numbers."
+      - title: "The line misses the middle"
+        task: "fitLine should return { slope, intercept } of the best line. The result is only right when the line goes through zero."
+        fn: "fitLine(x, y)"
+        example: [[[1,2,3],[3,5,7]], {"slope":2,"intercept":1}]
+        more: [[[0,1,2],[1,1,4]],[[1,2],[2,4]]]
+        broken: |
+          const n = x.length;
+          const meanX = x.reduce((a, b) => a + b, 0) / n;
+          const meanY = y.reduce((a, b) => a + b, 0) / n;
+          const xy = x.reduce((sum, value, i) => sum + value * y[i], 0);
+          const xx = x.reduce((sum, value) => sum + value * value, 0);
+          const slope = xy / xx;
+          return { slope, intercept: meanY - slope * meanX };
+        solution: |
+          const n = x.length;
+          const meanX = x.reduce((a, b) => a + b, 0) / n;
+          const meanY = y.reduce((a, b) => a + b, 0) / n;
+          const xy = x.reduce((sum, value, i) => sum + (value - meanX) * (y[i] - meanY), 0);
+          const xx = x.reduce((sum, value) => sum + (value - meanX) ** 2, 0);
+          const slope = xy / xx;
+          return { slope, intercept: meanY - slope * meanX };
+        hint: "Shift all points so that their middle lies at zero. Then the first exercise applies."
+        learned: "With an intercept the slope depends on distances from the means, not from zero."
+      - title: "Is this the best fit?"
+        task: "Return true if no other weights fit better: the leftover b − A × w is at right angles to every column of A. Allow 1e-6."
+        fn: "isBestFit(A, b, w)"
+        example: [[[[1],[2]],[3,4],[2.2]], true]
+        more: [[[[1],[2]],[3,4],[2]],[[[1,0],[1,1],[1,2]],[1,3,5],[1,2]]]
+        solution: |
+          const leftover = b.map((value, i) => value - A[i].reduce((sum, a, j) => sum + a * w[j], 0));
+          return A[0].every((_, j) => Math.abs(A.reduce((sum, row, i) => sum + row[j] * leftover[i], 0)) < 1e-6);
+        hint: "Compute the leftover first, then its dot product with each column."
+        learned: "You can check a least-squares solution without solving anything."
 pseudoinverse:
   path:
     - ask: When do you need a pseudoinverse instead of an inverse?
@@ -259,6 +454,42 @@ pseudoinverse:
         A.map((row) => (d * row[0] - b * row[1]) / determinant),
         A.map((row) => (a * row[1] - b * row[0]) / determinant),
       ];
+  drills:
+    keep: ["pseudoinverse-threshold-singular-values","pseudoinverse-apply"]
+    steps:
+      - title: "The shortest solution"
+        task: "One equation a · x = b has endless solutions. Return the shortest one. It points in the direction of a."
+        fn: "shortestSolution(a, b)"
+        example: [[[1,1],6], [3,3]]
+        more: [[[3,4],50],[[2,0,1],5]]
+        solution: |
+          const length2 = a.reduce((sum, value) => sum + value * value, 0);
+          return a.map((value) => (value * b) / length2);
+        hint: "x = a × factor. Which factor makes a · x equal b?"
+        learned: "Anything at right angles to a would only make x longer without helping."
+      - title: "Rounding noise takes over"
+        task: "invertValues should invert singular values and turn those that are only rounding noise into 0. Noise means less than 1e-10 times the largest value. The result contains huge numbers."
+        fn: "invertValues(values)"
+        example: [[[4,2,1e-15]], [0.25,0.5,0]]
+        more: [[[0.001,0.0005]],[[5,0]]]
+        broken: |
+          return values.map((value) => (value === 0 ? 0 : 1 / value));
+        solution: |
+          const limit = 1e-10 * Math.max(...values);
+          return values.map((value) => (value > limit ? 1 / value : 0));
+        hint: "1e-15 is not equal to 0. Compare with the largest value."
+        learned: "What counts as zero depends on the largest value, not on a fixed number."
+      - title: "Check a pseudoinverse"
+        task: "Return true if P could be the pseudoinverse of A, by testing the two rules A·P·A = A and P·A·P = P to within 1e-6."
+        fn: "passesRules(A, P)"
+        example: [[[[2,0],[0,0]],[[0.5,0],[0,0]]], true]
+        more: [[[[2,0],[0,0]],[[0.5,0],[0,1]]],[[[1,2]],[[0.2],[0.4]]],[[[1,2]],[[1],[2]]]]
+        solution: |
+          const times = (X, Y) => X.map((row) => Y[0].map((_, j) => row.reduce((sum, value, k) => sum + value * Y[k][j], 0)));
+          const same = (X, Y) => X.every((row, i) => row.every((value, j) => Math.abs(value - Y[i][j]) < 1e-6));
+          return same(times(times(A, P), A), A) && same(times(times(P, A), P), P);
+        hint: "Write two small helpers, one to multiply and one to compare."
+        learned: "The pseudoinverse is defined by rules, so any candidate can be tested."
 change-of-basis:
   path:
     - ask: You change the basis. What happens to the vector itself?
@@ -305,6 +536,41 @@ change-of-basis:
         coordinates: matmul(inverse, v.map((value) => [value])).map(([value]) => value),
         matrix: matmul(matmul(inverse, A), B),
       };
+  drills:
+    keep: ["basis-coordinate-one"]
+    steps:
+      - title: "Back to the usual axes"
+        task: "coords are the coordinates in a basis, given as a list of basis vectors. Return the vector in the usual coordinates."
+        fn: "toUsual(coords, basis)"
+        example: [[[2,1],[[1,1],[1,-1]]], [3,1]]
+        more: [[[3,0],[[0,2],[5,5]]],[[1,1,1],[[1,0,0],[0,2,0],[0,0,3]]]]
+        solution: |
+          return basis[0].map((_, i) => coords.reduce((sum, c, k) => sum + c * basis[k][i], 0));
+        hint: "Take each basis vector as often as its coordinate says, and add up."
+        learned: "Coordinates are a recipe: how much of each basis vector to mix."
+      - title: "The slanted basis"
+        task: "coordinates should return c with c₁·b₁ + c₂·b₂ = v. It works for axes of length 1 at right angles and fails for any other basis."
+        fn: "coordinates(v, basis)"
+        example: [[[3,1],[[1,1],[1,-1]]], [2,1]]
+        more: [[[4,3],[[1,0],[0,1]]],[[5,2],[[1,0],[1,1]]]]
+        broken: |
+          return basis.map((b) => b[0] * v[0] + b[1] * v[1]);
+        solution: |
+          const [[a, c], [b, d]] = basis;
+          const det = a * d - b * c;
+          return [(d * v[0] - b * v[1]) / det, (a * v[1] - c * v[0]) / det];
+        hint: "Two unknowns, two equations. Solve them with the determinant."
+        learned: "Dot products give coordinates only for unit axes at right angles. Otherwise you must solve a system."
+      - title: "A high power, the easy way"
+        task: "The basis holds eigenvectors of a matrix, with length 1 and at right angles. values are the eigenvalues. Return the matrix applied n times to v, without building the matrix."
+        fn: "applyPower(basis, values, v, n)"
+        example: [[[[1,0],[0,1]],[2,3],[1,1],3], [8,27]]
+        more: [[[[0.6,0.8],[-0.8,0.6]],[2,0.5],[1,2],4],[[[1,0],[0,1]],[5,1],[2,2],0]]
+        solution: |
+          const coords = basis.map((b, k) => b.reduce((sum, value, i) => sum + value * v[i], 0) * values[k] ** n);
+          return v.map((_, i) => coords.reduce((sum, c, k) => sum + c * basis[k][i], 0));
+        hint: "Three steps: into the basis, scale, and back."
+        learned: "In the right basis a matrix power becomes the power of a few numbers."
 condition-number:
   path:
     - ask: What does a large condition number warn you about?
@@ -352,6 +618,41 @@ condition-number:
       if (smallest < 1e-12) return { condition: Infinity, relativeChange: null };
       const solve = ([u, v]) => [(e * u - c * v) / determinant, (a * v - d * u) / determinant];
       return { condition: largest / smallest, relativeChange: Math.hypot(...solve(db)) / Math.hypot(...solve(b)) };
+  drills:
+    keep: ["relative-error","condition-number-from-singular-values"]
+    steps:
+      - title: "The worst case for a diagonal matrix"
+        task: "Return the condition number of a diagonal matrix, given its diagonal entries. Signs do not matter. Return Infinity if an entry is 0."
+        fn: "diagonalCondition(entries)"
+        example: [[[4,-0.5,2]], 8]
+        more: [[[3,3]],[[1,0]]]
+        solution: |
+          const sizes = entries.map(Math.abs);
+          const smallest = Math.min(...sizes);
+          return smallest === 0 ? Infinity : Math.max(...sizes) / smallest;
+        hint: "Compare the strongest and the weakest stretch."
+        learned: "Scaling the whole matrix changes nothing. Only the spread between directions counts."
+      - title: "All digits are gone"
+        task: "Return (1 − cos x) ÷ x², which is close to 0.5 for small x. For x = 1e-9 the code returns 0. Rewrite it so that no nearly equal numbers are subtracted. Hint from school: 1 − cos x = 2 sin²(x ÷ 2)."
+        fn: "stableRatio(x)"
+        example: [[1e-9], 0.5]
+        more: [[1],[0.001]]
+        broken: |
+          return (1 - Math.cos(x)) / (x * x);
+        solution: |
+          const half = Math.sin(x / 2);
+          return (2 * half * half) / (x * x);
+        hint: "cos(1e-9) is rounded to exactly 1. Use the sine form."
+        learned: "The problem was harmless, the formula was not. Subtracting nearly equal numbers deletes digits."
+      - title: "How many digits are left?"
+        task: "You compute with 16 digits and lose log10 of the condition number. Return the number of whole digits you can still trust, and never less than 0."
+        fn: "trustedDigits(largest, smallest)"
+        example: [[100,0.01], 12]
+        more: [[5,2],[1,1e-20]]
+        solution: |
+          return Math.max(0, Math.floor(16 - Math.log10(largest / smallest)));
+        hint: "Divide, take log10, subtract, round down."
+        learned: "A condition number of 10¹² leaves about 4 digits, however many the screen shows."
 determinant-volume:
   path:
     - ask: What does the determinant of a 2 × 2 matrix measure?
@@ -409,6 +710,40 @@ determinant-volume:
         }
       }
       return result;
+  drills:
+    keep: ["det2-basic","det2-area-scale"]
+    steps:
+      - title: "Triangular is easy"
+        task: "Return the determinant of a triangular matrix of any size."
+        fn: "triangularDeterminant(M)"
+        example: [[[[2,5],[0,3]]], 6]
+        more: [[[[1,0,0],[4,-2,0],[7,1,3]]],[[[7]]]]
+        solution: |
+          return M.reduce((product, row, i) => product * row[i], 1);
+        hint: "Everything off the diagonal has no effect."
+        learned: "This is why elimination is the fast way to a determinant."
+      - title: "A sign is wrong"
+        task: "determinant3 should expand along the first row. It is right for diagonal matrices and wrong for most others."
+        fn: "determinant3([[a, b, c], [d, e, f], [g, h, i]])"
+        example: [[[[1,2,3],[0,1,4],[5,6,0]]], 1]
+        more: [[[[2,0,0],[0,3,0],[0,0,4]]],[[[0,1,0],[1,0,0],[0,0,1]]]]
+        broken: |
+          return a * (e * i - f * h) + b * (d * i - f * g) + c * (d * h - e * g);
+        solution: |
+          return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+        hint: "Swapping two columns must flip the sign. Which term breaks that rule?"
+        learned: "Signs alternate along a row. Diagonal test cases never reveal this mistake."
+      - title: "The area of any triangle"
+        task: "Return the area of the triangle with the corners p, q and r. It is half of the parallelogram that two of its sides span."
+        fn: "triangleArea(p, q, r)"
+        example: [[[0,0],[4,0],[0,3]], 6]
+        more: [[[1,1],[2,3],[3,5]],[[1,2],[4,1],[3,6]]]
+        solution: |
+          const [ax, ay] = [q[0] - p[0], q[1] - p[1]];
+          const [bx, by] = [r[0] - p[0], r[1] - p[1]];
+          return Math.abs(ax * by - ay * bx) / 2;
+        hint: "Make two side vectors that start at the same corner."
+        learned: "An area of 0 means that the corners lie on one line, which is the same as dependent columns."
 projection-matrices:
   path:
     - ask: You project a point twice onto the same line. What does the second projection do?
@@ -455,6 +790,47 @@ projection-matrices:
       const straight = basis.reduce((done, vector) => [...done, minus(vector, alongAll(vector, done))], []);
       const projection = alongAll(v, straight);
       return { projection, rest: minus(v, projection) };
+  drills:
+    keep: ["projection-unit-vector","projection-nonunit-vector"]
+    steps:
+      - title: "A matrix for one direction"
+        task: "Return the matrix that projects onto the line along u. u can have any length except 0."
+        fn: "lineProjection(u)"
+        example: [[[3,4]], [[0.36,0.48],[0.48,0.64]]]
+        more: [[[1,0]],[[1,1,2]]]
+        solution: |
+          const length2 = u.reduce((sum, value) => sum + value * value, 0);
+          return u.map((a) => u.map((b) => (a * b) / length2));
+        hint: "Entry (i, j) contains u[i] × u[j]. Correct for the length of u."
+        learned: "Every row is a multiple of u, so the matrix has rank 1."
+      - title: "Too much was removed"
+        task: "removeDirection should return v without its part along u. With u = [1, 0] it works, with u = [2, 0] it overshoots."
+        fn: "removeDirection(v, u)"
+        example: [[[3,4],[2,0]], [0,4]]
+        more: [[[3,4],[1,0]],[[1,2,3],[1,1,1]]]
+        broken: |
+          const along = v.reduce((sum, value, i) => sum + value * u[i], 0);
+          return v.map((value, i) => value - along * u[i]);
+        solution: |
+          const along = v.reduce((sum, value, i) => sum + value * u[i], 0);
+          const length2 = u.reduce((sum, value) => sum + value * value, 0);
+          return v.map((value, i) => value - (along / length2) * u[i]);
+        hint: "What happens to along × u if u gets twice as long?"
+        learned: "The length of u enters twice, so you divide by the squared length."
+      - title: "What kind of projection?"
+        task: "Return \"none\" if P × P is not P, \"slanted\" if it is a projection but not symmetric, and \"right-angled\" if it is both. Allow 1e-9."
+        fn: "projectionKind(P)"
+        example: [[[[1,0],[0,0]]], "right-angled"]
+        more: [[[[1,1],[0,0]]],[[[2,0],[0,1]]],[[[0.5,0.5],[0.5,0.5]]]]
+        solution: |
+          const near = (a, b) => Math.abs(a - b) < 1e-9;
+          const isProjection = P.every((row, i) => row.every((value, j) => (
+            near(row.reduce((sum, entry, k) => sum + entry * P[k][j], 0), value)
+          )));
+          if (!isProjection) return 'none';
+          return P.every((row, i) => row.every((value, j) => near(value, P[j][i]))) ? 'right-angled' : 'slanted';
+        hint: "Test P × P against P first, then P against its mirror image."
+        learned: "Doing it twice changes nothing: that is the whole definition. Symmetry adds the right angle."
 low-rank-approximation:
   path:
     - ask: What does a rank-1 matrix look like?
@@ -505,6 +881,49 @@ low-rank-approximation:
       }
       const image = forward(v);
       return { strength: Math.hypot(...image), approximation: image.map((value) => v.map((weight) => value * weight)) };
+  drills:
+    keep: ["low-rank-entry"]
+    steps:
+      - title: "Add up the parts"
+        task: "Each part is { strength, left, right }. Return the matrix that is the sum of strength × left × rightᵀ over all parts."
+        fn: "rebuild(parts)"
+        example: [[[{"strength":2,"left":[1,0],"right":[1,1]}]], [[2,2],[0,0]]]
+        more: [[[{"strength":3,"left":[1,0],"right":[0,1]},{"strength":1,"left":[1,1],"right":[1,0]}]]]
+        solution: |
+          return parts[0].left.map((_, i) => (
+            parts[0].right.map((__, j) => parts.reduce((sum, { strength, left, right }) => sum + strength * left[i] * right[j], 0))
+          ));
+        hint: "Think of one entry (i, j) and collect what each part adds to it."
+        learned: "Every matrix is a sum of such simple layers. Low rank means stopping early."
+      - title: "The energy does not add up"
+        task: "keptEnergy should return the share of the energy in the first k singular values, where energy is the squared value. The result is too small."
+        fn: "keptEnergy(values, k)"
+        example: [[[4,2,1],1], 0.7619]
+        more: [[[3,3],1],[[10,1,1],2]]
+        broken: |
+          const total = values.reduce((sum, value) => sum + value, 0);
+          const kept = values.slice(0, k).reduce((sum, value) => sum + value, 0);
+          return kept / total;
+        solution: |
+          const energy = (list) => list.reduce((sum, value) => sum + value * value, 0);
+          return energy(values.slice(0, k)) / energy(values);
+        hint: "What does the task call energy?"
+        learned: "Errors are measured in squares, so large values count far more than their size suggests."
+      - title: "How small can it be?"
+        task: "Return the smallest rank that keeps at least the given share of the energy."
+        fn: "neededRank(values, share)"
+        example: [[[7,1,1],0.95], 1]
+        more: [[[4,4,4,4],0.7],[[5,0,0],1]]
+        solution: |
+          const total = values.reduce((sum, value) => sum + value * value, 0);
+          let kept = 0;
+          for (let k = 0; k < values.length; k += 1) {
+            kept += values[k] * values[k];
+            if (kept >= share * total) return k + 1;
+          }
+          return values.length;
+        hint: "Add the squares one by one and stop as soon as it is enough."
+        learned: "A quick drop in the values means strong structure. Equal values mean that nothing can be left out."
 pca:
   path:
     - ask: What does the first principal component show?
@@ -553,6 +972,48 @@ pca:
       const direction = [q, largest - p];
       const scale = Math.hypot(...direction) * (q < 0 ? -1 : 1);
       return { mean, component: direction.map((value) => value / scale), explained: largest / (p + r) };
+  drills:
+    keep: ["covariance-basic"]
+    steps:
+      - title: "Centre the data"
+        task: "Return the points with the mean of each column subtracted."
+        fn: "centre(points)"
+        example: [[[[1,2],[3,6]]], [[-1,-2],[1,2]]]
+        more: [[[[1,1,1],[2,3,4],[3,5,7]]]]
+        solution: |
+          const mean = points[0].map((_, j) => points.reduce((sum, point) => sum + point[j], 0) / points.length);
+          return points.map((point) => point.map((value, j) => value - mean[j]));
+        hint: "Compute one mean for each column first."
+        learned: "Without centring, the first component points to the middle of the cloud and not along it."
+      - title: "The first component is always the mean"
+        task: "covariance should return the 2 × 2 covariance matrix (divide by n). Moving all points by the same amount must not change it, but it does."
+        fn: "covariance(points)"
+        example: [[[[1,1],[3,3]]], [[1,1],[1,1]]]
+        more: [[[[101,1],[103,3]]],[[[0,2],[2,0],[1,1]]]]
+        broken: |
+          const n = points.length;
+          return [0, 1].map((i) => [0, 1].map((j) => (
+            points.reduce((sum, point) => sum + point[i] * point[j], 0) / n
+          )));
+        solution: |
+          const n = points.length;
+          const mean = [0, 1].map((i) => points.reduce((sum, point) => sum + point[i], 0) / n);
+          return [0, 1].map((i) => [0, 1].map((j) => (
+            points.reduce((sum, point) => sum + (point[i] - mean[i]) * (point[j] - mean[j]), 0) / n
+          )));
+        hint: "What should be subtracted before multiplying?"
+        learned: "Shifting all the data is a cheap and powerful test for everything that measures spread."
+      - title: "Spread along a direction"
+        task: "direction has length 1. Return the variance of the centred points along it (divide by n). PCA looks for the direction where this is largest."
+        fn: "spreadAlong(points, direction)"
+        example: [[[[1,1],[3,3]],[0.6,0.8]], 1.96]
+        more: [[[[0,0],[4,0]],[0,1]],[[[1,2],[2,4],[3,6]],[1,0]]]
+        solution: |
+          const scores = points.map((point) => point.reduce((sum, value, i) => sum + value * direction[i], 0));
+          const mean = scores.reduce((sum, value) => sum + value, 0) / scores.length;
+          return scores.reduce((sum, value) => sum + (value - mean) ** 2, 0) / scores.length;
+        hint: "Project each point to one number, then take the variance of these numbers."
+        learned: "Try a few directions by hand and you do PCA by trial and error. The eigenvector finds the best one at once."
 eigenvalue:
   path:
     - ask: What is special about an eigenvector of A?
@@ -604,6 +1065,56 @@ eigenvalue:
         rounds += 1;
       }
       return { value: apply(vector).reduce((sum, value, index) => sum + value * vector[index], 0), vector, rounds };
+  drills:
+    keep: ["eigen-matvec"]
+    steps:
+      - title: "Is it an eigenvector?"
+        task: "Return the eigenvalue if A only stretches v, otherwise null. v is not zero. Allow 1e-9."
+        fn: "eigenvalueOf(A, v)"
+        example: [[[[2,1],[1,2]],[1,1]], 3]
+        more: [[[[2,1],[1,2]],[1,0]],[[[3,0],[0,5]],[0,2]]]
+        solution: |
+          const image = A.map((row) => row.reduce((sum, value, i) => sum + value * v[i], 0));
+          const at = v.findIndex((value) => value !== 0);
+          const value = image[at] / v[at];
+          return image.every((entry, i) => Math.abs(entry - value * v[i]) < 1e-9) ? value : null;
+        hint: "Take the factor from one entry that is not 0, then check all others with it."
+        learned: "Testing is easy: apply the matrix once and compare directions."
+      - title: "The numbers explode"
+        task: "powerSteps should repeat v = A × v and return a direction of length 1. After 800 steps it returns NaN."
+        fn: "powerSteps(A, v, steps)"
+        example: [[[[3,0],[0,2]],[1,1],800], [1,0]]
+        more: [[[[2,1],[1,2]],[1,0],3],[[[0,1],[1,0]],[3,4],1]]
+        broken: |
+          let current = v;
+          for (let step = 0; step < steps; step += 1) {
+            current = A.map((row) => row.reduce((sum, value, i) => sum + value * current[i], 0));
+          }
+          const length = Math.hypot(...current);
+          return current.map((value) => value / length);
+        solution: |
+          let current = v;
+          for (let step = 0; step < steps; step += 1) {
+            const next = A.map((row) => row.reduce((sum, value, i) => sum + value * current[i], 0));
+            const length = Math.hypot(...next);
+            current = next.map((value) => value / length);
+          }
+          return current;
+        hint: "3 to the power 800 is larger than the largest number a computer can store."
+        learned: "Only the direction matters, so you may rescale in every round. Real libraries do the same."
+      - title: "Both eigenvalues of a 2 × 2 matrix"
+        task: "Return the two eigenvalues, larger one first, or null if they are not real. They add up to the diagonal sum and multiply to the determinant."
+        fn: "eigenvalues(M)"
+        example: [[[[2,1],[1,2]]], [3,1]]
+        more: [[[[0,-1],[1,0]]],[[[4,0],[3,-1]]]]
+        solution: |
+          const sum = M[0][0] + M[1][1];
+          const product = M[0][0] * M[1][1] - M[0][1] * M[1][0];
+          const inside = sum * sum - 4 * product;
+          if (inside < 0) return null;
+          return [(sum + Math.sqrt(inside)) / 2, (sum - Math.sqrt(inside)) / 2];
+        hint: "It is a quadratic equation: λ² − sum·λ + product = 0."
+        learned: "A rotation has no real eigenvalues, because it leaves no line in place."
 svd:
   path:
     - ask: The SVD writes any matrix as three steps. Which ones?
@@ -648,6 +1159,48 @@ svd:
       const squares = [(p + r) / 2 + spread, Math.max(0, (p + r) / 2 - spread)];
       const values = squares.map(Math.sqrt);
       return { values, rank: values.filter((value) => value > 1e-7 * values[0]).length, energy: squares[0] / (p + r) };
+  drills:
+    keep: ["low-rank-build"]
+    steps:
+      - title: "Singular values of two columns"
+        task: "A has two columns. Return its singular values, larger one first. They are the roots of the eigenvalues of AᵀA."
+        fn: "singularValues(A)"
+        example: [[[[3,0],[0,4]]], [4,3]]
+        more: [[[[1,1],[1,1]]],[[[1,0],[0,2],[2,0]]]]
+        solution: |
+          const p = A.reduce((sum, row) => sum + row[0] * row[0], 0);
+          const q = A.reduce((sum, row) => sum + row[1] * row[1], 0);
+          const r = A.reduce((sum, row) => sum + row[0] * row[1], 0);
+          const middle = (p + q) / 2;
+          const spread = Math.hypot((p - q) / 2, r);
+          return [Math.sqrt(middle + spread), Math.sqrt(Math.max(0, middle - spread))];
+        hint: "AᵀA is a 2 × 2 matrix [[p, r], [r, q]]. Rounding can push the smaller eigenvalue just below 0."
+        learned: "AᵀA is symmetric, so its eigenvalues are never negative and the roots always exist."
+      - title: "The picture is mirrored"
+        task: "rebuild should return U × Σ × Vᵀ. The columns of U and V are the singular vectors. The result is right only when V is symmetric."
+        fn: "rebuild(U, values, V)"
+        example: [[[[1,0],[0,1]],[2,1],[[0.6,-0.8],[0.8,0.6]]], [[1.2,1.6],[-0.8,0.6]]]
+        more: [[[[1,0],[0,1]],[3,2],[[1,0],[0,1]]],[[[0,1],[1,0]],[5,1],[[0,1],[-1,0]]]]
+        broken: |
+          return U.map((row) => V.map((_, col) => (
+            values.reduce((sum, value, k) => sum + row[k] * value * V[k][col], 0)
+          )));
+        solution: |
+          return U.map((row) => V.map((_, col) => (
+            values.reduce((sum, value, k) => sum + row[k] * value * V[col][k], 0)
+          )));
+        hint: "Singular vector k is column k of V. Which index comes first?"
+        learned: "Some libraries return V and others Vᵀ. Mixing them up is a classic bug."
+      - title: "Rank in practice"
+        task: "Return how many singular values are real and not rounding noise. The usual limit is largest value × larger side of the matrix × 2.2e-16."
+        fn: "numericRank(values, rows, cols)"
+        example: [[[5,2,1e-17],3,3], 2]
+        more: [[[1000,1e-13],2,2],[[1000,1e-12],2,2],[[0,0],2,2]]
+        solution: |
+          const limit = Math.max(...values) * Math.max(rows, cols) * 2.2e-16;
+          return values.filter((value) => value > limit).length;
+        hint: "Compute the limit once, then count."
+        learned: "The rank of a measured matrix is a decision and not a fact. This limit is the common default."
 qr-decomposition:
   path:
     - ask: What do Q and R look like?
@@ -701,3 +1254,52 @@ qr-decomposition:
       const x = new Array(n).fill(0);
       for (let i = n - 1; i >= 0; i -= 1) x[i] = (dot(columns[i], b) - dot(R[i], x)) / R[i][i];
       return { Q: A.map((_, row) => columns.map((column) => column[row])), R, x };
+  drills:
+    keep: ["normalize-vector"]
+    steps:
+      - title: "Split off the part along q"
+        task: "q has length 1. Return { amount, rest }, where amount is how far v reaches along q and rest is what remains."
+        fn: "splitAlong(v, q)"
+        example: [[[3,4],[1,0]], {"amount":3,"rest":[0,4]}]
+        more: [[[2,1],[0.6,0.8]],[[1,2,2],[0,0,1]]]
+        solution: |
+          const amount = v.reduce((sum, value, i) => sum + value * q[i], 0);
+          return { amount, rest: v.map((value, i) => value - amount * q[i]) };
+        hint: "The amount is a dot product, because q has length 1."
+        learned: "The amounts fill R, and the rests become the columns of Q."
+      - title: "Not quite at right angles"
+        task: "orthonormalPair should turn a and b into two unit vectors at right angles, the first along a. The second one is wrong unless a already has length 1."
+        fn: "orthonormalPair(a, b)"
+        example: [[[3,4],[5,0]], [[0.6,0.8],[0.8,-0.6]]]
+        more: [[[1,0],[1,1]],[[2,0,0],[1,1,1]]]
+        broken: |
+          const dot = (u, v) => u.reduce((sum, value, i) => sum + value * v[i], 0);
+          const unit = (u) => u.map((value) => value / Math.sqrt(dot(u, u)));
+          const amount = dot(a, b);
+          const rest = b.map((value, i) => value - amount * a[i]);
+          return [unit(a), unit(rest)];
+        solution: |
+          const dot = (u, v) => u.reduce((sum, value, i) => sum + value * v[i], 0);
+          const unit = (u) => u.map((value) => value / Math.sqrt(dot(u, u)));
+          const first = unit(a);
+          const amount = dot(first, b);
+          const rest = b.map((value, i) => value - amount * first[i]);
+          return [first, unit(rest)];
+        hint: "The simple formula for the part along a vector needs a vector of length 1."
+        learned: "Normalise first, subtract second. The order of the two steps matters."
+      - title: "How good is Q?"
+        task: "Return the largest error in QᵀQ compared with the identity matrix. A perfect Q gives 0."
+        fn: "orthogonalityError(Q)"
+        example: [[[[1,0],[0,1]]], 0]
+        more: [[[[1,0.1],[0,1]]],[[[0.6,-0.8],[0.8,0.6],[0,0.3]]]]
+        solution: |
+          let worst = 0;
+          for (let i = 0; i < Q[0].length; i += 1) {
+            for (let j = 0; j < Q[0].length; j += 1) {
+              const entry = Q.reduce((sum, row) => sum + row[i] * row[j], 0);
+              worst = Math.max(worst, Math.abs(entry - (i === j ? 1 : 0)));
+            }
+          }
+          return worst;
+        hint: "Entry (i, j) of QᵀQ is the dot product of column i and column j."
+        learned: "Run this on your own Gram-Schmidt with nearly equal columns and watch the error grow."
