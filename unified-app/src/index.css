@@ -427,7 +427,7 @@ body {
   color: var(--ds-faint);
 }
 
-.ua-animation-page button:not(:where(.ua-practice, .ua-recall, .ua-codefix-explanation) *):not(.ua-icon-btn):not(.ua-sidebar-section-head):not(.ds-tab):not(.ds-btn) {
+.ua-animation-page button:not(:where(.ua-practice, .ua-recall, .ua-codefix-explanation) *):not(:where(.ua-codefix-run)):not(.ua-icon-btn):not(.ua-sidebar-section-head):not(.ds-tab):not(.ds-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -441,7 +441,7 @@ body {
   letter-spacing: 0.01em;
 }
 
-.ua-animation-page button:not(:where(.ua-practice, .ua-recall, .ua-codefix-explanation) *):not(.ua-icon-btn):not(.ua-sidebar-section-head):not(.ds-tab):not(.ds-btn):hover:not(:disabled) {
+.ua-animation-page button:not(:where(.ua-practice, .ua-recall, .ua-codefix-explanation) *):not(:where(.ua-codefix-run)):not(.ua-icon-btn):not(.ua-sidebar-section-head):not(.ds-tab):not(.ds-btn):hover:not(:disabled) {
   border-color: var(--ds-accent) !important;
   background: var(--ds-accent-w) !important;
   color: var(--ds-accent) !important;

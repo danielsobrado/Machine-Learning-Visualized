@@ -3,8 +3,8 @@ diffusion-basics:
     - ask: What is a diffusion model trained to do?
       pick: Find the noise in a noisy picture
       not:
-        - ['Draw a picture in one stroke', 'It takes many small steps.']
-        - ['Store its training pictures', 'It learns how to clean, not which pictures exist.']
+        - ['Draw a whole picture in one single stroke', 'It takes many small steps.']
+        - ['Store its training pictures in the weights', 'It learns how to clean, not which pictures exist.']
       why: If you can remove a little noise, you can start from pure noise and repeat.
     - ask: 'A pixel is {x} and the noise is {e}. The signal share is ᾱ = {a}. What is the noisy pixel √ᾱ · x + √(1 − ᾱ) · noise?'
       with: { x: [1, -1], e: [0.5, 2], a: [0.64, 0.36] }
@@ -25,7 +25,7 @@ diffusion-basics:
     - ask: You have a sharp picture in 1,000 steps and need it in 20. What do you try first?
       pick: A better sampler with the same model
       not:
-        - ['Training a new model from scratch', 'That is expensive and may not be needed.']
+        - ['Training a new and smaller model from scratch', 'That is expensive and may not be needed.']
         - ['Stopping after 20 of the 1,000 steps', 'The picture would still be mostly noise.']
       why: Samplers such as DDIM take larger steps along a similar path.
   build:
@@ -64,7 +64,7 @@ diffusion-sampling:
     - ask: With 4 steps your pictures look washed out, and with 50 they look fine. Why?
       pick: Large steps cut the corners of a curved path
       not:
-        - ['4 steps use only a part of the model', 'Each step uses all of it.']
+        - ['4 steps use only a small part of the model', 'Each step uses all of it.']
         - ['The starting noise is weaker', 'It is the same.']
       why: The direction changes along the way. Few steps miss that.
     - ask: You want to change a real photo a little with a diffusion model. Which kind of sampler lets you go back to noise and return?
@@ -124,7 +124,7 @@ classifier-free-guidance:
     - ask: How does one model learn to work without a prompt?
       pick: The prompt is left out at random in training
       not:
-        - ['A second model is trained', 'That was needed by the older classifier method.']
+        - ['A second model is trained without any prompts', 'That was needed by the older classifier method.']
         - ['It knows this from the start', 'It has to see empty prompts.']
       why: About one time in ten is enough.
   build:
@@ -147,7 +147,7 @@ unet-vs-dit:
     - ask: How does a pixel in one corner influence the opposite corner in a single DiT layer?
       pick: Through attention between all patches
       not:
-        - ['It cannot, that takes many layers', 'That is true of plain convolutions.']
+        - ['It cannot, because that takes many layers', 'That is true of plain convolutions.']
         - ['Through a skip connection', 'Skips join layers and not places.']
       why: Every patch can look at every other patch at once.
     - ask: A stack of {n} layers of 3 × 3 convolutions, without shrinking. How many pixels wide is the area that one output sees?
@@ -170,7 +170,7 @@ unet-vs-dit:
     - ask: You have little data and small pictures. Which backbone has the better start?
       pick: U-Net
       not:
-        - ['DiT', 'It must learn from data that neighbours belong together.']
+        - ['DiT, the newer one', 'It must learn from data that neighbours belong together.']
         - ['Neither can learn from little data', 'A U-Net does fairly well.']
       why: Convolutions have locality built in. DiT shines with lots of data and compute.
   build:
@@ -198,7 +198,7 @@ sd3-overview:
     - ask: Stable Diffusion 3 does not paint pixels. What does it work on?
       pick: A small compressed version of the picture
       not:
-        - ['A description in words', 'Words are only the prompt.']
+        - ['A detailed description of it in words', 'Words are only the prompt.']
         - ['A pencil sketch', 'The compressed version is not a drawing for people.']
       why: A VAE turns it into pixels at the very end.
     - ask: The VAE shrinks each side by 8 and uses 16 channels. How many numbers describe a picture of {w} × {w} pixels?
@@ -242,7 +242,7 @@ flow-matching:
       pick: Which way to move and how fast
       not:
         - ['Which class the point belongs to', 'There are no classes.']
-        - ['The final picture in one go', 'It gives a direction. You follow it.']
+        - ['The final picture, all of it in one go', 'It gives a direction. You follow it.']
       why: It learns a velocity that carries noise to data.
     - ask: 'The path goes in a straight line from noise {a} (t = 0) to data {b} (t = 1). Where is it at t = {t}?'
       with: { a: [-2, 1], b: [4, 3], t: [0.25, 0.5] }
@@ -257,14 +257,14 @@ flow-matching:
     - ask: Every training path is straight, but the learned flow is curved. How can that be?
       pick: Where paths cross, the model learns their average
       not:
-        - ['The network is too small', 'A perfect network would do the same.']
+        - ['The network is too small to learn straight lines', 'A perfect network would do the same.']
         - ['Time runs unevenly', 'It runs evenly.']
       why: One point can have only one velocity. Pairing near neighbours reduces the crossings.
     - ask: You want good pictures in two steps. What makes that realistic?
       pick: Straighter paths
       not:
         - ['More noise at the start', 'The path would be just as curved.']
-        - ['A larger picture', 'Size does not change the shape of the path.']
+        - ['A larger picture at the start', 'Size does not change the shape of the path.']
       why: On a straight line one large step lands in the right place.
   build:
     title: Follow the average flow
@@ -313,7 +313,7 @@ diffusion-vae:
     - ask: You train a VAE only on squared pixel error. Its pictures are blurry. What do you add?
       pick: A loss that judges how it looks to people
       not:
-        - ['A stronger pull towards mean 0', 'That usually blurs more.']
+        - ['A stronger pull of the codes towards mean 0', 'That usually blurs more.']
         - ['Fewer channels in the code', 'That loses even more detail.']
       why: Perceptual and adversarial losses reward crisp texture. The average of many sharp options is blur.
   build:
@@ -341,7 +341,7 @@ tokenizer-bpe:
       pick: The one that occurs most often
       not:
         - ['The one with the longest letters', 'Length plays no role.']
-        - ['The first one in the alphabet', 'The alphabet does not matter.']
+        - ['The one that comes first in the alphabet', 'The alphabet does not matter.']
       why: Merging common pairs shortens the text the most.
     - ask: 'A text is {n} letters long. The pair "th" occurs {k} times. How many tokens are left after merging it?'
       with: { n: [100, 500], k: [8, 30] }
@@ -356,13 +356,13 @@ tokenizer-bpe:
     - ask: You encode a new word by always merging the most frequent pair in that word. The result differs from the original tokenizer. Why?
       pick: Merges must be applied in the order they were learned
       not:
-        - ['New words cannot be encoded', 'They can, from smaller pieces.']
+        - ['New words cannot be encoded without new training', 'They can, from smaller pieces.']
         - ['The word is too short', 'Length does not matter.']
       why: The list of merges is the tokenizer. Nothing is counted again.
     - ask: Your tokenizer splits "2024" and "2025" in different ways and the model is bad at sums. What could you change?
       pick: Split numbers into single digits
       not:
-        - ['Add all years to the vocabulary', 'Other numbers would still be split oddly.']
+        - ['Add all the years to the vocabulary', 'Other numbers would still be split oddly.']
         - ['Remove numbers from the text', 'Then it never learns to calculate.']
       why: Every digit then keeps its place value.
   build:
@@ -399,7 +399,7 @@ clip-encoder:
       pick: To put a picture and its caption close together
       not:
         - ['To write captions', 'It only compares.']
-        - ['To draw pictures', 'It has no way to draw.']
+        - ['To draw a picture that fits a given caption', 'It has no way to draw.']
       why: Both land in one shared space, where distance means mismatch.
     - ask: A batch has {n} pictures with their captions. How many wrong pairs does it contain?
       with: { n: [4, 32, 256] }
@@ -414,7 +414,7 @@ clip-encoder:
     - ask: CLIP gives "a dog bites a man" and "a man bites a dog" almost the same score. Why?
       pick: Recognising the objects was enough in training
       not:
-        - ['It cannot read more than one word', 'It reads the whole sentence.']
+        - ['It cannot read more than one word at a time', 'It reads the whole sentence.']
         - ['The sentences have the same meaning', 'They do not.']
       why: Few wrong captions in a batch differ only in word order, so it never had to learn that.
     - ask: You want to sort holiday photos into "beach", "city" and "mountains" without labels. How does CLIP help?
@@ -465,13 +465,13 @@ t5-encoder:
     - ask: The encoder has no causal mask. Why is that fine here?
       pick: The whole prompt is known from the start
       not:
-        - ['The prompt has no word order', 'Order matters, and T5 knows about positions.']
+        - ['The prompt has no word order that could matter', 'Order matters, and T5 knows about positions.']
         - ['T5 never looks at other words', 'It looks at all of them.']
       why: Nothing has to be predicted from the left, so each word may use both sides.
     - ask: 'Prompt: "a red cube on top of a blue ball, a green cat behind it". Why does T5 help more than CLIP here?'
       pick: It keeps track of which word belongs to which
       not:
-        - ['It knows more colours', 'Both know them.']
+        - ['It knows many more colours and also more shapes', 'Both know them.']
         - ['It draws in 3D', 'It does not draw.']
       why: CLIP sums up the scene. T5 passes on a detailed reading, word by word.
   build:
@@ -499,7 +499,7 @@ joint-attention:
     - ask: What is joint about joint attention?
       pick: Text and picture tokens share one attention step
       not:
-        - ['Two models vote on the picture', 'There is only one model.']
+        - ['Two models vote on every part of the picture', 'There is only one model.']
         - ['All layers use the same weights', 'Each layer has its own.']
       why: Words can look at patches and patches at words, both ways.
     - ask: There are {t} text tokens and {p} picture tokens. How many query-key pairs does one joint attention step have?
@@ -518,13 +518,13 @@ joint-attention:
       pick: The two kinds of vectors mean different things
       not:
         - ['To make the model smaller', 'It needs more weights this way.']
-        - ['So that they cannot influence each other', 'They meet in attention.']
+        - ['So that text and picture cannot influence each other', 'They meet in attention.']
       why: Each stream translates its tokens into queries, keys and values in its own way.
     - ask: In older models the picture reads the text, but the text never changes. What does joint attention add?
       pick: Words can adapt to the picture as it appears
       not:
         - ['The picture can finally read the text', 'It could do that before.']
-        - ['The text gets shorter', 'Its length stays the same.']
+        - ['The text gets shorter with every layer it passes', 'Its length stays the same.']
       why: Information flows in both directions in every layer.
   build:
     title: Two streams, one attention
@@ -569,13 +569,13 @@ dit:
     - ask: Why are the gates set to 0 at the start of training?
       pick: Each block then begins by doing nothing
       not:
-        - ['To save memory', 'The memory is the same.']
+        - ['To save memory in the first steps of training', 'The memory is the same.']
         - ['To switch the prompt off for good', 'The gates learn to open.']
       why: A deep network that starts as the identity trains much more smoothly.
     - ask: You cut the patches in half, from 4 × 4 to 2 × 2. What do you gain and pay?
       pick: Finer detail for much more attention work
       not:
-        - ['Speed for less detail', 'That is what larger patches give.']
+        - ['More speed in exchange for less detail in the picture', 'That is what larger patches give.']
         - ['Nothing, it is the same picture', 'The model sees four times as many tokens.']
       why: Four times the tokens means sixteen times the attention pairs.
   build:

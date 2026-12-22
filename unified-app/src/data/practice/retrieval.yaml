@@ -3,7 +3,7 @@ rag:
     - ask: What does retrieval-augmented generation do before the model answers?
       pick: It looks up relevant text and adds it to the prompt
       not:
-        - ['It trains the model on the new documents', 'No weights change.']
+        - ['It trains the model on the new documents before each answer', 'No weights change.']
         - ['It asks the model to check its own memory', 'Its memory is what you do not want to rely on.']
       why: The model then reads the facts instead of recalling them.
     - ask: The retriever finds the right passage {r}% of the time. With it the model answers correctly {a}% of the time, without it {b}%. How often is the answer correct overall, in percent?
@@ -20,7 +20,7 @@ rag:
     - ask: The answer is wrong, yet the right passage was in the prompt. Where do you look?
       pick: At how the model uses the context
       not:
-        - ['At the vector index', 'It did its job.']
+        - ['At the vector index and its settings', 'It did its job.']
         - ['At the chunk size only', 'The passage was complete enough to contain the answer.']
       why: First find out which half failed. Here retrieval worked and generation did not.
     - ask: Your handbook has 6 pages and rarely changes. Do you need a vector database?
@@ -53,8 +53,8 @@ rag-chunking-context:
     - ask: Why are documents cut into chunks before they are embedded?
       pick: One vector cannot represent a whole book well
       not:
-        - ['Embedding models only accept single words', 'They accept paragraphs.']
-        - ['Chunks need less space than the document', 'With overlap they need more.']
+        - ['Embedding models only accept single words as their input', 'They accept paragraphs.']
+        - ['Chunks need much less space than the whole document', 'With overlap they need more.']
       why: A chunk about one thing gives a vector that points to that thing.
     - ask: A document has {n} tokens. Chunks have {c} tokens and overlap by {o}. How many chunks cover it?
       with: { n: [1000, 5000], c: [200, 500], o: [50, 100] }
@@ -152,7 +152,7 @@ rag-reranking-grounding:
     - ask: What does a reranker do better than vector search?
       pick: It reads the question and the passage together
       not:
-        - ['It searches the whole collection', 'It is far too slow for that.']
+        - ['It searches the whole collection at once', 'It is far too slow for that.']
         - ['It rewrites the passages', 'It only puts them in order.']
       why: Vector search compares two separate summaries. A reranker sees how the words relate.
     - ask: Reranking takes {t} ms per passage in batches of {b} that run at once. How long do {n} passages take in ms, if a batch takes as long as one passage?
@@ -170,13 +170,13 @@ rag-reranking-grounding:
       pick: Whether the source supports the sentence
       not:
         - ['Whether the link opens', 'It opens and still does not support the claim.']
-        - ['Whether the answer sounds sure', 'Wrong answers can sound very sure.']
+        - ['Whether the answer sounds sure of itself', 'Wrong answers can sound very sure.']
       why: Citations need checking claim by claim.
     - ask: The right passage is never among the 50 candidates. Will a better reranker help?
       pick: 'No, it can only sort what was found'
       not:
         - ['Yes, it will move the passage to the top', 'It never sees it.']
-        - ['Yes, if it reads the passages twice', 'The passage still is not there.']
+        - ['Yes, if it reads all of the passages twice', 'The passage still is not there.']
       why: Fix the first search, for example with keyword search or better chunks.
   build:
     title: Fuse two searches and check the quote
@@ -198,8 +198,8 @@ rag-failure-modes:
     - ask: A RAG system gives a wrong answer. What is the first question to settle?
       pick: Was the right passage in the prompt?
       not:
-        - ['Is the model large enough?', 'You do not know yet whether the model is to blame.']
-        - ['Was the question polite?', 'That rarely matters.']
+        - ['Is the language model large enough for it?', 'You do not know yet whether the model is to blame.']
+        - ['Was the temperature set too high?', 'You do not know yet which half failed.']
       why: The answer splits all failures into retrieval and generation.
     - ask: Of {n} failures, {r} had no right passage in the prompt. What percentage are retrieval failures?
       with: { n: [50, 80], r: [20, 32, 40] }
@@ -216,7 +216,7 @@ rag-failure-modes:
     - ask: The answer was right last month and is wrong today, and nothing in the code changed. What do you check?
       pick: Whether an outdated document is still indexed
       not:
-        - ['Whether the embedding model has aged', 'Fixed weights do not age.']
+        - ['Whether the weights of the embedding model have aged', 'Fixed weights do not age.']
         - ['Whether the users changed', 'The same question fails now.']
       why: Old and new versions compete. Delete or date the old one.
     - ask: The passages do not contain the answer. What should a good system say?
@@ -261,7 +261,7 @@ rag-retrieval-evaluation:
     - ask: Recall@10 rises from 80% to 90%, yet the answers do not improve. What could explain it?
       pick: The model does not use the lower ranks well
       not:
-        - ['Recall above 80% has no meaning', 'It does. More questions now have their passage.']
+        - ['Recall above 80% has no meaning for the answers', 'It does. More questions now have their passage.']
         - ['The test questions are too short', 'Their length did not change.']
       why: Check at which rank the new hits appear. Reranking may move them up.
     - ask: You have no labelled questions yet. What is a good start?
@@ -293,7 +293,7 @@ multimodal-llm:
     - ask: How does an image get into a language model?
       pick: As a row of vectors, one per patch
       not:
-        - ['As a file name in the prompt', 'The model cannot open files by itself.']
+        - ['As a file name in the prompt that the model opens', 'The model cannot open files by itself.']
         - ['As one word that names the image', 'One word could not hold the details.']
       why: A vision encoder makes the patches, and a small layer fits them to the size of word vectors.
     - ask: An image of {w} × {w} pixels is cut into {p} × {p} patches. How many image tokens is that?
@@ -309,7 +309,7 @@ multimodal-llm:
     - ask: The model describes a photo of a kitchen and mentions a cat that is not there. Why does this happen?
       pick: It fills in what usually appears with such text
       not:
-        - ['The image had too many colours', 'Colours do not create cats.']
+        - ['The photo contained too many colours and small objects', 'Colours do not create cats.']
         - ['The tokenizer added the word', 'The model chose it.']
       why: Language habits can win over weak visual evidence. Test with questions about absent objects.
     - ask: Users upload receipts with tiny print, and totals are often wrong. What do you change first?

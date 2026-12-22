@@ -36,9 +36,11 @@ return [
 ];`;
 }
 
+const showKey = (key) => (/^[a-zA-Z_$][\w$]*$/.test(key) ? key : JSON.stringify(key));
+
 const show = (value) => {
   if (Array.isArray(value)) return `[${value.map(show).join(', ')}]`;
-  if (value && typeof value === 'object') return `{ ${Object.entries(value).map(([key, item]) => `${key}: ${show(item)}`).join(', ')} }`;
+  if (value && typeof value === 'object') return `{ ${Object.entries(value).map(([key, item]) => `${showKey(key)}: ${show(item)}`).join(', ')} }`;
   return typeof value === 'string' ? JSON.stringify(value) : String(value);
 };
 

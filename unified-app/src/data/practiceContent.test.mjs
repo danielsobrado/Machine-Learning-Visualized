@@ -11,12 +11,14 @@ import { isAssessmentComplete } from './learningProgress.js';
 import { getLessonAssessment } from './lessonAssessments.js';
 import { allAnimations } from './animations.js';
 import { createCodingRamp } from '../labs/build/codingRamp.js';
+import { EXERCISE_TASKS } from '../labs/build/exerciseTasks.js';
 import { EXTRA_CASES, SKIPPED_EXERCISES, WHOLE_FUNCTION_TASKS } from '../labs/build/exerciseRepairs.js';
 import { getLessonCodeLabExercises } from '../labs/lesson-code/lessonCodeLabs.js';
 import { readDrafts, saveDraft } from './codeDrafts.js';
 
 const FOLDER = new URL('./practice/', import.meta.url);
 const MIN_NUMBER_SETS = 3;
+const MAX_LENGTH_CLUE = 0.4;
 const RAMP_ORDER = ['warmup', 'core', 'challenge', 'build'];
 
 const files = readdirSync(FOLDER).filter((name) => name.endsWith('.yaml'));
@@ -64,6 +66,15 @@ test('every path has five steps with checkable answers and a reason for each mis
   }
 });
 
+test('the length of an option does not give the answer away', () => {
+  const choices = Object.values(lessons).flatMap(({ path }) => path).filter((question) => !isNumeric(question));
+  const lengths = choices.map(({ pick, not }) => [String(pick).length, not.map(([option]) => String(option).length)]);
+  const longest = lengths.filter(([right, wrong]) => right > Math.max(...wrong)).length;
+  const shortest = lengths.filter(([right, wrong]) => right < Math.min(...wrong)).length;
+  assert.ok(longest / choices.length <= MAX_LENGTH_CLUE, `longest in ${longest} of ${choices.length}`);
+  assert.ok(shortest / choices.length <= MAX_LENGTH_CLUE, `shortest in ${shortest} of ${choices.length}`);
+});
+
 test('formulas follow the usual order of operations and reject unknown names', () => {
   assert.equal(evaluateFormula('2 + 3 * 2 ^ 2', {}), 14);
   assert.equal(evaluateFormula('max(a, b) / (a - b)', { a: 6, b: 2 }), 1.5);
@@ -88,9 +99,29 @@ test('every exercise needs work and accepts its solution', () => {
   }
 });
 
+test('examples show what the solution returns', () => {
+  const digits = (value) => JSON.stringify(value, (key, item) => (typeof item === 'number' && Number.isFinite(item) ? Number(item.toFixed(2)) + 0 : item));
+  for (const exercise of Object.values(ramps).flat()) {
+    for (const { call, result } of exercise.examples) {
+      const [actual, shown] = new Function(`${exercise.solution}\nreturn [${call}, ${result}];`)();
+      const close = typeof actual === 'number' && Math.abs(actual - shown) < 0.01;
+      assert.ok(close || digits(actual) === digits(shown), `${exercise.id}: ${call}`);
+    }
+  }
+});
+
+test('later exercises hint before they show code', () => {
+  for (const exercise of Object.values(ramps).flat()) {
+    assert.ok(exercise.hints.length > 0, `${exercise.id} has no hint`);
+    assert.doesNotMatch(exercise.objective, /idea below/, exercise.id);
+  }
+});
+
 test('repairs refer to existing exercises', () => {
   const ids = new Set(Object.keys(lessons).flatMap((id) => getLessonCodeLabExercises(id).map((exercise) => exercise.id)));
   for (const id of [...Object.keys(EXTRA_CASES), ...Object.keys(WHOLE_FUNCTION_TASKS), ...SKIPPED_EXERCISES]) assert.ok(ids.has(id), id);
+  const names = new Set([...ids].map((id) => id.split('--')[1]));
+  for (const name of Object.keys(EXERCISE_TASKS)) assert.ok(names.has(name), name);
 });
 
 test('only unaided right answers solve a step, and later tries keep it solved', () => {

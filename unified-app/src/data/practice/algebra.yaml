@@ -3,7 +3,7 @@ matrix-multiplication:
     - ask: What is one entry of the product A × B?
       pick: A row of A times a column of B
       not:
-        - ['A column of A times a row of B', 'It is the other way round.']
+        - ['A column of A times a row of B, added up', 'It is the other way round.']
         - ['The two entries at the same place, multiplied', 'That is the element-wise product.']
       why: Multiply the pairs and add them up.
     - ask: 'A has the rows [1, 2] and [{a}, 4]. B has the columns [{b}, 1] and [0, 3]. What is the entry in row 2, column 1 of A × B?'
@@ -20,12 +20,12 @@ matrix-multiplication:
       pick: 'Different numbers, most of the time'
       not:
         - ['The same numbers', 'The order of matrices matters.']
-        - ['The transposed result', 'That would be Bᵀ × Aᵀ.']
+        - ['The same numbers, but transposed', 'That would be Bᵀ × Aᵀ.']
       why: 'Test with a small example worked out by hand.'
     - ask: 'A is 1000 × 1000, B is 1000 × 1000 and v is a column. How do you compute A × B × v quickly?'
       pick: B × v first
       not:
-        - ['A × B first', 'That needs a billion multiplications. The other way needs two million.']
+        - ['A × B first, as it is written', 'That needs a billion multiplications. The other way needs two million.']
         - ['The order makes no difference', 'The result is the same, the work is not.']
       why: A matrix times a vector is far cheaper than a matrix times a matrix.
   build:
@@ -48,7 +48,7 @@ matrix-decompositions:
     - ask: What is the point of splitting a matrix into factors?
       pick: The factors are easier to work with
       not:
-        - ['The factors hold more information', 'Their product is the same matrix.']
+        - ['The factors hold more information than the matrix', 'Their product is the same matrix.']
         - ['The matrix becomes smaller', 'Exact factors often need as many numbers.']
       why: Triangular, orthogonal and diagonal matrices make solving and analysing simple.
     - ask: 'L has the rows [1, 0] and [{l}, 1]. U has the rows [{a}, {b}] and [0, 5]. What is the bottom-right entry of L × U?'
@@ -70,7 +70,7 @@ matrix-decompositions:
     - ask: You must find the most important directions of a 500 × 20 data table. Which factorisation?
       pick: SVD
       not:
-        - ['LU', 'It solves square systems and does not rank directions.']
+        - ['LU, the fastest one', 'It solves square systems and does not rank directions.']
         - ['Cholesky', 'It needs a square, symmetric, positive matrix.']
       why: The SVD works for any shape and sorts the directions by strength.
   build:
@@ -106,7 +106,7 @@ fundamental-subspaces:
       pick: A × x is 0
       not:
         - ['A × x equals x', 'Those are eigenvectors with eigenvalue 1.']
-        - ['x is 0', 'The zero vector is always in it, but often not alone.']
+        - ['x itself is the zero vector', 'The zero vector is always in it, but often not alone.']
       why: These are the inputs that A cannot see.
     - ask: A matrix has {m} rows, {n} columns and rank {r}. How many dimensions does its null space have?
       with: { m: [3, 5], n: [6, 8], r: [2, 3] }
@@ -128,7 +128,7 @@ fundamental-subspaces:
       pick: Their difference is in the null space of the data
       not:
         - ['One of them was computed wrongly', 'Both can be perfectly valid.']
-        - ['The data has too many rows', 'Too few independent rows is the usual reason.']
+        - ['The data has more rows than it has columns', 'Too few independent rows is the usual reason.']
       why: 'X × w₁ = X × w₂ means X × (w₁ − w₂) = 0. Regularisation picks one of them.'
   build:
     title: Rank and null space by elimination
@@ -168,7 +168,7 @@ least-squares-projection:
     - ask: Least squares cannot hit all points. What does it minimise?
       pick: The sum of squared vertical misses
       not:
-        - ['The number of points it misses', 'It may miss every single point.']
+        - ['The number of points that it misses', 'It may miss every single point.']
         - ['The largest miss', 'That is a different criterion.']
       why: Squares punish large misses and make the solution easy to compute.
     - ask: The line y = w × x (no intercept) should fit the points (1, {a}) and (2, {b}). What is the best w?
@@ -190,7 +190,7 @@ least-squares-projection:
     - ask: Two input columns are almost identical, and the fitted weights are +1,000 and −998. What do you do?
       pick: Drop one or add a small penalty
       not:
-        - ['Keep them, the fit is good', 'They will swing wildly with a little new data.']
+        - ['Keep both, because the fit is so good', 'They will swing wildly with a little new data.']
         - ['Round them to whole numbers', 'They almost cancel, so rounding ruins the fit.']
       why: The data cannot tell the two columns apart. Only the sum of the weights is well known.
   build:
@@ -218,7 +218,7 @@ pseudoinverse:
     - ask: When do you need a pseudoinverse instead of an inverse?
       pick: When the matrix is not square or is singular
       not:
-        - ['When the matrix is large', 'Size alone is no reason.']
+        - ['When the matrix is too large for the memory', 'Size alone is no reason.']
         - ['When the entries are negative', 'Signs do not matter.']
       why: It gives the best possible answer where no exact inverse exists.
     - ask: A has the singular values {a} and 0. What is the largest singular value of its pseudoinverse?
@@ -240,7 +240,7 @@ pseudoinverse:
     - ask: You have 10 examples and 50 features. What does w = pinv(X) × y give you?
       pick: The smallest weights that fit exactly
       not:
-        - ['The only weights that fit', 'Many weight vectors fit when features outnumber examples.']
+        - ['The only weights that fit these examples', 'Many weight vectors fit when features outnumber examples.']
         - ['An error message', 'The pseudoinverse always exists.']
       why: Small weights are a mild form of regularisation. Still check on new data.
   build:
@@ -264,7 +264,7 @@ change-of-basis:
     - ask: You change the basis. What happens to the vector itself?
       pick: 'Nothing, only its coordinates change'
       not:
-        - ['It gets longer or shorter', 'The arrow stays where it is.']
+        - ['It gets longer or shorter with the new axes', 'The arrow stays where it is.']
         - ['It rotates', 'Your axes moved, not the arrow.']
       why: It is the same arrow, described with other axes.
     - ask: 'The new basis is [2, 0] and [0, {k}]. A vector is [{x}, {= k*3}] in the usual coordinates. What is its first new coordinate?'
@@ -281,7 +281,7 @@ change-of-basis:
       pick: The right data on the wrong axes
       not:
         - ['Random numbers', 'Nothing was lost.']
-        - ['Only half of the data', 'All points are there.']
+        - ['Only the half of the data that P could reach', 'All points are there.']
       why: Every result must be read in the basis it was computed in.
     - ask: Raising a matrix to the power 100 is slow. Which basis makes it easy?
       pick: Its eigenvectors
@@ -310,7 +310,7 @@ condition-number:
     - ask: What does a large condition number warn you about?
       pick: Small input errors can become large output errors
       not:
-        - ['The matrix has large entries', 'You can scale a matrix without changing this number.']
+        - ['The matrix has entries that are too large to store exactly', 'You can scale a matrix without changing this number.']
         - ['The matrix has many rows', 'Size does not matter.']
       why: It is the worst-case factor between relative errors.
     - ask: The largest singular value is {a} and the smallest is {b}. What is the condition number?
@@ -326,7 +326,7 @@ condition-number:
     - ask: You solve least squares through AᵀA and the result is bad, although A looks acceptable. Why?
       pick: The condition number was squared
       not:
-        - ['AᵀA is not symmetric', 'It always is.']
+        - ['The product AᵀA is not symmetric any more', 'It always is.']
         - ['AᵀA is larger than A', 'It is usually smaller.']
       why: With 10⁸ for A you get 10¹⁶ for AᵀA, and no digits are left. Use QR.
     - ask: One feature is in metres and another in nanometres, and gradient descent crawls. What is the cheapest fix?
@@ -357,7 +357,7 @@ determinant-volume:
     - ask: What does the determinant of a 2 × 2 matrix measure?
       pick: How much areas grow
       not:
-        - ['How far points move', 'A rotation moves points and has determinant 1.']
+        - ['How far single points move', 'A rotation moves points and has determinant 1.']
         - ['The sum of all entries', 'It is ad − bc.']
       why: A unit square becomes a shape with that area. A minus sign means it was flipped.
     - ask: 'What is the determinant of [[{a}, {b}], [{c}, {d}]]?'
@@ -374,12 +374,12 @@ determinant-volume:
       pick: It may just have small entries
       not:
         - ['Small determinants are always rounding errors', 'They can be exact.']
-        - ['Only 0 counts as singular', 'Being close to singular does matter in practice.']
+        - ['Only a determinant of 0 counts as singular', 'Being close to singular does matter in practice.']
       why: 0.01 times the identity (3 × 3) has this determinant and is perfectly well behaved. Look at the condition number.
     - ask: A normalising flow maps noise to images. Why must it track the determinant?
       pick: Stretching space thins out probability
       not:
-        - ['To keep the images the same size', 'Image size has nothing to do with it.']
+        - ['To keep all images at the same size', 'Image size has nothing to do with it.']
         - ['To make the network invertible', 'The design does that. The determinant only measures.']
       why: The total must stay 1, so density falls where volume grows.
   build:
@@ -430,7 +430,7 @@ projection-matrices:
     - ask: Your matrix satisfies P × P = P but is not symmetric. What kind of projection is it?
       pick: A slanted one
       not:
-        - ['None at all', 'P × P = P is enough for a projection.']
+        - ['None, it is not a projection', 'P × P = P is enough for a projection.']
         - ['One with a rounding error', 'It can be exact.']
       why: It lands on the right subspace but not at the nearest point.
     - ask: You want to remove one direction, such as brightness, from all feature vectors. Which matrix do you apply?
@@ -478,7 +478,7 @@ low-rank-approximation:
     - ask: You compress a photo of random noise to rank 10 and it looks terrible. A portrait looked fine. Why?
       pick: Noise has no pattern to reuse
       not:
-        - ['The noise image was larger', 'Size is not the reason.']
+        - ['The noise image was a much larger file', 'Size is not the reason.']
         - ['Low rank only works for faces', 'It works for anything with repeated structure.']
       why: The singular values of noise are all similar, so each part you drop hurts equally.
     - ask: How do you choose the rank for a set of customer ratings with gaps?
@@ -528,13 +528,13 @@ pca:
     - ask: The first component of a table with height in mm and age in years is almost pure height. Why?
       pick: Millimetres give much larger numbers
       not:
-        - ['Height matters more for people', 'PCA knows nothing about meaning.']
+        - ['Height matters more than age for most people', 'PCA knows nothing about meaning.']
         - ['Age is a whole number', 'That makes no difference.']
       why: Standardise columns that have different units.
     - ask: You keep the components that explain 95% of the variance, and your classifier gets worse. How can that be?
       pick: The useful signal had little variance
       not:
-        - ['PCA mixes up the rows', 'Rows stay in order.']
+        - ['PCA changes the order of the rows in the table', 'Rows stay in order.']
         - ['95% is an unlucky number', 'Any threshold has this risk.']
       why: Large variation is not the same as useful variation.
   build:
@@ -558,7 +558,7 @@ eigenvalue:
     - ask: What is special about an eigenvector of A?
       pick: A only stretches it
       not:
-        - ['A sends it to 0', 'Only if its eigenvalue is 0.']
+        - ['A sends it to the zero vector', 'Only if its eigenvalue is 0.']
         - ['A rotates it by 90°', 'Then it would change its direction.']
       why: It stays on its own line, and the eigenvalue is the stretch factor.
     - ask: 'A = [[{a}, {b}], [{b}, {a}]] is applied to [1, 1]. What is the eigenvalue of this vector?'
@@ -574,10 +574,10 @@ eigenvalue:
     - ask: You apply a matrix 1,000 times and the numbers explode. What do you know?
       pick: An eigenvalue is larger than 1 in size
       not:
-        - ['All eigenvalues are positive', 'The sign does not matter, only the size.']
+        - ['All of its eigenvalues must be positive', 'The sign does not matter, only the size.']
         - ['The matrix cannot be inverted', 'That needs an eigenvalue of 0.']
       why: Each round multiplies that direction by the eigenvalue.
-    - ask: You need only the largest eigenvector of a sparse matrix with a million rows. What do you use?
+    - ask: You need only the eigenvector with the largest eigenvalue, for a sparse matrix with a million rows. What do you use?
       pick: Power iteration
       not:
         - ['The characteristic polynomial', 'It is hopeless at this size.']
@@ -631,7 +631,7 @@ svd:
     - ask: Two people run an SVD on the same data and get vectors with opposite signs. Who is wrong?
       pick: 'No one, the signs come in pairs'
       not:
-        - ['The one with negative numbers', 'Both products give the same matrix.']
+        - ['The one with more negative numbers in it', 'Both products give the same matrix.']
         - ['Both, SVD has one solution only', 'Only the singular values are fixed.']
       why: Flipping u and v together changes nothing. Do not read meaning into the sign.
   build:
@@ -654,7 +654,7 @@ qr-decomposition:
       pick: Q has right-angled unit columns and R is triangular
       not:
         - ['Both are triangular', 'That is LU.']
-        - ['Q is diagonal and R has unit columns', 'Q is full in general.']
+        - ['Q is diagonal and the columns of R all have length 1', 'Q is full in general.']
       why: Q gives clean directions, and R tells how to mix them to get A.
     - ask: 'The first column of A is [{a}, {b}]. What is the first number of the first column of Q?'
       with: { a: [3, 6, 5], b: [4, 8, 12] }
@@ -669,14 +669,14 @@ qr-decomposition:
     - ask: Your Gram-Schmidt code gives columns that are not quite at right angles when A has similar columns. What is the cause?
       pick: Rounding errors after near-cancellation
       not:
-        - ['Such matrices have no QR', 'Every matrix has one.']
+        - ['Matrices with similar columns have no QR', 'Every matrix has one.']
         - ['The columns must be sorted first', 'Order is not the problem.']
       why: Subtracting nearly equal vectors leaves mostly noise. Subtract step by step or use reflections.
     - ask: Why is QR preferred over AᵀA for least squares?
       pick: It keeps more correct digits
       not:
-        - ['It needs fewer steps', 'It takes about twice as many.']
-        - ['It works without a computer', 'Neither is fun by hand.']
+        - ['It needs only half as many steps', 'It takes about twice as many.']
+        - ['It avoids all rounding errors', 'It has some too, only far fewer.']
       why: AᵀA squares the condition number. QR does not.
   build:
     title: Least squares with QR

@@ -20,13 +20,13 @@ qwen-hybrid-qsa:
     - ask: The model reads only 5% of the tokens, but answers come just 1.3 times faster. What is the likely reason?
       pick: Choosing the blocks and other layers also take time
       not:
-        - ['Reading fewer tokens never saves time', 'It does, but only on the part that reads.']
+        - ['Reading fewer tokens never saves time on modern hardware', 'It does, but only on the part that reads.']
         - ['The other 95% are read in secret', 'They really are skipped.']
       why: Fewer reads are not the same as lower latency. Measure the whole request.
     - ask: How would you test that the model still finds single facts far back in a long text?
       pick: 'Hide facts at many depths, with similar decoys'
       not:
-        - ['Compare the average loss on short texts', 'Short texts never need the far blocks.']
+        - ['Compare the average loss on many short texts', 'Short texts never need the far blocks.']
         - ['Ask for a summary of the whole text', 'The running memory alone could manage that.']
       why: Only exact questions at varied distances put the block selection to the test.
   build:
@@ -66,7 +66,7 @@ qwen-gated-residual:
     - ask: Someone claims that a write gate near 0 makes the layer free to run. What is wrong?
       pick: The update is computed before it is scaled down
       not:
-        - ['A gate near 0 blocks the residual path', 'The residual path has no gate here.']
+        - ['A gate near 0 also blocks the residual path around it', 'The residual path has no gate here.']
         - ['Gates can never get close to 0', 'A sigmoid gets as close as you like.']
       why: To save work you must decide to skip the layer before running it.
     - ask: Training is stable, but most write gates stay near 0. What would you look at first?
@@ -97,7 +97,7 @@ qwen-ngram-embedding:
       pick: A ready-made vector for short, common patterns
       not:
         - ['The exact text of earlier pages', 'It only covers the last few tokens.']
-        - ['The next token without any computation', 'The vector is an extra input. The model still predicts.']
+        - ['The next token itself, without any further computation', 'The vector is an extra input. The model still predicts.']
       why: Frequent phrases can be recalled from a table instead of being worked out again.
     - ask: The hash is h = (31·h + id) mod 8, starting at 0. Which row do the tokens [{a}, {b}] select?
       with: { a: [1, 2, 3], b: [2, 5] }
@@ -112,7 +112,7 @@ qwen-ngram-embedding:
     - ask: '"New York" and "blue cheese" fall into the same row. What is the effect?'
       pick: They share one vector that has to serve both
       not:
-        - ['The second phrase overwrites the first', 'Training updates the shared row from both. Nothing is replaced outright.']
+        - ['The second phrase overwrites the vector of the first', 'Training updates the shared row from both. Nothing is replaced outright.']
         - ['Both phrases are removed from the table', 'Lookups still return a row.']
       why: This is a hash collision. More rows or several hashes reduce the harm.
     - ask: The table is too big for GPU memory. Why can it often live in normal RAM?
@@ -140,7 +140,7 @@ qwen-multimodal-moe:
     - ask: A model card lists 125 billion weights, and "active" weights are far fewer. What does active mean?
       pick: The weights used for one token
       not:
-        - ['The weights that are not zero', 'All of them may be non-zero. Most are simply not chosen for this token.']
+        - ['The weights that are not exactly zero', 'All of them may be non-zero. Most are simply not chosen for this token.']
         - ['The weights that fit on one GPU', 'That depends on the hardware, not on the model.']
       why: The router picks a few experts, and the rest wait.
     - ask: A model has {n} billion main weights and an extra table of {t} billion. At 2 bytes each, how many GB of storage is that?
@@ -182,7 +182,7 @@ qwen-training-recipe:
     - ask: A recipe raises the batch size during training. What changes with each update?
       pick: It averages over more tokens and becomes less noisy
       not:
-        - ['It changes more weights than before', 'All weights are updated either way.']
+        - ['It changes more of the weights than it did with small batches', 'All weights are updated either way.']
         - ['It uses a different loss function', 'The loss stays the same.']
       why: Early on, noisy steps are fine. Later, cleaner ones help.
     - ask: Training uses {t} billion tokens with {b} thousand tokens per update. How many updates is that?
@@ -205,8 +205,8 @@ qwen-training-recipe:
     - ask: You have budget for one huge run. How do you pick its settings?
       pick: Fit a trend on small runs and extrapolate
       not:
-        - ['Copy the settings of the best small run', 'The best learning rate often changes with size.']
-        - ['Start the huge run and adjust as you go', 'Mistakes then cost the whole budget.']
+        - ['Copy the settings of the single best small run', 'The best learning rate often changes with size.']
+        - ['Start the huge run at once and adjust as you go', 'Mistakes then cost the whole budget.']
       why: Scaling laws show how the best settings move as the model grows. Check them at one middle size.
   build:
     title: Fit a scaling law
@@ -243,14 +243,14 @@ qwen-reasoning-control:
     - ask: You assumed retries are independent, but the same questions fail again and again. What does that change?
       pick: Retrying costs much more than you calculated
       not:
-        - ['Nothing, the average stays the same', 'The formula t ÷ p needs independent attempts.']
+        - ['Nothing, the average number of attempts stays the same', 'The formula t ÷ p needs independent attempts.']
         - ['Retries become cheaper, since errors repeat', 'Repeated errors only add cost.']
       why: For hard questions, raise the effort instead of repeating the same try.
     - ask: How do you set the effort for a mix of easy and hard requests?
       pick: Start low and raise it when a check fails
       not:
         - ['Always use the highest setting', 'Easy requests then cost far too much.']
-        - ['Choose at random to balance the costs', 'Hard requests would often get too little.']
+        - ['Choose the level at random to balance the costs', 'Hard requests would often get too little.']
       why: Most requests end cheaply, and only the difficult ones get more thinking.
   build:
     title: Plan an escalation ladder
@@ -288,13 +288,13 @@ frontier-llm-architecture-overview:
     - ask: A 600B MoE is said to be "as cheap as a 40B model". Where does the comparison fail?
       pick: It still needs memory for all 600B
       not:
-        - ['It needs 600B of compute per token', 'Only the active experts run.']
+        - ['It needs the compute of 600B for each token', 'Only the active experts run.']
         - ['It cannot process a batch of requests', 'It can, and batching even helps to fill its experts.']
       why: Compute is like a 40B model. Memory is not.
     - ask: Your product runs on phones, with short chats. Which idea matters least?
       pick: Attention designed for a million tokens
       not:
-        - ['Weights stored in 4 bits', 'Memory is the tightest limit on a phone.']
+        - ['Weights that are stored in 4 bits each', 'Memory is the tightest limit on a phone.']
         - ['A small dense model', 'It is simple and has no unused experts in memory.']
       why: Choose architecture features by the bottleneck you really have.
   build:
@@ -317,7 +317,7 @@ frontier-moe-systems:
       pick: Tokens can combine more specialised pieces
       not:
         - ['Small experts need no router', 'They need one even more, as there is more to choose from.']
-        - ['Small experts never have to be balanced', 'Load balancing still matters.']
+        - ['Small experts never have to be balanced at all', 'Load balancing still matters.']
       why: Choosing 8 of 256 gives far more combinations than 2 of 16.
     - ask: How many different pairs of experts can a router choose from {n} experts?
       with: { n: [8, 16, 64] }
@@ -338,7 +338,7 @@ frontier-moe-systems:
     - ask: Experts sit on different machines, and most time goes into sending tokens around. What helps?
       pick: Place experts that are often used together on one machine
       not:
-        - ['Use more experts per token', 'That adds even more traffic.']
+        - ['Let every token visit more experts, so that each one does less', 'That adds even more traffic.']
         - ['Make each expert smaller', 'The number of tokens on the wire is the same.']
       why: The network is the bottleneck here, so reduce trips.
   build:
@@ -361,7 +361,7 @@ reasoning-rlvr-grpo:
     - ask: In RL with verifiable rewards, where does the reward come from?
       pick: A program that checks the answer
       not:
-        - ['A person who rates each answer', 'That is human feedback, which is slower and more subjective.']
+        - ['A person who rates each of the answers', 'That is human feedback, which is slower and more subjective.']
         - ['The probability the model gave its answer', 'A model can be confident and wrong.']
       why: Maths results and unit tests can be checked automatically, millions of times.
     - ask: Of {n} sampled answers to one question, {k} are correct (reward 1) and the rest get 0. What is a correct answer's advantage over the group average?
@@ -377,13 +377,13 @@ reasoning-rlvr-grpo:
     - ask: The checker looks for the word "42" anywhere. Reward rises, but the answers get strange. What do you see?
       pick: The model lists many numbers to hit the right one
       not:
-        - ['The model refuses to give an answer', 'That would never earn a reward.']
+        - ['The model refuses more often to give an answer at all', 'That would never earn a reward.']
         - ['The model solves harder questions', 'Then the answers would look better, not stranger.']
       why: This is reward hacking. The model optimises the check, so the check must be strict.
     - ask: You want to improve the tone of support emails. Is a verifiable reward the right tool?
       pick: 'No, tone has no reliable automatic check'
       not:
-        - ['Yes, count polite words as the reward', 'The model would stuff every email with them.']
+        - ['Yes, count the polite words and use that as the reward', 'The model would stuff every email with them.']
         - ['Yes, all RL needs is a number', 'A bad number trains a bad habit.']
       why: Use human preferences when quality cannot be tested by a program.
   build:
@@ -406,7 +406,7 @@ test-time-compute-thinking-budgets:
     - ask: What is test-time compute?
       pick: Extra work spent while answering
       not:
-        - ['Extra training on the test set', 'That would be cheating, and no training happens here.']
+        - ['Extra training on the questions of the test set', 'That would be cheating, and no training happens here.']
         - ['The time needed to load the model', 'Loading does not improve an answer.']
       why: The model can think longer, or try several times, without any change to its weights.
     - ask: A model is right {p}% of the time. You take the majority of 3 independent answers. How often is the majority right, in percent?
@@ -424,8 +424,8 @@ test-time-compute-thinking-budgets:
     - ask: The model is right only 40% of the time and you add majority voting. Accuracy falls. Why?
       pick: The most common answer is usually wrong
       not:
-        - ['The samples were too different', 'Different samples are needed for voting to help.']
-        - ['Voting needs an even number of samples', 'An odd number avoids ties.']
+        - ['The samples were too different from each other', 'Different samples are needed for voting to help.']
+        - ['Voting only works with an even number of samples', 'An odd number avoids ties.']
       why: Voting amplifies whatever is most frequent. A checker that spots right answers would help.
     - ask: Thinking longer helps up to 4,000 tokens and then accuracy is flat. What budget do you set?
       pick: 'About 4,000, a little above the knee'
@@ -472,13 +472,13 @@ long-context-frontier-models:
     - ask: The model finds facts at the start and the end of a long text but misses those in the middle. What can you do today?
       pick: Put the key passages near the question
       not:
-        - ['Repeat the whole text twice', 'That doubles the cost and creates another middle.']
+        - ['Repeat the whole text twice in the same prompt', 'That doubles the cost and creates another middle.']
         - ['Ask for a longer answer', 'Length does not make it look at the middle.']
       why: This is known as "lost in the middle". Order your context with it in mind.
     - ask: 10,000 manuals, and each question concerns one of them. Long context or retrieval?
       pick: 'Retrieval first, then read the few best pages'
       not:
-        - ['Long context with all manuals', 'They would not fit, and you would pay for all of them each time.']
+        - ['Long context, with all manuals in every single prompt', 'They would not fit, and you would pay for all of them each time.']
         - ['Neither, train the model on the manuals', 'Exact details would still be unreliable and hard to update.']
       why: Search narrows the pile. A long window then reads the selection in full.
   build:
@@ -501,8 +501,8 @@ omni-multimodal-architectures:
     - ask: How can one transformer handle text, images and sound?
       pick: Everything is turned into vectors in one sequence
       not:
-        - ['Images and sound are described in words first', 'Some systems do this, but it loses detail such as tone of voice.']
-        - ['Each kind of input has its own transformer', 'Encoders may differ, but a shared model does the reasoning.']
+        - ['Images and sound are first described in words by another model', 'Some systems do this, but it loses detail such as tone of voice.']
+        - ['Each kind of input is handled by its own transformer', 'Encoders may differ, but a shared model does the reasoning.']
       why: Once everything is a token vector, attention treats them all alike.
     - ask: Audio gives {a} tokens per second and video gives {f} frames per second with {v} tokens each. How many tokens is one minute?
       with: { a: [25, 50], f: [1, 2], v: [64, 256] }
@@ -543,7 +543,7 @@ diffusion-language-models:
     - ask: How does a diffusion language model write a sentence?
       pick: It starts from blanks and fills in many at a time
       not:
-        - ['It writes from left to right, one word at a time', 'That is how ordinary models work.']
+        - ['It writes from left to right, one word after the other', 'That is how ordinary models work.']
         - ['It adds noise to a finished sentence', 'Noise is only added during training.']
       why: Each pass predicts all blanks and keeps the surest ones.
     - ask: A text has {n} tokens and {k} are fixed in each pass. How many passes are needed?
@@ -603,7 +603,7 @@ efficient-llm-serving:
     - ask: What does continuous batching do?
       pick: New requests join as soon as others finish
       not:
-        - ['It waits until a fixed batch is full', 'That is static batching, which leaves gaps.']
+        - ['It waits until a fixed batch is completely full', 'That is static batching, which leaves gaps.']
         - ['It splits one request over many batches', 'The aim is to share a pass between users.']
       why: No slot stays empty while a long answer is still being written.
     - ask: Each pass takes {t} ms and serves {b} users with one token each. How many tokens per second does the server produce?
@@ -619,7 +619,7 @@ efficient-llm-serving:
     - ask: Throughput looks great, but users say that text stutters when someone sends a long document. Why?
       pick: Reading the long prompt blocks everyone's next token
       not:
-        - ['The long document changes the model weights', 'Serving never changes weights.']
+        - ['The long document slowly changes the weights of the model', 'Serving never changes weights.']
         - ['The cache of other users is deleted', 'Then their answers would restart, not stutter.']
       why: Cut long prompts into chunks and mix them with normal steps.
     - ask: You serve a chat (people are waiting) and a nightly report job. How do you set the batch size?
@@ -653,8 +653,8 @@ frontier-evaluation-safety:
     - ask: A model scores 95% on a famous public benchmark. What should you ask first?
       pick: Whether it saw the test during training
       not:
-        - ['Whether the benchmark has a nice website', 'That says nothing about the score.']
-        - ['Whether 95% is a round number', 'It does not matter.']
+        - ['Whether it was allowed to use a calculator', 'That matters less than having seen the answers.']
+        - ['How many weights the model has', 'Size explains neither a real nor a leaked score.']
       why: Public questions leak into training data. Compare with fresh, private ones.
     - ask: A model solves {k} of {n} tasks. What is the approximate 95% margin of error, in percentage points? Use 1.96 × √(p(1 − p) / n).
       with: { k: [50, 80], n: [100, 400] }
@@ -678,7 +678,7 @@ frontier-evaluation-safety:
     - ask: Another model grades your model's answers. How do you make the grades trustworthy?
       pick: Compare a sample of them with human grades
       not:
-        - ['Use the same model for both roles', 'It may favour its own style.']
+        - ['Use the same model for both roles to save effort', 'It may favour its own style.']
         - ['Ask the grader how confident it is', 'It can be confident and biased.']
       why: Check agreement with people, and swap the order of answers to spot position bias.
   build:
@@ -700,7 +700,7 @@ tool-using-reasoning-models:
       pick: Exact results come from a program, not from guessing
       not:
         - ['It makes the model smaller', 'The weights stay the same.']
-        - ['It trains the model to do maths by itself', 'Calling a tool does not change the weights.']
+        - ['It trains the model to do the maths by itself later', 'Calling a tool does not change the weights.']
       why: The model decides what to compute, and the tool computes it.
     - ask: Each step of an agent works {p}% of the time. A task needs {n} steps in a row. How often does the whole task work, in percent?
       with: { p: [90, 95, 99], n: [5, 10, 20] }
@@ -719,7 +719,7 @@ tool-using-reasoning-models:
       pick: Text from a tool was treated as an order
       not:
         - ['The model was too small to read the page', 'It read the page all too well.']
-        - ['The page should have been loaded twice', 'That would only repeat the attack.']
+        - ['The page was loaded only once instead of twice', 'That would only repeat the attack.']
       why: Tool results are data. Limit what the agent may do and confirm risky actions.
     - ask: The tool returns an error. What should a good agent do next?
       pick: Read the error and change the call
@@ -762,7 +762,7 @@ agentic-coding-systems:
     - ask: What separates a coding agent from plain code completion?
       pick: It runs the code and reacts to the result
       not:
-        - ['It knows more programming languages', 'It can use the very same model.']
+        - ['It knows more programming languages and libraries', 'It can use the very same model.']
         - ['It writes longer functions', 'Length is not the point.']
       why: The loop of editing, running and reading the output is what makes it an agent.
     - ask: An attempt solves a task with probability {p}, and tests tell you reliably when it did. After up to {n} attempts, how often is the task solved, in percent?
@@ -788,7 +788,7 @@ agentic-coding-systems:
     - ask: You want an agent to fix bugs overnight. Where should it work?
       pick: On a branch in a sandbox, for review in the morning
       not:
-        - ['On the main branch, to save time', 'A mistake would reach everyone before you wake up.']
+        - ['On the main branch, so that no time is lost with merging', 'A mistake would reach everyone before you wake up.']
         - ['On your laptop with all your keys', 'It could read or leak secrets.']
       why: Limited access and a human review keep mistakes small.
   build:

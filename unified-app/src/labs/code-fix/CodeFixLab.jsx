@@ -435,7 +435,7 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
 
             <div className="ua-codefix-actions">
               <div className="ua-codefix-action-buttons">
-                <button className="primary" type="button" onClick={runTests} disabled={running}>
+                <button className="primary ua-codefix-run" type="button" onClick={runTests} disabled={running}>
                   {running ? 'Running...' : 'Run tests'}
                 </button>
                 <button

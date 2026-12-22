@@ -19,7 +19,7 @@ rl-foundations:
     - ask: A cleaning robot earns points for each piece of dirt it picks up. It starts to empty its own bin and clean again. What went wrong?
       pick: The reward measured the wrong thing
       not:
-        - ['The robot is broken', 'It does exactly what pays.']
+        - ['The robot is broken and has to be repaired', 'It does exactly what pays.']
         - ['The discount was too high', 'It would cheat with any discount.']
       why: Reward the clean room and not the cleaning.
     - ask: You have thousands of labelled examples of the right action. Do you need RL?
@@ -50,7 +50,7 @@ mdp-formalism:
       pick: It holds everything that matters for the future
       not:
         - ['It never changes', 'States change at every step.']
-        - ['It contains the full history', 'It may, but it is enough to keep what matters.']
+        - ['It contains the full history of all earlier steps', 'It may, but it is enough to keep what matters.']
       why: Given the state, the past adds nothing.
     - ask: 'An action leads to a reward of {a} with probability {p} and to {b} otherwise. What is the expected reward?'
       with: { a: [10, 5], b: [-2, 0, -10], p: [0.8, 0.5] }
@@ -102,7 +102,7 @@ value-iteration:
     - ask: What happens in one sweep of value iteration?
       pick: Every state takes the value of its best action
       not:
-        - ['One random state is updated', 'A sweep covers all states.']
+        - ['One random state gets the value of a random action', 'A sweep covers all states.']
         - ['The rewards are changed', 'They are given by the problem.']
       why: Good news spreads one step per sweep.
     - ask: In a corridor, only entering the goal pays 1. The discount is {g}. What is a tile worth that is {k} steps away from the goal?
@@ -120,7 +120,7 @@ value-iteration:
     - ask: The best actions stopped changing after 12 sweeps, but the values still move. What can you do?
       pick: Stop if you only need the actions
       not:
-        - ['Start again with other values', 'They would settle at the same numbers.']
+        - ['Start again with other values for every state', 'They would settle at the same numbers.']
         - ['Lower the discount until they stop', 'That changes the problem.']
       why: The policy is often right long before the values are. Check it with the error bound.
     - ask: A board game has 10⁴⁰ positions. Can you use value iteration?
@@ -161,7 +161,7 @@ policy-iteration:
       pick: 'Judge the current plan, then improve it'
       not:
         - ['Try a random plan, then forget it', 'Nothing would be learned.']
-        - ['Change the rewards, then the plan', 'Rewards are fixed.']
+        - ['Change the rewards, then look for a new plan', 'Rewards are fixed.']
       why: It stops when no single change of action helps.
     - ask: Following the plan from here is worth {v}. Another action pays {r} and leads to a state worth {n} (discount 0.9). By how much is that action better?
       with: { v: [5, 8], r: [1, 2], n: [10, 6] }
@@ -225,7 +225,7 @@ q-learning:
       pick: 'The return if you do this now and act well afterwards'
       not:
         - ['The chance to choose this action', 'That is a policy.']
-        - ['The reward for this one step', 'It also contains the future.']
+        - ['The reward that you receive for this one step alone', 'It also contains the future.']
       why: If you know Q, you just pick the action with the highest value.
     - ask: 'Q is {q}. You receive {r}, and the best next Q is {n}. With learning rate {a} and discount 0.9, what is the new Q?'
       with: { q: [2, 0], r: [1, -1], n: [5, 10], a: [0.5, 0.1] }
@@ -289,9 +289,9 @@ rl-exploration:
       traps: { sqrt(2 * ln(t)): 'Divide by the number of tries.' }
       steps: ['ln({t}) = {= ln(t)}.', '2 × {= ln(t)} ÷ {n} = {= 2*ln(t)/n}.', 'Root: {= sqrt(2*ln(t)/n)}. Rarely tried arms get more.']
     - ask: ε stays at 0.1 for a million steps. What is the cost?
-      pick: One step in ten is wasted for ever
+      pick: About one step in ten goes to a random try for ever
       not:
-        - ['The agent stops learning', 'It goes on learning.']
+        - ['The agent stops learning after a while', 'It goes on learning.']
         - ['The agent forgets the best arm', 'It keeps its averages.']
       why: Let ε shrink, or use a method that explores only where it is unsure.
     - ask: Trying a drug dose at random could harm people. How do you explore?
@@ -356,7 +356,7 @@ policy-gradients:
     - ask: A robot arm has continuous joint angles. Why are policy gradients a natural fit?
       pick: The policy can output a mean and a spread
       not:
-        - ['They need no data', 'They need a lot.']
+        - ['They need hardly any data for this', 'They need a lot.']
         - ['They try all angles', 'There are endlessly many.']
       why: Q-learning needs the best of all actions, which is hard with endless choices.
   build:
@@ -392,7 +392,7 @@ actor-critic:
     - ask: Who does what in actor-critic?
       pick: 'The actor chooses, the critic predicts how it will go'
       not:
-        - ['The critic chooses, the actor predicts', 'It is the other way round.']
+        - ['The critic chooses, the actor predicts how it will go', 'It is the other way round.']
         - ['Both choose, and the better one wins', 'Only the actor acts.']
       why: The surprise of the critic tells the actor whether its choice was good.
     - ask: The critic says {v} here and {n} for the next state. The reward is {r} and the discount 0.9. What is the surprise (TD error)?
@@ -415,7 +415,7 @@ actor-critic:
       pick: You can learn at every step with less noise
       not:
         - ['The end is never reached', 'Sometimes true, but not the main reason.']
-        - ['It gives an unbiased result', 'It is the other way round. The critic adds bias and removes noise.']
+        - ['It gives a result that is free of any bias', 'It is the other way round. The critic adds bias and removes noise.']
       why: You trade a bit of bias for much less variance.
   build:
     title: Generalised advantage estimation
@@ -436,7 +436,7 @@ ppo-clipped-policy-gradient:
     - ask: Why does PPO clip its updates?
       pick: So that one batch cannot change the policy too much
       not:
-        - ['So that rewards stay below 1', 'It clips the ratio, not the reward.']
+        - ['So that the rewards of a batch always stay between 0 and 1', 'It clips the ratio, not the reward.']
         - ['So that the network gets smaller', 'The size is fixed.']
       why: The data came from the old policy and is only valid close to it.
     - ask: An action had probability {o} when it was taken and has {n} now. What is the ratio?
@@ -459,7 +459,7 @@ ppo-clipped-policy-gradient:
       pick: Fewer passes per batch or a smaller learning rate
       not:
         - ['A wider clip range', 'That allows even larger jumps.']
-        - ['More passes per batch', 'They push the policy further from its data.']
+        - ['More passes per batch and a larger learning rate', 'They push the policy further from its data.']
       why: The updates run too far from the policy that collected the data.
   build:
     title: The full PPO loss
@@ -487,7 +487,7 @@ reward-shaping:
     - ask: Why add extra rewards on the way to a goal?
       pick: The agent gets hints long before it reaches the goal
       not:
-        - ['The goal reward stops being needed', 'It still defines the task.']
+        - ['The reward at the goal itself is then no longer needed', 'It still defines the task.']
         - ['The agent then explores more', 'Hints usually focus it.']
       why: With one reward at the end, an agent may wander for ages without any feedback.
     - ask: 'The potential here is {a} and at the next state {b}. With discount {g}, what is the shaping bonus γ × next − here?'
@@ -509,7 +509,7 @@ reward-shaping:
     - ask: How do you add hints without changing which plan is best?
       pick: As the difference of a potential between states
       not:
-        - ['By keeping the hints very small', 'Small hints can still add up.']
+        - ['By keeping all of the hints as small as possible', 'Small hints can still add up.']
         - ['By paying for each step taken', 'Then long ways become attractive.']
       why: Such bonuses cancel along any path except for start and end.
   build:
@@ -534,7 +534,7 @@ grpo-reasoning:
     - ask: What does GRPO use instead of a critic?
       pick: The average of a group of answers to the same question
       not:
-        - ['A second language model', 'That is what it avoids.']
+        - ['A second language model that rates every one of the answers', 'That is what it avoids.']
         - ['The answer from a textbook', 'It may check answers, but the baseline comes from the group.']
       why: Better than your siblings means good.
     - ask: 'Rewards in a group of 4 are 1, {a}, {b} and 0. What is the advantage of the first before scaling?'
@@ -585,7 +585,7 @@ dapo-reasoning-rl:
     - ask: What does DAPO do with a group in which every answer is right?
       pick: It drops it and samples another question
       not:
-        - ['It gives all answers a high advantage', 'They are all equal, so the advantage is 0.']
+        - ['It gives all of its answers a high advantage', 'They are all equal, so the advantage is 0.']
         - ['It counts it twice', 'Twice nothing is still nothing.']
       why: Every group in the batch should teach something.
     - ask: Each answer is right with probability {p}. What is the chance that all {n} are wrong, so the group is useless?
@@ -610,7 +610,7 @@ dapo-reasoning-rl:
       pick: A soft penalty near the length limit
       not:
         - ['Dynamic sampling', 'It chooses questions.']
-        - ['The higher upper clip', 'It helps rare good answers.']
+        - ['The higher upper clip for rare good answers', 'It helps rare good answers.']
       why: The penalty grows smoothly as an answer runs into its budget.
   build:
     title: DAPO token objective

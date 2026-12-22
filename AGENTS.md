@@ -39,9 +39,9 @@ rtk node .agents/skills/visual-theme-audit/scripts/audit-unified-app.mjs
 ## Questions and Coding Exercises
 
 - Each lesson has a five-step question path and one build task in `unified-app/src/data/practice/*.yaml`, listed in `practiceIndex.js`. A number question gives values in `with`, a formula in `answer`, a reason for each typical wrong result in `traps`, and the working in `steps`. Values rotate, so write text with `{name}` or `{= formula}`. A choice question gives a reason for every wrong option.
-- Keep the right option from being the longest one, and make wrong options real mistakes.
+- Wrong options must be real mistakes. The length of an option must not give the answer away, which a test checks.
 - Solving all five steps completes a lesson. The older question bank is optional recall practice.
-- `unified-app/src/labs/build/codingRamp.js` turns the raw exercises into a ramp: easy to hard, answers moved from the instructions to the hints, then the build task. `exerciseRepairs.js` holds extra cases for exercises whose own checks are too weak.
+- `unified-app/src/labs/build/codingRamp.js` turns the raw exercises into a ramp: easy to hard, answers moved from the instructions to the hints, then the build task. `exerciseRepairs.js` holds extra cases for exercises whose own checks are too weak, and `exerciseTasks.js` holds tasks that do not contain the code.
 - `src/data/practiceContent.test.mjs` runs every answer, solution, and starter. No exercise may pass before the learner writes something.
 
 ## SEO Coverage

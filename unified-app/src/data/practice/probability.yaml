@@ -21,7 +21,7 @@ probability-distributions:
     - ask: Your count data has a mean of 5 and a variance of 40. Why does a Poisson model fit badly?
       pick: Its variance must equal its mean
       not:
-        - ['Its mean must be below 1', 'Any positive mean is allowed.']
+        - ['Its mean must always lie below 1', 'Any positive mean is allowed.']
         - ['It cannot produce the value 0', 'It can.']
       why: Such data is overdispersed. A negative binomial has a separate spread.
     - ask: You model waiting times at a counter. Why not use a normal distribution?
@@ -52,7 +52,7 @@ conditional-probability:
     - ask: What does P(rain | clouds) ask?
       pick: 'Among cloudy days, how many have rain?'
       not:
-        - ['Among all days, how many have both?', 'That is P(rain and clouds).']
+        - ['Among all days, how many have rain and clouds?', 'That is P(rain and clouds).']
         - ['Among rainy days, how many have clouds?', 'That is P(clouds | rain).']
       why: The part after the bar tells you which group you look at.
     - ask: Of {n} people, {b} smoke, and {a} of the smokers cough. What is P(cough | smoke)?
@@ -69,7 +69,7 @@ conditional-probability:
     - ask: 'Most plane passengers who survived a crash wore a seat belt. Does that alone show that belts help?'
       pick: 'No, compare with those who did not survive'
       not:
-        - ['Yes, the number is high', 'Almost everyone wears one.']
+        - ['Yes, since the share of survivors with a belt is so high', 'Almost everyone wears one.']
         - ['No, belts have no effect', 'That does not follow either.']
       why: You need P(survive | belt) against P(survive | no belt).
     - ask: Two events are independent. What does learning about one tell you about the other?
@@ -159,7 +159,7 @@ sampling-confidence-intervals:
     - ask: An online poll with 100,000 clicks gets the election wrong, and one with 1,000 random people gets it right. Why?
       pick: The clicks came from a special group
       not:
-        - ['100,000 is too many', 'More is fine if it is random.']
+        - ['100,000 clicks are too many for a clean result', 'More is fine if it is random.']
         - ['The small poll was lucky', 'Possible, but random samples work by design.']
       why: Size does not repair a skewed sample.
     - ask: You want the uncertainty of a median and do not know a formula. What do you do?
@@ -192,7 +192,7 @@ hypothesis-testing-intuition:
     - ask: What does a p-value of 0.03 mean?
       pick: 'If nothing were going on, data this extreme would be rare'
       not:
-        - ['There is a 3% chance that nothing is going on', 'The p-value assumes that. It does not measure it.']
+        - ['There is a 3% chance that nothing is going on in this experiment', 'The p-value assumes that. It does not measure it.']
         - ['The effect is 3% large', 'It says nothing about size.']
       why: It measures how surprising the data is under the null hypothesis.
     - ask: A coin shows {k} heads in a row. If it is fair, how likely is a run of {k} equal sides, all heads or all tails?
@@ -210,8 +210,8 @@ hypothesis-testing-intuition:
       pick: Whether it is large enough to matter
       not:
         - ['Whether p is below 0.01, too', 'It surely is.']
-        - ['Whether the test ran long enough', 'There is plenty of data.']
-      why: Significant means "probably not 0". It does not mean important.
+        - ['Whether the test ran for long enough', 'There is plenty of data.']
+      why: Significant means that chance alone would rarely give such a result. It does not mean important.
     - ask: You have two small groups with odd-looking data. Which test needs the fewest assumptions?
       pick: Shuffling the labels many times
       not:
@@ -263,7 +263,7 @@ maximum-likelihood-estimation:
     - ask: You flip a coin twice and get two heads. Maximum likelihood says p = 1. What is the problem?
       pick: Too little data for such a strong claim
       not:
-        - ['The formula was used wrongly', '2 ÷ 2 is 1.']
+        - ['The formula was not used in the right way', '2 ÷ 2 is 1.']
         - ['The coin must be fake', 'A fair coin does this in a quarter of all cases.']
       why: Add a prior, or report how uncertain the estimate is.
     - ask: Why do programs maximise the log of the likelihood?
@@ -312,7 +312,7 @@ loss-functions-likelihoods:
     - ask: You train a classifier with squared error on sigmoid outputs. It hardly learns from its worst mistakes. Why?
       pick: The sigmoid is flat where it is badly wrong
       not:
-        - ['Squared error is negative there', 'It is never negative.']
+        - ['Squared error becomes negative for mistakes', 'It is never negative.']
         - ['Mistakes are rare', 'It learns little from each one.']
       why: Cross-entropy cancels the flat part, so large mistakes give large gradients.
     - ask: A delivery that is 10 minutes late costs three times as much as one that is 10 minutes early. Which loss do you choose for the forecast?
@@ -344,7 +344,7 @@ expected-value-variance:
     - ask: A game pays 10 euros with a chance of 1 in 10, otherwise nothing. What does "expected value 1 euro" mean?
       pick: The average per game over many games
       not:
-        - ['You will most likely win 1 euro', 'You can only win 10 or 0.']
+        - ['You will most likely win about 1 euro', 'You can only win 10 or 0.']
         - ['You win 1 euro in every game', 'You usually win nothing.']
       why: An expected value does not have to be a possible result.
     - ask: You win {a} euros with probability {p} and lose {b} euros otherwise. What is the expected value?
@@ -393,7 +393,7 @@ entropy:
     - ask: What does entropy measure?
       pick: How uncertain an outcome is
       not:
-        - ['How large the numbers are', 'Only probabilities matter.']
+        - ['How large the observed numbers are', 'Only probabilities matter.']
         - ['How many values you observed', 'It belongs to the distribution, not to the sample size.']
       why: It is the average surprise, or the average number of yes/no questions you need.
     - ask: A wheel has {n} equally likely fields. What is its entropy in bits?
@@ -416,7 +416,7 @@ entropy:
     - ask: A decision tree can split on "customer ID", which brings the entropy to 0. Is that a good split?
       pick: 'No, it only memorises each row'
       not:
-        - ['Yes, zero entropy is ideal', 'It says nothing about new customers.']
+        - ['Yes, an entropy of zero is the ideal result', 'It says nothing about new customers.']
         - ['Yes, if there are many customers', 'More customers make it no more useful.']
       why: Purity alone rewards columns with many values.
   build:
@@ -447,8 +447,8 @@ cross-entropy:
     - ask: When is the cross-entropy loss of a prediction large?
       pick: When the model is sure and wrong
       not:
-        - ['When the model is unsure', 'Being unsure costs a moderate amount.']
-        - ['When there are many classes', 'Only the probability of the right class counts.']
+        - ['When the model is unsure about all classes', 'Being unsure costs a moderate amount.']
+        - ['When there are many classes to choose from', 'Only the probability of the right class counts.']
       why: −ln(p) grows without limit as p goes to 0.
     - ask: The model gives the right class {p}. What is the loss (natural log)?
       with: { p: [0.7, 0.2, 0.05] }
@@ -470,7 +470,7 @@ cross-entropy:
       pick: Aim for 0.9 instead of 1 for the label
       not:
         - ['Train until the loss is 0', 'Then the wrong labels are learned by heart.']
-        - ['Square the cross-entropy', 'That punishes the wrong labels even more.']
+        - ['Square the cross-entropy of every single label', 'That punishes the wrong labels even more.']
       why: Label smoothing stops the model from becoming completely sure.
   build:
     title: Cross-entropy that never breaks
@@ -544,7 +544,7 @@ spearman-correlation:
     - ask: What does Spearman correlation compare?
       pick: The order of the values
       not:
-        - ['The values themselves', 'That is Pearson correlation.']
+        - ['The size of the values themselves', 'That is Pearson correlation.']
         - ['The averages of both columns', 'Averages play no role.']
       why: It is Pearson correlation computed on ranks.
     - ask: 'y = x³ for x = 1, 2, 3, {n}. What is the Spearman correlation?'
@@ -562,13 +562,13 @@ spearman-correlation:
       pick: A steadily rising curve or a few extreme points
       not:
         - ['A U shape', 'Then both would be low.']
-        - ['A random cloud', 'Then Spearman would be near 0.']
+        - ['A random cloud of points without any visible direction', 'Then Spearman would be near 0.']
       why: Ranks ignore how far apart values are.
     - ask: Energy use is high on cold and hot days and low in between. Which correlation shows this?
       pick: Neither
       not:
         - ['Spearman', 'The relation goes down and then up.']
-        - ['Pearson', 'It only sees straight lines.']
+        - ['Pearson, the standard one', 'It only sees straight lines.']
       why: Both can be near 0 although the link is strong. Always plot the data.
   build:
     title: Spearman with ties
@@ -616,7 +616,7 @@ markov-chains:
     - ask: Text from a chain of letter pairs looks odd. How do you make it more natural?
       pick: Let the state hold more letters
       not:
-        - ['Run the chain longer', 'You get more odd text.']
+        - ['Run the same chain for much longer', 'You get more odd text.']
         - ['Start from another letter', 'It soon forgets the start.']
       why: With longer states the chain knows more context, but it needs far more data.
   build:
@@ -645,7 +645,7 @@ bloom-filter:
     - ask: A Bloom filter says "not in the set". How sure is that?
       pick: Completely sure
       not:
-        - ['Probably right', 'It can only be wrong when it says yes.']
+        - ['It is probably right', 'It can only be wrong when it says yes.']
         - ['Not sure at all', 'A missing bit is proof.']
       why: Adding an item sets all its bits. If one is 0, it was never added.
     - ask: The filter has {m} bits and {k} hash functions, and holds {n} items. What share of the bits is set, using 1 − e^(−kn/m)?
@@ -663,13 +663,13 @@ bloom-filter:
     - ask: You delete an item by setting its bits to 0. What breaks?
       pick: Other items seem to be missing
       not:
-        - ['The filter becomes slower', 'Speed stays the same.']
+        - ['The filter becomes slower with each deletion', 'Speed stays the same.']
         - ['The filter gives more false alarms', 'There are fewer bits set.']
       why: Items share bits. Use counters if you need to delete.
     - ask: Most lookups in your slow database find nothing. How does a Bloom filter help?
       pick: It answers most of them without the database
       not:
-        - ['It stores the missing rows', 'It stores bits only.']
+        - ['It stores the rows that are missing from the database', 'It stores bits only.']
         - ['It makes each query faster', 'It avoids queries.']
       why: Only a "maybe" needs the slow check.
   build:
@@ -717,7 +717,7 @@ pagerank:
     - ask: A spammer creates 10,000 pages that all link to his shop. Why does this help less than he hopes?
       pick: No important page links to his pages
       not:
-        - ['Links from new pages do not count', 'They count, but carry little.']
+        - ['Links from new pages never count at all', 'They count, but carry little.']
         - ['The shop has too many visitors', 'Visitors are not measured.']
       why: They only pass on the tiny rank from random jumps.
   build:

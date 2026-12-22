@@ -19,7 +19,7 @@ attention-mechanism:
     - ask: Attention weights in a new model are almost exactly 0 or 1 from the first step, and gradients vanish. What is the likely bug?
       pick: The scores are not divided by √d
       not:
-        - ['The values were not normalised', 'Values are applied after the softmax and cannot make it saturate.']
+        - ['The values were not normalised before mixing', 'Values are applied after the softmax and cannot make it saturate.']
         - ['There are too few attention heads', 'Fewer heads limit variety. They do not saturate the softmax.']
       why: Dot products grow with vector size. Without scaling, softmax gets huge inputs and turns flat.
     - ask: A sequence doubles in length. What happens to the number of query-key scores in full attention?
@@ -50,7 +50,7 @@ self-attention:
     - ask: What makes attention "self"-attention?
       pick: Queries, keys and values come from the same sequence
       not:
-        - ['Each token attends only to itself', 'Every token can attend to all tokens of its own sequence.']
+        - ['Each token attends only to itself and ignores the rest', 'Every token can attend to all tokens of its own sequence.']
         - ['The model learns without any labels', 'That describes self-supervised training, a different idea.']
       why: In cross-attention, the keys and values come from another sequence instead.
     - ask: A model of width {d} uses {h} heads. How many numbers does one query vector have in each head?
@@ -67,7 +67,7 @@ self-attention:
       pick: The layer cannot tell the order of the tokens
       not:
         - ['The attention weights are all equal', 'The weights can be very different. They simply move with their tokens.']
-        - ['The layer has a bug in its softmax', 'This is how the maths works, not a bug.']
+        - ['The layer has a bug in the way it computes its softmax', 'This is how the maths works, not a bug.']
       why: Nothing in the formula mentions position, so it has to be added separately.
     - ask: Pruning tests show that half the heads can be removed with almost no loss. What is a sensible conclusion?
       pick: Many heads do overlapping work
@@ -97,7 +97,7 @@ attention-masks:
     - ask: Why does a language model hide future tokens during training?
       pick: Otherwise it could copy the answer it must predict
       not:
-        - ['Future tokens would make the batch too large', 'The tokens are in the batch anyway. The mask only blocks looking at them.']
+        - ['Future tokens would make the training batch too large', 'The tokens are in the batch anyway. The mask only blocks looking at them.']
         - ['Future tokens have no embeddings yet', 'All tokens are embedded before attention runs.']
       why: Each position predicts the next token, which sits right there in the input.
     - ask: With a causal mask, how many query-key pairs are allowed in a sequence of {n} tokens?
@@ -114,12 +114,12 @@ attention-masks:
       pick: The remaining weights no longer add up to 1
       not:
         - ['The forbidden tokens still get a gradient of 1', 'Their weight is 0, but the bigger issue is the lost share of attention.']
-        - ['Softmax fails because zero has no logarithm', 'No logarithm is taken here.']
+        - ['Softmax fails because zero does not have a logarithm', 'No logarithm is taken here.']
       why: The masked tokens already took part of the total. Put −∞ into the scores before softmax.
     - ask: You batch short and long sentences for a language model. Which masks do you need?
       pick: Both a causal mask and a padding mask
       not:
-        - ['Only a causal mask', 'Then real tokens could attend to padding placed before them, or padding would count in the loss.']
+        - ['Only a causal mask, since it covers padding too', 'Then real tokens could attend to padding placed before them, or padding would count in the loss.']
         - ['Only a padding mask', 'Then every position could still see the token it must predict.']
       why: One hides the future and the other hides filler. They are combined before softmax.
   build:
@@ -140,7 +140,7 @@ positional-encoding:
     - ask: Why does a transformer need position information at all?
       pick: Attention treats its input as an unordered set
       not:
-        - ['Embeddings are too short to hold a word', 'Embedding size has nothing to do with order.']
+        - ['Embeddings are too short to hold a whole word', 'Embedding size has nothing to do with order.']
         - ['Softmax sorts tokens by their score', 'Softmax keeps the order. It simply does not use it.']
       why: Without positions, "dog bites man" and "man bites dog" give the same set of vectors.
     - ask: In sinusoidal encoding, the first number for position p is sin(p). What is it for position {p} (in radians)?
@@ -157,7 +157,7 @@ positional-encoding:
     - ask: A model with learned position embeddings was trained on 512 tokens. You feed it 600 and it crashes or talks nonsense. Why?
       pick: Positions 513 to 600 never got a trained vector
       not:
-        - ['Attention cannot handle more than 512 keys', 'Attention itself works for any length. Memory is the only limit.']
+        - ['Attention cannot compare more than 512 keys at the same time', 'Attention itself works for any length. Memory is the only limit.']
         - ['The words at the end are out of vocabulary', 'The vocabulary does not depend on position.']
       why: A learned table has exactly one row per trained position.
     - ask: Your task needs "three words back" to mean the same thing everywhere in a long text. Which kind of encoding suits it best?
@@ -200,8 +200,8 @@ rope:
     - ask: With a KV cache, generated text falls apart after the prompt. New queries are always rotated as position 0. What is the fix?
       pick: Pass the true position of each new token
       not:
-        - ['Clear the cache after every new token', 'That hides the bug by redoing all the work.']
-        - ['Rotate the cached values as well', 'RoPE never rotates values.']
+        - ['Clear the whole cache after every new token', 'That hides the bug by redoing all the work.']
+        - ['Rotate the cached values as well as the cached keys', 'RoPE never rotates values.']
       why: Cached keys carry their real positions, so the offsets to position 0 are all wrong.
     - ask: Vectors keep their length when RoPE is applied. Why is that useful?
       pick: Position changes the match, not the strength of a token
@@ -247,13 +247,13 @@ grouped-query-attention:
       pick: Every query still attends to all tokens
       not:
         - ['GQA skips tokens only during training', 'It never skips tokens, in training or later.']
-        - ['Nothing, that is how it saves memory', 'It saves memory by storing fewer key-value heads per token.']
+        - ['Nothing, reading fewer tokens is how it saves memory', 'It saves memory by storing fewer key-value heads per token.']
       why: The number of tokens read is unchanged. Each token simply takes less space.
     - ask: Quality drops with a single shared KV head, but full attention does not fit in memory. What do you try?
       pick: A few KV groups, such as 4 or 8
       not:
         - ['More query heads on the single KV head', 'The bottleneck is the single shared view of the keys, which stays.']
-        - ['Removing the KV cache entirely', 'Then every new token recomputes the whole prompt.']
+        - ['Removing the KV cache from the model entirely', 'Then every new token recomputes the whole prompt.']
       why: GQA sits between the two extremes. A handful of groups usually recovers most of the quality.
   build:
     title: KV cache calculator
@@ -325,7 +325,7 @@ flash-attention:
     - ask: FlashAttention is faster than the usual implementation. What does it change?
       pick: The order of the work and the memory traffic
       not:
-        - ['The formula, which it approximates', 'The result is the same apart from rounding.']
+        - ['The formula, which it replaces by a fast approximation', 'The result is the same apart from rounding.']
         - ['The number of tokens each query reads', 'Every query still reads every token. It is not sparse attention.']
       why: It works in tiles that fit into fast on-chip memory and never writes out the full score matrix.
     - ask: A sequence has {n} thousand tokens. How many million entries does the full score matrix have for one head?
@@ -342,7 +342,7 @@ flash-attention:
       pick: Keep a running maximum and total for each row
       not:
         - ['Normalise each tile separately', 'Then each tile would sum to 1 and the full row would sum to far more.']
-        - ['Read the row once without tiles first', 'That brings back the memory traffic you wanted to avoid.']
+        - ['Read every row once without tiles before you start', 'That brings back the memory traffic you wanted to avoid.']
       why: When a new maximum appears, the earlier partial result is rescaled. The final answer is exact.
     - ask: Your prompts are 100 tokens long and FlashAttention brings no speed-up. Is something broken?
       pick: 'No, the score matrix is tiny at this length'
@@ -379,7 +379,7 @@ spec-sparse-attention:
     - ask: Speculative decoding and sparse attention save different things. Which pairing is right?
       pick: Speculation saves target passes and sparsity saves cache reads
       not:
-        - ['Speculation saves cache reads and sparsity saves passes', 'It is the other way round.']
+        - ['Speculation saves cache reads and sparsity saves target model passes', 'It is the other way round.']
         - ['Both shrink the weights of the target model', 'Neither changes the size of the model.']
       why: They attack separate costs, so combining them can multiply the gains.
     - ask: The drafter proposes {d} tokens and the target accepts the first {a}. Counting the one token the target adds itself, how many tokens does this pass yield?
@@ -420,7 +420,7 @@ turboquant:
     - ask: When you compress keys in the KV cache, what matters most to preserve?
       pick: Their dot products with the queries
       not:
-        - ['Every single number to six decimals', 'Individual errors are fine if they cancel out in the dot product.']
+        - ['Every single number, up to six decimals', 'Individual errors are fine if they cancel out in the dot product.']
         - ['The order of the numbers inside a key', 'Order is never changed by rounding values.']
       why: Attention only uses keys through dot products, so those decide the output.
     - ask: Cache numbers go from {a} bits to {b} bits each. How many times smaller is the cache?
@@ -437,7 +437,7 @@ turboquant:
     - ask: One number in each key is 50 times larger than the rest. After 4-bit quantisation the small ones all become 0. What helps?
       pick: Rotating the vectors first to spread the energy
       not:
-        - ['Dropping the large number to free up range', 'It carries most of the dot product, so scores would change completely.']
+        - ['Dropping the large number to free up range for the others', 'It carries most of the dot product, so scores would change completely.']
         - ['Quantising the queries with the same scale', 'Queries are not stored in the cache and the small key values would still vanish.']
       why: A rotation keeps dot products when applied to both sides, and it removes the extreme values.
     - ask: Average reconstruction error is small, yet long-context answers got worse. Which measurement should you add?
@@ -467,7 +467,7 @@ native-sparse-attention:
       pick: 'A rough map, the important blocks, and the recent tokens'
       not:
         - ['The past, the present, and the future tokens', 'Future tokens stay hidden in a language model.']
-        - ['Queries, keys, and values in separate branches', 'Every branch uses all three.']
+        - ['Queries, keys, and values, each handled in a separate branch', 'Every branch uses all three.']
       why: Compression gives the map, selection zooms in, and the sliding window keeps local detail.
     - ask: A context of {n} tokens is compressed in blocks of {b}. The model also reads {k} full blocks and a window of {w} tokens. How many entries does one query read?
       with: { n: [4096, 8192], b: [16, 32], k: [4, 8], w: [128, 256] }
@@ -483,7 +483,7 @@ native-sparse-attention:
       pick: Scattered reads are slow on a GPU
       not:
         - ['Blocks always contain better tokens', 'Single tokens are at least as well chosen. The issue is how they are fetched.']
-        - ['Single tokens cannot be cached', 'They are in the cache. They are just spread all over it.']
+        - ['Single tokens cannot be stored in the cache', 'They are in the cache. They are just spread all over it.']
       why: Memory delivers neighbouring data together. Blocks match the hardware.
     - ask: You add sparsity only after training a dense model and quality falls sharply. What does "native" suggest instead?
       pick: Train with the sparse pattern from the start
@@ -537,7 +537,7 @@ multi-head-latent-attention:
     - ask: Memory is your bottleneck but you have spare compute. Which trade does this method make?
       pick: More computation for a smaller cache
       not:
-        - ['A larger cache for less computation', 'That is the usual trade of caching everything.']
+        - ['A larger cache in exchange for less computation', 'That is the usual trade of caching everything.']
         - ['Fewer tokens read for the same cache', 'That is sparse attention.']
       why: Rebuilding from the latent costs some matrix work and saves a lot of memory traffic.
   build:

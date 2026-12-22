@@ -3,7 +3,7 @@ gradient-descent:
     - ask: The slope of the loss at your weight is positive. Where should the weight go?
       pick: Down
       not:
-        - ['Up', 'That climbs the loss.']
+        - ['Up, along the slope', 'That climbs the loss.']
         - ['Nowhere until the slope is 0', 'You only reach slope 0 by moving.']
       why: A positive slope means a larger weight gives a larger loss.
     - ask: The weight is {w}, the gradient is {g} and the learning rate is {r}. What is the new weight?
@@ -26,8 +26,8 @@ gradient-descent:
     - ask: The gradient is almost 0 but the loss is still high. What could be true?
       pick: You are on a plateau or a saddle
       not:
-        - ['You have found the best weights', 'A flat spot can be anywhere.']
-        - ['The gradient has the wrong sign', 'A wrong sign would make the loss climb.']
+        - ['You have found the best weights there are', 'A flat spot can be anywhere.']
+        - ['The gradient was computed with the wrong sign', 'A wrong sign would make the loss climb.']
       why: Try momentum or a new start, and look at the loss before you stop.
   build:
     title: Fit a line by gradient descent
@@ -72,14 +72,14 @@ optimization:
     - ask: Two runs with different seeds end with different weights and the same loss. What does that tell you?
       pick: The landscape has many equally good spots
       not:
-        - ['One run has a bug', 'Both work.']
+        - ['One of the two runs must contain a bug', 'Both work.']
         - ['The loss is convex', 'A strictly convex loss has one best point.']
       why: Neurons can swap places, for example, without changing the function.
     - ask: Your loss counts wrong answers, and gradient descent does not move. What is the fix?
       pick: Use a smooth stand-in such as cross-entropy
       not:
         - ['Use a larger learning rate', 'The slope is 0, so the step stays 0.']
-        - ['Count right answers instead', 'That is just as flat.']
+        - ['Count the right answers instead of the wrong ones', 'That is just as flat.']
       why: A count is a staircase and has no slope to follow.
   build:
     title: Compare optimisers on a narrow valley
@@ -102,7 +102,7 @@ linear-regression:
     - ask: 'A model says price = 50 + 3 × area. What does the 3 mean?'
       pick: One more unit of area adds 3 to the price
       not:
-        - ['A house without area costs 3', 'That would be the 50.']
+        - ['A house without any area at all costs 3', 'That would be the 50.']
         - ['The model is 3% accurate', 'It says nothing about accuracy.']
       why: A slope is the change per unit, with everything else fixed.
     - ask: 'The model is y = {a} + {b}x. For x = {x} the real value is {y}. What is the squared error?'
@@ -118,13 +118,13 @@ linear-regression:
     - ask: The leftovers form a clear U when plotted against x. What does that tell you?
       pick: The relation is curved
       not:
-        - ['The data is too noisy', 'Noise has no shape.']
+        - ['The data is too noisy for a line', 'Noise has no shape.']
         - ['The slope has the wrong sign', 'That would give a tilt, and least squares removes tilts.']
       why: Add a squared term or transform x.
     - ask: One data entry error (a price of 9,000,000) tilts the whole line. What do you do?
       pick: Correct it, or use a loss that forgives outliers
       not:
-        - ['Keep it, all data is valuable', 'A typing error is not information.']
+        - ['Keep it, because all data is valuable to the model', 'A typing error is not information.']
         - ['Delete every high price', 'Real expensive houses would go too.']
       why: Squaring makes one huge miss outweigh hundreds of normal ones.
   build:
@@ -181,8 +181,8 @@ train-validation-test-split:
     - ask: A patient has 30 scans, and they are spread over training and test. The result is excellent. Why should you doubt it?
       pick: The model can recognise the patient
       not:
-        - ['30 scans are too many', 'More scans are good, if they stay together.']
-        - ['Scans cannot be used for training', 'They can.']
+        - ['30 scans are far too many for one patient', 'More scans are good, if they stay together.']
+        - ['Scans of patients cannot be used for training', 'They can.']
       why: Split by patient and not by scan.
     - ask: You looked at the test score, changed the model and tested again, ten times. What do you have now?
       pick: A second validation set
@@ -228,7 +228,7 @@ cross-validation:
     - ask: You picked the best of 200 settings by cross-validation and report its score. What is wrong?
       pick: The winner's score is partly luck
       not:
-        - ['200 is too few', 'More tries would make it worse.']
+        - ['200 settings are too few for a fair choice', 'More tries would make it worse.']
         - ['Folds must not be reused', 'All settings should see the same folds.']
       why: Check the winner on data that had no part in the choice, or use nested cross-validation.
     - ask: You forecast sales for next week. How should the folds look?
@@ -261,7 +261,7 @@ data-leakage-deep-dive:
       pick: Training on information you will not have later
       not:
         - ['Losing data because of a full disk', 'That is a storage problem.']
-        - ['Sharing customer data with others', 'That is a privacy problem.']
+        - ['Sharing the data of customers with others by mistake', 'That is a privacy problem.']
       why: The model looks great in tests and fails in real use.
     - ask: A model reaches {a}% in tests and {b}% after launch. Without the leaking column, the test gave {c}%. How many points of the gap did the leak explain?
       with: { a: [98, 95], b: [70, 65], c: [72, 75] }
@@ -319,7 +319,7 @@ feature-scaling-preprocessing:
     - ask: You turned the city names into 1, 2, 3 and used a linear model. What is the problem?
       pick: The model thinks city 3 is three times city 1
       not:
-        - ['Numbers cannot stand for text', 'They can, if they are used well.']
+        - ['A linear model cannot use numbers that stand for text', 'They can, if they are used well.']
         - ['Three cities are too few', 'The number of cities does not matter.']
       why: Give each city its own 0/1 column.
     - ask: Incomes have a few huge values. Which scaling is safest?
@@ -356,7 +356,7 @@ k-means:
     - ask: What are the two steps that k-means repeats?
       pick: 'Assign points to the nearest centre, move centres to the mean'
       not:
-        - ['Split the largest group, merge the two smallest', 'That is another kind of clustering.']
+        - ['Split the largest group in two, then merge the two smallest ones', 'That is another kind of clustering.']
         - ['Remove outliers, count the groups', 'It does neither.']
       why: Each step can only lower the total squared distance.
     - ask: The centres are at {a} and {b} on a line. What is the squared distance from {x} to the nearer one?
@@ -372,7 +372,7 @@ k-means:
     - ask: You run k-means twice and get different groups. Why?
       pick: The random start leads to different valleys
       not:
-        - ['The data changed in between', 'The same data can give this.']
+        - ['The data must have changed in between the runs', 'The same data can give this.']
         - ['The number of groups was even', 'That is irrelevant.']
       why: Start several times and keep the run with the lowest total distance.
     - ask: Your groups look like two half-moons. Is k-means the right tool?
@@ -411,7 +411,7 @@ overfitting:
       pick: Good on training data and bad on new data
       not:
         - ['Bad on both', 'That is underfitting.']
-        - ['Slow training', 'Speed has nothing to do with it.']
+        - ['Slow training that never seems to finish', 'Speed has nothing to do with it.']
       why: The model learned the noise along with the pattern.
     - ask: Training error is {a}% and validation error is {b}%. How large is the gap in points?
       with: { a: [2, 5], b: [12, 20] }
@@ -426,7 +426,7 @@ overfitting:
     - ask: 'Validation loss: 0.9, 0.6, 0.5, 0.55, 0.7. Which epoch do you keep?'
       pick: The third
       not:
-        - ['The last', 'It got worse after the third.']
+        - ['The last one, after most training', 'It got worse after the third.']
         - ['The first', 'It was still learning.']
       why: The lowest validation loss marks the point before memorising starts.
     - ask: Training error is 25% and validation error is 27%, and you need 10%. Should you collect more data?
@@ -474,7 +474,7 @@ logistic-regression:
       pick: Far below 0.5
       not:
         - ['0.5, the standard value', 'It treats both mistakes as equal.']
-        - ['Far above 0.5', 'That would miss even more patients.']
+        - ['Far above 0.5, to be sure', 'That would miss even more patients.']
       why: Alarm when p × 20 > (1 − p) × 1, so from about 5% on.
   build:
     title: Train a classifier and set its threshold
@@ -500,7 +500,7 @@ classification-metrics:
     - ask: Only 1% of payments are fraud. A model says "never fraud". What is its accuracy?
       pick: 99%
       not:
-        - ['1%', 'It is right for all the honest payments.']
+        - ['1%, the share of fraud', 'It is right for all the honest payments.']
         - ['50%', 'It does not guess.']
       why: Accuracy looks great when one class is rare. Look at recall as well.
     - ask: There are {tp} true alarms, {fp} false alarms and {fn} missed cases. What is the precision?
@@ -522,7 +522,7 @@ classification-metrics:
     - ask: A spam filter must never hide an important mail. Which metric comes first?
       pick: Precision for spam
       not:
-        - ['Recall for spam', 'It pushes the filter to catch everything, good mails included.']
+        - ['Recall for spam mails', 'It pushes the filter to catch everything, good mails included.']
         - ['Accuracy', 'It treats a lost mail like a missed ad.']
       why: What it calls spam has to be spam.
   build:
@@ -553,7 +553,7 @@ roc-pr-curves:
       pick: a random positive outranks a random negative 80% of the time
       not:
         - ['the model is right 80% of the time', 'That is accuracy at one threshold.']
-        - ['80% of the positives are found', 'That is recall at one threshold.']
+        - ['80% of all the positives are found at the best threshold you can choose', 'That is recall at one threshold.']
       why: AUC looks at the order of the scores only.
     - ask: At one threshold {tp} of {p} positives and {fp} of {n} negatives raise an alarm. What is the false positive rate?
       with: { tp: [80], p: [100], fp: [50, 30], n: [1000, 500] }
@@ -577,7 +577,7 @@ roc-pr-curves:
     - ask: Two models have the same AUC. You can only check the top 100 cases per day. How do you choose?
       pick: By precision in the top 100
       not:
-        - ['Either, since AUC is equal', 'They can differ a lot at the top.']
+        - ['Either one, since their AUC is equal', 'They can differ a lot at the top.']
         - ['By the lower threshold', 'Thresholds of two models are not comparable.']
       why: Measure the part of the ranking that you really use.
   build:
@@ -600,7 +600,7 @@ calibration:
     - ask: What does it mean that a model is well calibrated?
       pick: Of the cases it calls 70%, about 70% happen
       not:
-        - ['It is right 70% of the time', 'Calibration compares promises with results.']
+        - ['Of all its predictions, about 70% turn out to be right', 'Calibration compares promises with results.']
         - ['It is never more than 70% sure', 'It may be very sure when it deserves to be.']
       why: Its probabilities can be taken at face value.
     - ask: In one bin the model says {p}% on average, and {k} of {n} cases happen. How large is the gap in points?
@@ -616,8 +616,8 @@ calibration:
     - ask: You rescale the scores with a temperature. What happens to accuracy at a threshold of 0.5?
       pick: It stays the same
       not:
-        - ['It goes up', 'No case crosses 0.5.']
-        - ['It goes down', 'No case crosses 0.5.']
+        - ['It goes up a little', 'No case crosses 0.5, so no decision changes.']
+        - ['It goes down', 'The model gets less sure, but every case stays on its side of 0.5.']
       why: Dividing by a positive number keeps the sign of the score.
     - ask: A model ranks patients perfectly but is far too sure. You need the expected number of beds. What do you do?
       pick: Recalibrate it on held-out patients
@@ -643,7 +643,7 @@ bias-variance-tradeoff:
     - ask: A model has high variance. How do you notice?
       pick: It changes a lot when you retrain on other data
       not:
-        - ['Its predictions are always too low', 'That is bias.']
+        - ['Its predictions are always too low, whatever data you use', 'That is bias.']
         - ['Its training error is high', 'That also points to bias.']
       why: Variance is sensitivity to the particular training sample.
     - ask: At one point the truth is {t}. Models trained on three samples predict {a}, {b} and {c}. What is the squared bias?
@@ -659,7 +659,7 @@ bias-variance-tradeoff:
     - ask: You make a tree deeper, and the test error first falls and then rises. What happened after the turning point?
       pick: Variance grew faster than bias fell
       not:
-        - ['Bias began to rise', 'Deeper trees have less bias.']
+        - ['Bias began to rise with the depth of the tree', 'Deeper trees have less bias.']
         - ['The noise in the data grew', 'The data is the same.']
       why: The total error adds both parts, so the best depth lies in between.
     - ask: Your error is mostly bias. What will not help?
@@ -692,7 +692,7 @@ regularization:
     - ask: What does an L1 penalty do that L2 does not?
       pick: It sets some weights to exactly 0
       not:
-        - ['It makes all weights equal', 'Neither does that.']
+        - ['It makes all of the weights equal', 'Neither does that.']
         - ['It makes the weights larger', 'Both shrink them.']
       why: L1 pulls with the same force however small a weight is. L2 pulls less and less.
     - ask: The data loss is {d} and the weights are {a} and {b}. With an L2 penalty of {l} × (sum of squares), what is the total?
@@ -714,7 +714,7 @@ regularization:
     - ask: You have 5,000 genes, 80 patients, and expect a few genes to matter. Which penalty?
       pick: L1
       not:
-        - ['L2', 'It keeps all 5,000 genes with small weights.']
+        - ['L2, the usual choice', 'It keeps all 5,000 genes with small weights.']
         - ['None', 'With so many columns the fit would be perfect and useless.']
       why: L1 selects a short list you can check.
   build:
@@ -753,13 +753,13 @@ knn-naive-bayes-svm:
     - ask: Naive Bayes gives a probability of 0 because one word never appeared in spam. What is the fix?
       pick: Add 1 to every count
       not:
-        - ['Remove the mail', 'The next rare word brings the problem back.']
+        - ['Remove the mail from the data', 'The next rare word brings the problem back.']
         - ['Set the probability to 0.5', 'That ignores all the other words.']
       why: This is smoothing. One unseen word must not wipe out all other evidence.
     - ask: With k = 1, your neighbour model is perfect on training data and weak on new data. What do you try?
       pick: A larger k
       not:
-        - ['More features', 'In more dimensions, neighbours become less meaningful.']
+        - ['More features per point', 'In more dimensions, neighbours become less meaningful.']
         - ['k = 0', 'Then there is no one to ask.']
       why: Averaging over more neighbours smooths out noise. Choose k by validation.
   build:
@@ -789,7 +789,7 @@ tree-ensembles:
     - ask: Random forests and boosting both use many trees. What is the difference?
       pick: Boosting trees fix the errors of earlier ones
       not:
-        - ['Forest trees fix the errors of earlier ones', 'They are built independently.']
+        - ['Forest trees fix the errors that earlier trees made', 'They are built independently.']
         - ['Only boosting can predict numbers', 'Both can.']
       why: A forest averages independent trees, and boosting adds them up one by one.
     - ask: A node has {a} cats and {b} dogs. What is its Gini impurity, 1 − Σ p²?
@@ -806,7 +806,7 @@ tree-ensembles:
       pick: Boosting goes on fitting the noise
       not:
         - ['Boosting forgets the earlier trees', 'It keeps all of them.']
-        - ['The forest stops adding trees', 'It adds them, and they are averaged.']
+        - ['The forest stops adding trees after a while', 'It adds them, and they are averaged.']
       why: Stop boosting early with a validation set.
     - ask: You have a table with 50,000 rows and mixed columns. What is a strong first model?
       pick: Gradient boosted trees
@@ -842,7 +842,7 @@ time-series-forecasting-track:
     - ask: What should every forecast be compared with first?
       pick: A naive rule such as "same as last week"
       not:
-        - ['The most complex model available', 'You need to know whether complexity pays at all.']
+        - ['The most complex model that is available', 'You need to know whether complexity pays at all.']
         - ['The average of all years', 'It ignores trend and season.']
       why: Simple rules are surprisingly hard to beat.
     - ask: Exponential smoothing uses new = {a} × value + {= 1-a} × old. The old level is {l} and the value is {v}. What is the new level?
@@ -858,7 +858,7 @@ time-series-forecasting-track:
     - ask: The test error is tiny, but the live forecast is poor. The feature was "7-day average centred on the day". What is wrong?
       pick: It uses the next three days
       not:
-        - ['Seven days are too short', 'The length is not the problem.']
+        - ['Seven days are too short for an average', 'The length is not the problem.']
         - ['Averages cannot be used as features', 'Averages of the past are fine.']
       why: Use a window that ends before the moment of the forecast.
     - ask: Running out of stock costs far more than leftovers. What do you forecast?
@@ -886,7 +886,7 @@ data-engineering-for-ml-track:
     - ask: What is training-serving skew?
       pick: A feature is computed differently in training and in use
       not:
-        - ['The model is trained on too little data', 'That is another problem.']
+        - ['The model is trained on far too little data for its real use', 'That is another problem.']
         - ['The server is slower than the laptop', 'That is latency.']
       why: Share one piece of code for both.
     - ask: A job reads {r} million rows and drops {d}% as invalid. How many million rows remain?
@@ -902,13 +902,13 @@ data-engineering-for-ml-track:
     - ask: The nightly job failed halfway and you run it again. Now some rows appear twice. What was missing?
       pick: Running it twice should give the same result
       not:
-        - ['A faster server', 'It would create the duplicates sooner.']
+        - ['A faster server that finishes before it can fail', 'It can still fail, and then the duplicates come back.']
         - ['A larger table', 'It would hold the duplicates too.']
       why: Replace whole partitions or update by key instead of appending.
     - ask: A supplier silently changed a price from euros to cents. How do you catch this next time?
       pick: Check the value ranges before training
       not:
-        - ['Check that the column is a number', 'It still is.']
+        - ['Check that the column still contains numbers', 'It still is.']
         - ['Check that no value is missing', 'None is missing.']
       why: Types and gaps can be fine while the meaning changed. Compare distributions with yesterday.
   build:

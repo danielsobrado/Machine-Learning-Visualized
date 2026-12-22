@@ -4,7 +4,7 @@ transformer:
       pick: Attention mixes tokens and the MLP works on each token alone
       not:
         - ['Attention stores facts and the MLP mixes tokens', 'The MLP never looks at another token.']
-        - ['Attention reads the text and the MLP writes the next word', 'The next word comes from a final layer after all blocks.']
+        - ['Attention reads the whole text and the MLP writes the next word', 'The next word comes from a final layer after all blocks.']
       why: First tokens exchange information, then each token processes what it received.
     - ask: The MLP widens {d} numbers by a factor of 4 and brings them back. How many weights does it have, without biases?
       with: { d: [100, 256, 512] }
@@ -19,14 +19,14 @@ transformer:
     - ask: You delete the residual connections from a 48-layer transformer. Training loss stays flat. Why?
       pick: The gradient fades before it reaches the early layers
       not:
-        - ['Attention can no longer see earlier tokens', 'Attention looks across tokens inside a layer and does not need the residual path for that.']
+        - ['Attention can no longer see the tokens that came earlier', 'Attention looks across tokens inside a layer and does not need the residual path for that.']
         - ['The model now has too few weights to learn', 'Residual connections have no weights.']
       why: The residual path lets gradients pass straight through every layer.
     - ask: Your transformer must label each word of a sentence as name, place or other. Should you use a causal mask?
       pick: 'No, later words help to decide earlier labels'
       not:
         - ['Yes, every transformer needs one', 'It is only needed when the model must predict the next token.']
-        - ['Yes, otherwise it could copy the labels', 'The labels are not part of the input.']
+        - ['Yes, otherwise it could copy the labels it must predict', 'The labels are not part of the input.']
       why: The whole sentence is available, so let every word look both ways.
   build:
     title: One transformer block
@@ -51,7 +51,7 @@ transformer-architecture-families:
     - ask: Which family fits "read a document and give it one label"?
       pick: Encoder-only
       not:
-        - ['Decoder-only', 'It works, but each token sees only the past, which wastes half the context.']
+        - ['Decoder-only, as in chat models', 'It works, but each token sees only the past, which wastes half the context.']
         - ['Encoder-decoder', 'The decoder is there to write text, and this task writes none.']
       why: The whole input is known, so every token may look both ways.
     - ask: An encoder-decoder reads {s} source tokens while writing {t} target tokens. How many cross-attention pairs are there in one layer?
@@ -67,13 +67,13 @@ transformer-architecture-families:
     - ask: A team uses BERT to write long answers and gets poor text. What is the mismatch?
       pick: It was trained to fill gaps with both sides visible
       not:
-        - ['Its vocabulary has no punctuation tokens', 'It has them. Vocabulary is not the issue.']
+        - ['Its vocabulary has no tokens for punctuation or line breaks', 'It has them. Vocabulary is not the issue.']
         - ['It has no attention between words', 'It has full attention in both directions.']
       why: Writing needs next-token prediction from the left context only.
     - ask: Most new general assistants are decoder-only. What is the main practical reason?
       pick: One simple format covers almost every task
       not:
-        - ['They always use fewer parameters', 'Many of them are the largest models in existence.']
+        - ['They always use fewer parameters than the other two', 'Many of them are the largest models in existence.']
         - ['They read the prompt in both directions', 'They read it left to right.']
       why: Any task can be written as text to continue, so one model and one training goal are enough.
   build:
@@ -92,7 +92,7 @@ llm-training-objectives:
     - ask: What is a base language model trained to do?
       pick: Give high probability to the token that really comes next
       not:
-        - ['Answer questions the way a person would like', 'That comes later, with instruction and preference training.']
+        - ['Answer questions the way a careful and polite person would like', 'That comes later, with instruction and preference training.']
         - ['Decide whether a text is true or false', 'It learns what text looks like, not whether it is true.']
       why: Every position in the training text is a small prediction exercise.
     - ask: The model gives the correct next token a probability of {p}. What is the loss for this token (natural log)?
@@ -108,7 +108,7 @@ llm-training-objectives:
     - ask: In instruction tuning, a team also trains on the tokens of the user's question. What is the side effect?
       pick: The model partly learns to write questions
       not:
-        - ['The model forgets how to read questions', 'It still reads them as context.']
+        - ['The model gradually forgets how to read questions', 'It still reads them as context.']
         - ['The loss becomes negative', 'Cross-entropy with one correct token is never negative.']
       why: Mask the prompt in the loss so that only the answer is learned.
     - ask: Two answers are both correct, but people strongly prefer the shorter one. Which training step can teach that?
@@ -135,7 +135,7 @@ transformer-token-generation:
     - ask: A model writes a sentence of 12 tokens. How often does it run?
       pick: 'Once per token, feeding each choice back in'
       not:
-        - ['Once, and it outputs all 12 together', 'It predicts one next token at a time.']
+        - ['Once, and it outputs all 12 tokens together', 'It predicts one next token at a time.']
         - ['Twice, once to plan and once to write', 'There is no separate planning run.']
       why: Every new token becomes part of the input for the next prediction.
     - ask: Reading the prompt takes {p} ms and each new token takes {t} ms. The first token comes with the prompt pass. How many ms until token {n} appears?
@@ -204,7 +204,7 @@ sampling-strategies:
     - ask: With greedy decoding, a story repeats the same sentence forever. What is going on?
       pick: Each repeat makes the next repeat more likely
       not:
-        - ['The context window has filled up', 'Loops start long before that.']
+        - ['The context window has filled up with old sentences', 'Loops start long before that.']
         - ['The random seed was never changed', 'Greedy decoding uses no randomness.']
       why: The model copies patterns in its context. Some sampling breaks the loop.
     - ask: You extract invoice totals as JSON. Which settings do you choose?
@@ -308,7 +308,7 @@ residual-stream:
     - ask: You want to know which layer first "knows" the answer. What can you do with the residual stream?
       pick: Turn the state after each layer into word scores
       not:
-        - ['Compare the number of weights in each layer', 'All layers usually have the same number.']
+        - ['Compare the number of weights in each of the layers', 'All layers usually have the same number.']
         - ['Remove the embedding and read the loss', 'That breaks the model and says nothing about the layers.']
       why: This is known as the logit lens. It works because all layers write into the same space.
   build:
@@ -328,8 +328,8 @@ bert:
     - ask: What does BERT practise during pretraining?
       pick: Filling in hidden words using both sides
       not:
-        - ['Predicting the next word from the left', 'That is how GPT-style models train.']
-        - ['Translating sentences between languages', 'There are no translation pairs in its training.']
+        - ['Predicting the next word from the words on its left', 'That is how GPT-style models train.']
+        - ['Translating sentences from one language to another', 'There are no translation pairs in its training.']
       why: Seeing both sides gives each word a representation that fits its context.
     - ask: BERT selects 15% of tokens for prediction and shows [MASK] for 80% of those. In {n} tokens, how many become [MASK] on average?
       with: { n: [500, 1000, 200] }
@@ -390,16 +390,16 @@ gpt2-comprehensive:
       digits: 1
       traps: { 2 * 50257 * d / 1000000: 'Sharing removes one of the two tables, not both.' }
       steps: ['A separate output layer would also be 50,257 × {d}.', 'Sharing removes exactly one such table.', 'Saved: {= 50257*d/1000000} million.']
-    - ask: You load GPT-2 weights into your own code. The text is fluent for three words and then turns to noise. Which bug fits?
+    - ask: You load GPT-2 weights into your own code. All shapes match, but the text is noise from the first word on. Which bug fits?
       pick: Layer norm is placed after instead of before each part
       not:
-        - ['The vocabulary is sorted in reverse', 'Then even the first word would be nonsense.']
+        - ['The prompt is too short for the model to understand', 'Even a one-word prompt gives fluent text.']
         - ['The temperature is slightly too low', 'That makes text dull, not noisy.']
       why: GPT-2 normalises before attention and before the MLP, plus once at the end.
     - ask: You have one weekend to learn how LLMs work inside. Why is GPT-2 still a good choice?
       pick: It is small and has the same main parts as newer models
       not:
-        - ['It gives better answers than newer models', 'It is far weaker than current models.']
+        - ['It gives better answers than newer and larger models do', 'It is far weaker than current models.']
         - ['It uses the same position method as newer models', 'It uses learned positions. Most newer models use RoPE.']
       why: Attention, MLP, residual stream and layer norm are all there at a size you can inspect.
   build:
@@ -420,7 +420,7 @@ moe:
     - ask: What does the router in a mixture of experts decide?
       pick: Which few expert networks process each token
       not:
-        - ['Which tokens are dropped from the text', 'Every token is processed.']
+        - ['Which tokens are dropped from the text to save time and memory', 'Every token is processed.']
         - ['Which layers of the model are skipped', 'All layers run. Inside a layer only some experts do.']
       why: Capacity grows with the number of experts while the work per token stays small.
     - ask: A layer has {n} experts of {w} million weights and uses {k} per token. What percentage of the expert weights is active for one token?
@@ -443,7 +443,7 @@ moe:
     - ask: A 400-billion-weight MoE activates 20 billion per token. What do you need to run it?
       pick: Memory for 400 billion and compute for 20 billion
       not:
-        - ['Memory and compute for 20 billion', 'Any expert may be needed next, so all must be available.']
+        - ['Enough memory and compute for the 20 billion active ones', 'Any expert may be needed next, so all must be available.']
         - ['Memory and compute for 400 billion', 'Inactive experts cost no computation.']
       why: MoE saves work, not storage.
   build:
@@ -466,7 +466,7 @@ fine-tuning:
       pick: Two small matrices next to each frozen weight matrix
       not:
         - ['Only the last layer of the model', 'LoRA adds small updates throughout the model.']
-        - ['All weights with a smaller learning rate', 'The original weights do not change at all.']
+        - ['All weights of the model, but with a much smaller learning rate', 'The original weights do not change at all.']
       why: Their product is a low-rank correction that is added to the original matrix.
     - ask: A weight matrix is {d} × {d}. LoRA uses rank {r}. How many weights does it train for this matrix?
       with: { d: [1000, 4000], r: [8, 16] }
@@ -524,7 +524,7 @@ eagle-3-1-speculative-decoding:
     - ask: The first draft tokens are good, but quality drops sharply towards the end of each draft. Why?
       pick: The drafter builds on its own earlier guesses
       not:
-        - ['The large model gets tired of checking', 'Verification is the same for every position.']
+        - ['The large model checks later tokens less strictly', 'It checks every position in the same way.']
         - ['The KV cache is emptied during the draft', 'It is kept.']
       why: Small errors feed the next guess and drift grows. Better normalisation of the drafter's inputs keeps it stable.
     - ask: Acceptance is 30% for poems and 85% for code. How do you set the draft length?
@@ -549,7 +549,7 @@ recommender-systems-ranking-track:
     - ask: Why do large recommenders use two stages?
       pick: A fast step narrows millions to hundreds, then a precise one ranks them
       not:
-        - ['The first step ranks and the second removes duplicates', 'Ranking comes last, because it is expensive.']
+        - ['The first step ranks all items, then the second one removes any duplicates', 'Ranking comes last, because it is expensive.']
         - ['Each stage serves a different group of users', 'Every request goes through both.']
       why: The precise model is too slow to score every item.
     - ask: A user liked {r} items in total. Your top 10 contains {h} of them. What is recall@10?
@@ -565,7 +565,7 @@ recommender-systems-ranking-track:
     - ask: Training only on clicks makes the system push items that were already shown on top. What causes this?
       pick: Position decides much of who gets clicked
       not:
-        - ['Click data has no timestamps', 'Even with timestamps the problem remains.']
+        - ['Click data does not record the time of each click', 'Even with timestamps the problem remains.']
         - ['Users never scroll through the results', 'Some do, but far less often than they see the top.']
       why: Items lower down had less chance. Correct for position or show some items at random.
     - ask: Clicks went up 5% but people cancel more subscriptions. What is the best next step?
@@ -606,13 +606,13 @@ efficient-inference-compression-track:
     - ask: You set 80% of the weights to zero, but inference is not faster at all. Why?
       pick: The hardware still multiplies by the zeros
       not:
-        - ['The zeros were placed in the wrong layers', 'Any layer would show the same effect with ordinary dense code.']
+        - ['The zeros were placed in the wrong layers of the model', 'Any layer would show the same effect with ordinary dense code.']
         - ['Zeros take more bits to store than other numbers', 'They take the same space in a dense matrix.']
       why: Scattered zeros need sparse kernels. Removing whole rows or heads helps on any hardware.
     - ask: After 4-bit quantisation the average score is fine, but one language got much worse. What do you do?
       pick: Test per language and keep sensitive layers at higher precision
       not:
-        - ['Accept it, because the average is what counts', 'Users of that language do not live in the average.']
+        - ['Accept it, because the average over all languages is what counts', 'Users of that language do not live in the average.']
         - ['Prune the model to balance the languages', 'Removing weights would not repair the loss.']
       why: Averages hide local damage. Mixed precision fixes it at little cost.
   build:

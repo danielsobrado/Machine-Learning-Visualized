@@ -21,12 +21,12 @@ model-debugging:
       pick: There is a bug
       not:
         - ['It needs more data', 'Ten examples should be easy.']
-        - ['It overfits', 'Then it would learn them perfectly.']
+        - ['It overfits very quickly', 'Then it would learn them perfectly.']
       why: Overfitting a tiny batch is the quickest test of the whole training code.
     - ask: You have five ideas for improvement and one week. How do you choose?
       pick: By the share of errors that each could fix
       not:
-        - ['By how new the idea is', 'New ideas may target rare errors.']
+        - ['By how new and interesting each idea is', 'New ideas may target rare errors.']
         - ['Try all of them at once', 'You would not know what helped.']
       why: Read 100 errors, sort them into causes, and start with the largest.
   build:
@@ -68,7 +68,7 @@ model-interpretability:
     - ask: The model rates "has a gym membership" as lowering heart risk. The boss wants to give memberships to everyone. What do you say?
       pick: The model shows a link and not a cause
       not:
-        - ['Good idea, the importance is high', 'Healthy people may simply join gyms more often.']
+        - ['Good idea, since the feature has a high importance', 'Healthy people may simply join gyms more often.']
         - ['The feature should be removed', 'It can still be useful for predictions.']
       why: Explanations describe the model. To know what an action does you need an experiment.
     - ask: A bank must give each customer a reason for a refusal. What is the safest choice?
@@ -106,7 +106,7 @@ model-monitoring:
     - ask: What is data drift?
       pick: The inputs look different from the training data
       not:
-        - ['The weights change by themselves', 'Weights stay fixed.']
+        - ['The weights of the model change by themselves over time', 'Weights stay fixed.']
         - ['Data gets lost on the way', 'That is a pipeline failure.']
       why: A model is only tested on what it has seen.
     - ask: 'PSI adds (new − old) × ln(new ÷ old) per bin. A bin goes from {a}% to {b}%. What does it add? (Use shares, not percent.)'
@@ -124,7 +124,7 @@ model-monitoring:
       pick: The link between inputs and result has changed
       not:
         - ['The inputs drifted', 'They look normal.']
-        - ['The dashboard shows too few inputs', 'Possible, but the drop itself is real.']
+        - ['The hit rate always falls over time', 'It falls only if something has changed.']
       why: This is concept drift. Only true outcomes can reveal it.
     - ask: The true outcome is known only after 90 days. What do you watch until then?
       pick: Inputs and the spread of the predictions
@@ -154,7 +154,7 @@ model-fairness:
     - ask: You remove the column "gender" from the data. Is the model fair now?
       pick: 'Not necessarily, other columns can reveal it'
       not:
-        - ['Yes, it cannot know the gender', 'Job titles or shopping can give it away.']
+        - ['Yes, it can no longer know the gender of a person', 'Job titles or shopping can give it away.']
         - ['Yes, if accuracy stays the same', 'Accuracy says nothing about groups.']
       why: You need the column for testing, even if the model does not use it.
     - ask: Loans go to {a}% of group A and {b}% of group B. What is the selection ratio (lower ÷ higher)?
@@ -177,7 +177,7 @@ model-fairness:
       pick: Repeat the bias
       not:
         - ['Correct the bias', 'It has no way to know what was unfair.']
-        - ['Ignore the past', 'The past is all it has.']
+        - ['Ignore the past decisions', 'The past is all it has.']
       why: Accuracy measures agreement with the labels. Look for better labels, such as real outcomes.
   build:
     title: Fairness report
@@ -221,7 +221,7 @@ uncertainty-estimation:
       pick: High probability is not the same as knowing
       not:
         - ['The car looks like a dog', 'It does not have to.']
-        - ['The model needs more dog photos', 'It would still have to choose between two labels.']
+        - ['The model needs many more photos of dogs', 'It would still have to choose between two labels.']
       why: Softmax has to share out 100% among the known labels. Add a check for unfamiliar inputs.
     - ask: Half of your cases are uncertain. What is a useful way to use that?
       pick: Send those to a person
@@ -246,7 +246,7 @@ ml-security-robustness-track:
       pick: An input changed slightly to fool the model
       not:
         - ['A wrong label in the training data', 'That is label noise, or poisoning if done on purpose.']
-        - ['A question the model refuses', 'That is a safety rule.']
+        - ['A question that the model refuses to answer', 'That is a safety rule.']
       why: The change can be invisible to people.
     - ask: A linear score has weights {a} and {b}. An attacker may change each input by at most {e}. By how much can the score move at most?
       with: { a: [2, 5], b: [-3, 1], e: [0.1, 0.5] }
@@ -290,7 +290,7 @@ ab-testing-foundations:
     - ask: Why are users assigned to A or B at random?
       pick: So that the groups differ only in the change
       not:
-        - ['So that both groups are of equal size', 'Alternating would do that as well.']
+        - ['So that both groups have exactly the same size', 'Alternating would do that as well.']
         - ['So that users do not notice', 'Random or not, they usually do not.']
       why: Then a difference in results can be blamed on the change.
     - ask: A has {a} buyers among 1,000 visitors and B has {b} among 1,000. What is the relative lift of B, in percent?
@@ -335,7 +335,7 @@ power-sample-size:
     - ask: What is the power of a test?
       pick: The chance to notice an effect that exists
       not:
-        - ['The chance that the effect exists', 'The test cannot know that beforehand.']
+        - ['The chance that the effect really exists', 'The test cannot know that beforehand.']
         - ['The size of the effect', 'Power depends on it but is not the same.']
       why: With 80% power you miss one real effect in five.
     - ask: You need about 16 × variance ÷ effect² users per group. The variance is {v} and the effect is {d}. How many users is that?
@@ -352,7 +352,7 @@ power-sample-size:
       pick: Very little
       not:
         - ['There is no difference', 'The test could hardly have seen one.']
-        - ['B is worse', 'Nothing points to that.']
+        - ['That B is worse than A', 'Nothing points to that.']
       why: No evidence of an effect is not evidence of no effect.
     - ask: You have traffic for one group of 5,000 users only. What do you settle first?
       pick: Which effect you could detect with it
@@ -377,7 +377,7 @@ sequential-testing-peeking:
     - ask: You check your test every day and stop as soon as p < 0.05. What is the problem?
       pick: You will find effects that do not exist
       not:
-        - ['You will miss every effect', 'You find too many, not too few.']
+        - ['You will miss every effect that does exist', 'You find too many, not too few.']
         - ['The test takes longer', 'It usually stops too early.']
       why: Every look is another chance for luck to cross the line.
     - ask: If {k} looks were independent, each with a 5% false alarm rate, what is the chance of at least one false alarm, in percent?
@@ -402,7 +402,7 @@ sequential-testing-peeking:
     - ask: A new checkout may break payments. You must watch it every hour. How do you do that properly?
       pick: With a method made for repeated looks
       not:
-        - ['With the normal p-value each hour', 'You would raise false alarms all the time.']
+        - ['With the normal p-value, checked once in every hour', 'You would raise false alarms all the time.']
         - ['By not looking for two weeks', 'A broken checkout would cost a fortune.']
       why: Sequential tests keep the error rate right however often you look.
   build:
@@ -427,7 +427,7 @@ cuped-variance-reduction:
     - ask: CUPED uses what users did before the test. What for?
       pick: To remove differences that were already there
       not:
-        - ['To choose who gets version B', 'Assignment stays random.']
+        - ['To choose which of the users get to see version B', 'Assignment stays random.']
         - ['To make the effect larger', 'The effect stays the same, the noise shrinks.']
       why: A heavy buyer stays a heavy buyer. That is not news.
     - ask: The correlation between before and during is {r}. By how many percent does the variance fall?
@@ -499,7 +499,7 @@ confounding-simpsons-paradox:
     - ask: You adjust for everything you can find in the data. Is that safe?
       pick: 'No, some columns are results of the treatment'
       not:
-        - ['Yes, more columns are always better', 'Some of them hide or create effects.']
+        - ['Yes, more columns always bring you closer to the truth', 'Some of them hide or create effects.']
         - ['Yes, if there are enough rows', 'The number of rows does not fix this.']
       why: Adjust for what comes before the treatment and affects both sides.
   build:
@@ -526,7 +526,7 @@ causal-graphs-dags:
     - ask: What does an arrow from A to B mean in a causal graph?
       pick: Changing A can change B
       not:
-        - ['A and B are correlated', 'Correlation has no direction.']
+        - ['A and B are correlated in the data', 'Correlation has no direction.']
         - ['A happens in the same place as B', 'Place is not cause.']
       why: Missing arrows are claims too. They say that there is no direct effect.
     - ask: Exercise changes stress by {a}, and one unit of stress changes sleep by {b}. There is no other path. What is the effect of exercise on sleep?
@@ -543,7 +543,7 @@ causal-graphs-dags:
       pick: You only look at people who became stars
       not:
         - ['Beauty reduces talent', 'There is no link in the population.']
-        - ['The sample is too large', 'Size does not create this.']
+        - ['The sample of film stars is far too large', 'Size does not create this.']
       why: Fame is a collider. Selecting on it links its causes.
     - ask: Smoking → tar → cancer. You want the total effect of smoking. Do you adjust for tar?
       pick: 'No, that would remove part of the effect'
@@ -572,7 +572,7 @@ treatment-effects:
     - ask: Why can you never measure the effect of a pill on one person directly?
       pick: You see the person with or without it, never both
       not:
-        - ['The effect is too small', 'It may be large.']
+        - ['The effect is too small to see in a single person', 'It may be large.']
         - ['People do not tell the truth', 'You could measure it with a device.']
       why: The missing half is the counterfactual. We estimate it from other people.
     - ask: 'With treatment the outcomes would be {a} and {b}, without it {c} and {d}. What is the average treatment effect?'
@@ -589,7 +589,7 @@ treatment-effects:
       pick: Those who sign up may differ from the rest
       not:
         - ['Tutoring works only once', 'Nothing suggests that.']
-        - ['Averages are never useful', 'They are, for the group they describe.']
+        - ['Averages are never useful for a decision about pupils', 'They are, for the group they describe.']
       why: The effect on the treated is not always the effect on everyone.
     - ask: The average effect of an e-mail is zero. Is it useless?
       pick: 'Not if it helps some people and annoys others'
@@ -621,7 +621,7 @@ propensity-scores:
     - ask: What is a propensity score?
       pick: The chance to be treated, given what we know about a person
       not:
-        - ['The chance that the treatment works', 'That is the effect.']
+        - ['The chance that the treatment will work for this particular person', 'That is the effect.']
         - ['The severity of the illness', 'It may influence the score.']
       why: People with equal scores can be compared fairly.
     - ask: A treated person had a propensity of {p}. What weight does this person get in inverse weighting?
@@ -637,7 +637,7 @@ propensity-scores:
     - ask: One person gets a weight of 500 and dominates the result. What does this reveal?
       pick: Hardly anyone like this person was in that group
       not:
-        - ['This person is especially important', 'The person is merely rare.']
+        - ['This person is especially important for the result', 'The person is merely rare.']
         - ['The weights must be squared', 'That would make it worse.']
       why: Without overlap there is nothing to compare. Limit the question or trim such cases.
     - ask: After weighting, both groups look alike in age, sex and income. Can hidden differences remain?

@@ -90,7 +90,7 @@ softmax:
       pick: Positive numbers that add up to 1
       not:
         - ['A single 1 for the best score and 0 elsewhere', 'That is argmax. Softmax is softer.']
-        - ['The same scores in sorted order', 'The order of the list does not change.']
+        - ['The same scores, but in sorted order', 'The order of the list does not change.']
       why: Each score is exponentiated and divided by the total.
     - ask: The scores are {a}, 0 and 0. What is the first probability?
       with: { a: [1, 2, 3] }
@@ -185,7 +185,7 @@ layer-normalization:
       pick: The features of one token
       not:
         - ['The same feature across the batch', 'That is batch norm.']
-        - ['All weights of the layer', 'It normalises activations, not weights.']
+        - ['All weights that belong to the layer', 'It normalises activations, not weights.']
       why: It never looks at other examples, so batch size does not matter.
     - ask: A token has the values {a}, {b} and {c}. What is the first value after subtracting the mean?
       with: { a: [2, 6], b: [4, 1], c: [9, 5] }
@@ -323,7 +323,7 @@ max-pooling:
     - ask: What does max pooling keep from each small window?
       pick: The largest value
       not:
-        - ['The average value', 'That is average pooling.']
+        - ['The average value of them', 'That is average pooling.']
         - ['The value in the middle', 'Its position does not matter.']
       why: It answers "did the feature appear somewhere here?".
     - ask: A 2 × 2 window with stride 2 runs over a map of {n} × {n} with {c} channels. How many numbers come out?
@@ -439,7 +439,7 @@ neural-network:
       pick: 'No, begin with a simple model'
       not:
         - ['Yes, more weights are always safer', 'It can memorise 500 rows with ease.']
-        - ['Yes, if every layer uses ReLU', 'The activation does not add data.']
+        - ['Yes, as long as every layer uses ReLU', 'The activation does not add data.']
       why: A linear model or a small tree ensemble gives a baseline that is hard to beat here.
   build:
     title: Train a network on XOR
@@ -584,10 +584,10 @@ training-loop-dynamics:
       digits: 6
       traps: { r: 'The full rate is reached only at the end.' }
       steps: ['Progress: {s} ÷ {w} = {= s/w}.', '× {r}.', '{= r*s/w}.']
-    - ask: Validation accuracy is 10 points worse than training accuracy, even on the training images themselves. What do you suspect?
+    - ask: You run your validation code on the training images. Accuracy is 10 points lower than the training log says. What do you suspect?
       pick: The model was not switched to evaluation mode
       not:
-        - ['The validation set is too hard', 'You are testing the training images.']
+        - ['The validation set is too hard', 'These are the training images.']
         - ['The model overfits', 'Overfitting would not hurt on training images.']
       why: Dropout and batch norm behave differently in training.
     - ask: The loss is suddenly NaN after 3,000 good steps. What do you do first?
@@ -665,7 +665,7 @@ gradient-problems:
       pick: Many small slopes are multiplied
       not:
         - ['Deep networks have too little data', 'It happens before data matters.']
-        - ['The loss gets rounded to zero', 'The loss is fine. The product of slopes is tiny.']
+        - ['The loss of a deep network gets rounded to zero', 'The loss is fine. The product of slopes is tiny.']
       why: The chain rule multiplies one factor for each layer.
     - ask: The slope of a sigmoid is at most 0.25. What is the largest factor that {n} sigmoid layers can pass back, with all weights at 1?
       with: { n: [2, 3, 5] }

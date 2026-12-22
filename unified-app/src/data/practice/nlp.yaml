@@ -49,8 +49,8 @@ word2vec:
     - ask: Word2vec never sees a dictionary, yet "coffee" and "tea" end up close together. Why?
       pick: They keep appearing near the same words
       not:
-        - [They have a similar number of letters, 'Word2vec treats each word as one symbol and never looks at its letters.']
-        - [People labelled them as similar drinks, 'No labels are used. The training signal is the surrounding text.']
+        - ['They have a similar number of letters and syllables', 'Word2vec treats each word as one symbol and never looks at its letters.']
+        - ['People labelled both of them as similar drinks', 'No labels are used. The training signal is the surrounding text.']
       why: Words that predict the same neighbours are pushed towards the same place.
     - ask: Skip-gram uses a window of {c} words on each side. How many training pairs does one word in the middle of a long sentence create?
       with: { c: [2, 3, 4, 5] }
@@ -93,7 +93,7 @@ glove:
     - ask: What does GloVe look at before it learns a single vector?
       pick: How often each pair of words appears together
       not:
-        - [The definition of each word in a dictionary, 'GloVe only uses counts from raw text.']
+        - ['The definition of each word in a printed dictionary', 'GloVe only uses counts from raw text.']
         - ['One sentence at a time, in reading order', 'That is how word2vec streams the text. GloVe first summarises the whole corpus in a table.']
       why: It factorises one global co-occurrence table.
     - ask: '"ice" occurs near "solid" {a} times out of {n} neighbours. What is P(solid | ice)?'
@@ -111,13 +111,13 @@ glove:
       pick: Rare, noisy pairs get as much say as solid ones
       not:
         - [The log of the counts can no longer be taken, 'The log is still fine for every pair that occurred.']
-        - [Common words stop receiving any vectors, 'Every word still has a vector. Only the balance between pairs changes.']
+        - ['Common words stop receiving any vectors of their own', 'Every word still has a vector. Only the balance between pairs changes.']
       why: A pair seen once is mostly noise. The weighting keeps it quiet and also caps very frequent pairs.
     - ask: Your corpus grows by a few documents every minute and vectors must stay fresh. Which fits better?
       pick: Word2vec, because it learns from a stream
       not:
         - ['GloVe, because its counts are always exact', 'New text changes the global table, so the factorisation has to be redone.']
-        - ['Neither, since both need labelled pairs', 'Both learn from raw text without labels.']
+        - ['Neither of them, since both need labelled pairs', 'Both learn from raw text without labels.']
       why: GloVe starts from a full co-occurrence table. Word2vec can simply keep reading.
   build:
     title: The GloVe loss for a small table
@@ -187,7 +187,7 @@ tokenization:
     - ask: Why do language models use pieces of words instead of whole words?
       pick: Any text can be written with a fixed set of pieces
       not:
-        - [Pieces always line up with units of meaning, 'Often they do not. "strawberry" may split in odd places.']
+        - ['Pieces always line up with units of meaning in a word', 'Often they do not. "strawberry" may split in odd places.']
         - [It makes every sentence take fewer tokens, 'Whole words would give fewer tokens. Pieces trade length for coverage.']
       why: New names and typos can always be spelled out from smaller pieces.
     - ask: English averages about 0.75 words per token. Roughly how many tokens is a {w}-word report?
