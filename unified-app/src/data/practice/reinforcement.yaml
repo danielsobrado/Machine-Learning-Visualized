@@ -19,7 +19,7 @@ rl-foundations:
     - ask: A cleaning robot earns points for each piece of dirt it picks up. It starts to empty its own bin and clean again. What went wrong?
       pick: The reward measured the wrong thing
       not:
-        - ['The robot is broken and has to be repaired', 'It does exactly what pays.']
+        - ["It explored too little", "It explored enough to find this trick."]
         - ['The discount was too high', 'It would cheat with any discount.']
       why: Reward the clean room and not the cleaning.
     - ask: You have thousands of labelled examples of the right action. Do you need RL?
@@ -184,7 +184,7 @@ value-iteration:
       pick: Every state takes the value of its best action
       not:
         - ['One random state gets the value of a random action', 'A sweep covers all states.']
-        - ['The rewards are changed', 'They are given by the problem.']
+        - ["Every state takes the value of the action in the current plan", "That is judging a plan, one half of policy iteration."]
       why: Good news spreads one step per sweep.
     - ask: In a corridor, only entering the goal pays 1. The discount is {g}. What is a tile worth that is {k} steps away from the goal?
       with: { g: [0.9, 0.5], k: [1, 3, 5] }
@@ -283,8 +283,8 @@ policy-iteration:
     - ask: Policy iteration repeats two steps. Which ones?
       pick: 'Judge the current plan, then improve it'
       not:
-        - ['Try a random plan, then forget it', 'Nothing would be learned.']
-        - ['Change the rewards, then look for a new plan', 'Rewards are fixed.']
+        - ["Give every state the value of its best action, and repeat", "That is value iteration. It has no separate plan."]
+        - ["Play full episodes, then average the returns", "That is a Monte Carlo method. Here the rules are known."]
       why: It stops when no single change of action helps.
     - ask: Following the plan from here is worth {v}. Another action pays {r} and leads to a state worth {n} (discount 0.9). By how much is that action better?
       with: { v: [5, 8], r: [1, 2], n: [10, 6] }
@@ -464,7 +464,7 @@ rl-exploration:
       pick: It may be better than your favourite
       not:
         - ['Variety is always better', 'Often you will be disappointed.']
-        - ['Your favourite will close', 'That is not the point.']
+        - ["You may have been wrong about your favourite", "You know that one well. The others are the open question."]
       why: You give up a little now to learn something for later.
     - ask: An ε-greedy agent has {n} actions and explores with ε = {e}, choosing evenly among all. How often does it take its best action?
       with: { n: [4, 5, 10], e: [0.1, 0.2] }
@@ -556,7 +556,7 @@ policy-gradients:
       pick: The chances of the actions themselves
       not:
         - ['A table of values', 'That is Q-learning.']
-        - ['The rules of the environment', 'It has no access to them.']
+        - ["The discount of later rewards", "It is a fixed setting."]
       why: Actions that led to more reward become more likely.
     - ask: 'The policy takes an action with probability {p} (softmax). What is the gradient of ln p for the score of that action?'
       with: { p: [0.2, 0.25, 0.9] }
@@ -579,7 +579,7 @@ policy-gradients:
       pick: The policy can output a mean and a spread
       not:
         - ['They need hardly any data for this', 'They need a lot.']
-        - ['They try all angles', 'There are endlessly many.']
+        - ["They sort the angles into a table", "A table is just what fails for continuous values."]
       why: Q-learning needs the best of all actions, which is hard with endless choices.
   build:
     title: REINFORCE on a bandit
@@ -735,18 +735,19 @@ ppo-clipped-policy-gradient:
       pick: So that one batch cannot change the policy too much
       not:
         - ['So that the rewards of a batch always stay between 0 and 1', 'It clips the ratio, not the reward.']
-        - ['So that the network gets smaller', 'The size is fixed.']
+        - ["So that all actions are tried equally often", "An entropy bonus works in that direction. The clip does not."]
       why: The data came from the old policy and is only valid close to it.
-    - ask: An action had probability {o} when it was taken and has {n} now. What is the ratio?
-      with: { o: [0.2, 0.5], n: [0.3, 0.25, 0.6] }
-      answer: n / o
-      traps: { o / n: 'New divided by old.' }
-      steps: ['New: {n}.', 'Old: {o}.', '{n} ÷ {o} = {= n/o}.']
-    - ask: 'The ratio is {r}, the advantage is {a} and the clip range is 0.2. What is the PPO objective, the minimum of ratio × A and clipped ratio × A?'
-      with: { r: [1.5, 0.5, 1.1], a: [2, -2] }
+    - ask: An action had a probability of {o} when it was taken, and it turned out well. With a clip range of 0.2, up to which probability does PPO push it on this batch?
+      with: { o: [0.1, 0.25, 0.5] }
+      answer: 1.2 * o
+      digits: 3
+      traps: { o + 0.2: 'The limit applies to the ratio of new to old, not to the difference.', 1: 'The clip stops the push long before that.' }
+      steps: ['The ratio new ÷ old may count up to 1.2.', 'New = 1.2 × {o}.', '{= 1.2*o}. Beyond that the gradient is 0.']
+    - ask: The ratio is {r}, the advantage is {a} and the clip range is 0.2. What is the PPO objective for this action?
+      with: { r: [1.5, 0.6, 1.1], a: [2, -2] }
       answer: min(r * a, min(max(r, 0.8), 1.2) * a)
-      traps: { 'max(r * a, min(max(r, 0.8), 1.2) * a)': 'Take the smaller one. PPO is pessimistic.' }
-      steps: ['Not clipped: {r} × {a} = {= r*a}.', 'Clipped ratio: {= min(max(r,0.8),1.2)}, times {a} = {= min(max(r,0.8),1.2)*a}.', 'Smaller: {= min(r*a,min(max(r,0.8),1.2)*a)}.']
+      traps: { 'max(r * a, min(max(r, 0.8), 1.2) * a)': 'PPO takes the more pessimistic of the two values.' }
+      steps: ['Without the clip: {r} × {a} = {= r*a}.', 'With the clip: {= min(max(r,0.8),1.2)} × {a} = {= min(max(r,0.8),1.2)*a}.', 'The smaller one: {= min(r*a,min(max(r,0.8),1.2)*a)}.']
     - ask: The ratio is 0.5 and the advantage is negative. The action is already much less likely. What gradient does PPO give?
       pick: None
       not:

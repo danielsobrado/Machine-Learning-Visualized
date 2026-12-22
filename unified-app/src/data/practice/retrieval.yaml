@@ -373,12 +373,13 @@ rag-failure-modes:
         - ['Is the language model large enough for it?', 'You do not know yet whether the model is to blame.']
         - ['Was the temperature set too high?', 'You do not know yet which half failed.']
       why: The answer splits all failures into retrieval and generation.
-    - ask: Of {n} failures, {r} had no right passage in the prompt. What percentage are retrieval failures?
-      with: { n: [50, 80], r: [20, 32, 40] }
-      answer: 100 * r / n
+    - ask: Of {n} failures, {r} had no right passage in the prompt. If better search repaired {g}% of those {r}, what percentage of all failures would be left?
+      with: { n: [80, 200], r: [40, 60], g: [50, 80] }
+      answer: 100 - r * g / n
       unit: '%'
-      traps: { 100 - 100 * r / n: 'That is the share of generation failures.' }
-      steps: ['Retrieval failures: {r}.', '{r} ÷ {n} = {= r/n}.', '{= 100*r/n}%.']
+      digits: 1
+      traps: { 100 - g: 'Search can only repair its own failures.', 100 - 100 * r / n: 'Better search does not repair all of the {r}.' }
+      steps: ['Repaired: {g}% of {r} = {= r*g/100}.', 'Left: {n} − {= r*g/100} = {= n-r*g/100}.', '{= 100-r*g/n}% of all failures.']
     - ask: 'Accuracy is {a}% now, and {r} points of the errors come from retrieval. The model answers {g}% correctly when it has the passage. How high can perfect retrieval raise accuracy, in percent?'
       with: { a: [60, 70], r: [20, 10], g: [90, 80] }
       answer: a + r * g / 100
@@ -389,7 +390,7 @@ rag-failure-modes:
       pick: Whether an outdated document is still indexed
       not:
         - ['Whether the weights of the embedding model have aged', 'Fixed weights do not age.']
-        - ['Whether the users changed', 'The same question fails now.']
+        - ["Whether the temperature is above 0", "Then the answer would vary from call to call, not from month to month."]
       why: Old and new versions compete. Delete or date the old one.
     - ask: The passages do not contain the answer. What should a good system say?
       pick: That it could not find it
@@ -465,11 +466,11 @@ rag-retrieval-evaluation:
         - ['Only the final answers', 'They mix retrieval and generation.']
         - ['The number of indexed documents', 'It says nothing about quality.']
       why: Then you can check whether the right passages come back.
-    - ask: A question has {r} relevant passages. The top 5 contains {h} of them. What is precision@5?
-      with: { r: [3, 8, 10], h: [2, 3] }
-      answer: h / 5
-      traps: { h / r: 'That is recall. Precision divides by the 5 results shown.' }
-      steps: ['Relevant in the top 5: {h}.', 'Results shown: 5.', '{h} ÷ 5 = {= h/5}.']
+    - ask: A question has only {r} relevant passages in the whole collection. What is the best precision@10 that any search could reach?
+      with: { r: [2, 3, 5] }
+      answer: r / 10
+      traps: { 1: 'There are not enough relevant passages to fill 10 places.' }
+      steps: ['At best all {r} are among the first 10.', 'The other {= 10-r} places hold something else.', '{r} ÷ 10 = {= r/10}. Look at recall as well, which can still reach 1.']
     - ask: For three questions the first relevant passage is at rank 1, rank {a}, and not found at all. What is the mean reciprocal rank?
       with: { a: [2, 4, 5] }
       answer: (1 + 1 / a) / 3
@@ -549,14 +550,14 @@ multimodal-llm:
     - ask: How does an image get into a language model?
       pick: As a row of vectors, one per patch
       not:
-        - ['As a file name in the prompt that the model opens', 'The model cannot open files by itself.']
+        - ["As one vector for the whole image", "Then small details and text would be lost."]
         - ['As one word that names the image', 'One word could not hold the details.']
       why: A vision encoder makes the patches, and a small layer fits them to the size of word vectors.
-    - ask: An image of {w} × {w} pixels is cut into {p} × {p} patches. How many image tokens is that?
-      with: { w: [224, 336, 448], p: [14, 28] }
-      answer: (w / p) ^ 2
-      traps: { w / p: 'That is one side. Square it.' }
-      steps: ['Per side: {w} ÷ {p} = {= w/p}.', 'Squared.', '{= (w/p)^2}.']
+    - ask: An image of {w} × {w} pixels is cut into {p} × {p} patches, one token each. You halve both sides of the image. How many tokens do you save?
+      with: { w: [448, 896], p: [14, 28] }
+      answer: 0.75 * (w / p) ^ 2
+      traps: { 0.5 * (w / p) ^ 2: 'Both sides are halved, so only a quarter is left.', 0.25 * (w / p) ^ 2: 'That is what is left.' }
+      steps: ['Before: {= w/p}² = {= (w/p)^2}.', 'After: {= w/p/2}² = {= (w/p/2)^2}.', 'Saved: {= 0.75*(w/p)^2}.']
     - ask: The vision vectors have {v} numbers and the language model needs {d}. One linear layer with biases joins them. How many weights does it have?
       with: { v: [768, 1024], d: [2048, 4096] }
       answer: (v + 1) * d
@@ -565,7 +566,7 @@ multimodal-llm:
     - ask: The model describes a photo of a kitchen and mentions a cat that is not there. Why does this happen?
       pick: It fills in what usually appears with such text
       not:
-        - ['The photo contained too many colours and small objects', 'Colours do not create cats.']
+        - ["The image was cut into too many patches", "More patches give more detail, not inventions."]
         - ['The tokenizer added the word', 'The model chose it.']
       why: Language habits can win over weak visual evidence. Test with questions about absent objects.
     - ask: Users upload receipts with tiny print, and totals are often wrong. What do you change first?

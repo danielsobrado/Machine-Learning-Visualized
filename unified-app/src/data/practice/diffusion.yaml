@@ -171,8 +171,8 @@ classifier-free-guidance:
     - ask: Guidance runs the model twice per step. What are the two runs?
       pick: One with the prompt and one without
       not:
-        - ['One for each half of the picture', 'Both see the whole picture.']
-        - ['One forwards and one backwards', 'Both predict noise.']
+        - ["One with a small and one with a large model", "Both runs use the same model."]
+        - ["Two with the prompt but different noise", "Both runs see the same noisy picture."]
       why: The difference shows what the prompt adds, and guidance amplifies it.
     - ask: Without the prompt the model predicts {u}, with it {c}. A guidance scale of 1 would use the second value. What does a scale of {w} use?
       with: { u: [1, 2], c: [1.5, 3], w: [3, 7] }
@@ -188,7 +188,7 @@ classifier-free-guidance:
       pick: The prompt was pushed too hard
       not:
         - ['The model ignored the prompt', 'That happens at a scale near 0.']
-        - ['The noise ran out', 'The schedule is unchanged.']
+        - ["There were too many steps", "More steps do not harden the colours."]
       why: Strong guidance leaves the region of real pictures and kills variety.
     - ask: How does one model learn to work without a prompt?
       pick: The prompt is left out at random in training
@@ -337,7 +337,7 @@ sd3-overview:
       pick: A small compressed version of the picture
       not:
         - ['A detailed description of it in words', 'Words are only the prompt.']
-        - ['A pencil sketch', 'The compressed version is not a drawing for people.']
+        - ["The original pixels, cut into patches", "Patches are cut, but from the compressed version."]
       why: A VAE turns it into pixels at the very end.
     - ask: The VAE shrinks each side by 8 and uses 16 channels. How many numbers describe a picture of {w} × {w} pixels?
       with: { w: [512, 768, 1024] }
@@ -499,19 +499,18 @@ diffusion-vae:
       pick: There are far fewer numbers to clean
       not:
         - ['The code contains no noise', 'Noise is added to it on purpose.']
-        - ['Pixels cannot be noisy', 'They can. It is just expensive.']
+        - ["Pixels have no fixed range", "They do. Working on them is possible, only slow."]
       why: The VAE handles fine texture, and diffusion handles what is in the picture.
     - ask: A picture has {w} × {w} pixels with 3 colours. The code has sides 8 times smaller and {c} channels. How many times fewer numbers is that?
       with: { w: [512], c: [4, 16, 8] }
       answer: 192 / c
       traps: { 64: 'Count colours and channels as well.' }
       steps: ['Pixels: {w}² × 3 = {= w^2*3}.', 'Code: {= w/8}² × {c} = {= (w/8)^2*c}.', '{= w^2*3} ÷ {= (w/8)^2*c} = {= 192/c}.']
-    - ask: The codes have a standard deviation of {s}. By what factor do you multiply them so that it becomes 1?
-      with: { s: [5.5, 4, 0.8] }
-      answer: 1 / s
-      digits: 3
-      traps: { s: 'That makes them even more spread out.' }
-      steps: ['Goal: factor × {s} = 1.', 'Factor = 1 ÷ {s}.', '{= 1/s}. Divide by it again before decoding.']
+    - ask: The codes have a standard deviation of {s}, and the noise has 1. You forget to scale the codes. How many times larger is their variance than that of the noise?
+      with: { s: [5, 4, 6] }
+      answer: s ^ 2
+      traps: { s: 'Variance is the square of the standard deviation.' }
+      steps: ['Variance of the noise: 1.', 'Variance of the codes: {s}².', '{= s^2} times. The noise hardly covers them, so the model never learns to start from pure noise.']
     - ask: Small faces and tiny text look melted, no matter how good the diffusion model is. Where is the limit?
       pick: In the VAE
       not:
@@ -791,7 +790,7 @@ t5-encoder:
       pick: One vector for every token of the prompt
       not:
         - ['One word that sums up the prompt', 'That would lose the details.']
-        - ['A picture to start from', 'It only handles text.']
+        - ["One vector for the whole prompt", "That is what the summary vector of CLIP gives."]
       why: The generator can then look at each part of the prompt.
     - ask: T5 hides {r}% of the tokens in spans of {s} on average. How many spans does a text of {n} tokens get?
       with: { r: [15, 30], s: [3], n: [100, 200, 512] }
@@ -814,7 +813,7 @@ t5-encoder:
       pick: It keeps track of which word belongs to which
       not:
         - ['It knows many more colours and also more shapes', 'Both know them.']
-        - ['It draws in 3D', 'It does not draw.']
+        - ["It was trained on pictures with captions", "That is CLIP. T5 only ever saw text."]
       why: CLIP sums up the scene. T5 passes on a detailed reading, word by word.
   build:
     title: Undo span corruption
@@ -880,7 +879,7 @@ joint-attention:
     - ask: What is joint about joint attention?
       pick: Text and picture tokens share one attention step
       not:
-        - ['Two models vote on every part of the picture', 'There is only one model.']
+        - ["All heads share one set of keys", "That is multi-query attention."]
         - ['All layers use the same weights', 'Each layer has its own.']
       why: Words can look at patches and patches at words, both ways.
     - ask: There are {t} text tokens and {p} picture tokens. How many query-key pairs does one joint attention step have?

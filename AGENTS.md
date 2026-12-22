@@ -40,7 +40,7 @@ rtk node .agents/skills/visual-theme-audit/scripts/audit-unified-app.mjs
 
 - Each lesson has a five-step question path, three drills and one build task in `unified-app/src/data/practice/*.yaml`, listed in `practiceIndex.js`.
 - A number question gives values in `with`, a formula in `answer`, a reason for each typical wrong result in `traps`, and the working in `steps`. Values rotate, so write text with `{name}` or `{= formula}`. A choice question gives a reason for every wrong option.
-- A question must not state the formula that it asks for, and each step should need more than one operation or a real idea. Wrong options must be real mistakes. The length of an option must not give the answer away, which a test checks.
+- A question must not state the formula that it asks for, and each step should need more than one operation or a real idea. Wrong options must be mistakes that a learner could really make, never jokes. The length of an option must not give the answer away, which a test checks.
 - Drills are always a piece to write, a realistic bug to find (`broken`), and a step towards the build. Each has a `hint` and a sentence in `learned` that says why it matters. The task says what to compute, never the code. `warmups` maps the names of short exercises in `src/labs/lesson-code` to a `task` and a `hint` in plain language. Leave out exercises that repeat a drill or compute a value the function name does not promise.
 - `unified-app/src/labs/build/codingRamp.js` puts warm-ups, drills and build in order. `extraCases.js` adds cases to warm-ups with a single check.
 - Solving all five question steps completes a lesson. The older question bank is optional recall practice.

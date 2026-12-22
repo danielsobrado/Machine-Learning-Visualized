@@ -28,7 +28,7 @@ probability-distributions:
       pick: It allows negative times
       not:
         - ['It needs whole numbers', 'It is continuous.']
-        - ['It has no average', 'It does.']
+        - ["Its mean must be 0", "The mean can be anything."]
       why: Exponential or gamma distributions start at 0 and have a long tail to the right.
   build:
     title: Which count model fits?
@@ -96,11 +96,12 @@ conditional-probability:
         - ['Among all days, how many have rain and clouds?', 'That is P(rain and clouds).']
         - ['Among rainy days, how many have clouds?', 'That is P(clouds | rain).']
       why: The part after the bar tells you which group you look at.
-    - ask: Of {n} people, {b} smoke, and {a} of the smokers cough. What is P(cough | smoke)?
-      with: { n: [200, 500], b: [50, 80], a: [20, 30] }
-      answer: a / b
-      traps: { a / n: 'Look at smokers only, not at everyone.' }
-      steps: ['The group: {b} smokers.', 'With a cough: {a}.', '{a} ÷ {b} = {= a/b}.']
+    - ask: '{a} of {b} smokers cough, and {c} of {m} non-smokers cough. Someone from this group coughs. How likely is it a smoker?'
+      with: { a: [30, 24], b: [40, 60], c: [20, 6], m: [160, 200] }
+      answer: a / (a + c)
+      digits: 3
+      traps: { a / b: 'That is P(cough | smoker). You know the cough and ask about smoking.', b / (b + m): 'That is the chance before you heard the cough.' }
+      steps: ['People who cough: {a} + {c} = {= a+c}.', 'Smokers among them: {a}.', '{a} ÷ {= a+c} = {= a/(a+c)}.']
     - ask: You draw two cards without putting the first back. The deck has {n} cards with {k} aces. What is the chance of two aces?
       with: { n: [52, 32, 10], k: [4, 3] }
       answer: k / n * (k - 1) / (n - 1)
@@ -190,7 +191,7 @@ bayes-rule-ml:
       pick: It learned the wrong starting belief
       not:
         - ['Fraud looks different in real life', 'Even with the same look the numbers would be off.']
-        - ['The model is too small', 'Size does not matter here.']
+        - ["The decision threshold is too low", "A threshold changes decisions, not probabilities."]
       why: Correct the odds with the true base rate.
     - ask: You get a second positive result from an independent test. What is the starting belief for this update?
       pick: The result of the first update
@@ -257,7 +258,7 @@ sampling-confidence-intervals:
     - ask: A poll says 52% ± 3. What does the ± 3 describe?
       pick: How far chance may have moved the result
       not:
-        - ['How many people lied', 'The margin does not cover that.']
+        - ["How far the poll can be off for any reason", "Bias, such as who picks up the phone, comes on top."]
         - ['How opinions will change by election day', 'It is about today.']
       why: It covers sampling error only, not bad questions or a skewed sample.
     - ask: The standard deviation is {s} and the sample has {n} values. What is the standard error of the mean?
@@ -355,11 +356,13 @@ hypothesis-testing-intuition:
       digits: 4
       traps: { 0.5 ^ k: 'All tails would be just as surprising. Count both sides.' }
       steps: ['All heads: 0.5^{k} = {= 0.5^k}.', 'All tails: the same.', 'Two-sided: {= 2*0.5^k}.']
-    - ask: You test {n} useless ideas at the 5% level. How many "discoveries" do you expect?
-      with: { n: [20, 100, 200] }
-      answer: 0.05 * n
-      traps: { 0: 'Each useless idea still has a 5% chance.' }
-      steps: ['Each has a 5% chance of a false alarm.', '{n} × 0.05.', '{= 0.05*n}.']
+    - ask: You test {n} ideas at the 5% level. Only {r} of them really work, and the test finds 80% of those. What percentage of your "discoveries" is false?
+      with: { n: [100, 200], r: [10, 20] }
+      answer: 100 * 0.05 * (n - r) / (0.05 * (n - r) + 0.8 * r)
+      unit: '%'
+      digits: 1
+      traps: { 5: '5% of the useless ideas pass. That is not the share of false ones among those that pass.' }
+      steps: ['False finds: 5% of {= n-r} = {= 0.05*(n-r)}.', 'True finds: 80% of {r} = {= 0.8*r}.', '{= 0.05*(n-r)} ÷ {= 0.05*(n-r)+0.8*r} = {= 100*0.05*(n-r)/(0.05*(n-r)+0.8*r)}%.']
     - ask: With 10 million users, a change of 0.01% is "highly significant". What should you ask?
       pick: Whether it is large enough to matter
       not:
@@ -370,7 +373,7 @@ hypothesis-testing-intuition:
       pick: Shuffling the labels many times
       not:
         - ['A t-test', 'It relies on roughly normal means.']
-        - ['Comparing the averages by eye', 'You cannot see how much is chance.']
+        - ["A z-test with the normal curve", "It relies on large samples."]
       why: A permutation test builds the null distribution from your own data.
   build:
     title: Exact permutation test
@@ -436,11 +439,12 @@ maximum-likelihood-estimation:
         - ['The most likely settings, given what we believed before', 'That adds a prior and is called MAP.']
         - ['The data that would be most likely', 'The data is fixed. The settings vary.']
       why: You ask each candidate how well it predicts what really happened.
-    - ask: You see {k} heads in {n} flips. What is the maximum likelihood estimate for the chance of heads?
-      with: { k: [3, 7], n: [10, 20] }
-      answer: k / n
-      traps: { 0.5: 'That is a belief about coins. The data says something else.' }
-      steps: ['The likelihood is p^{k} × (1 − p)^{= n-k}.', 'Its peak is at k ÷ n.', '{= k/n}.']
+    - ask: A coin shows {a} heads in {n} flips on Monday and {b} heads in {m} flips on Tuesday. What is the maximum likelihood estimate for its chance of heads?
+      with: { a: [3, 9], n: [10], b: [45, 60], m: [90, 100] }
+      answer: (a + b) / (n + m)
+      digits: 3
+      traps: { (a / n + b / m) / 2: 'The days have different numbers of flips. Count all flips once.', 0.5: 'That is a belief from before. Maximum likelihood uses only the data.' }
+      steps: ['Heads: {a} + {b} = {= a+b}.', 'Flips: {n} + {m} = {= n+m}.', '{= (a+b)/(n+m)}. The day with more flips counts more.']
     - ask: 'A coin has p = {p}. What is the log-likelihood (natural log) of seeing head, head, tail?'
       with: { p: [0.5, 0.6, 0.9] }
       answer: 2 * ln(p) + ln(1 - p)
@@ -531,12 +535,11 @@ loss-functions-likelihoods:
       answer: b
       traps: { (a + b + c) / 3: 'The mean minimises the squared error.' }
       steps: ['Absolute error is minimised by the middle value.', 'In order: {a}, {b}, {c}.', '{b}.']
-    - ask: 'The Huber loss is ½e² up to an error of 1, and |e| − ½ beyond. What is it for e = {e}?'
-      with: { e: [0.5, 3, -5, 4] }
-      answer: min(abs(e), 1) * (abs(e) - min(abs(e), 1) / 2)
-      digits: 3
-      traps: { e ^ 2 / 2: 'Beyond 1 the loss grows in a straight line.' }
-      steps: ['|e| = {= abs(e)}.', 'Rule: ½e² up to 1, otherwise |e| − ½.', '{= min(abs(e),1)*(abs(e)-min(abs(e),1)/2)}.']
+    - ask: The Huber loss is ½e² up to an error of 1. From there it goes on as a straight line with the same slope. What is it for an error of {e}?
+      with: { e: [2, 3, 5] }
+      answer: e - 0.5
+      traps: { e ^ 2 / 2: 'Beyond 1 it is a line. That is what makes outliers less harmful.', e: 'The line starts at a height of ½, not 1.' }
+      steps: ['At an error of 1 the height is ½, and the slope is 1.', 'From there it rises by {= e-1}.', '½ + {= e-1} = {= e-0.5}. The squared loss would be {= e^2/2}.']
     - ask: You train a classifier with squared error on sigmoid outputs. It hardly learns from its worst mistakes. Why?
       pick: The sigmoid is flat where it is badly wrong
       not:
@@ -616,11 +619,11 @@ expected-value-variance:
       answer: p * a - (1 - p) * b
       traps: { p * a: 'Include the loss as well.', p * a + (1 - p) * b: 'A loss counts as negative.' }
       steps: ['Win: {p} × {a} = {= p*a}.', 'Loss: {= 1-p} × {b} = {= (1-p)*b}.', '{= p*a-(1-p)*b} euros.']
-    - ask: X has a variance of {v}. What is the variance of {k} × X?
-      with: { v: [4, 5], k: [2, 3, 10] }
-      answer: k ^ 2 * v
-      traps: { k * v: 'Variance is measured in squares.' }
-      steps: ['Distances grow by {k}.', 'Squares grow by {k}² = {= k^2}.', '{= k^2*v}.']
+    - ask: X has a variance of {v}. What is the standard deviation of {k} × X?
+      with: { v: [4, 9, 25], k: [3, 10] }
+      answer: k * sqrt(v)
+      traps: { k ^ 2 * v: 'That is the variance. Take its root.', k * v: 'Turn the variance into a standard deviation first.' }
+      steps: ['Standard deviation of X: √{v} = {= sqrt(v)}.', 'Stretching by {k} stretches the spread by {k}.', '{= k*sqrt(v)}. The variance would grow by {= k^2}.']
     - ask: 'Someone adds up variances of two shares that always move together: Var(X + Y) = Var(X) + Var(Y). What is missing?'
       pick: Twice the covariance
       not:
@@ -799,11 +802,12 @@ cross-entropy:
         - ['When the model is unsure about all classes', 'Being unsure costs a moderate amount.']
         - ['When there are many classes to choose from', 'Only the probability of the right class counts.']
       why: −ln(p) grows without limit as p goes to 0.
-    - ask: The model gives the right class {p}. What is the loss (natural log)?
-      with: { p: [0.7, 0.2, 0.05] }
-      answer: -ln(p)
-      traps: { 1 - p: 'Use −ln(p).' }
-      steps: ['Loss = −ln(p).', 'p = {p}.', '{= -ln(p)}.']
+    - ask: The model gives the right class a probability of {a} in one example and {b} in another. What is the average loss (natural log)?
+      with: { a: [0.9, 0.8], b: [0.1, 0.01] }
+      answer: 0 - (ln(a) + ln(b)) / 2
+      digits: 3
+      traps: { 0 - ln((a + b) / 2): 'Take the logarithms first and average them afterwards.' }
+      steps: ['−ln({a}) = {= 0-ln(a)}.', '−ln({b}) = {= 0-ln(b)}.', 'Average: {= 0-(ln(a)+ln(b))/2}. One confident mistake dominates.']
     - ask: 'The truth is [{a}, {= 1-a}] and the prediction is [0.5, 0.5]. What is the cross-entropy in bits?'
       with: { a: [0.9, 0.7, 0.6] }
       answer: 1
@@ -1229,7 +1233,7 @@ pagerank:
       pick: Links from important pages
       not:
         - ['Many links to other pages', 'Those give importance away.']
-        - ['Many words on the page', 'The text is not used.']
+        - ["Links from many pages, whatever their rank", "A thousand links from unknown pages are worth little."]
       why: Importance flows along links, like a surfer clicking at random.
     - ask: A page with rank {r} links to {n} pages. With a damping factor of 0.85, how much does each of them receive?
       with: { r: [0.4, 0.2], n: [2, 4, 5] }
@@ -1253,7 +1257,7 @@ pagerank:
       pick: No important page links to his pages
       not:
         - ['Links from new pages never count at all', 'They count, but carry little.']
-        - ['The shop has too many visitors', 'Visitors are not measured.']
+        - ["A page may receive only a limited number of links", "There is no such limit."]
       why: They only pass on the tiny rank from random jumps.
   build:
     title: PageRank with dead ends

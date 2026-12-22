@@ -6,11 +6,11 @@ qwen-hybrid-qsa:
         - ['Quoting an exact phrase from far back', 'A compressed state loses exact wording. The blocks are there for that.']
         - ['Seeing tokens that come later in the text', 'Both parts are causal.']
       why: The summary has a fixed size, however long the text is.
-    - ask: Blocks hold 4 tokens. A query opens {k} full blocks. How many tokens does it read?
-      with: { k: [8, 32, 50] }
-      answer: 4 * k
-      traps: { k: 'That is the number of blocks. Each holds 4 tokens.' }
-      steps: ['Tokens per block: 4.', '{k} blocks × 4.', '{= 4*k} tokens.']
+    - ask: A text of {n} tokens is cut into blocks of 4. A query first compares itself with one summary per block and then opens the {k} best blocks. How many entries does it read in total?
+      with: { n: [400, 1000], k: [5, 10] }
+      answer: n / 4 + 4 * k
+      traps: { 4 * k: 'Choosing the blocks costs one read per summary.', n / 4 + k: 'Each open block holds 4 tokens.' }
+      steps: ['Summaries: {n} ÷ 4 = {= n/4}.', 'Open blocks: {k} × 4 = {= 4*k}.', '{= n/4+4*k} instead of {n}.']
     - ask: The text has {n} tokens and the query opens {k} blocks of 4. What percentage of the text is read?
       with: { n: [1000, 4000], k: [10, 50, 100] }
       answer: 400 * k / n
@@ -252,11 +252,11 @@ qwen-multimodal-moe:
       answer: 2 * (n + t)
       traps: { 2 * n: 'The table needs storing too.', n + t: 'Each weight takes 2 bytes.' }
       steps: ['Weights: {n} + {t} = {= n+t} billion.', '2 bytes each.', '{= 2*(n+t)} GB.']
-    - ask: An image of {w} × {w} pixels is cut into patches of 28 × 28. How many visual tokens is that?
-      with: { w: [448, 1120, 1400] }
-      answer: (w / 28) ^ 2
-      traps: { w / 28: 'That is one side of the grid.' }
-      steps: ['Patches per side: {w} ÷ 28 = {= w/28}.', 'Square grid.', '{= (w/28)^2} tokens.']
+    - ask: A video of {s} seconds is read with 2 frames per second. Each frame has {w} × {w} pixels and is cut into patches of 28 × 28. How many visual tokens is that?
+      with: { s: [10, 30], w: [280, 560] }
+      answer: 2 * s * (w / 28) ^ 2
+      traps: { (w / 28) ^ 2: 'That is a single frame.', s * (w / 28) ^ 2: 'There are 2 frames in each second.' }
+      steps: ['One frame: {= w/28}² = {= (w/28)^2}.', 'Frames: 2 × {s} = {= 2*s}.', '{= 2*s*(w/28)^2}. Real models merge neighbouring frames to save some of this.']
     - ask: On 8 GPUs, one holds the experts that most image tokens want. What do users notice?
       pick: Every request waits for that GPU
       not:
@@ -407,11 +407,12 @@ qwen-reasoning-control:
       answer: t / p
       traps: { t: 'Failed attempts take time too.', t * p: 'Failures make it longer, not shorter.' }
       steps: ['Average number of attempts: 1 ÷ {p} = {= 1/p}.', 'Each takes {t} s.', '{= t/p} s.']
-    - ask: Low effort costs {a} tokens with a 50% success rate. High effort costs {b} tokens with 90%. How many tokens per success does high effort need?
-      with: { a: [500], b: [1350, 1800, 2700] }
-      answer: b / 0.9
-      traps: { a / 0.5: 'That is low effort.', b: 'Divide by the success rate.' }
-      steps: ['High: {b} ÷ 0.9 = {= b/0.9}.', 'Low, to compare: {a} ÷ 0.5 = {= a/0.5}.', 'So high effort needs {= b/0.9} tokens per success.']
+    - ask: Low effort takes {a} tokens and works 50% of the time. High effort takes {b} tokens and works 90% of the time. You retry until it works. How many times as many tokens does a success cost with high effort?
+      with: { a: [500, 400], b: [1800, 3600] }
+      answer: b / 0.9 / (a / 0.5)
+      digits: 2
+      traps: { b / a: 'Low effort needs more attempts for each success.' }
+      steps: ['Low: {a} ÷ 0.5 = {= a/0.5} tokens per success.', 'High: {b} ÷ 0.9 = {= b/0.9}.', '{= b/0.9} ÷ {= a/0.5} = {= b/0.9/(a/0.5)}.']
     - ask: You assumed retries are independent, but the same questions fail again and again. What does that change?
       pick: Retrying costs much more than you calculated
       not:
@@ -478,11 +479,12 @@ frontier-llm-architecture-overview:
         - ['Latent attention gives the model more knowledge', 'It shrinks the KV cache.']
         - ['Sparse attention reduces the number of weights', 'It reduces how many tokens are read.']
       why: Start from the bottleneck and you can guess the design.
-    - ask: A dense model has {n} billion weights, which costs about 2 operations per weight and token. How many billion operations does one token take?
-      with: { n: [7, 70, 400] }
-      answer: 2 * n
-      traps: { n: 'Each weight takes one multiplication and one addition.' }
-      steps: ['One multiply and one add per weight.', '2 × {n} billion.', '{= 2*n} billion.']
+    - ask: A dense model has {n} billion weights, each used for one multiplication and one addition per token. A GPU does {g} trillion operations per second. How many tokens per second could it compute at best?
+      with: { n: [10, 70], g: [700, 1400] }
+      answer: 1000 * g / (2 * n)
+      digits: 0
+      traps: { 1000 * g / n: 'Each weight needs two operations.' }
+      steps: ['Per token: 2 × {n} = {= 2*n} billion operations.', 'Per second: {g} trillion = {= 1000*g} billion.', '{= 1000*g/(2*n)} tokens. Memory traffic usually keeps a single chat far below that.']
     - ask: An MoE has {n} billion weights in total and {a} billion active. How many times less compute per token does it need than a dense model with the same total?
       with: { n: [400, 600], a: [20, 40, 50] }
       answer: n / a
@@ -882,11 +884,12 @@ omni-multimodal-architectures:
       answer: 60 * (a + f * v)
       traps: { a + f * v: 'That is one second.', 60 * (a + v): 'Multiply the tokens per frame by the frames per second.' }
       steps: ['Video per second: {f} × {v} = {= f*v}.', 'With audio: {= a+f*v}.', '× 60 = {= 60*(a+f*v)}.']
-    - ask: A voice chat needs {l} ms to notice you stopped, {m} ms for the model's first token and {s} ms to turn it into sound. How long is the silence?
-      with: { l: [200, 300], m: [150, 400], s: [50, 100] }
-      answer: l + m + s
-      traps: { m + s: 'The system also waits to be sure that you are done.' }
-      steps: ['The steps run one after another.', '{l} + {m} + {s}.', '{= l+m+s} ms.']
+    - ask: A voice chat needs {l} ms to notice that you stopped and {m} ms for the first token. It waits for {w} tokens, 20 ms each, before it makes sound, which takes {s} ms. The first token is one of them. How long is the silence?
+      with: { l: [200, 500], m: [150, 300], w: [6, 11], s: [100] }
+      answer: l + m + 20 * (w - 1) + s
+      unit: ms
+      traps: { l + m + s: 'Sound starts only after {w} tokens.', l + m + 20 * w + s: 'The first token has already been counted.' }
+      steps: ['First token after {l} + {m} = {= l+m} ms.', '{= w-1} more tokens: {= 20*(w-1)} ms.', 'Plus {s} ms for the sound: {= l+m+20*(w-1)+s} ms.']
     - ask: The model describes a video well but mixes up what was said when. What is probably missing?
       pick: A shared clock for audio and frames
       not:
@@ -1132,7 +1135,7 @@ frontier-evaluation-safety:
     - ask: A model scores 95% on a famous public benchmark. What should you ask first?
       pick: Whether it saw the test during training
       not:
-        - ['Whether it was allowed to use a calculator', 'That matters less than having seen the answers.']
+        - ["Whether other models score lower", "If it has seen the test, the ranking is worthless as well."]
         - ['How many weights the model has', 'Size explains neither a real nor a leaked score.']
       why: Public questions leak into training data. Compare with fresh, private ones.
     - ask: A model has a 50% chance on each of {n} independent tasks. By how many tasks does its result typically swing from run to run (one standard deviation)?

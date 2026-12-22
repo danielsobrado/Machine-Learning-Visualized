@@ -478,8 +478,8 @@ data-leakage-deep-dive:
     - ask: What is data leakage?
       pick: Training on information you will not have later
       not:
-        - ['Losing data because of a full disk', 'That is a storage problem.']
-        - ['Sharing the data of customers with others by mistake', 'That is a privacy problem.']
+        - ["Testing on rows that are harder than the training rows", "That is a shift between the sets. The score would be too low, not too high."]
+        - ["Keeping rows with missing values", "They can be a problem, but they reveal nothing about the answer."]
       why: The model looks great in tests and fails in real use.
     - ask: A model reaches {a}% in tests and {b}% after launch. Without the leaking column, the test gave {c}%. How many points of the gap did the leak explain?
       with: { a: [98, 95], b: [70, 65], c: [72, 75] }
@@ -1404,7 +1404,7 @@ knn-naive-bayes-svm:
       pick: A larger k
       not:
         - ['More features per point', 'In more dimensions, neighbours become less meaningful.']
-        - ['k = 0', 'Then there is no one to ask.']
+        - ["Distances without scaling the features", "Unscaled features usually make the neighbours worse."]
       why: Averaging over more neighbours smooths out noise. Choose k by validation.
   build:
     title: Naive Bayes for text

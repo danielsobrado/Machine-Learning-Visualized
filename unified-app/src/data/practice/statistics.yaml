@@ -4,7 +4,7 @@ model-debugging:
       pick: Which groups of cases got worse
       not:
         - ['A different model type', 'You do not know yet what is broken.']
-        - ['The code style of the project', 'It does not change predictions.']
+        - ["The loss on the training set", "It does not show where new cases fail."]
       why: One broken slice usually explains the average.
     - ask: A slice has {s}% of the data and an error of {a}%. The rest has {b}%. What is the overall error, in percent?
       with: { s: [10, 20], a: [40, 50], b: [5, 10] }
@@ -112,8 +112,8 @@ model-interpretability:
     - ask: A bank must give each customer a reason for a refusal. What is the safest choice?
       pick: A model that is simple enough to read
       not:
-        - ['A complex model with a random explanation', 'The reason has to be true for that customer.']
-        - ['No reason, to protect the model', 'Many laws require one.']
+        - ["The most accurate model, with a reason written afterwards", "The reason may have nothing to do with the decision."]
+        - ["A complex model with the average importance of each column", "Averages do not explain a single decision."]
       why: Explaining a black box afterwards is only an approximation.
   build:
     title: Exact Shapley values
@@ -181,12 +181,12 @@ model-monitoring:
         - ['The weights of the model change by themselves over time', 'Weights stay fixed.']
         - ['Data gets lost on the way', 'That is a pipeline failure.']
       why: A model is only tested on what it has seen.
-    - ask: 'PSI adds (new − old) × ln(new ÷ old) per bin. A bin goes from {a}% to {b}%. What does it add? (Use shares, not percent.)'
-      with: { a: [10, 20], b: [20, 30, 5] }
-      answer: (b - a) / 100 * ln(b / a)
+    - ask: A column has two bins. The first one goes from {a}% to {b}% of the data. PSI adds up (new − old) × ln(new ÷ old) over all bins, with shares instead of percent. What is it?
+      with: { a: [50, 60], b: [30, 80] }
+      answer: (b - a) / 100 * ln(b / a) + (a - b) / 100 * ln((100 - b) / (100 - a))
       digits: 3
-      traps: { (b - a) * ln(b / a): 'Use shares such as 0.1 and not 10.' }
-      steps: ['Difference: {= (b-a)/100}.', 'ln({b} ÷ {a}) = {= ln(b/a)}.', 'Product: {= (b-a)/100*ln(b/a)}.']
+      traps: { (b - a) / 100 * ln(b / a): 'The second bin changes as well.' }
+      steps: ['First bin: {= (b-a)/100} × ln({b}/{a}) = {= (b-a)/100*ln(b/a)}.', 'Second bin, {= 100-a}% to {= 100-b}%: {= (a-b)/100*ln((100-b)/(100-a))}.', 'Sum: {= (b-a)/100*ln(b/a)+(a-b)/100*ln((100-b)/(100-a))}. Above 0.1 is usually worth a look.']
     - ask: You check {n} metrics a day, each with a {p}% chance of a false alarm. How many false alarms do you get per 30 days?
       with: { n: [20, 50], p: [1, 5] }
       answer: 30 * n * p / 100
@@ -196,7 +196,7 @@ model-monitoring:
       pick: The link between inputs and result has changed
       not:
         - ['The inputs drifted', 'They look normal.']
-        - ['The hit rate always falls over time', 'It falls only if something has changed.']
+        - ["The alarm limits are too strict", "Limits change the alarms, not the hit rate."]
       why: This is concept drift. Only true outcomes can reveal it.
     - ask: The true outcome is known only after 90 days. What do you watch until then?
       pick: Inputs and the spread of the predictions
@@ -275,11 +275,12 @@ model-fairness:
         - ['Yes, it can no longer know the gender of a person', 'Job titles or shopping can give it away.']
         - ['Yes, if accuracy stays the same', 'Accuracy says nothing about groups.']
       why: You need the column for testing, even if the model does not use it.
-    - ask: Loans go to {a}% of group A and {b}% of group B. What is the selection ratio (lower ÷ higher)?
-      with: { a: [60, 50], b: [45, 30, 48] }
-      answer: min(a, b) / max(a, b)
-      traps: { 'max(a, b) - min(a, b)': 'That is the difference.', 'max(a, b) / min(a, b)': 'Divide the lower by the higher.' }
-      steps: ['Lower: {= min(a,b)}. Higher: {= max(a,b)}.', '{= min(a,b)} ÷ {= max(a,b)}.', '{= min(a,b)/max(a,b)}. A common warning line is 0.8.']
+    - ask: '{a}% of group A get a loan. By the four-fifths rule, a lower rate is a warning sign if it is below 80% of the highest one. What is the lowest rate for group B without a warning, in percent?'
+      with: { a: [60, 45, 30] }
+      answer: 0.8 * a
+      unit: '%'
+      traps: { a - 20: 'The rule compares the rates by division and not by difference.', 80: 'It is 80% of the other rate, not 80% of all people.' }
+      steps: ['The highest rate is {a}%.', '80% of it: 0.8 × {a}.', '{= 0.8*a}%.']
     - ask: 'Among people who would repay, group A is approved {a} of {n} times and group B {b} of {m} times. How large is the gap in this rate, in points?'
       with: { a: [90, 80], n: [100], b: [30, 35], m: [50] }
       answer: abs(100 * a / n - 100 * b / m)
@@ -369,11 +370,11 @@ uncertainty-estimation:
         - ['Yes, more data removes all uncertainty', 'It only teaches you that the chance is 50%.']
         - ['Yes, because the flips follow a pattern', 'They are independent.']
       why: Randomness in the world stays. Only lack of knowledge shrinks with data.
-    - ask: Five models predict {a}, {b}, 10, 12 and 13. What is their average?
-      with: { a: [8, 11], b: [9, 14] }
-      answer: (a + b + 35) / 5
-      traps: { a + b + 35: 'Divide by 5.' }
-      steps: ['Sum: {= a+b+35}.', '÷ 5.', '{= (a+b+35)/5}. The spread of the five shows how sure they are.']
+    - ask: Model 1 predicts {a} and model 2 predicts {b}. Both say that the noise in the data has a variance of {v}. What is the total variance if you combine them?
+      with: { a: [10, 4], b: [14, 12], v: [1, 3] }
+      answer: v + ((a - b) / 2) ^ 2
+      traps: { v: 'The models also disagree with each other.', ((a - b) / 2) ^ 2: 'That is the disagreement. The noise comes on top.' }
+      steps: ['The mean is {= (a+b)/2}, and each model is {= abs(a-b)/2} away.', 'Disagreement: {= ((a-b)/2)^2}.', 'Noise {v} + {= ((a-b)/2)^2} = {= v+((a-b)/2)^2}. More data shrinks only the second part.']
     - ask: You want intervals that hold {c}% of new cases and have {n} held-out errors. Conformal prediction uses the error at rank ⌈(n + 1) × c⌉. Which rank is that?
       with: { c: [90, 80], n: [99, 199, 50] }
       answer: ceil((n + 1) * c / 100)
@@ -382,7 +383,7 @@ uncertainty-estimation:
     - ask: A model trained on cats and dogs sees a car and says "dog, 99%". What does this show?
       pick: High probability is not the same as knowing
       not:
-        - ['The car looks like a dog', 'It does not have to.']
+        - ["The softmax needs a higher temperature", "It would say 80% instead of 99%, but it still cannot say \"neither\"."]
         - ['The model needs many more photos of dogs', 'It would still have to choose between two labels.']
       why: Softmax has to share out 100% among the known labels. Add a check for unfamiliar inputs.
     - ask: Half of your cases are uncertain. What is a useful way to use that?
@@ -462,7 +463,7 @@ ml-security-robustness-track:
     - ask: A spam filter learns from "not spam" clicks. Suddenly one kind of spam gets through. What do you suspect?
       pick: Spammers click "not spam" on their own mails
       not:
-        - ['The filter has forgotten how to read', 'Only one kind gets through.']
+        - ["The model overfits its old spam", "Then all new spam would get through, not just one kind."]
         - ['Users like this kind of spam', 'Unlikely, and easy to check.']
       why: This is data poisoning. Limit how much any one source can teach.
     - ask: How do you test whether a defence really works?
@@ -530,7 +531,7 @@ ab-testing-foundations:
       pick: So that the groups differ only in the change
       not:
         - ['So that both groups have exactly the same size', 'Alternating would do that as well.']
-        - ['So that users do not notice', 'Random or not, they usually do not.']
+        - ["So that the result becomes significant sooner", "Random assignment makes it fair, not faster."]
       why: Then a difference in results can be blamed on the change.
     - ask: A has {a} buyers among 1,000 visitors and B has {b} among 1,000. What is the relative lift of B, in percent?
       with: { a: [50, 40], b: [55, 60, 46] }
@@ -615,11 +616,11 @@ power-sample-size:
         - ['The chance that the effect really exists', 'The test cannot know that beforehand.']
         - ['The size of the effect', 'Power depends on it but is not the same.']
       why: With 80% power you miss one real effect in five.
-    - ask: You need about 16 × variance ÷ effect² users per group. The variance is {v} and the effect is {d}. How many users is that?
-      with: { v: [4, 25], d: [0.5, 1, 0.2] }
-      answer: 16 * v / d ^ 2
-      traps: { 16 * v / d: 'Square the effect.' }
-      steps: ['Effect²: {= d^2}.', '16 × {v} = {= 16*v}.', '{= 16*v/d^2} per group.']
+    - ask: You need {n} users per group. The page has {v} visitors a day, split evenly between A and B. After how many full days do you have enough?
+      with: { n: [14400, 5000], v: [2000, 3000] }
+      answer: ceil(2 * n / v)
+      traps: { ceil(n / v): 'The visitors are shared by two groups.' }
+      steps: ['Each group gets {= v/2} users a day.', '{n} ÷ {= v/2} = {= 2*n/v}.', 'Rounded up: {= ceil(2*n/v)} days. Plan whole weeks if weekends are different.']
     - ask: You want to detect an effect {k} times smaller. By what factor does the sample have to grow?
       with: { k: [2, 3, 10] }
       answer: k ^ 2
@@ -634,7 +635,7 @@ power-sample-size:
     - ask: You have traffic for one group of 5,000 users only. What do you settle first?
       pick: Which effect you could detect with it
       not:
-        - ['Which button colour you prefer', 'That is a matter of taste.']
+        - ["To go on until the result is significant", "That is peeking, and it finds effects that do not exist."]
         - ['How to raise the significance level later', 'Rules must not change after the fact.']
       why: If only a 30% lift would be visible, the test may not be worth running.
   build:
@@ -779,11 +780,11 @@ cuped-variance-reduction:
       unit: '%'
       traps: { 100 * r: 'Square the correlation.' }
       steps: ['Reduction = r².', '{r}² = {= r^2}.', '{= 100*r^2}%.']
-    - ask: 'θ is {t}. A user spent {b} before (the average is {m}) and {y} during the test. What is the adjusted value y − θ(b − mean)?'
-      with: { t: [0.5, 0.8], b: [30, 10], m: [20], y: [25, 40] }
-      answer: y - t * (b - m)
-      traps: { y - t * b: 'Subtract the average first.', y + t * (b - m): 'Heavy users are adjusted downwards.' }
-      steps: ['Above average before: {= b-m}.', '× {t} = {= t*(b-m)}.', '{y} − {= t*(b-m)} = {= y-t*(b-m)}.']
+    - ask: During the test, group B spends {y} euros more than A. But B had already spent {d} euros more before the test. θ is {t}. What difference does CUPED report?
+      with: { y: [5, 8], d: [4, 2], t: [0.5, 0.8] }
+      answer: y - t * d
+      traps: { y: 'A part of this was there before the test.', y - d: 'Only the share θ of the old difference carries over.' }
+      steps: ['Expected from the past alone: {t} × {d} = {= t*d}.', '{y} − {= t*d}.', '{= y-t*d} euros are left for the change itself.']
     - ask: Someone uses clicks during the test as the "before" column. Why is that wrong?
       pick: The change itself may have affected them
       not:
@@ -856,7 +857,7 @@ confounding-simpsons-paradox:
       pick: 'No, big fires bring both'
       not:
         - ['Yes, the correlation is clear', 'A correlation does not say why.']
-        - ['Yes, water damages houses', 'Without them the damage would be larger.']
+        - ["Yes, if enough fires were counted", "More data makes the link surer, but not causal."]
       why: The size of the fire is a confounder. It drives both numbers.
     - ask: Treatment A cures {a}% of mild cases and {b}% of severe ones. {s}% of its patients are severe. What is its overall rate, in percent?
       with: { a: [90, 95], b: [60, 70], s: [80, 20] }
@@ -951,7 +952,7 @@ causal-graphs-dags:
       pick: Changing A can change B
       not:
         - ['A and B are correlated in the data', 'Correlation has no direction.']
-        - ['A happens in the same place as B', 'Place is not cause.']
+        - ["A happens before B", "Order in time alone does not make a cause."]
       why: Missing arrows are claims too. They say that there is no direct effect.
     - ask: Exercise changes stress by {a}, and one unit of stress changes sleep by {b}. There is no other path. What is the effect of exercise on sleep?
       with: { a: [-2, 3], b: [-0.5, 0.4] }
@@ -1070,7 +1071,7 @@ treatment-effects:
       pick: 'Not if it helps some people and annoys others'
       not:
         - ['Yes, zero is zero', 'An average can hide opposite effects.']
-        - ['No, send it twice', 'That would double both sides.']
+        - ["Yes, if the test was large enough", "Even an exact zero can hide opposite effects."]
       why: Estimate effects per group and send it only where it helps.
   build:
     title: Who benefits?
@@ -1142,11 +1143,11 @@ propensity-scores:
       answer: 1 / p
       traps: { 1 / (1 - p): 'That is for untreated people.', p: 'Take the inverse.' }
       steps: ['Weight = 1 ÷ chance of what happened.', '1 ÷ {p}.', '{= 1/p}. This person stands for that many similar people.']
-    - ask: An untreated person had a propensity of {p}. What is the weight?
-      with: { p: [0.2, 0.6, 0.9] }
-      answer: 1 / (1 - p)
-      traps: { 1 / p: 'That is for treated people.' }
-      steps: ['Chance to stay untreated: 1 − {p} = {= 1-p}.', '1 ÷ {= 1-p}.', '{= 1/(1-p)}.']
+    - ask: '{n} similar people each have a propensity of {p}. After inverse weighting, how many people do the treated ones among them stand for, on average?'
+      with: { n: [100, 200], p: [0.2, 0.25, 0.5] }
+      answer: n
+      traps: { n * p: 'That is how many are treated. Each of them counts more than once.', n * (1 - p): 'The treated stand for the whole group and not only for the others.' }
+      steps: ['Treated: {n} × {p} = {= n*p}.', 'Each has a weight of 1 ÷ {p} = {= 1/p}.', '{= n*p} × {= 1/p} = {n}. The untreated stand for {n} as well, so both sides are comparable.']
     - ask: One person gets a weight of 500 and dominates the result. What does this reveal?
       pick: Hardly anyone like this person was in that group
       not:
