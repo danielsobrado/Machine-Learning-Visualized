@@ -1,0 +1,1 @@
+import{k as r}from"./react-vendor-BeqvafmB.js";import t from"./QwenChapter-CnH4OVP8.js";import"./router-BOQIj1s7.js";import"./assessment-data-Bca3ajEJ.js";import"./icons-DgPQumvQ.js";function s(){return r.jsx(t,{chapterId:"qwen-hybrid-qsa"})}export{s as default};
