@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
+import { PATH_LENGTH } from '../src/data/practice/practiceQuestions.js';
 import { APP_BASE_PATH } from './route-smoke-plan.mjs';
 
 const PORT = Number(process.env.ASSESSMENT_SMOKE_PORT || 4174);
@@ -45,22 +46,30 @@ async function openAssessment(page, lessonId) {
   await page.locator('.ua-assessment-panel').waitFor({ state: 'visible' });
 }
 
-async function verifyQuizInteraction(page) {
-  const quizCard = page.locator('.ua-quiz-card:not(.ua-scenario-card)').first();
-  await quizCard.locator('.ua-choice-button').first().click();
-  await quizCard.locator('.ua-answer-panel').waitFor({ state: 'visible' });
-  assert.ok((await quizCard.locator('.ua-answer-panel p').textContent())?.trim(), 'answer explanation should render');
+async function verifyQuestionPath(page) {
+  const path = page.locator('.ua-practice');
+  await path.waitFor({ state: 'visible' });
+  assert.equal(await path.locator('.ua-practice-path li').count(), PATH_LENGTH, 'the question path should show every step');
+  const choices = path.locator('.ua-practice-choices button');
+  for (let index = 0; index < await choices.count() && !(await path.locator('.is-right').count()); index += 1) await choices.nth(index).click();
+  await path.locator('.ua-practice-note.is-right').waitFor({ state: 'visible' });
 }
 
-async function verifyQuizPagination(page) {
-  const pager = page.locator('nav[aria-label="Lesson check pages"]').first();
-  await pager.waitFor({ state: 'visible' });
-  await pager.locator('button[title^="Questions 11-"]').click();
-  await page.getByText(/Questions 11-20 of 100/).first().waitFor({ state: 'visible' });
+async function verifyRecallCards(page) {
+  await page.getByText('Recall cards').click();
+  await page.getByRole('button', { name: 'Show the answer' }).click();
+  await page.locator('.ua-recall .ua-practice-note').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'I knew it' }).click();
+  await page.getByRole('button', { name: 'Show the answer' }).waitFor({ state: 'visible' });
+}
+
+async function openScenarios(page) {
+  await page.getByText('Real situations').click();
 }
 
 async function verifyScenarioPagination(page) {
   await openAssessment(page, 'time-series-forecasting-track');
+  await openScenarios(page);
   const pager = page.locator('nav[aria-label="Scenario pages"]');
   await pager.waitFor({ state: 'visible' });
   await pager.getByRole('button', { name: 'Next →' }).click();
@@ -77,8 +86,8 @@ async function run() {
 
     await openAssessment(page, 'probability-distributions');
     assert.ok(await page.locator('.ua-visual-plot').count(), 'visual-state scenario should render a compact plot');
-    await verifyQuizInteraction(page);
-    await verifyQuizPagination(page);
+    await verifyQuestionPath(page);
+    await verifyRecallCards(page);
     await verifyScenarioPagination(page);
 
     await browser.close();

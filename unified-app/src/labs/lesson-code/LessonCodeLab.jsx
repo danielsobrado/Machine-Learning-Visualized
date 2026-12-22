@@ -1,10 +1,16 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { usePractice } from '../../components/practice/usePractice';
+import { createCodingRamp } from '../build/codingRamp';
 import CodeFixLab from '../code-fix/CodeFixLab';
 import { getLessonCodeLabExercises } from './lessonCodeLabs.js';
 
-export default function LessonCodeLab({ lessonId }) {
-  const exercises = getLessonCodeLabExercises(lessonId);
+export default function LessonCodeLab({ lessonId, toolbarAction = <Link to="/labs">All labs</Link> }) {
+  const practice = usePractice(lessonId);
+  const exercises = useMemo(
+    () => (practice === undefined ? [] : createCodingRamp(lessonId, getLessonCodeLabExercises(lessonId), practice?.build)),
+    [lessonId, practice],
+  );
 
   if (exercises.length === 0) return null;
 
@@ -14,7 +20,7 @@ export default function LessonCodeLab({ lessonId }) {
         key={lessonId}
         exercises={exercises}
         progressScopeId={lessonId}
-        toolbarAction={<Link to="/labs">All labs</Link>}
+        toolbarAction={toolbarAction}
       />
     </section>
   );

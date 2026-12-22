@@ -1,0 +1,556 @@
+attention-mechanism:
+  path:
+    - ask: In attention, what decides how much token B contributes to token A?
+      pick: How well A's query matches B's key
+      not:
+        - ["How close B's value is to A's value", 'Values are what gets mixed. They play no part in choosing the weights.']
+        - ['How recently B was generated', 'Position only matters if it is encoded in the queries and keys.']
+      why: The query-key score becomes a weight, and that weight multiplies B's value.
+    - ask: The query is [{a}, {b}] and the key is [{c}, 2]. Vectors have 4 numbers in the real model, so scores are divided by √4. What is the scaled score?
+      with: { a: [1, 3], b: [2, 5], c: [4, -2] }
+      answer: (a * c + b * 2) / 2
+      traps: { a * c + b * 2: 'You skipped the scaling. Divide by √4 = 2.', (a * c + b * 2) / 4: 'Divide by the square root of the size, not the size.' }
+      steps: ['Dot product: {a} × {c} + {b} × 2 = {= a*c+b*2}.', '√4 = 2.', '{= a*c+b*2} ÷ 2 = {= (a*c+b*2)/2}.']
+    - ask: Two tokens get scores {s} and 0. What softmax weight does the first one receive?
+      with: { s: [1, 2, 3, -1] }
+      answer: exp(s) / (exp(s) + 1)
+      traps: { exp(s): 'That is not normalised. Divide by the sum of both exponentials.' }
+      steps: ['e^{s} = {= exp(s)} and e^0 = 1.', 'Sum: {= exp(s)+1}.', '{= exp(s)} ÷ {= exp(s)+1} = {= exp(s)/(exp(s)+1)}.']
+    - ask: Attention weights in a new model are almost exactly 0 or 1 from the first step, and gradients vanish. What is the likely bug?
+      pick: The scores are not divided by √d
+      not:
+        - ['The values were not normalised', 'Values are applied after the softmax and cannot make it saturate.']
+        - ['There are too few attention heads', 'Fewer heads limit variety. They do not saturate the softmax.']
+      why: Dot products grow with vector size. Without scaling, softmax gets huge inputs and turns flat.
+    - ask: A sequence doubles in length. What happens to the number of query-key scores in full attention?
+      pick: It becomes four times as large
+      not:
+        - ['It doubles along with the length', 'Each of the 2n queries now also meets 2n keys.']
+        - ['It stays the same, since weights are shared', 'Shared parameters do not reduce the number of scores.']
+      why: There is one score per pair, so the count is n².
+  build:
+    title: Scaled dot-product attention
+    task: Return one output vector per query. Score every key with (query·key) / √d, apply softmax over the keys, then mix the values with those weights.
+    fn: attention(queries, keys, values)
+    example: [[[[1, 0]], [[1, 0], [0, 1]], [[1, 2], [3, 4]]], [[1.6605, 2.6605]]]
+    more: [[[[1, 2], [0, 1]], [[1, 1], [2, 0], [0, 3]], [[1], [2], [3]]]]
+    hints: ['d is the length of a key.', 'Subtract the highest score before exponentiating to stay safe with large numbers.', 'Each output number is a weighted sum of one column of the values.']
+    solution: |
+      const dot = (a, b) => a.reduce((sum, value, index) => sum + value * b[index], 0);
+      const scale = Math.sqrt(keys[0].length);
+      return queries.map((query) => {
+        const scores = keys.map((key) => dot(query, key) / scale);
+        const top = Math.max(...scores);
+        const raised = scores.map((score) => Math.exp(score - top));
+        const total = raised.reduce((sum, value) => sum + value, 0);
+        return values[0].map((_, axis) => values.reduce((sum, value, index) => sum + (raised[index] / total) * value[axis], 0));
+      });
+self-attention:
+  path:
+    - ask: What makes attention "self"-attention?
+      pick: Queries, keys and values come from the same sequence
+      not:
+        - ['Each token attends only to itself', 'Every token can attend to all tokens of its own sequence.']
+        - ['The model learns without any labels', 'That describes self-supervised training, a different idea.']
+      why: In cross-attention, the keys and values come from another sequence instead.
+    - ask: A model of width {d} uses {h} heads. How many numbers does one query vector have in each head?
+      with: { d: [768, 1024, 512], h: [8, 16, 4] }
+      answer: d / h
+      traps: { d: 'That is the full width. The heads share it.', d * h: 'Heads split the width. They do not multiply it.' }
+      steps: ['The width is split evenly between the heads.', '{d} ÷ {h} = {= d/h}.']
+    - ask: Query, key, value and output matrices are each {d} × {d}, without biases. How many weights is that in total?
+      with: { d: [64, 100, 512] }
+      answer: 4 * d ^ 2
+      traps: { 3 * d ^ 2: 'You left out the output matrix.', 4 * d: 'Each matrix is square, so it holds d × d weights.' }
+      steps: ['One matrix: {d} × {d} = {= d^2}.', 'Four of them: {= 4*d^2}.', 'The number of heads does not change this.']
+    - ask: You shuffle the input tokens of a self-attention layer without positions. The outputs come out shuffled in the same way. What does this show?
+      pick: The layer cannot tell the order of the tokens
+      not:
+        - ['The attention weights are all equal', 'The weights can be very different. They simply move with their tokens.']
+        - ['The layer has a bug in its softmax', 'This is how the maths works, not a bug.']
+      why: Nothing in the formula mentions position, so it has to be added separately.
+    - ask: Pruning tests show that half the heads can be removed with almost no loss. What is a sensible conclusion?
+      pick: Many heads do overlapping work
+      not:
+        - ['The model should have been trained with one head', 'Useful heads still differ from each other, so one would not be enough.']
+        - ['Attention adds nothing to this model', 'Then removing the other half would be harmless too. Test that before claiming it.']
+      why: Redundancy is common. It suggests pruning, not that attention is useless.
+  build:
+    title: Multi-head self-attention
+    task: The rows of x are tokens, already projected. Split every row into `heads` equal slices. In each head use the slices as query, key and value, with scores divided by √(slice size). Join the head outputs again for each token.
+    fn: multiHead(x, heads)
+    example: [[[[1, 0], [0, 1]], 1], [[0.6698, 0.3302], [0.3302, 0.6698]]]
+    more: [[[[1, 0, 2, 1], [0, 1, 1, 1], [1, 1, 0, 0]], 2]]
+    hints: [Solve one head first and treat its slices as a small attention problem., 'A slice is row.slice(head * size, (head + 1) * size).', Use flatMap over the heads to join the outputs.]
+    solution: |
+      const size = x[0].length / heads;
+      const dot = (a, b) => a.reduce((sum, value, index) => sum + value * b[index], 0);
+      const attend = (query, slices) => {
+        const raised = slices.map((key) => Math.exp(dot(query, key) / Math.sqrt(size)));
+        const total = raised.reduce((sum, value) => sum + value, 0);
+        return query.map((_, axis) => slices.reduce((sum, value, index) => sum + (raised[index] / total) * value[axis], 0));
+      };
+      const parts = Array.from({ length: heads }, (_, head) => x.map((row) => row.slice(head * size, (head + 1) * size)));
+      return x.map((_, token) => parts.flatMap((slices) => attend(slices[token], slices)));
+attention-masks:
+  path:
+    - ask: Why does a language model hide future tokens during training?
+      pick: Otherwise it could copy the answer it must predict
+      not:
+        - ['Future tokens would make the batch too large', 'The tokens are in the batch anyway. The mask only blocks looking at them.']
+        - ['Future tokens have no embeddings yet', 'All tokens are embedded before attention runs.']
+      why: Each position predicts the next token, which sits right there in the input.
+    - ask: With a causal mask, how many query-key pairs are allowed in a sequence of {n} tokens?
+      with: { n: [4, 5, 8, 10] }
+      answer: n * (n + 1) / 2
+      traps: { n ^ 2: 'That counts every pair, including the future.', n * (n - 1) / 2: 'Each token may also look at itself. Add those.' }
+      steps: ['Token 1 sees 1 token, token 2 sees 2, and so on.', '1 + 2 + … + {n} = {n} × {= n+1} ÷ 2.', 'That is {= n*(n+1)/2}.']
+    - ask: Three allowed tokens all score 0, and {m} masked tokens get −∞. What weight does each allowed token receive after softmax?
+      with: { m: [1, 2, 5] }
+      answer: 1 / 3
+      traps: { 1 / (3 + m): 'Masked tokens must not take a share. e^−∞ is 0.' }
+      steps: ['e^0 = 1 for each allowed token.', 'e^−∞ = 0 for the {m} masked ones.', '1 ÷ 3 = 0.3333.']
+    - ask: A developer applies the mask by setting forbidden weights to 0 after the softmax. What goes wrong?
+      pick: The remaining weights no longer add up to 1
+      not:
+        - ['The forbidden tokens still get a gradient of 1', 'Their weight is 0, but the bigger issue is the lost share of attention.']
+        - ['Softmax fails because zero has no logarithm', 'No logarithm is taken here.']
+      why: The masked tokens already took part of the total. Put −∞ into the scores before softmax.
+    - ask: You batch short and long sentences for a language model. Which masks do you need?
+      pick: Both a causal mask and a padding mask
+      not:
+        - ['Only a causal mask', 'Then real tokens could attend to padding placed before them, or padding would count in the loss.']
+        - ['Only a padding mask', 'Then every position could still see the token it must predict.']
+      why: One hides the future and the other hides filler. They are combined before softmax.
+  build:
+    title: Masked softmax for a batch row
+    task: 'Return an n × n matrix of attention weights. Token i may attend to token j only if j ≤ i and isReal[j] is true. Forbidden entries are exactly 0. If a row allows nothing, return a row of zeros.'
+    fn: maskedWeights(scores, isReal)
+    example: [[[[0, 5], [1, 1]], [true, true]], [[1, 0], [0.5, 0.5]]]
+    more: [[[[1, 2, 3], [0, 1, 0], [2, 0, 1]], [false, true, true]]]
+    hints: ['Turn forbidden scores into 0 after the exponential, not before.', Divide each row by the total of its allowed entries., Check for a total of 0.]
+    solution: |
+      return scores.map((row, i) => {
+        const raised = row.map((score, j) => (j <= i && isReal[j] ? Math.exp(score) : 0));
+        const total = raised.reduce((sum, value) => sum + value, 0);
+        return raised.map((value) => (total ? value / total : 0));
+      });
+positional-encoding:
+  path:
+    - ask: Why does a transformer need position information at all?
+      pick: Attention treats its input as an unordered set
+      not:
+        - ['Embeddings are too short to hold a word', 'Embedding size has nothing to do with order.']
+        - ['Softmax sorts tokens by their score', 'Softmax keeps the order. It simply does not use it.']
+      why: Without positions, "dog bites man" and "man bites dog" give the same set of vectors.
+    - ask: In sinusoidal encoding, the first number for position p is sin(p). What is it for position {p} (in radians)?
+      with: { p: [1, 2, 3] }
+      answer: sin(p)
+      traps: { sin(p * 3.14159265 / 180): 'Your calculator is in degrees. Switch to radians.', cos(p): 'The first number uses the sine. The second uses the cosine.' }
+      steps: ['For the first pair, the wavelength factor is 1.', 'So the value is sin({p}).', 'That is {= sin(p)}.']
+    - ask: The slowest pair in a model of width {d} divides the position by 10000^((d−2)/d). What is that divisor?
+      with: { d: [4, 8, 10] }
+      digits: 0
+      answer: 10000 ^ ((d - 2) / d)
+      traps: { 10000: 'Close, but the exponent is a little less than 1.' }
+      steps: ['Exponent: ({d} − 2) ÷ {d} = {= (d-2)/d}.', '10000^{= (d-2)/d} = {= round(10000^((d-2)/d))}.', 'Slow waves tell far positions apart, fast waves tell neighbours apart.']
+    - ask: A model with learned position embeddings was trained on 512 tokens. You feed it 600 and it crashes or talks nonsense. Why?
+      pick: Positions 513 to 600 never got a trained vector
+      not:
+        - ['Attention cannot handle more than 512 keys', 'Attention itself works for any length. Memory is the only limit.']
+        - ['The words at the end are out of vocabulary', 'The vocabulary does not depend on position.']
+      why: A learned table has exactly one row per trained position.
+    - ask: Your task needs "three words back" to mean the same thing everywhere in a long text. Which kind of encoding suits it best?
+      pick: One based on relative distance
+      not:
+        - ['A learned vector for every absolute position', 'The same distance then looks different at every place in the text.']
+        - ['None, because the words carry the meaning', 'Then the model cannot tell three words back from thirty.']
+      why: Relative schemes such as RoPE or ALiBi depend on the offset between tokens.
+  build:
+    title: Sinusoidal position table
+    task: 'Return a matrix with one row per position and `width` columns. For pair k, column 2k is sin(p / 10000^(2k / width)) and column 2k + 1 is the cosine of the same angle.'
+    fn: positionTable(length, width)
+    example: [[2, 2], [[0, 1], [0.8415, 0.5403]]]
+    more: [[4, 6], [3, 4]]
+    hints: [Math.floor(column / 2) gives the pair number., Even columns use sine and odd columns use cosine., Array.from with a length avoids nested loops.]
+    solution: |
+      return Array.from({ length }, (_, position) => Array.from({ length: width }, (__, column) => {
+        const pair = Math.floor(column / 2);
+        const angle = position / 10000 ** ((2 * pair) / width);
+        return column % 2 === 0 ? Math.sin(angle) : Math.cos(angle);
+      }));
+rope:
+  path:
+    - ask: How does RoPE tell attention where a token is?
+      pick: It rotates the query and key by an angle that grows with position
+      not:
+        - ['It adds a position vector to the embedding', 'That is the older additive approach.']
+        - ['It rotates the value vectors before mixing', 'Values are left alone. Only the scores should feel the position.']
+      why: When both sides are rotated, their dot product depends on the difference between the angles.
+    - ask: A pair rotates by {t} radians per position. The query is at position {m} and the key at position {n}. By what angle do their rotations differ?
+      with: { t: [0.1, 0.5, 1], m: [7, 12], n: [4, 9] }
+      answer: (m - n) * t
+      traps: { m * t: 'That is the rotation of the query alone.', (m + n) * t: 'Subtract the two rotations instead of adding them.' }
+      steps: ['Query angle: {= m*t}. Key angle: {= n*t}.', 'Difference: {= (m-n)*t}.', 'Only the distance {= m-n} matters.']
+    - ask: The vector [1, 0] is rotated by {a} degrees. What is its first number afterwards?
+      with: { a: [60, 90, 30, 180] }
+      answer: cos(a * 3.14159265358979 / 180)
+      traps: { sin(a * 3.14159265358979 / 180): 'That is the second number.' }
+      steps: ['Rotating [1, 0] by an angle gives [cos, sin].', 'cos({a}°) = {= cos(a*3.14159265358979/180)}.', 'Its length is still 1.']
+    - ask: With a KV cache, generated text falls apart after the prompt. New queries are always rotated as position 0. What is the fix?
+      pick: Pass the true position of each new token
+      not:
+        - ['Clear the cache after every new token', 'That hides the bug by redoing all the work.']
+        - ['Rotate the cached values as well', 'RoPE never rotates values.']
+      why: Cached keys carry their real positions, so the offsets to position 0 are all wrong.
+    - ask: Vectors keep their length when RoPE is applied. Why is that useful?
+      pick: Position changes the match, not the strength of a token
+      not:
+        - ['It removes the need to divide by √d', 'The size of the dot product still grows with d.']
+        - ['It makes far tokens weaker automatically', 'RoPE has no built-in fading with distance. ALiBi does.']
+      why: A rotation only changes direction, so no token gets louder because of where it stands.
+  build:
+    title: Rotate a vector with RoPE
+    task: 'Treat the vector as pairs (0,1), (2,3) and so on. Rotate pair k by the angle position / base^(2k / width). Return the rotated vector.'
+    fn: rotate(vector, position, base)
+    example: [[[1, 0], 1, 10000], [0.5403, 0.8415]]
+    more: [[[1, 2, 3, 4], 5, 10000], [[1, 1, 1, 1, 1, 1], 2, 100], [[3, 4], 0, 10000]]
+    hints: ['A rotation maps (x, y) to (x cos − y sin, x sin + y cos).', 'Both numbers of a pair use the same angle.', 'For an odd index, its partner is the number just before it.']
+    solution: |
+      return vector.map((value, index) => {
+        const pair = Math.floor(index / 2);
+        const angle = position / base ** ((2 * pair) / vector.length);
+        return index % 2 === 0
+          ? value * Math.cos(angle) - vector[index + 1] * Math.sin(angle)
+          : vector[index - 1] * Math.sin(angle) + value * Math.cos(angle);
+      });
+grouped-query-attention:
+  path:
+    - ask: What do several query heads share in grouped-query attention?
+      pick: One set of keys and values
+      not:
+        - ['One set of queries', 'Queries stay separate, so each head can still ask its own question.']
+        - ['One set of attention weights', 'Different queries still give different weights over the shared keys.']
+      why: Keys and values fill the cache, so sharing them is what saves memory.
+    - ask: A model has {q} query heads and {k} key-value heads. By what factor does its KV cache shrink compared with full multi-head attention?
+      with: { q: [32, 64], k: [4, 8, 1] }
+      answer: q / k
+      traps: { k / q: 'That is the fraction that remains. The factor is its inverse.' }
+      steps: ['Full attention stores {q} key-value heads.', 'This model stores {k}.', '{q} ÷ {k} = {= q/k} times smaller.']
+    - ask: One token needs 2 (key and value) × {l} layers × {k} KV heads × {s} numbers × 2 bytes. How many kilobytes is that (1 KB = 1,000 bytes)?
+      with: { l: [32, 80], k: [8, 4], s: [128, 64] }
+      answer: 4 * l * k * s / 1000
+      digits: 1
+      traps: { 2 * l * k * s / 1000: 'You counted numbers, not bytes. Each one takes 2 bytes.' }
+      steps: ['Numbers: 2 × {l} × {k} × {s} = {= 2*l*k*s}.', 'Bytes: {= 4*l*k*s}.', 'In KB: {= 4*l*k*s/1000}.']
+    - ask: Someone reports that GQA "makes attention sparse, so it reads fewer tokens". What is wrong with that?
+      pick: Every query still attends to all tokens
+      not:
+        - ['GQA skips tokens only during training', 'It never skips tokens, in training or later.']
+        - ['Nothing, that is how it saves memory', 'It saves memory by storing fewer key-value heads per token.']
+      why: The number of tokens read is unchanged. Each token simply takes less space.
+    - ask: Quality drops with a single shared KV head, but full attention does not fit in memory. What do you try?
+      pick: A few KV groups, such as 4 or 8
+      not:
+        - ['More query heads on the single KV head', 'The bottleneck is the single shared view of the keys, which stays.']
+        - ['Removing the KV cache entirely', 'Then every new token recomputes the whole prompt.']
+      why: GQA sits between the two extremes. A handful of groups usually recovers most of the quality.
+  build:
+    title: KV cache calculator
+    task: Return the size in bytes of the KV cache for a whole batch. Keys and values are both stored for every layer, KV head and token.
+    fn: cacheBytes(config)
+    example: [[{ layers: 2, kvHeads: 4, headSize: 8, tokens: 10, batch: 1, bytesPerNumber: 2 }], 2560]
+    more: [[{ layers: 32, kvHeads: 8, headSize: 128, tokens: 8192, batch: 4, bytesPerNumber: 2 }], [{ layers: 1, kvHeads: 1, headSize: 1, tokens: 1, batch: 1, bytesPerNumber: 1 }]]
+    hints: ['Start with the numbers stored for one token in one layer.', Remember that keys and values are two separate tensors., Multiply by the bytes per number at the end.]
+    solution: |
+      const { layers, kvHeads, headSize, tokens, batch, bytesPerNumber } = config;
+      const tensors = 2;
+      return tensors * layers * kvHeads * headSize * tokens * batch * bytesPerNumber;
+kv-cache:
+  path:
+    - ask: What does the KV cache save the model from doing?
+      pick: Recomputing keys and values of earlier tokens
+      not:
+        - ['Computing attention scores for the new token', 'The new query still has to be compared with every cached key.']
+        - ['Storing the weights of the model', 'Weights stay in memory whether or not there is a cache.']
+      why: Earlier tokens do not change, so their keys and values can be reused.
+    - ask: A prompt has {p} tokens and you generate {g} more. Without a cache, each new token reprocesses everything so far, starting with the prompt. How many tokens are processed in total?
+      with: { p: [10, 100], g: [3, 4, 5] }
+      answer: g * p + g * (g - 1) / 2
+      traps: { p + g: 'That is roughly the cost with a cache.', g * p: 'The sequence also grows by one token at every step.' }
+      steps: ['Pass 1 handles {p} tokens, pass 2 handles {= p+1}, and so on.', '{g} passes over the prompt: {= g*p}.', 'Growing part: 0 + 1 + … = {= g*(g-1)/2}. Total {= g*p+g*(g-1)/2}.']
+    - ask: The cache takes {k} KB per token. How many gigabytes do {u} users with {t} thousand tokens each need (1 GB = 1 million KB)?
+      with: { k: [100, 160], u: [10, 50], t: [8, 32] }
+      answer: k * u * t / 1000
+      traps: { k * t / 1000: 'That is one user. Multiply by the number of users.' }
+      steps: ['Tokens in total: {u} × {t} thousand = {= u*t} thousand.', 'KB in total: {= u*t*k} thousand.', '{= k*u*t/1000} GB.']
+    - ask: Two requests start with the same long system prompt. The second one still takes just as long to start. What is missing?
+      pick: Reuse of the cached prefix
+      not:
+        - ['A larger batch size for the two requests', 'Batching raises throughput. The prompt would still be processed twice.']
+        - ['A lower sampling temperature', 'Temperature only affects how the next token is chosen.']
+      why: Identical prefixes give identical keys and values, so they can be shared between requests.
+    - ask: Generation gets slower and slower as an answer grows, even with a cache. What explains it?
+      pick: Each new token reads a longer cache
+      not:
+        - ['Each new token recomputes the whole prompt', 'That is exactly what the cache avoids.']
+        - ['The model adds a new layer per token', 'The model does not change while it runs.']
+      why: The cache removes repeated work, but every step still attends to all earlier tokens.
+  build:
+    title: A generation loop with a cache
+    task: 'Generate `count` tokens greedily. step(token, cache) returns { scores, cache } for one token. Feed the prompt one token at a time, then keep choosing the highest score. Never feed the same token twice. Return only the new tokens.'
+    fn: generate(prompt, count, vocabularySize)
+    example: [[[1, 2], 3, 10], [3, 6, 2]]
+    more: [[[5], 4, 7], [[0, 3, 1], 1, 4]]
+    given: |
+      // Provided: a toy model whose cache holds the sum of the tokens seen so far.
+      function step(token, cache, vocabularySize) {
+        const total = (cache ?? 0) + token;
+        const scores = Array.from({ length: vocabularySize }, (_, id) => (id === total % vocabularySize ? 1 : 0));
+        return { scores, cache: total };
+      }
+    hints: [Keep the latest scores and cache in variables outside the loops., 'After the prompt, the scores already predict the first new token.', 'scores.indexOf(Math.max(...scores)) picks the winner.']
+    solution: |
+      let state = { scores: [], cache: null };
+      prompt.forEach((token) => { state = step(token, state.cache, vocabularySize); });
+      const generated = [];
+      while (generated.length < count) {
+        const token = state.scores.indexOf(Math.max(...state.scores));
+        generated.push(token);
+        if (generated.length < count) state = step(token, state.cache, vocabularySize);
+      }
+      return generated;
+flash-attention:
+  path:
+    - ask: FlashAttention is faster than the usual implementation. What does it change?
+      pick: The order of the work and the memory traffic
+      not:
+        - ['The formula, which it approximates', 'The result is the same apart from rounding.']
+        - ['The number of tokens each query reads', 'Every query still reads every token. It is not sparse attention.']
+      why: It works in tiles that fit into fast on-chip memory and never writes out the full score matrix.
+    - ask: A sequence has {n} thousand tokens. How many million entries does the full score matrix have for one head?
+      with: { n: [2, 8, 16] }
+      answer: n ^ 2
+      traps: { n: 'The matrix has one row and one column per token, so square the length.' }
+      steps: ['Rows: {n} thousand. Columns: {n} thousand.', '{n} × {n} = {= n^2}.', 'Thousand × thousand = million, so {= n^2} million.']
+    - ask: You process {n} queries and {n} keys in tiles of {b} × {b}. How many tiles are there?
+      with: { n: [1024, 4096], b: [128, 256] }
+      answer: (n / b) ^ 2
+      traps: { n / b: 'That is the number of tiles along one side.' }
+      steps: ['Tiles per side: {n} ÷ {b} = {= n/b}.', 'The grid is square.', '{= n/b} × {= n/b} = {= (n/b)^2}.']
+    - ask: Softmax needs the total of a whole row, but tiles show only part of it. How is this solved?
+      pick: Keep a running maximum and total for each row
+      not:
+        - ['Normalise each tile separately', 'Then each tile would sum to 1 and the full row would sum to far more.']
+        - ['Read the row once without tiles first', 'That brings back the memory traffic you wanted to avoid.']
+      why: When a new maximum appears, the earlier partial result is rescaled. The final answer is exact.
+    - ask: Your prompts are 100 tokens long and FlashAttention brings no speed-up. Is something broken?
+      pick: 'No, the score matrix is tiny at this length'
+      not:
+        - ['Yes, it should always be several times faster', 'The gain comes from avoiding large memory traffic. Here there is little to avoid.']
+        - ['Yes, it must be combined with sparse attention', 'It works alone and computes exact attention.']
+      why: The benefit grows with length, because the matrix grows with its square.
+  build:
+    title: Attention without storing the row
+    task: 'Compute the attention output for one query over a stream of blocks. Each block is { scores, values }. Keep only a running maximum, a running total and a running output vector. Do not collect all the scores.'
+    fn: streamAttention(blocks)
+    example: [[[{ scores: [0], values: [[2, 0]] }, { scores: [0], values: [[0, 4]] }]], [1, 2]]
+    more: [[[{ scores: [1, 3], values: [[1], [2]] }, { scores: [5, -2], values: [[3], [4]] }]], [[{ scores: [800], values: [[1, 1]] }, { scores: [801, 700], values: [[2, 0], [5, 5]] }]]]
+    hints: ['When the maximum rises from m to M, multiply the total and the output by e^(m − M).', 'Then add e^(score − M) for each new score.', Divide the output by the total only once at the end.]
+    solution: |
+      let highest = -Infinity;
+      let total = 0;
+      let output = blocks[0].values[0].map(() => 0);
+      blocks.forEach(({ scores, values }) => {
+        const next = Math.max(highest, ...scores);
+        const shrink = total === 0 ? 0 : Math.exp(highest - next);
+        highest = next;
+        total *= shrink;
+        output = output.map((value) => value * shrink);
+        scores.forEach((score, index) => {
+          const weight = Math.exp(score - highest);
+          total += weight;
+          output = output.map((value, axis) => value + weight * values[index][axis]);
+        });
+      });
+      return output.map((value) => value / total);
+spec-sparse-attention:
+  path:
+    - ask: Speculative decoding and sparse attention save different things. Which pairing is right?
+      pick: Speculation saves target passes and sparsity saves cache reads
+      not:
+        - ['Speculation saves cache reads and sparsity saves passes', 'It is the other way round.']
+        - ['Both shrink the weights of the target model', 'Neither changes the size of the model.']
+      why: They attack separate costs, so combining them can multiply the gains.
+    - ask: The drafter proposes {d} tokens and the target accepts the first {a}. Counting the one token the target adds itself, how many tokens does this pass yield?
+      with: { d: [5, 6, 8], a: [2, 3, 4] }
+      answer: a + 1
+      traps: { a: 'The target also supplies the next token itself.', d + 1: 'Only the accepted prefix counts, not every draft.' }
+      steps: ['Accepted from the draft: {a}.', 'Plus the target token at the first mismatch: 1.', 'Total: {= a+1}.']
+    - ask: Verifying {r} rows, each row reads {b} blocks and {s} of them are shared by all rows. How many different blocks must be loaded if the others never overlap?
+      with: { r: [4, 5], b: [10, 12], s: [6, 8] }
+      answer: s + r * (b - s)
+      traps: { r * b: 'The shared blocks need loading only once.' }
+      steps: ['Shared blocks: {s}, loaded once.', 'Private blocks per row: {= b-s}, for {r} rows: {= r*(b-s)}.', 'Total: {= s+r*(b-s)}.']
+    - ask: Each verification row selects its own best blocks and memory traffic hardly falls. What is the cause?
+      pick: The rows choose different blocks, so little is reused
+      not:
+        - ['The drafter accepts too many tokens', 'More accepted tokens would help, not hurt.']
+        - ['Sparse attention cannot use a KV cache', 'It reads from the cache. It just reads less of it.']
+      why: Speculation shines when several rows share one load. Selections should be coordinated across rows.
+    - ask: Acceptance drops to nearly zero on a new domain. Which part of the gain disappears?
+      pick: The saving in target passes
+      not:
+        - ['The saving in cache reads per pass', 'Sparse reading still works on each pass.']
+        - ['Both savings, since they depend on each other', 'Sparsity does not need accepted drafts.']
+      why: With no accepted drafts, each pass yields about one token, just like plain decoding.
+  build:
+    title: Plan one verification pass
+    task: 'Given the draft tokens, the tokens the target prefers at each position (one more than the draft), and the block list of each verification row, return { accepted, produced, blocksLoaded }. Tokens are accepted up to the first mismatch. Each distinct block is loaded once.'
+    fn: planPass(draft, target, rowBlocks)
+    example: [[[7, 8, 9], [7, 8, 4, 1], [[0, 1], [0, 2], [0, 1], [0, 3]]], { accepted: 2, produced: 3, blocksLoaded: 4 }]
+    more: [[[1], [2, 3], [[0], [0]]], [[1, 2], [1, 2, 3], [[5, 6], [6, 7], [8]]]]
+    hints: [findIndex gives the position of the first mismatch., 'It returns −1 when everything matches.', A Set counts distinct blocks.]
+    solution: |
+      const mismatch = draft.findIndex((token, index) => token !== target[index]);
+      const accepted = mismatch === -1 ? draft.length : mismatch;
+      return { accepted, produced: accepted + 1, blocksLoaded: new Set(rowBlocks.flat()).size };
+turboquant:
+  path:
+    - ask: When you compress keys in the KV cache, what matters most to preserve?
+      pick: Their dot products with the queries
+      not:
+        - ['Every single number to six decimals', 'Individual errors are fine if they cancel out in the dot product.']
+        - ['The order of the numbers inside a key', 'Order is never changed by rounding values.']
+      why: Attention only uses keys through dot products, so those decide the output.
+    - ask: Cache numbers go from {a} bits to {b} bits each. How many times smaller is the cache?
+      with: { a: [16, 32], b: [4, 2, 8] }
+      answer: a / b
+      traps: { b / a: 'That is the fraction left. The factor is its inverse.' }
+      steps: ['Before: {a} bits per number.', 'After: {b} bits.', '{a} ÷ {b} = {= a/b}.']
+    - ask: You quantise the range −1 to 1 with {b} bits, so there are 2^{b} evenly spaced levels including both ends. How large is one step?
+      with: { b: [2, 3, 4] }
+      answer: 2 / (2 ^ b - 1)
+      digits: 3
+      traps: { 2 / 2 ^ b: 'Between n levels there are only n − 1 gaps.', 1 / (2 ^ b - 1): 'The range from −1 to 1 is 2 wide.' }
+      steps: ['Levels: 2^{b} = {= 2^b}.', 'Gaps between them: {= 2^b-1}.', '2 ÷ {= 2^b-1} = {= 2/(2^b-1)}.']
+    - ask: One number in each key is 50 times larger than the rest. After 4-bit quantisation the small ones all become 0. What helps?
+      pick: Rotating the vectors first to spread the energy
+      not:
+        - ['Dropping the large number to free up range', 'It carries most of the dot product, so scores would change completely.']
+        - ['Quantising the queries with the same scale', 'Queries are not stored in the cache and the small key values would still vanish.']
+      why: A rotation keeps dot products when applied to both sides, and it removes the extreme values.
+    - ask: Average reconstruction error is small, yet long-context answers got worse. Which measurement should you add?
+      pick: How often attention picks the same top tokens
+      not:
+        - ['The compression ratio of the cache', 'That tells you the memory saved, not what it cost.']
+        - ['The error of the largest key only', 'One key says little about which tokens get attention.']
+      why: Small errors can still swap the ranking of close scores. Test what attention does with the keys.
+  build:
+    title: Quantise a key and measure the damage
+    task: 'Round each number of the key to the nearest of 2^bits evenly spaced levels between −limit and +limit, both ends included. Clip values outside. Return the absolute error of the dot product with the query.'
+    fn: dotError(query, key, bits, limit)
+    example: [[[1, 1], [0.9, -0.2], 1, 1], 0.7]
+    more: [[[1, 2, 3], [0.3, -0.8, 0.5], 3, 1], [[1, 0], [5, 0], 4, 2]]
+    hints: ['Step = 2 × limit ÷ (2^bits − 1).', 'Level number = round((value + limit) ÷ step).', Clip before rounding.]
+    solution: |
+      const step = (2 * limit) / (2 ** bits - 1);
+      const restore = (value) => {
+        const clipped = Math.min(limit, Math.max(-limit, value));
+        return Math.round((clipped + limit) / step) * step - limit;
+      };
+      const dot = (vector) => vector.reduce((sum, value, index) => sum + value * query[index], 0);
+      return Math.abs(dot(key) - dot(key.map(restore)));
+native-sparse-attention:
+  path:
+    - ask: Native sparse attention combines three views of the context. What is each one for?
+      pick: 'A rough map, the important blocks, and the recent tokens'
+      not:
+        - ['The past, the present, and the future tokens', 'Future tokens stay hidden in a language model.']
+        - ['Queries, keys, and values in separate branches', 'Every branch uses all three.']
+      why: Compression gives the map, selection zooms in, and the sliding window keeps local detail.
+    - ask: A context of {n} tokens is compressed in blocks of {b}. The model also reads {k} full blocks and a window of {w} tokens. How many entries does one query read?
+      with: { n: [4096, 8192], b: [16, 32], k: [4, 8], w: [128, 256] }
+      answer: n / b + k * b + w
+      traps: { n / b + k + w: 'Selected blocks are read in full, so multiply them by the block size.' }
+      steps: ['Map: {n} ÷ {b} = {= n/b}.', 'Selected blocks: {k} × {b} = {= k*b}.', 'With the window of {w}: {= n/b+k*b+w}.']
+    - ask: A query reads {r} entries out of {n}. How many times fewer reads is that than full attention?
+      with: { r: [512, 1024], n: [65536, 131072] }
+      answer: n / r
+      traps: { r / n: 'That is the fraction read. The factor is its inverse.' }
+      steps: ['Full attention reads {n}.', 'Sparse attention reads {r}.', '{n} ÷ {r} = {= n/r}.']
+    - ask: Picking the 512 best single tokens gives fewer reads on paper but runs slower than picking 32 whole blocks. Why?
+      pick: Scattered reads are slow on a GPU
+      not:
+        - ['Blocks always contain better tokens', 'Single tokens are at least as well chosen. The issue is how they are fetched.']
+        - ['Single tokens cannot be cached', 'They are in the cache. They are just spread all over it.']
+      why: Memory delivers neighbouring data together. Blocks match the hardware.
+    - ask: You add sparsity only after training a dense model and quality falls sharply. What does "native" suggest instead?
+      pick: Train with the sparse pattern from the start
+      not:
+        - ['Fine-tune the tokenizer for shorter texts', 'That does not teach the model to work with missing keys.']
+        - ['Increase the window until it covers everything', 'That is dense attention again.']
+      why: The model then learns to place information where the sparse reads can find it.
+  build:
+    title: Which tokens does this query read?
+    task: 'The newest token is the last one. Return the sorted token positions read in full: the last `windowSize` tokens plus the `k` blocks with the highest block score. A block starts at a multiple of blockSize and may be cut off at the end.'
+    fn: readPositions(length, blockSize, blockScores, k, windowSize)
+    example: [[8, 2, [0.1, 0.9, 0.2, 0.3], 1, 2], [2, 3, 6, 7]]
+    more: [[7, 3, [5, 1, 9], 1, 1], [6, 2, [1, 2, 3], 3, 2], [5, 5, [1], 0, 3]]
+    hints: ['Sort the block numbers by score, not the scores.', 'Collect the positions in a Set to avoid duplicates.', 'Use Math.min(length, start + blockSize) as the end of a block.']
+    solution: |
+      const positions = new Set();
+      const add = (start, end) => {
+        for (let position = Math.max(0, start); position < Math.min(length, end); position += 1) positions.add(position);
+      };
+      blockScores
+        .map((score, block) => ({ score, block }))
+        .sort((left, right) => right.score - left.score)
+        .slice(0, k)
+        .forEach(({ block }) => add(block * blockSize, (block + 1) * blockSize));
+      add(length - windowSize, length);
+      return [...positions].sort((left, right) => left - right);
+multi-head-latent-attention:
+  path:
+    - ask: What does multi-head latent attention keep in its cache?
+      pick: One small compressed vector per token
+      not:
+        - ['The full keys and values of every head', 'That is ordinary attention, whose cache it wants to shrink.']
+        - ['The attention weights of earlier steps', 'Weights depend on the new query, so storing them would not help.']
+      why: Keys and values are rebuilt from the compressed vector when needed.
+    - ask: Normal attention stores 2 × {h} heads × {s} numbers per token and layer. The latent has {c} numbers. How many times smaller is the cache?
+      with: { h: [32, 64], s: [128], c: [512, 256] }
+      answer: 2 * h * s / c
+      traps: { h * s / c: 'Keys and values are both stored, so there is a factor of 2.' }
+      steps: ['Before: 2 × {h} × {s} = {= 2*h*s}.', 'After: {c}.', '{= 2*h*s} ÷ {c} = {= 2*h*s/c}.']
+    - ask: A small extra key of {r} numbers is stored next to the latent of {c} to carry position. How many numbers per token and layer is that?
+      with: { r: [64, 32], c: [512, 256] }
+      answer: r + c
+      traps: { 2 * r + c: 'Only the key carries position. The value needs no copy.' }
+      steps: ['Latent: {c}.', 'Position key: {r}.', 'Together: {= r+c}.']
+    - ask: Why is the position key kept separate instead of being folded into the latent?
+      pick: The rotation would break the shortcut that skips decompression
+      not:
+        - ['Positions are too large to be compressed', 'Their size is not the problem.']
+        - ['The latent is only used while training', 'The latent is exactly what is cached when the model runs.']
+      why: Without rotation, decompression can be merged into the query matrix once. RoPE depends on the position and blocks that.
+    - ask: Memory is your bottleneck but you have spare compute. Which trade does this method make?
+      pick: More computation for a smaller cache
+      not:
+        - ['A larger cache for less computation', 'That is the usual trade of caching everything.']
+        - ['Fewer tokens read for the same cache', 'That is sparse attention.']
+      why: Rebuilding from the latent costs some matrix work and saves a lot of memory traffic.
+  build:
+    title: Attend straight from the latent
+    task: 'Keys are latent × keyUp and values are latent × valueUp. Return the attention output for one query over all cached latents, with scores divided by √(key size). Vectors are rows and are multiplied from the left.'
+    fn: latentAttention(query, latents, keyUp, valueUp)
+    example: [[[1, 0], [[1], [2]], [[1, 0]], [[3, 1]]], [5.0098, 1.6699]]
+    more: [[[1, 2], [[1, 0], [0, 1], [1, 1]], [[1, 0], [0, 1]], [[1], [2]]]]
+    hints: ['Write row × matrix as a small helper.', Rebuild keys and values first and then run normal attention., The softmax runs over the cached tokens.]
+    solution: |
+      const times = (row, matrix) => matrix[0].map((_, column) => row.reduce((sum, value, index) => sum + value * matrix[index][column], 0));
+      const keys = latents.map((latent) => times(latent, keyUp));
+      const values = latents.map((latent) => times(latent, valueUp));
+      const raised = keys.map((key) => Math.exp(key.reduce((sum, value, index) => sum + value * query[index], 0) / Math.sqrt(query.length)));
+      const total = raised.reduce((sum, value) => sum + value, 0);
+      return values[0].map((_, axis) => values.reduce((sum, value, index) => sum + (raised[index] / total) * value[axis], 0));

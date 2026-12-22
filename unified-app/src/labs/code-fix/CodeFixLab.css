@@ -219,6 +219,8 @@
 }
 
 .ua-codefix-step.active {
+  box-shadow: inset 0 -3px var(--cf-route);
+  font-weight: 650;
   border-bottom-color: var(--ds-accent);
   color: var(--ds-accent);
 }
@@ -313,22 +315,21 @@
 }
 
 .ua-codefix-concept,
-.ua-codefix-explanation {
+.ua-codefix-examples {
   margin-top: 1rem;
   padding-top: 0.8rem;
   border-top: 1px solid var(--ds-rule);
 }
 
 .ua-codefix-concept > strong,
-.ua-codefix-explanation > strong,
+.ua-codefix-examples > strong,
 .ua-codefix-hints > strong,
 .ua-codefix-solution > strong {
   color: var(--ds-ink);
   font-size: var(--ui-text-sm);
 }
 
-.ua-codefix-concept p,
-.ua-codefix-explanation p {
+.ua-codefix-concept p {
   margin: 0.35rem 0 0;
 }
 
@@ -662,4 +663,54 @@
   .ua-codefix-actions button {
     flex: 1 1 auto;
   }
+}
+
+.ua-codefix-examples dl {
+  margin: 0.45rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-left: 3px solid var(--cf-border-strong);
+  background: var(--cf-surface-muted);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ui-text-sm);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.ua-codefix-examples dd {
+  margin: 0;
+  color: var(--cf-positive-ink);
+}
+
+.ua-codefix-examples dd::before {
+  content: '→ ';
+}
+
+.ua-codefix-explanation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  padding: 0.85rem 1rem;
+  border-left: 3px solid var(--cf-positive-ink);
+  background: var(--cf-positive-soft);
+}
+
+.ua-codefix-explanation p {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--cf-text);
+}
+
+.ua-codefix-explanation button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-accent);
+  color: #fff;
+  font-size: var(--ui-text-base);
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
 }

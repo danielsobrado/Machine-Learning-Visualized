@@ -1,3 +1,5 @@
+import { summarizePath } from './practice/practiceProgress.js';
+
 export const ASSESSMENT_PROGRESS_KEY = 'ml-animations:assessment-progress:v1';
 export const COMPLETED_LESSONS_KEY = 'ml-animations:completed-lessons:v1';
 export const LEARNING_PROGRESS_EVENT = 'ml-animations:progress-updated';
@@ -98,7 +100,10 @@ export function getCompletionStatus(assessment = EMPTY_ASSESSMENT, lessonProgres
   };
 }
 
+// A lesson counts as done after its question path, or by the older core quiz with a lab.
 export function isAssessmentComplete(assessment = EMPTY_ASSESSMENT, lessonProgress = {}) {
+  if (summarizePath(lessonProgress).complete) return true;
+
   const quizItems = assessment.quiz || [];
   const labItems = assessment.labs || [];
   const hasStructuredItems = quizItems.length > 0 || labItems.length > 0;

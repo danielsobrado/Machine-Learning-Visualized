@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import CodeFixLab from '../labs/code-fix/CodeFixLab';
+import LessonCodeLab from '../labs/lesson-code/LessonCodeLab';
 import { LESSON_CODE_LAB_GROUPS } from '../labs/lesson-code/lessonCodeLabs.js';
 import { categories } from '../data/animations';
 import './LabsPage.css';
@@ -48,7 +48,7 @@ export default function LabsPage() {
         </div>
         <h1 className="ds-title">Code Labs</h1>
         <p className="ds-subtitle">
-          Rustlings-style exercises for every active lesson in the catalog.
+          Short exercises for every lesson. They start with one missing line and end with a function you write yourself.
         </p>
       </header>
 
@@ -121,11 +121,7 @@ export default function LabsPage() {
                     Open lesson <span aria-hidden="true">↗</span>
                   </Link>
                 </div>
-                <CodeFixLab
-                  key={selectedGroup.lessonId}
-                  exercises={selectedGroup.exercises}
-                  progressScopeId={selectedGroup.lessonId}
-                />
+                <LessonCodeLab lessonId={selectedGroup.lessonId} toolbarAction={null} />
               </>
             ) : (
               <div className="ds-panel ua-placeholder">

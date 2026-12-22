@@ -7,10 +7,21 @@ import {
   readCodeLabProgress,
   summarizeCodeLabProgress,
 } from '../../data/codeLabProgress';
+import { readDrafts, saveDraft } from '../../data/codeDrafts';
 import { runJavaScriptExercise } from './jsWorkerRunner';
 import './CodeFixLab.css';
 
 const JS_TOKEN_PATTERN = /(\/\/.*|\/\*[\s\S]*?\*\/|(["'`])(?:\\.|(?!\2)[^\\])*\2|\b(?:const|let|var|function|return|if|else|for|while|new|throw|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_$][\w$]*(?=\s*\())/g;
+
+const DIFFICULTY_NAMES = Object.freeze({
+  warmup: 'Warm-up', core: 'Core step', challenge: 'Challenge', build: 'Build it yourself',
+});
+
+function firstOpenExercise(exercises, scopeId) {
+  if (!scopeId) return 0;
+  const { passedIds } = summarizeCodeLabProgress(scopeId, exercises, readCodeLabProgress());
+  return Math.max(0, exercises.findIndex(({ id }) => !passedIds.has(id)));
+}
 
 function statusForResults(results, error) {
   if (error) return 'error';
@@ -63,14 +74,15 @@ function highlightJavaScript(code) {
 }
 
 export default function CodeFixLab({ exercises, progressScopeId, onProgressChange, toolbarAction }) {
-  const [activeIndex, setActiveIndex] = React.useState(0);
+  const [activeIndex, setActiveIndex] = React.useState(() => firstOpenExercise(exercises, progressScopeId));
   const activeExercise = exercises[activeIndex];
   const highlightRef = React.useRef(null);
   const importInputRef = React.useRef(null);
 
-  const [codeById, setCodeById] = React.useState(() => (
-    Object.fromEntries(exercises.map((exercise) => [exercise.id, exercise.starterCode]))
-  ));
+  const [codeById, setCodeById] = React.useState(() => ({
+    ...Object.fromEntries(exercises.map((exercise) => [exercise.id, exercise.starterCode])),
+    ...(progressScopeId ? readDrafts(progressScopeId) : {}),
+  }));
   const [hintLevelById, setHintLevelById] = React.useState({});
   const [resultById, setResultById] = React.useState({});
   const [persistedProgress, setPersistedProgress] = React.useState(() => (
@@ -168,6 +180,21 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
     onProgressChange(progressSummary);
   }, [onProgressChange, progressSummary]);
 
+  function writeCode(nextCode) {
+    setCodeById((previous) => ({ ...previous, [activeExercise.id]: nextCode }));
+    if (progressScopeId) saveDraft(progressScopeId, activeExercise.id, nextCode, activeExercise.starterCode);
+  }
+
+  function clearResult() {
+    setResultById((previous) => ({ ...previous, [activeExercise.id]: null }));
+    setShowSolution(false);
+  }
+
+  function startFromBlank() {
+    writeCode(activeExercise.blankCode);
+    clearResult();
+  }
+
   async function runTests() {
     setRunning(true);
     setShowSolution(false);
@@ -198,19 +225,9 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
   }
 
   function resetExercise() {
-    setCodeById((previous) => ({
-      ...previous,
-      [activeExercise.id]: activeExercise.starterCode,
-    }));
-    setResultById((previous) => ({
-      ...previous,
-      [activeExercise.id]: null,
-    }));
-    setHintLevelById((previous) => ({
-      ...previous,
-      [activeExercise.id]: 0,
-    }));
-    setShowSolution(false);
+    writeCode(activeExercise.starterCode);
+    clearResult();
+    setHintLevelById((previous) => ({ ...previous, [activeExercise.id]: 0 }));
   }
 
   function showNextHint() {
@@ -221,10 +238,7 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
   }
 
   function applySolution() {
-    setCodeById((previous) => ({
-      ...previous,
-      [activeExercise.id]: activeExercise.solution,
-    }));
+    writeCode(activeExercise.solution);
     setShowSolution(false);
   }
 
@@ -279,7 +293,7 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
       <header className="ua-codefix-toolbar">
         <div className="ua-codefix-toolbar-copy">
           <span>Code lab</span>
-          <strong>Fix the TODOs, run the tests</strong>
+          <strong>From one line to the whole algorithm</strong>
         </div>
 
         <div
@@ -356,19 +370,28 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
 
       <div className={`ua-codefix-grid${focused ? ' is-focused' : ''}`}>
         <article className="ua-codefix-card ua-codefix-instructions">
-          <span className="ua-codefix-kicker">{activeExercise.difficulty}</span>
+          <span className="ua-codefix-kicker">{DIFFICULTY_NAMES[activeExercise.difficulty] ?? activeExercise.difficulty}</span>
           <h3>{activeExercise.title}</h3>
           <p className="ua-codefix-objective">{activeExercise.objective}</p>
 
-          <div className="ua-codefix-concept">
-            <strong>Concept</strong>
-            <p>{activeExercise.concept}</p>
-          </div>
+          {activeExercise.concept && (
+            <div className="ua-codefix-concept">
+              <strong>The idea</strong>
+              <p>{activeExercise.concept}</p>
+            </div>
+          )}
 
-          <div className="ua-codefix-explanation">
-            <strong>After you pass</strong>
-            <p>{activeExercise.explanation}</p>
-          </div>
+          {activeExercise.examples?.length > 0 && (
+            <div className="ua-codefix-examples">
+              <strong>{activeExercise.examples.length > 1 ? 'Examples' : 'Example'}</strong>
+              {activeExercise.examples.map(({ call, result }) => (
+                <dl key={call}>
+                  <dt>{call}</dt>
+                  <dd>{result}</dd>
+                </dl>
+              ))}
+            </div>
+          )}
         </article>
 
         <div className="ua-codefix-workspace">
@@ -376,9 +399,12 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
             <div className="ua-codefix-card-head">
               <div>
                 <span>Editor</span>
-                <h3>Complete the TODO</h3>
+                <h3>{activeExercise.difficulty === 'build' ? 'Write the function' : 'Complete the code'}</h3>
               </div>
               <div className="ua-codefix-card-head-actions">
+                {activeExercise.blankCode && code !== activeExercise.blankCode && (
+                  <button type="button" onClick={startFromBlank} title="Empty the function and write it from memory">Start from blank</button>
+                )}
                 <button type="button" onClick={resetExercise}>Reset</button>
                 <button
                   type="button"
@@ -403,10 +429,7 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
                 spellCheck={false}
                 aria-label={`${activeExercise.title} code editor`}
                 onScroll={syncHighlightScroll}
-                onChange={(event) => setCodeById((previous) => ({
-                  ...previous,
-                  [activeExercise.id]: event.target.value,
-                }))}
+                onChange={(event) => writeCode(event.target.value)}
               />
             </div>
 
@@ -467,6 +490,15 @@ export default function CodeFixLab({ exercises, progressScopeId, onProgressChang
               <p className="ua-codefix-empty">
                 Run the tests when you are ready. Failed checks and hints appear here.
               </p>
+            )}
+
+            {status === 'passed' && (
+              <div className="ua-codefix-explanation">
+                <p>{activeExercise.explanation}</p>
+                {activeIndex < exercises.length - 1 && (
+                  <button type="button" onClick={() => selectExercise(activeIndex + 1)}>Next: {exercises[activeIndex + 1].title}</button>
+                )}
+              </div>
             )}
 
             {visibleHints.length > 0 && (
