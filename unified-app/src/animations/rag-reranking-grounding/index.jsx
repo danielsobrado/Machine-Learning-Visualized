@@ -1,384 +1,278 @@
 import React, { useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  FileText,
-  GitBranch,
-  RotateCcw,
-  Search,
-  ShieldCheck,
-} from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import {
+  BarTrack,
+  ControlBench,
+  Formula,
+  Note,
+  NoteRow,
+  Plate,
+  Readouts,
+  Slider,
+} from '../_shared/notebook';
+import {
+  CORPUS,
+  REL,
+  calibrationBins,
+  evaluatePipeline,
+  groundingAt,
+  orderingEvidence,
+  sweepDepth,
+  sweepThreshold,
+} from './ragRerankModel.js';
 
-const CLAIMS = [
-  {
-    id: 'c-refund',
-    text: 'Annual billing is eligible for prorated refunds only within 30 days of renewal.',
-  },
-  {
-    id: 'c-access',
-    text: 'After the refund window, annual customers keep access until the term ends.',
-  },
-  {
-    id: 'c-escalation',
-    text: 'Unusual refund disputes should route through finance escalation.',
-  },
-];
+const pct = (v) => `${(v * 100).toFixed(1)}%`;
+const num = (v) => v.toFixed(3);
 
-const RAW_CANDIDATES = [
-  {
-    id: 'doc-billing-policy',
-    source: 'Billing Policy',
-    title: 'Annual billing and refund terms',
-    baseScore: 0.86,
-    lexicalBoost: 0.03,
-    crossEncoderBoost: 0.16,
-    metadataAwareBoost: 0.06,
-    supports: ['c-refund', 'c-access'],
-    stale: false,
-    conflicting: false,
-    preview: 'Annual plans can request a prorated refund within 30 days after renewal. After 30 days access remains active until term expiry.',
-  },
-  {
-    id: 'doc-support-playbook',
-    source: 'Support SOP',
-    title: 'Legacy refund checklist',
-    baseScore: 0.9,
-    lexicalBoost: 0.08,
-    crossEncoderBoost: -0.05,
-    metadataAwareBoost: -0.06,
-    supports: ['c-refund'],
-    stale: true,
-    conflicting: true,
-    preview: 'All annual refunds can be approved directly by support agents after one confirmation call.',
-  },
-  {
-    id: 'doc-admin-guideline',
-    source: 'Admin Handbook',
-    title: 'Account and invoice policy',
-    baseScore: 0.74,
-    lexicalBoost: 0.02,
-    crossEncoderBoost: 0.04,
-    metadataAwareBoost: 0.04,
-    supports: ['c-escalation'],
-    stale: false,
-    conflicting: false,
-    preview: 'Disputed refunds require finance escalation and a documented reason code before approval.',
-  },
-  {
-    id: 'doc-ads-doc',
-    source: 'Marketing Notes',
-    title: 'Product launch highlights',
-    baseScore: 0.88,
-    lexicalBoost: -0.05,
-    crossEncoderBoost: -0.12,
-    metadataAwareBoost: -0.1,
-    supports: [],
-    stale: false,
-    conflicting: false,
-    preview: 'Launch timeline and rollout notes unrelated to billing behavior or refund eligibility.',
-  },
-];
+const DEFAULTS = { depth: 50, k: 8, quality: 0.55, lambda: 0.9, threshold: 0.5 };
 
-function rankCandidates(candidates, rerankerMode, rerankerWeight) {
-  const boostByMode = {
-    none: () => 0,
-    lexical: (candidate) => candidate.lexicalBoost,
-    'cross-encoder': (candidate) => candidate.crossEncoderBoost,
-    'metadata-aware': (candidate) => candidate.metadataAwareBoost,
-  };
-
-  const getBoost = boostByMode[rerankerMode] || boostByMode.none;
-  return [...candidates]
-    .map((candidate) => ({
-      ...candidate,
-      rerankScore: candidate.baseScore + getBoost(candidate) * rerankerWeight,
-    }))
-    .sort((a, b) => b.rerankScore - a.rerankScore || b.baseScore - a.baseScore);
-}
-
-function isUsable(candidate, strictness) {
-  if (strictness >= 0.75) return !candidate.stale && !candidate.conflicting;
-  if (strictness >= 0.45) return !candidate.stale;
-  return true;
-}
-
-function groundedClaims(claims, selected, strictness) {
-  const usable = selected.filter((candidate) => isUsable(candidate, strictness));
-  const usableSources = new Set(usable.map((candidate) => candidate.id));
-
-  return claims.map((claim) => {
-    const provider = usable.find((candidate) => candidate.supports.includes(claim.id));
-    return {
-      ...claim,
-      grounded: Boolean(provider),
-      source: provider ? provider.title : null,
-      sourceId: provider ? provider.source : null,
-      sourceUsable: provider && usableSources.has(provider.id),
-      issue: provider && provider.stale ? 'stale evidence' : provider && provider.conflicting ? 'conflicting evidence' : null,
-    };
-  });
-}
-
-function Stat({ label, value, detail }) {
+function StrategyRow({ label, m, ceiling }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p>
-      <strong className="mt-1 block text-2xl font-black text-slate-950">{value}</strong>
-      <span className="text-sm text-slate-600">{detail}</span>
-    </div>
+    <tr className="border-b border-slate-200">
+      <td className="py-2 pr-3 font-semibold">{label}</td>
+      <td className="py-2 pr-3 tabular-nums">{pct(m.recall)}</td>
+      <td className="py-2 pr-3 tabular-nums">{pct(m.precision)}</td>
+      <td className="py-2 pr-3 tabular-nums">{num(m.ndcg)}</td>
+      <td className="py-2 pr-3 tabular-nums">{pct(m.coverage)}</td>
+      <td className="py-2 tabular-nums">{pct(m.hardShare)}</td>
+      {ceiling !== undefined && <td className="py-2 tabular-nums">{pct(ceiling)}</td>}
+    </tr>
   );
 }
 
 export default function RagRerankingGroundingAnimation() {
-  const [rerankerMode, setRerankerMode] = useState('cross-encoder');
-  const [rerankerWeight, setRerankerWeight] = useState(0.78);
-  const [topK, setTopK] = useState(3);
-  const [citationStrictness, setCitationStrictness] = useState(0.62);
+  const [params, setParams] = useState(DEFAULTS);
+  const update = (key, value) => setParams((c) => ({ ...c, [key]: value }));
+  const { depth, k, quality, lambda, threshold } = params;
 
-  const firstPass = useMemo(() => [...RAW_CANDIDATES].sort((a, b) => b.baseScore - a.baseScore), []);
-  const reranked = useMemo(
-    () => rankCandidates(RAW_CANDIDATES, rerankerMode, rerankerWeight),
-    [rerankerMode, rerankerWeight],
+  const result = useMemo(
+    () => evaluatePipeline({ depth, k, quality, lambda }),
+    [depth, k, quality, lambda],
   );
-  const selected = useMemo(() => reranked.slice(0, topK), [reranked, topK]);
-  const claimStatus = useMemo(() => groundedClaims(CLAIMS, selected, citationStrictness), [citationStrictness, selected]);
-  const groundedCount = claimStatus.filter((status) => status.grounded && status.sourceUsable).length;
-  const groundedRatio = groundedCount / CLAIMS.length;
-  const firstPassHasAllClaims = CLAIMS.every((claim) => (
-    firstPass.slice(0, topK).some((candidate) => candidate.supports.includes(claim.id))
-  ));
-  const rerankRecall = selected.reduce((acc, candidate) => acc + candidate.supports.length, 0);
-
-  const reset = () => {
-    setRerankerMode('cross-encoder');
-    setRerankerWeight(0.78);
-    setTopK(3);
-    setCitationStrictness(0.62);
-  };
+  const depthSweep = useMemo(() => sweepDepth({ k, quality }), [k, quality]);
+  const bins = useMemo(() => calibrationBins({ depth, quality }), [depth, quality]);
+  const ordering = useMemo(
+    () => orderingEvidence({ depth, k, quality }),
+    [depth, k, quality],
+  );
+  const grounding = useMemo(() => groundingAt(threshold), [threshold]);
+  const thresholdSweep = useMemo(() => sweepThreshold(), []);
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-black uppercase tracking-wide text-slate-500">RAG retrieval pipeline quality</p>
-            <h2 className="mt-1 text-2xl font-black text-slate-950">RAG Reranking & Grounding</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
-              Reranking changes which retrieved chunks move to the top, and grounding checks whether claims in the draft answer
-              are supported by selected, non-conflicting evidence before marking them as cited.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={reset}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-black text-slate-800"
-          >
-            <RotateCcw size={16} />
-            Reset
-          </button>
+    <div className="nb-lesson">
+      <Plate
+        label="Two-stage retrieval lab"
+        title="RAG Reranking & Grounding"
+        note={`Seeded toy: 160 queries over a ${CORPUS}-document corpus, ${REL} relevant documents each (grades 1–3, top grades near-duplicates of one subtopic) plus hard negatives that share vocabulary but answer a different question. Every strategy sees identical documents and noise draws.`}
+      >
+        <NoteRow>
+          <Note label="Stage 1" title="Bi-encoder retrieves cheaply">
+            <p>Query and document are embedded separately, so the whole corpus is searchable — but the scorer never reads them together and hard negatives look relevant.</p>
+          </Note>
+          <Note label="Stage 2" title="Cross-encoder reads pairs">
+            <p>Query and document go through one model together: far more accurate per document, far too slow for the whole corpus. It only reorders the candidate pool.</p>
+          </Note>
+          <Note label="Ceiling" title="A reranker cannot fix recall">
+            <p>Final recall is bounded by candidate recall. A relevant document stage 1 missed is not in the pool, and no reranker quality brings it back.</p>
+          </Note>
+        </NoteRow>
+      </Plate>
+
+      <ControlBench
+        label="Pipeline controls"
+        actions={<button type="button" className="nb-reset" onClick={() => setParams(DEFAULTS)}>Reset</button>}
+      >
+        <Slider label="Candidate depth" value={depth} min={5} max={200} step={5} help="Pool size handed to the cross-encoder. Latency grows linearly." onChange={(v) => update('depth', v)} />
+        <Slider label="Final context k" value={k} min={3} max={20} step={1} help="Chunks that reach the generator." onChange={(v) => update('k', v)} />
+        <Slider label="Reranker quality" value={quality} min={0} max={1} step={0.05} format={(v) => v.toFixed(2)} help="Scales cross-encoder signal, shrinks its noise." onChange={(v) => update('quality', v)} />
+        <Slider label="MMR λ (relevance weight)" value={lambda} min={0.5} max={1} step={0.05} format={(v) => v.toFixed(2)} help="λ=1 is pure relevance; lower trades nDCG for subtopic coverage." onChange={(v) => update('lambda', v)} />
+        <Slider label="Verifier threshold τ" value={threshold} min={-2} max={3} step={0.25} format={(v) => v.toFixed(2)} help="Answer only claims whose citation entailment score clears τ." onChange={(v) => update('threshold', v)} />
+      </ControlBench>
+
+      <Plate label="1 · The ceiling" title="What the pool allows, what the reranker achieves">
+        <Readouts columns={4} items={[
+          { label: 'Candidate recall (ceiling)', value: pct(result.ceiling), detail: `relevant docs inside the top-${depth} pool` },
+          { label: 'Final recall@k', value: pct(result.rerank.recall), detail: 'cannot exceed the ceiling' },
+          { label: 'Oracle nDCG@k', value: num(result.oracle.ndcg), detail: 'best possible ordering of this pool' },
+          { label: 'Latency (stated model)', value: `${result.latencyMs.toFixed(0)} ms`, detail: `6 ms stage 1 + ${depth} × 1.1 ms cross-encoder · ${result.contextTokens} context tokens` },
+        ]} />
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-300 text-left">
+                <th className="py-2 pr-3">Strategy</th><th className="py-2 pr-3">Recall@k</th>
+                <th className="py-2 pr-3">Precision@k</th><th className="py-2 pr-3">nDCG@k</th>
+                <th className="py-2 pr-3">Subtopic coverage</th><th className="py-2">Hard negatives in top-k</th>
+              </tr>
+            </thead>
+            <tbody>
+              <StrategyRow label="First stage only" m={result.first} />
+              <StrategyRow label="Cross-encoder rerank" m={result.rerank} />
+              <StrategyRow label="RRF pool + rerank" m={result.rrfRerank} />
+              <StrategyRow label="MMR after rerank" m={result.mmr} />
+              <StrategyRow label="Oracle ordering of pool" m={result.oracle} />
+            </tbody>
+          </table>
         </div>
-      </section>
+        <p className="mt-3 text-sm leading-6 text-slate-700">
+          Hard negatives are {pct(result.hardInPool)} of the candidate pool and {pct(result.first.hardShare)} of the
+          first-stage top-{k}; the cross-encoder cuts them to {pct(result.rerank.hardShare)} because it reads the
+          query and document together and can see the negation, the wrong entity, the different question.
+        </p>
+      </Plate>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-          <Search size={16} />
-          Pipeline controls
-        </div>
-        <div className="grid gap-4 lg:grid-cols-4">
-          <label className="grid gap-2 text-sm font-black text-slate-700">
-            Reranker:
-            <select
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2"
-              value={rerankerMode}
-              onChange={(event) => setRerankerMode(event.target.value)}
-            >
-              <option value="none">None</option>
-              <option value="lexical">Lexical</option>
-              <option value="cross-encoder">Cross-Encoder</option>
-              <option value="metadata-aware">Metadata-aware</option>
-            </select>
-          </label>
-          <label className="grid gap-2 text-sm font-black text-slate-700">
-            Reranker weight: {rerankerWeight.toFixed(2)}
-            <input
-              min="0"
-              max="1"
-              step="0.1"
-              type="range"
-              value={rerankerWeight}
-              onChange={(event) => setRerankerWeight(Number(event.target.value))}
-            />
-          </label>
-          <label className="grid gap-2 text-sm font-black text-slate-700">
-            Top-k context: {topK}
-            <input
-              min="2"
-              max="5"
-              step="1"
-              type="range"
-              value={topK}
-              onChange={(event) => setTopK(Number(event.target.value))}
-            />
-          </label>
-          <label className="grid gap-2 text-sm font-black text-slate-700">
-            Citation strictness: {citationStrictness.toFixed(2)}
-            <input
-              min="0"
-              max="1"
-              step="0.1"
-              type="range"
-              value={citationStrictness}
-              onChange={(event) => setCitationStrictness(Number(event.target.value))}
-            />
-          </label>
-        </div>
-      </section>
-
-      <div className="grid gap-3 md:grid-cols-4">
-        <Stat label="Claims grounded" value={`${groundedCount}/${CLAIMS.length}`} detail="supported without strictness violations" />
-        <Stat label="Grounded ratio" value={`${Math.round(groundedRatio * 100)}%`} detail="claim-level support quality" />
-        <Stat label="Top-k support pool" value={rerankRecall} detail="raw support hits in reranked top-k set" />
-        <Stat label="First-pass coverage" value={firstPassHasAllClaims ? 'Yes' : 'No'} detail="are all claims present before reranking?" />
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[1fr_1fr]">
-        <section className="rounded-lg border border-slate-200 bg-white p-5">
-          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <FileText size={16} />
-            First-pass candidate order
-          </h3>
-          <div className="mt-4 space-y-3">
-            {firstPass.slice(0, topK).map((candidate, index) => (
-              <article key={candidate.id} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <strong className="text-sm text-slate-950">
-                    rank {index + 1}: {candidate.title}
-                  </strong>
-                  <span className="rounded bg-white px-2 py-1 text-xs font-black text-slate-700">
-                    {candidate.baseScore.toFixed(2)} score
-                  </span>
-                </div>
-                <p className="mt-2 text-sm text-slate-700">{candidate.preview}</p>
-                <span className="mt-3 block text-xs text-slate-500">{candidate.source}</span>
-              </article>
-            ))}
+      <div className="nb-split">
+        <Plate label="2 · Depth sweep" title="Deeper pool, linear latency, saturating gains">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-300 text-left">
+                  <th className="py-2 pr-3">Depth</th><th className="py-2 pr-3">Ceiling</th>
+                  <th className="py-2 pr-3">RRF ceiling</th><th className="py-2 pr-3">Recall@k</th>
+                  <th className="py-2 pr-3">nDCG@k</th><th className="py-2">Latency</th>
+                </tr>
+              </thead>
+              <tbody>
+                {depthSweep.map((row) => (
+                  <tr key={row.depth} className={`border-b border-slate-200 ${row.depth === depth ? 'font-bold' : ''}`}>
+                    <td className="py-2 pr-3 tabular-nums">{row.depth}</td>
+                    <td className="py-2 pr-3 tabular-nums">{pct(row.ceiling)}</td>
+                    <td className="py-2 pr-3 tabular-nums">{pct(row.rrfCeiling)}</td>
+                    <td className="py-2 pr-3 tabular-nums">{pct(row.recall)}</td>
+                    <td className="py-2 pr-3 tabular-nums">{num(row.ndcg)}</td>
+                    <td className="py-2 tabular-nums">{row.latencyMs.toFixed(0)} ms</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </section>
-
-        <section className="rounded-lg border border-slate-200 bg-white p-5">
-          <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <ShieldCheck size={16} />
-            Reranked top-k
-          </h3>
-          <div className="mt-4 space-y-3">
-            {selected.map((candidate, index) => (
-              <article
-                key={candidate.id}
-                className={`rounded-lg border p-4 ${candidate.conflicting ? 'border-rose-200 bg-rose-50' : candidate.stale ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <strong className="text-sm text-slate-950">
-                    rank {index + 1}: {candidate.title}
-                  </strong>
-                  <span className="rounded bg-white px-2 py-1 text-xs font-black text-slate-700">
-                    {candidate.rerankScore?.toFixed(2) || candidate.baseScore.toFixed(2)}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm text-slate-700">{candidate.preview}</p>
-                <div className="mt-3 flex items-center gap-2 text-xs text-slate-600">
-                  {candidate.stale && <span className="rounded bg-amber-100 px-2 py-1 font-black">stale</span>}
-                  {candidate.conflicting && <span className="rounded bg-rose-100 px-2 py-1 font-black">conflict</span>}
-                  {!candidate.stale && !candidate.conflicting && (
-                    <span className="rounded bg-emerald-100 px-2 py-1 font-black">usable</span>
-                  )}
-                  {!isUsable(candidate, citationStrictness) && (
-                    <span className="rounded bg-slate-100 px-2 py-1 font-black">filtered at this strictness</span>
-                  )}
-                </div>
-                <span className="mt-3 block text-xs text-slate-500">{candidate.source}</span>
-              </article>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Claim grounding check</h3>
-        <div className="mt-3 space-y-3">
-          {claimStatus.map((claim) => {
-            const statusClass = claim.grounded
-              ? claim.sourceUsable
-                ? 'border-emerald-200 bg-emerald-50'
-                : 'border-rose-200 bg-rose-50'
-              : 'border-slate-200 bg-slate-50';
-
-            return (
-              <article key={claim.id} className={`rounded-lg border p-4 ${statusClass}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-sm text-slate-900">{claim.text}</p>
-                  <GitBranch size={16} />
-                </div>
-                <p className="mt-2 text-sm text-slate-700">
-                  {claim.grounded ? (
-                    claim.sourceUsable ? (
-                      `Grounded by ${claim.source} from ${claim.sourceId}.`
-                    ) : (
-                      `Evidence exists but fails strictness rules: ${claim.issue}.`
-                    )
-                  ) : (
-                    'No supporting chunk in top-k context.'
-                  )}
-                </p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Failure modes</h3>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 bg-cyan-50 p-4">
-            <h4 className="text-sm font-black uppercase tracking-wide text-cyan-700">Missing evidence</h4>
-            <p className="mt-2 text-sm text-cyan-950">
-              If a claim is not present in the top-k pool, no amount of reranker strength can ground it.
-            </p>
-          </div>
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-            <h4 className="text-sm font-black uppercase tracking-wide text-amber-700">Stale evidence</h4>
-            <p className="mt-2 text-sm text-amber-950">
-              Older playbooks can be lexically relevant but wrong; strict grounding should filter them out.
-            </p>
-          </div>
-          <div className="rounded-lg border border-rose-200 bg-rose-50 p-4">
-            <h4 className="text-sm font-black uppercase tracking-wide text-rose-700">Conflicting chunks</h4>
-            <p className="mt-2 text-sm text-rose-950">
-              A reranker can reorder conflicting evidence but cannot resolve contradictions from the source policy itself.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-5 text-indigo-950">
-          <div className="mb-2 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-indigo-700">
-            <AlertTriangle size={16} />
-            Core idea
-          </div>
-          <p className="text-sm leading-6">
-            Reranking increases the chance of grounding the right facts early, but the final grounding gate is where stale,
-            conflicting, or low-confidence chunks are rejected.
+          <p className="mt-3 text-sm leading-6 text-slate-700">
+            Drop reranker quality to ~0.15 and deepen the pool: nDCG falls as depth grows. A weak reranker given
+            more candidates mostly gets more chances to promote noise. Depth and reranker quality are one decision.
           </p>
+        </Plate>
+
+        <Plate label="3 · Fusion" title="RRF raises the ceiling before reranking">
+          <Formula lines={[
+            'RRF(d) = Σ_lists 1 / (60 + rank_list(d))',
+            'rank-based: BM25 and cosine scores never share a scale',
+          ]} />
+          <Readouts columns={2} items={[
+            { label: 'Bi-encoder pool ceiling', value: pct(result.ceiling), detail: `top-${depth} by embedding score` },
+            { label: 'RRF pool ceiling', value: pct(result.rrfCeiling), detail: 'bi-encoder + BM25 ranks fused' },
+          ]} />
+          <p className="mt-3 text-sm leading-6 text-slate-700">
+            Exact-term documents (IDs, error codes) are weak in embedding space and strong lexically; paraphrases
+            are the reverse. Fusing the two rankings for candidate generation lifts the ceiling the reranker then
+            works under — at the same depth and the same latency.
+          </p>
+        </Plate>
+      </div>
+
+      <div className="nb-split">
+        <Plate label="4 · Diversity" title="MMR: duplicates crowd out subtopics">
+          <Formula lines={['MMR(d) = λ·rel(d) − (1−λ)·max_{s∈selected} sim(d, s)']} />
+          <Readouts columns={3} items={[
+            { label: 'Coverage, pure rerank', value: pct(result.rerank.coverage), detail: 'subtopics present in top-k' },
+            { label: 'Coverage, MMR', value: pct(result.mmr.coverage), detail: `at λ=${lambda.toFixed(2)}` },
+            { label: 'nDCG cost', value: num(result.rerank.ndcg - result.mmr.ndcg), detail: 'relevance paid for coverage' },
+          ]} />
+          <p className="mt-3 text-sm leading-6 text-slate-700">
+            The highest-graded documents here are near-duplicates of one subtopic, so pure relevance fills the
+            context with copies. Whether coverage is worth the nDCG depends on the question: one fact needed, or
+            a survey of aspects?
+          </p>
+        </Plate>
+
+        <Plate label="5 · Context order" title="Lost in the middle">
+          <Readouts columns={2} items={[
+            { label: 'Evidence, relevance-descending', value: ordering.descending.toFixed(1), detail: 'grade mass × U-shaped position weight' },
+            { label: 'Evidence, best at both ends', value: ordering.sandwich.toFixed(1), detail: 'same chunks, reordered only' },
+          ]} />
+          <p className="mt-3 text-sm leading-6 text-slate-700">
+            Generators use the start and end of a long context more reliably than the middle (stated toy weights:
+            1.0 at the ends, 0.55 in the centre). Ordering the same top-{k} with the strongest chunks at both ends
+            recovers evidence that descending order buries.
+          </p>
+        </Plate>
+      </div>
+
+      <Plate label="6 · Score calibration" title="A cross-encoder logit is not a probability">
+        <div className="nb-bar-stack">
+          {bins.map((bin) => (
+            <BarTrack
+              key={bin.range}
+              label={`sigmoid(ce) ${bin.range} · n=${bin.n} · predicted ${bin.predicted === null ? '—' : pct(bin.predicted)}`}
+              value={bin.empirical === null ? '—' : pct(bin.empirical)}
+              width={(bin.empirical ?? 0) * 100}
+              tone="accent"
+            />
+          ))}
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-5 text-slate-950">
-          <p className="text-sm font-black uppercase tracking-wide">Try experiment</p>
-          <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-700">
-            <li>Set strictness high and observe conflicting chunk rejection.</li>
-            <li>Switch reranker from cross-encoder to lexical and compare claim grounding stability.</li>
-            <li>Increase top-k and verify whether missing claims become grounded.</li>
-          </ul>
+        <p className="mt-3 text-sm leading-6 text-slate-700">
+          Bars are the empirical relevant rate inside each sigmoid(score) bin. A score that reads as “50% likely
+          relevant” is relevant far less often — the pool base rate is low and the logit was never trained as a
+          probability. Thresholding raw scores for abstention inherits this gap; calibrate on labelled data first,
+          and expect the right threshold to move with the pool.
+        </p>
+      </Plate>
+
+      <Plate
+        label="7 · Grounding"
+        title="A citation does not prove the claim"
+        note="Seeded claims each carry a citation. The cited chunk supports 55% of them, partly supports 15%, contradicts 10%, and is unrelated to 20%. A noisy verifier scores entailment; τ decides which claims ship."
+      >
+        <Readouts columns={4} items={[
+          { label: 'Citation precision, no verifier', value: pct(grounding.naiveCitationPrecision), detail: 'every claim ships with its citation' },
+          { label: 'Citation precision at τ', value: grounding.citationPrecision === null ? '—' : pct(grounding.citationPrecision), detail: 'answered claims actually supported' },
+          { label: 'Answered', value: pct(grounding.answeredShare), detail: 'claims clearing the threshold' },
+          { label: 'Abstained', value: pct(grounding.abstainShare), detail: 'withheld for lack of support' },
+        ]} />
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-300 text-left">
+                <th className="py-2 pr-3">τ</th><th className="py-2 pr-3">Answered</th>
+                <th className="py-2 pr-3">Citation precision</th><th className="py-2">Unsupported among answered</th>
+              </tr>
+            </thead>
+            <tbody>
+              {thresholdSweep.map((row) => (
+                <tr key={row.threshold} className={`border-b border-slate-200 ${row.threshold === threshold ? 'font-bold' : ''}`}>
+                  <td className="py-2 pr-3 tabular-nums">{row.threshold.toFixed(1)}</td>
+                  <td className="py-2 pr-3 tabular-nums">{pct(row.answeredShare)}</td>
+                  <td className="py-2 pr-3 tabular-nums">{row.citationPrecision === null ? '—' : pct(row.citationPrecision)}</td>
+                  <td className="py-2 tabular-nums">{row.unsupportedShare === null ? '—' : pct(row.unsupportedShare)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </section>
+        <NoteRow>
+          <Note label="Entailment" title="Check the claim against the chunk">
+            <p>Grounding is a claim-level entailment test, not the presence of a bracketed number. Partial support and contradiction both wear citations.</p>
+          </Note>
+          <Note label="Abstention" title="Refusing is a feature">
+            <p>Raising τ buys citation precision with abstentions. The right point depends on the cost of a wrong claim against the cost of no answer.</p>
+          </Note>
+          <Note label="Upstream" title="Missing evidence stays missing">
+            <p>If no chunk in the pool supports the claim, the verifier can only abstain. Fixing that is a recall problem — depth, fusion, chunking — not a grounding problem.</p>
+          </Note>
+        </NoteRow>
+      </Plate>
+
+      <Plate label="Check" title="The misconception">
+        <p className="text-sm leading-6 text-slate-700">
+          “Our answers cite sources and we added a strong reranker, so grounding is handled.” Both halves fail:
+          the reranker only reorders what stage 1 found (recall ceiling, section 1), and a citation only points at
+          a chunk — whether that chunk entails the claim is a separate test with its own error rate (section 7).
+        </p>
+        <p className="mt-3 text-sm leading-6 text-slate-700">
+          Cluster: <a className="font-bold underline" href="../rag-chunking-context/">Chunking &amp; context</a> ·{' '}
+          <a className="font-bold underline" href="../rag-retrieval-evaluation/">Retrieval evaluation</a> ·{' '}
+          <a className="font-bold underline" href="../cosine-similarity/">Cosine similarity</a>
+        </p>
+      </Plate>
 
       <AssessmentPanel lessonId="rag-reranking-grounding" title="RAG Reranking &amp; Grounding check" />
     </div>
