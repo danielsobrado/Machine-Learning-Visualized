@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import {
   BarTrack,
   ControlBench,
@@ -17,6 +16,7 @@ import {
   SCENARIO_PRESETS,
 } from './confoundingConfig.js';
 import { buildConfoundingLab } from './confoundingModel.js';
+import CausalAdjustmentLab from './CausalAdjustmentLab.jsx';
 
 const pct = (value) => `${(value * 100).toFixed(1)}%`;
 const signedPct = (value) => `${value >= 0 ? '+' : ''}${(value * 100).toFixed(1)} pp`;
@@ -43,7 +43,7 @@ export default function ConfoundingSimpsonsParadoxAnimation() {
       <Plate
         label="Observational causal lab"
         title="Confounding & Simpson's Paradox"
-        note="Build the four actual treatment × risk cells, compare the naive aggregate, then standardize the within-risk effects back to one common population mix."
+        note="Exact structural probabilities drive the headline effects; displayed counts are their finite allocation. Compare arm-specific weights with one explicit target population."
       >
         <NoteRow>
           <Note label="Confounder" title="Risk changes exposure">
@@ -65,7 +65,11 @@ export default function ConfoundingSimpsonsParadoxAnimation() {
         <Slider label="Population size" value={scenario.sampleSize} {...CONTROL_LIMITS.sampleSize} help="Synthetic observations allocated into four risk × treatment cells." onChange={(value) => update('sampleSize', value)} />
         <Slider label="Assignment bias" value={scenario.assignmentBias} {...CONTROL_LIMITS.assignmentBias} format={(value) => `±${pct(value)}`} help="High-risk treatment probability is 50% + bias; low-risk is 50% - bias." onChange={(value) => update('assignmentBias', value)} />
         <Slider label="Baseline risk gap" value={scenario.baselineGap} {...CONTROL_LIMITS.baselineGap} format={pct} help="Outcome difference between low-risk and high-risk users without treatment." onChange={(value) => update('baselineGap', value)} />
-        <Slider label="Within-stratum treatment effect" value={scenario.withinLift} {...CONTROL_LIMITS.withinLift} format={signedPct} help="Same causal effect injected inside each risk stratum." onChange={(value) => update('withinLift', value)} />
+        <Slider label="Within-stratum treatment effect" value={scenario.withinLift} {...CONTROL_LIMITS.withinLift} format={signedPct} help="Average structural effect before the high/low effect gap is applied." onChange={(value) => update('withinLift', value)} />
+        <Slider label="High-risk population share" value={scenario.highRiskShare} {...CONTROL_LIMITS.highRiskShare} format={pct} help="Actual population mix; distinct from each arm's realized mix." onChange={(value) => update('highRiskShare', value)} />
+        <Slider label="Low-risk baseline" value={scenario.lowBaseline} {...CONTROL_LIMITS.lowBaseline} format={pct} help="Untreated low-risk success rate; high-risk baseline is this minus the gap." onChange={(value) => update('lowBaseline', value)} />
+        <Slider label="Effect gap (high − low)" value={scenario.effectGap} {...CONTROL_LIMITS.effectGap} format={signedPct} help="Heterogeneity: high-risk effect is average + gap/2; low-risk is average − gap/2." onChange={(value) => update('effectGap', value)} />
+        <Slider label="Target high-risk share" value={scenario.targetHighShare} {...CONTROL_LIMITS.targetHighShare} format={pct} help="Reference mix for standardization. With heterogeneous effects, the target changes the estimand." onChange={(value) => update('targetHighShare', value)} />
       </ControlBench>
 
       <div className="flex flex-wrap gap-2 -mt-2 mb-2" aria-label="Confounding presets">
@@ -83,19 +87,20 @@ export default function ConfoundingSimpsonsParadoxAnimation() {
         <Formula lines={[
           'backdoor path: Treatment ← Risk → Outcome',
           'naive contrast mixes treatment effect + risk-composition effect',
-          'standardized effect = Σs P(s) [E(Y|T=1,s) - E(Y|T=0,s)]',
+          'standardized effect = Σs P_target(s) [E(Y|T=1,s) - E(Y|T=0,s)]',
+          'crude = target effect + composition term from arm-specific weights',
         ]} />
       </Plate>
 
       <div className="nb-split">
         <Plate label="2 · Aggregate comparison" title="What the dashboard would report without adjustment">
           <Readouts columns={3} items={[
-            { label: 'Treatment success', value: pct(lab.treatment.rate), detail: `${lab.treatment.successes}/${lab.treatment.n}` },
-            { label: 'Control success', value: pct(lab.control.rate), detail: `${lab.control.successes}/${lab.control.n}` },
+            { label: 'Treatment success', value: pct(lab.exactTreatmentRate), detail: `expected rate · cells ${lab.treatment.successes}/${lab.treatment.n}` },
+            { label: 'Control success', value: pct(lab.exactControlRate), detail: `expected rate · cells ${lab.control.successes}/${lab.control.n}` },
             { label: 'Naive effect', value: signedPct(lab.metrics.naiveEffect), detail: lab.metrics.reversal ? 'Wrong sign under Simpson reversal' : 'Aggregate sign matches adjusted sign' },
           ]} />
           <div className="nb-bar-stack mt-5">
-            <BarTrack label="High-risk share in treatment" value={pct(lab.metrics.treatedHighShare)} width={lab.metrics.treatedHighShare * 100} tone="warn" />
+            <BarTrack label="High-risk share in treatment" value={pct(lab.metrics.treatedHighShare)} width={lab.metrics.treatedHighShare * 100} tone="accent" />
             <BarTrack label="High-risk share in control" value={pct(lab.metrics.controlHighShare)} width={lab.metrics.controlHighShare * 100} tone="accent" />
           </div>
         </Plate>
@@ -104,11 +109,12 @@ export default function ConfoundingSimpsonsParadoxAnimation() {
           <Readouts columns={3} items={[
             { label: 'High-risk effect', value: signedPct(lab.strata.high.effect), detail: 'Within high-risk users' },
             { label: 'Low-risk effect', value: signedPct(lab.strata.low.effect), detail: 'Within low-risk users' },
-            { label: 'Adjusted effect', value: signedPct(lab.metrics.adjustedEffect), detail: 'Standardized to the full population mix' },
+            { label: 'Adjusted effect', value: signedPct(lab.metrics.adjustedEffect), detail: `Standardized to ${pct(scenario.targetHighShare)} high-risk target` },
           ]} />
-          <Readouts columns={2} items={[
+          <Readouts columns={3} items={[
             { label: 'Composition gap', value: signedPct(lab.metrics.mixGap), detail: 'High-risk share: treatment minus control' },
-            { label: 'Confounding bias', value: signedPct(lab.metrics.confoundingBias), detail: 'Naive minus standardized effect' },
+            { label: 'Composition bias', value: signedPct(lab.metrics.compositionBias), detail: 'Exact crude − target effect decomposition' },
+            { label: 'Population ATE', value: signedPct(lab.metrics.populationEffect), detail: `At actual ${pct(scenario.highRiskShare)} high-risk mix` },
           ]} />
         </Plate>
       </div>
@@ -126,7 +132,7 @@ export default function ConfoundingSimpsonsParadoxAnimation() {
       </Plate>
 
       {lab.metrics.reversal && (
-        <Note tone="danger" label="Simpson reversal" title="The aggregate points in the opposite direction">
+        <Note tone="accent" label="Simpson reversal" title="The aggregate points in the opposite direction">
           <p>The naive effect is {signedPct(lab.metrics.naiveEffect)}, while the standardized within-stratum effect is {signedPct(lab.metrics.adjustedEffect)}. The sign flip comes from unequal risk composition, not from treatment changing direction.</p>
         </Note>
       )}
@@ -134,14 +140,14 @@ export default function ConfoundingSimpsonsParadoxAnimation() {
       <Steps items={[
         { title: 'Check treatment comparability', pass: Math.abs(lab.metrics.mixGap) < 0.05, body: Math.abs(lab.metrics.mixGap) < 0.05 ? 'Risk composition is nearly balanced.' : `High-risk composition differs by ${signedPct(lab.metrics.mixGap)}.` },
         { title: 'Inspect effects within the confounder', pass: Math.sign(lab.strata.high.effect) === Math.sign(lab.strata.low.effect), body: `High-risk ${signedPct(lab.strata.high.effect)}; low-risk ${signedPct(lab.strata.low.effect)}.` },
-        { title: 'Use one reference population mix', pass: true, body: `Standardization reports ${signedPct(lab.metrics.adjustedEffect)} instead of letting each arm use a different risk mixture.` },
+        { title: 'Use one reference population mix', pass: true, body: `Standardization reports ${signedPct(lab.metrics.adjustedEffect)} for the chosen target instead of letting each arm use a different risk mixture.` },
       ]} />
 
       <Note tone="accent" label="Takeaway" title="A slice is not automatically a causal adjustment">
-        <p>Stratification works here because the synthetic risk variable is the confounder and every stratum has both treated and control observations. Real observational studies must justify the adjustment set and check overlap; the next propensity-score lesson will make that problem explicit.</p>
+        <p>Stratification works here because risk is a pre-treatment confounder and both arms occur in every stratum. Change Z's causal role, the target mix, or the overlap and the same arithmetic can answer a different question — or no identifiable question at all.</p>
       </Note>
 
-      <AssessmentPanel lessonId="confounding-simpsons-paradox" title="Confounding and Simpson's paradox check" />
+      <CausalAdjustmentLab scenario={scenario} lab={lab} />
     </div>
   );
 }

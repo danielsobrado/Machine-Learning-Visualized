@@ -12,7 +12,7 @@ export default function NonCollapsibilityLab() {
   const update = (key, value) => setScenario((current) => ({ ...current, [key]: value }));
 
   return (
-    <Plate label="5 · Odds-ratio trap" title="A changed adjusted OR does not automatically prove confounding">
+    <Plate label="9 · Odds-ratio trap" title="A changed adjusted OR does not automatically prove confounding">
       <ControlBench label="Randomized treatment · identical risk mix in both arms" actions={<button type="button" className="nb-reset" onClick={() => setScenario(NON_COLLAPSIBILITY_DEFAULTS)}>Reset</button>}>
         <Slider label="Low-risk baseline" value={scenario.lowBaseline} {...NON_COLLAPSIBILITY_LIMITS.lowBaseline} format={pct} onChange={(value) => update('lowBaseline', value)} />
         <Slider label="High-risk baseline" value={scenario.highBaseline} {...NON_COLLAPSIBILITY_LIMITS.highBaseline} format={pct} onChange={(value) => update('highBaseline', value)} />

@@ -32,3 +32,28 @@ test('without an outcome gap, assignment imbalance alone cannot create confoundi
   const lab = buildConfoundingLab({ ...DEFAULT_SCENARIO, baselineGap: 0 });
   assert.ok(Math.abs(lab.metrics.confoundingBias) < 0.01);
 });
+
+test('exact decomposition separates target effect from composition bias', () => {
+  const lab = buildConfoundingLab({
+    ...DEFAULT_SCENARIO,
+    highRiskShare: 0.7,
+    targetHighShare: 0.25,
+    effectGap: 0.1,
+    withinLift: 0.04,
+  });
+  assert.ok(Math.abs(lab.metrics.decompositionResidual) < 1e-12);
+  assert.ok(Math.abs(
+    lab.metrics.naiveEffect - lab.metrics.adjustedEffect - lab.metrics.compositionBias,
+  ) < 1e-12);
+  assert.ok(Math.abs(lab.strata.high.effect - 0.09) < 1e-12);
+  assert.ok(Math.abs(lab.strata.low.effect - (-0.01)) < 1e-12);
+});
+
+test('heterogeneous effects make the standardization target part of the estimand', () => {
+  const base = { ...DEFAULT_SCENARIO, withinLift: 0.04, effectGap: 0.1 };
+  const lowTarget = buildConfoundingLab({ ...base, targetHighShare: 0 });
+  const highTarget = buildConfoundingLab({ ...base, targetHighShare: 1 });
+  assert.ok(Math.abs(lowTarget.metrics.adjustedEffect - (-0.01)) < 1e-12);
+  assert.ok(Math.abs(highTarget.metrics.adjustedEffect - 0.09) < 1e-12);
+  assert.ok(Math.abs(lowTarget.metrics.populationEffect - 0.04) < 1e-12);
+});
