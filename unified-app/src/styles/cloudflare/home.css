@@ -506,7 +506,7 @@
 
   .ua-home-hero .ua-loss-chart {
     grid-row: 1;
-    grid-template-rows: clamp(300px, 46vh, 420px) auto;
+    grid-template-rows: clamp(300px, 46svh, 420px) auto;
     border-bottom: 1px solid var(--cf-border);
   }
 
@@ -522,7 +522,7 @@
   }
 
   .ua-home-hero .ua-loss-chart {
-    grid-template-rows: clamp(250px, 40vh, 380px) auto;
+    grid-template-rows: clamp(250px, 40svh, 380px) auto;
   }
 
   .ua-home-hero-copy {

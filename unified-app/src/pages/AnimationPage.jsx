@@ -17,9 +17,11 @@ import { FOUNDATIONS_NEXT_LESSON_IDS } from '../components/quality-labs/foundati
 import { LINEAR_ALGEBRA_NEXT_LESSON_IDS } from '../components/quality-labs/linearAlgebraNextConstants.js';
 import { NEURAL_CNN_NEXT_LAB_LESSON_IDS } from '../components/quality-labs/neuralCnnNextConstants.js';
 import TerrainBand from '../components/terrain/TerrainBand';
+import { SHOWPIECE_SIMS } from '../components/showpieces/registry.js';
 import LessonLayout from '../components/lesson/LessonLayout';
 import useLessonDepthAvailability from '../hooks/useLessonDepthAvailability.js';
 
+const Showpiece = lazy(() => import('../components/showpieces/Showpiece'));
 const P1PriorityLab = lazy(() => import('../components/priority-labs/P1PriorityLab'));
 const ClassicalMlNextLab = lazy(() => import('../components/quality-labs/ClassicalMlNextLab'));
 const FoundationsNextLab = lazy(() => import('../components/quality-labs/FoundationsNextLab'));
@@ -112,6 +114,7 @@ export default function AnimationPage() {
 
         {activeSection === 'lesson' ? (
           <Suspense fallback={<LoadingPanel />}>
+            {SHOWPIECE_SIMS[id] && <Showpiece key={id} lessonId={id} />}
             <AnimationContent animationId={id} animation={animation} />
           </Suspense>
         ) : (

@@ -232,6 +232,10 @@
   color: #fff;
 }
 
+#root .ua-animation-page .ua-stage-wrap :is(section, div)[class~="bg-slate-950"][class*="p-"]:not([class*="font-mono"]) {
+  padding: 20px 24px !important;
+}
+
 /* Options with a title and a description read as two lines. */
 #root .ua-stage-wrap button:has(> strong):has(> span, > small, > p),
 #root .ua-stage-wrap button:has(> [class~="block"] + [class~="block"]),

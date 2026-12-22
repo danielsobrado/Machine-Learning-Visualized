@@ -25,6 +25,7 @@ The unified app uses a Cloudflare-inspired product UI drawn like a survey chart:
 - Tokens, including the type scale (`--ui-text-*`, 12px floor), live in `unified-app/src/styles/cloudflare/tokens.css`; accent colours live in `navy-theme.css`, which must stay the last import in `cloudflare-theme.css`.
 - Type is self-hosted Archivo (width axis carries hierarchy) with JetBrains Mono for code and readouts. Labels use sentence case: all-caps turns κ and α into Latin letters.
 - The WebGL loss surface is in `unified-app/src/components/terrain/`, configured by `unified-app/src/config/terrain.yaml`. It renders on demand, not in a permanent loop.
+- Signature simulations for flagship lessons are in `unified-app/src/components/showpieces/`: register a lesson in `registry.js`, add its copy, controls, and constants to `src/config/showpieces.yaml`, and implement the interface documented in `useSimulation.js`. Each must run the lesson's real algorithm, pause off screen, and honour reduced motion.
 - Layout switches at 900px (`unified-app/src/config/layout.yaml` and the matching media queries).
 
 Use the repo skill at `.agents/skills/visual-theme-audit/SKILL.md` when the user asks to check every screen, capture Playwright screenshots, inspect visual theme consistency, or fix contrast/alignment/button/tab discrepancies.

@@ -1,17 +1,11 @@
 #version 300 es
 precision highp float;
 
-const int WELLS = __WELLS__;
-const int RIPPLES = __RIPPLES__;
-const int STOPS = __STOPS__;
+#include surface
+#include isoline
 
 uniform vec2 uResolution;
 uniform float uPixelRatio;
-uniform float uBowl;
-uniform vec4 uWells[WELLS];
-uniform vec4 uRipples[RIPPLES];
-uniform vec3 uRamp[STOPS];
-uniform vec2 uRange;
 uniform vec2 uLight;
 uniform float uBands;
 uniform float uLinesPerBand;
@@ -19,35 +13,6 @@ uniform float uReveal;
 uniform float uReliefDepth;
 
 out vec4 outColor;
-
-vec3 surfaceAt(vec2 p) {
-  float height = uBowl * dot(p, p);
-  vec2 slope = 2.0 * uBowl * p;
-  for (int i = 0; i < WELLS; i++) {
-    vec2 d = p - uWells[i].xy;
-    float well = uWells[i].z * exp(-uWells[i].w * dot(d, d));
-    height -= well;
-    slope += 2.0 * uWells[i].w * well * d;
-  }
-  for (int i = 0; i < RIPPLES; i++) {
-    float angle = dot(uRipples[i].xy, p) + uRipples[i].z;
-    height += uRipples[i].w * sin(angle);
-    slope += uRipples[i].w * cos(angle) * uRipples[i].xy;
-  }
-  return vec3(height, slope);
-}
-
-vec3 rampAt(float t) {
-  float scaled = clamp(t, 0.0, 1.0) * float(STOPS - 1);
-  int index = min(int(scaled), STOPS - 2);
-  return mix(uRamp[index], uRamp[index + 1], scaled - float(index));
-}
-
-// Screen-space width keeps isolines equally crisp on flat and steep ground.
-float isoline(float value, float pixels) {
-  float distanceToLine = abs(fract(value - 0.5) - 0.5) / max(fwidth(value), 1e-5);
-  return 1.0 - smoothstep(pixels * 0.5 - 0.5, pixels * 0.5 + 0.5, distanceToLine);
-}
 
 void main() {
   vec2 p = (2.0 * gl_FragCoord.xy - uResolution) / uResolution.y;

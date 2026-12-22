@@ -87,7 +87,7 @@ export function descend(surface, start, optimizer, steps, aspect) {
   return path;
 }
 
-function hashSeed(text) {
+export function hashSeed(text) {
   let hash = 2166136261;
   for (let index = 0; index < text.length; index += 1) {
     hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
@@ -95,7 +95,7 @@ function hashSeed(text) {
   return hash >>> 0;
 }
 
-function createRandom(seed) {
+export function createRandom(seed) {
   let state = seed;
   return () => {
     state = (state + 0x6d2b79f5) | 0;

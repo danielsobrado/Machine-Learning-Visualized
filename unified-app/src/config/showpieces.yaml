@@ -1,0 +1,122 @@
+runtime:
+  maxPixelRatio: 2
+  maxFrameSeconds: 0.05
+  readoutIntervalMs: 120
+
+palette:
+  night: '#06162a'
+  paper: '#eaf4fa'
+  ice: '#8fd3f0'
+  sky: '#3f9fd0'
+  gold: '#ffc45c'
+  rose: '#f0609e'
+  mint: '#5fd6a8'
+  violet: '#a99bf5'
+  coral: '#ff8a6b'
+  steel: '#7f9cb8'
+
+gradient-descent:
+  title: Where gradient descent ends up depends on where it starts
+  caption: 320 runs start across the same loss surface. Gold runs reach the deepest basin; blue runs settle in a shallower one. Drag to turn the surface.
+  timeline: true
+  controls:
+    - { id: rate, type: range, label: Learning rate, min: 0.004, max: 0.06, step: 0.002, value: 0.02, digits: 3 }
+    - { id: beta, type: range, label: Momentum, min: 0, max: 0.94, step: 0.02, value: 0, digits: 2 }
+    - { id: scatter, type: action, label: New starting points }
+  sim:
+    aspect: 1.55
+    grid: [200, 130]
+    runs: 320
+    steps: 170
+    seconds: 8
+    relief: 1.05
+    goldLoss: 0.04
+    tailSteps: 16
+    traceWidth: 1.5
+    camera: { distance: 3.0, fitAspect: 1.3, yaw: -0.5, pitch: 0.66, sway: 0.3, target: [0, 0.5, 0.1], fieldOfView: 0.72, minPitch: 0.3, maxPitch: 1.45 }
+    ramp: ['#8fbfd6', '#5795b6', '#2f7099', '#184f79', '#0e3558', '#08213c', '#041226']
+
+neural-network:
+  title: Watch every neuron learn at once
+  caption: A network with two hidden layers trains live in your browser. Each small tile is what one neuron responds to; the large one is the decision they add up to.
+  controls:
+    - { id: dataset, type: choice, label: Data, value: spiral, options: [{ id: spiral, label: Spiral }, { id: rings, label: Rings }, { id: checker, label: Checker }] }
+    - { id: retrain, type: action, label: New random weights }
+  sim:
+    hidden: 8
+    points: 220
+    noise: 0.035
+    rate: 0.012
+    stepsPerSecond: 260
+    maxSteps: 3600
+    extent: 1.15
+
+self-attention:
+  title: Attention is a mix, and the mix always adds up to one
+  caption: Each word at the bottom fills its bar with information from the words at the top. Ribbon width is the attention weight. Pick a word to isolate its mix.
+  controls:
+    - { id: query, type: choice, label: Word, value: tired, options: [{ id: all, label: All }, { id: The, label: The }, { id: animal, label: animal }, { id: crossed, label: crossed }, { id: street, label: street }, { id: tired, label: tired }] }
+    - { id: temperature, type: range, label: Temperature, min: 0.05, max: 2, step: 0.05, value: 0.2, digits: 2 }
+    - { id: mask, type: choice, label: Can see, value: full, options: [{ id: full, label: Every word }, { id: causal, label: Earlier words }] }
+  sim:
+    segments: 64
+    barShare: 0.72
+    easing: 5
+    dimmed: 0.07
+    flowSpeed: 0.5
+
+softmax:
+  title: Every point is a set of scores, every colour a probability
+  caption: Softmax turns three scores into three probabilities. Drag the marker to change the scores; samples drawn from the result stream to the class they picked.
+  controls:
+    - { id: temperature, type: range, label: Temperature, min: 0.1, max: 5, step: 0.1, value: 1, digits: 1 }
+    - { id: clear, type: action, label: Clear samples }
+  sim:
+    extent: 4.2
+    start: [0.9, 0.75]
+    introTemperature: 5
+    introSeconds: 2.4
+    samplesPerSecond: 34
+    flightSeconds: 1.1
+    maxSamples: 1500
+
+k-means:
+  title: Assign, move, repeat until nothing changes
+  caption: Every point joins its nearest centre, then every centre moves to the middle of its points. Tap the map to move the nearest centre and run again.
+  controls:
+    - { id: clusters, type: range, label: Clusters, min: 2, max: 8, step: 1, value: 5, digits: 0 }
+    - { id: reseed, type: action, label: New starting centres }
+  sim:
+    points: 1500
+    dataSeed: 11
+    assignSeconds: 0.55
+    moveSeconds: 0.8
+    maxIterations: 40
+    aspect: 1.7
+    blobs:
+      # x, y, spread along, spread across, angle, share
+      - [-1.05, 0.42, 0.20, 0.13, 0.5, 0.22]
+      - [-0.35, -0.48, 0.30, 0.10, -0.35, 0.24]
+      - [0.30, 0.46, 0.16, 0.16, 0.0, 0.18]
+      - [1.05, 0.30, 0.13, 0.24, 0.2, 0.18]
+      - [0.85, -0.52, 0.26, 0.11, 0.25, 0.18]
+
+diffusion-basics:
+  title: Noise in, your word out
+  caption: 7,000 points start as pure noise and follow the exact denoiser for this word, one step at a time. Type another word, or drag the timeline to run it backwards.
+  timeline: true
+  controls:
+    - { id: word, type: text, label: Word, value: learn, maxLength: 8 }
+    - { id: schedule, type: choice, label: Schedule, value: cosine, options: [{ id: cosine, label: Cosine }, { id: linear, label: Linear }] }
+    - { id: renoise, type: action, label: New noise }
+  sim:
+    particles: 7000
+    samples: 1100
+    steps: 80
+    seconds: 6.5
+    bandwidth: 0.02
+    halfWidth: 2.5
+    maxHalfHeight: 1.05
+    view: 3.15
+    ghosts: 7
+    pointSize: 3.2
