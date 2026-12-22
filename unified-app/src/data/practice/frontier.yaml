@@ -46,7 +46,6 @@ qwen-hybrid-qsa:
         .filter((position) => position <= now)
         .sort((left, right) => left - right);
   drills:
-    keep: []
     steps:
       - title: "Which block is it in?"
         task: "Return { block, offset } for a token position in blocks of the given size."
@@ -125,7 +124,6 @@ qwen-gated-residual:
       });
       return { x: state, sizes };
   drills:
-    keep: []
     steps:
       - title: "A gate between 0 and 1"
         task: "Return the gate for a stream x: the sigmoid of w · x + b."
@@ -203,7 +201,6 @@ qwen-ngram-embedding:
         return table[row];
       });
   drills:
-    keep: []
     steps:
       - title: "The row of an n-gram"
         task: "Start with h = 0, and for each id set h = (base × h + id) mod rows. Return h."
@@ -285,7 +282,6 @@ qwen-multimodal-moe:
       const slowest = Math.max(...load);
       return { slowest, balance: expertOf.length / devices / slowest };
   drills:
-    keep: []
     steps:
       - title: "An image in tokens"
         task: "Return the number of visual tokens of an image: each side is divided by the patch size and rounded up."
@@ -366,7 +362,6 @@ qwen-training-recipe:
         / x.reduce((sum, value) => sum + (value - centreX) ** 2, 0);
       return Math.exp(centreY + slope * (Math.log(target) - centreX));
   drills:
-    keep: []
     steps:
       - title: "How many updates?"
         task: "Return the number of updates for a run, given billions of tokens and thousands of tokens per update. Round up."
@@ -445,7 +440,6 @@ qwen-reasoning-control:
       });
       return { cost, success: 1 - reached };
   drills:
-    keep: []
     steps:
       - title: "The price of a success"
         task: "Return the average number of tokens for one success, if an attempt costs `tokens` and works with chance p, and you repeat until it works."
@@ -521,7 +515,6 @@ frontier-llm-architecture-overview:
         cache: (layers * kvNumbersPerLayer * contextThousands * 1000 * bytesPerNumber) / 1e9,
       };
   drills:
-    keep: []
     steps:
       - title: "Memory for the weights"
         task: "Return the gigabytes for a model with the given billions of weights and bytes per weight."
@@ -599,7 +592,6 @@ frontier-moe-systems:
         return expert;
       });
   drills:
-    keep: []
     steps:
       - title: "How many combinations?"
         task: "Return the number of ways to choose k of n experts. The order does not matter."
@@ -680,7 +672,6 @@ reasoning-rlvr-grpo:
       const spread = Math.sqrt(rewards.reduce((sum, reward) => sum + (reward - average) ** 2, 0) / rewards.length);
       return rewards.map((reward) => (spread ? (reward - average) / spread : 0));
   drills:
-    keep: []
     steps:
       - title: "Find the final answer"
         task: "Return the text inside the last \\boxed{…} of an answer, without spaces around it, or null if there is none."
@@ -753,7 +744,7 @@ test-time-compute-thinking-budgets:
       const checks = { even: (value) => value % 2 === 0, big: (value) => value > 100 };
     example: [[[7, 3, 7, 4], even], 4]
     more: [[[7, 3, 7, 4], null], [[1, 2, 2, 1], big], [[5], null]]
-    hints: ['const check = checks[checkName] may be undefined.', A Map keeps the order in which keys were added., Use > and not >= when you look for the winner so that ties go to the first.]
+    hints: ['Look the check up by its name first. It may not exist.', A Map keeps the order in which keys were added., Use > and not >= when you look for the winner so that ties go to the first.]
     solution: |
       const check = checks[checkName];
       const verified = check && samples.find(check);
@@ -762,7 +753,6 @@ test-time-compute-thinking-budgets:
       samples.forEach((sample) => votes.set(sample, (votes.get(sample) ?? 0) + 1));
       return [...votes].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0];
   drills:
-    keep: ["budget-thinking-check-complete"]
     steps:
       - title: "The most common answer"
         task: "Return the answer that occurs most often. In a tie the one that appeared first wins."
@@ -843,7 +833,6 @@ long-context-frontier-models:
       });
       return chosen.reverse().map(({ id }) => id);
   drills:
-    keep: []
     steps:
       - title: "What does a conversation cost?"
         task: "The whole context is sent again with every question. Return the price in dollars for `questions` questions with `contextThousands` thousand tokens each, at `price` dollars per million tokens."
@@ -923,7 +912,6 @@ omni-multimodal-architectures:
         .sort((left, right) => left.time - right.time)
         .map(({ name }) => name);
   drills:
-    keep: []
     steps:
       - title: "One minute in tokens"
         task: "Return the number of tokens for `seconds` seconds of audio and video."
@@ -1020,7 +1008,6 @@ diffusion-language-models:
       }
       return { tokens: filled, passes };
   drills:
-    keep: []
     steps:
       - title: "How many blanks at this step?"
         task: "Training hides a share t ÷ T of the tokens. Return the number of hidden tokens, rounded to a whole number."
@@ -1110,7 +1097,6 @@ efficient-llm-serving:
       }
       return finished;
   drills:
-    keep: ["serving-batch-ratio"]
     steps:
       - title: "Two speeds"
         task: "A pass takes `ms` milliseconds and gives each of `batch` users one token. Return { perUser, total } in tokens per second."
@@ -1149,12 +1135,11 @@ frontier-evaluation-safety:
         - ['Whether it was allowed to use a calculator', 'That matters less than having seen the answers.']
         - ['How many weights the model has', 'Size explains neither a real nor a leaked score.']
       why: Public questions leak into training data. Compare with fresh, private ones.
-    - ask: A model solves {k} of {n} tasks. What is the approximate 95% margin of error, in percentage points? Use 1.96 × √(p(1 − p) / n).
-      with: { k: [50, 80], n: [100, 400] }
-      answer: 196 * sqrt(k / n * (1 - k / n) / n)
-      digits: 1
-      traps: { 100 * sqrt(k / n * (1 - k / n) / n): 'You left out the factor 1.96.' }
-      steps: ['p = {k} ÷ {n} = {= k/n}.', '√({= k/n} × {= 1-k/n} ÷ {n}) = {= sqrt(k/n*(1-k/n)/n)}.', '× 1.96 × 100 = {= 196*sqrt(k/n*(1-k/n)/n)} points.']
+    - ask: A model has a 50% chance on each of {n} independent tasks. By how many tasks does its result typically swing from run to run (one standard deviation)?
+      with: { n: [100, 400, 900] }
+      answer: sqrt(n) / 2
+      traps: { n / 2: 'That is the average number of solved tasks.', sqrt(n): 'One task has a standard deviation of 0.5.' }
+      steps: ['One task: √(0.5 × 0.5) = 0.5.', 'Independent tasks add up with the root: 0.5 × √{n}.', '{= sqrt(n)/2} tasks. A lead of that size proves nothing.']
     - ask: A harmful request gets through in {p}% of tries. Someone tries {n} times. What is the chance, in percent, that it works at least once?
       with: { p: [1, 2, 5], n: [50, 100] }
       answer: 100 * (1 - (1 - p / 100) ^ n)
@@ -1188,7 +1173,6 @@ frontier-evaluation-safety:
       const margin = 1.96 * Math.sqrt(variance / gaps.length);
       return { difference, low: difference - margin, high: difference + margin };
   drills:
-    keep: []
     steps:
       - title: "At least one success"
         task: "Return the chance, in percent, that something with a chance of p percent per try happens at least once in n tries."
@@ -1288,7 +1272,6 @@ tool-using-reasoning-models:
       }
       return { ok: true, result, calls };
   drills:
-    keep: []
     steps:
       - title: "Read the call"
         task: "The model asks for a tool with text such as <call:weather>Paris</call>. Return { tool, input } for the first call in the text, or null if there is none."
@@ -1379,7 +1362,6 @@ agentic-coding-systems:
         })
         .map(({ path }) => path);
   drills:
-    keep: []
     steps:
       - title: "Does the edit fit?"
         task: "An edit names the exact old text. Return \"missing\" if it does not occur in the file, \"ambiguous\" if it occurs more than once, and \"ok\" otherwise. The old text is not empty."

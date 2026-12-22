@@ -40,7 +40,10 @@ relu:
       const hidden = W1.map((weights, index) => Math.max(0, dot(weights, x) + b1[index]));
       return dot(hidden, v) + c;
   drills:
-    keep: ["relu-derivative"]
+    warmups:
+      relu-derivative:
+        task: "Return what ReLU lets through on the way back: the slope at z."
+        hint: "Look at the graph. It is flat on one side and rises at 45° on the other."
     steps:
       - title: "Apply it to a layer"
         task: "Return the ReLU of every value in the list."
@@ -120,7 +123,6 @@ leaky-relu:
         gradient: incoming.map((value, index) => value * slopes[index]),
       };
   drills:
-    keep: []
     steps:
       - title: "A small leak"
         task: "Return leaky ReLU for each value. Negative values are multiplied by slope."
@@ -200,7 +202,10 @@ softmax:
         gradient: probabilities.map((value, index) => value - (index === target ? 1 : 0)),
       };
   drills:
-    keep: ["one-hot-target"]
+    warmups:
+      one-hot-target:
+        task: "Write a class as a list of probabilities that is completely sure of it."
+        hint: "For class 2 of 4 the list is 0, 0, 1, 0."
     steps:
       - title: "Scores to probabilities"
         task: "Return the softmax of a list of moderate scores."
@@ -250,11 +255,11 @@ optimizers:
         - ['A different learning rate per weight', 'That is what Adam and RMSProp add.']
         - ['A guarantee to find the lowest point', 'No optimizer gives that for a neural network.']
       why: Steps in a steady direction build up, and zigzags cancel out.
-    - ask: The velocity is {v} and the gradient is {g}. With velocity = 0.9 × velocity + gradient, what is the new velocity?
-      with: { v: [2, -1, 5], g: [1, 3] }
-      answer: 0.9 * v + g
-      traps: { v + g: 'The old velocity is damped by 0.9 first.', 0.9 * (v + g): 'Only the old velocity is damped.' }
-      steps: ['0.9 × {v} = {= 0.9*v}.', 'Add the gradient {g}.', '{= 0.9*v+g}.']
+    - ask: Momentum keeps 90% of its velocity and adds the gradient. It starts at rest, and the gradient is {g} in two steps in a row. With a learning rate of 0.1, how far does the weight move in total?
+      with: { g: [2, 5, 10] }
+      answer: 0.29 * g
+      traps: { 0.2 * g: 'That is plain gradient descent without momentum.', 0.19 * g: 'That is the second step alone.' }
+      steps: ['Velocities: {g}, then 0.9 × {g} + {g} = {= 1.9*g}.', 'Steps: {= 0.1*g} and {= 0.19*g}.', 'Together {= 0.29*g}. Plain descent would reach {= 0.2*g}.']
     - ask: The gradient stays at {g} for a long time. Where does the velocity settle with a damping factor of {b}?
       with: { g: [1, 2], b: [0.9, 0.8, 0.5] }
       answer: g / (1 - b)
@@ -291,7 +296,10 @@ optimizers:
       });
       return weight;
   drills:
-    keep: ["optimizers-sgd-step"]
+    warmups:
+      optimizers-sgd-step:
+        task: "Take one step downhill with several weights at once. Return a new list and leave theta as it is."
+        hint: "Every weight has its own gradient, but all share one learning rate."
     steps:
       - title: "A step with momentum"
         task: "Return { w, v } after one step: v = beta × v + g, then w = w − rate × v."
@@ -379,7 +387,10 @@ layer-normalization:
         return row.map((value, index) => ((value - mean) / Math.sqrt(variance + eps)) * gain[index] + bias[index]);
       });
   drills:
-    keep: ["layernorm-feature-mean"]
+    warmups:
+      layernorm-feature-mean:
+        task: "Return the mean of the features of one token. The sum is done."
+        hint: "How many features are there?"
     steps:
       - title: "Normalise one token"
         task: "Return the numbers with mean 0 and variance 1 (divide by n, and add eps to the variance)."
@@ -468,7 +479,6 @@ lstm:
         return h;
       });
   drills:
-    keep: []
     steps:
       - title: "One gate"
         task: "A gate looks at the input x and the last output h. Return the sigmoid of w × x + u × h + b."
@@ -547,7 +557,6 @@ conv2d:
         ))
       ));
   drills:
-    keep: ["conv2d-step-outdim"]
     steps:
       - title: "One stop of the filter"
         task: "Return the sum of products of the kernel and the image patch whose top left corner is at (row, col)."
@@ -657,7 +666,6 @@ max-pooling:
       }));
       return { output, gradient };
   drills:
-    keep: ["max-pooling-2d-top"]
     steps:
       - title: "Pool one row"
         task: "Cut the row into neighbouring windows of the given size and return the largest value of each. The length is a multiple of the size."
@@ -731,12 +739,11 @@ conv-relu:
       answer: max(0, b - a)
       traps: { a + b: 'The first weight is −1.', a - b: 'The minus sign belongs to the first pixel.' }
       steps: ['−1 × {a} + 1 × {b} = {= b-a}.', 'max(0, {= b-a}).', '{= max(0,b-a)}. This filter reacts to dark-to-bright edges.']
-    - ask: Of {n} filter responses, {k} are negative. What percentage of the map is 0 after ReLU?
-      with: { n: [200, 400], k: [50, 120] }
-      answer: 100 * k / n
-      unit: '%'
-      traps: { 100 - 100 * k / n: 'That is the share that stays active.' }
-      steps: ['Negative responses become 0.', '{k} ÷ {n} = {= k/n}.', '{= 100*k/n}%.']
+    - ask: The filter [−1, 1] slides over the pixels 0, {a}, {a}, 0. What do its outputs add up to after ReLU?
+      with: { a: [5, 9, 20] }
+      answer: a
+      traps: { 0: 'The falling edge gives −{a}, and ReLU cuts it off.', 2 * a: 'Only the rising edge survives.' }
+      steps: ['Outputs: {a}, 0 and {= -a}.', 'After ReLU: {a}, 0 and 0.', 'Sum: {a}. This filter sees only edges that get brighter.']
     - ask: Your edge filter finds left-to-right brightening but misses the opposite. What is missing?
       pick: A second filter with flipped signs
       not:
@@ -762,7 +769,10 @@ conv-relu:
       ));
       return { rising: respond(1), falling: respond(-1) };
   drills:
-    keep: ["conv-relu-activation"]
+    warmups:
+      conv-relu-activation:
+        task: "Return the filter response with negative values cut off at 0."
+        hint: "Which of the two is larger, 0 or x?"
     steps:
       - title: "An edge detector in one row"
         task: "Apply the filter [−1, 1] to neighbouring pixels of the row and then ReLU. Return the map."
@@ -854,7 +864,10 @@ neural-network:
         },
       };
   drills:
-    keep: ["neuron-forward-full"]
+    warmups:
+      neuron-forward-full:
+        task: "Return the output of one neuron. The helpers dot and relu are ready to use."
+        hint: "There are three steps: weigh the inputs, shift the result, bend it."
     steps:
       - title: "One neuron with tanh"
         task: "Return the output of one neuron: a weighted sum plus the bias, sent through tanh."
@@ -947,7 +960,10 @@ computation-graph-backprop:
       }
       return gradients;
   drills:
-    keep: ["backprop-weight-vector"]
+    warmups:
+      backprop-weight-vector:
+        task: "One neuron computes a weighted sum of x. upstreamGradient says how much the loss changes with this sum. Return the gradient of each weight."
+        hint: "If an input is 0, its weight had no influence."
     steps:
       - title: "A chain of steps"
         task: "A value passes several steps. slopes holds the slope of each step at this point. Return the slope from the start to the end."
@@ -1030,7 +1046,6 @@ initialization:
         return Math.sqrt(signal.reduce((sum, value) => sum + value ** 2, 0) / signal.length);
       });
   drills:
-    keep: ["init-he-variance"]
     steps:
       - title: "The right spread"
         task: "Return the standard deviation for weights that lead into ReLU neurons with the given number of inputs. The variance is 2 ÷ inputs."
@@ -1114,7 +1129,10 @@ training-loop-dynamics:
       }
       return { w: best.w, epoch: best.epoch };
   drills:
-    keep: ["training-loop-one-loss"]
+    warmups:
+      training-loop-one-loss:
+        task: "Return a loss that is 0 for a perfect prediction and equally bad for both directions."
+        hint: "An error of −3 has to cost as much as an error of 3. Large errors should cost much more."
     steps:
       - title: "Cut the data into batches"
         task: "Return the batches of an epoch as [start, end) pairs. The last one may be smaller."
@@ -1168,11 +1186,12 @@ dropout-batchnorm:
       answer: a / (1 - p)
       traps: { a * (1 - p): 'Survivors are scaled up, not down.', a: 'Without scaling the average would shrink.' }
       steps: ['Share that survives: {= 1-p}.', 'Divide by it.', '{a} ÷ {= 1-p} = {= a/(1-p)}.']
-    - ask: Batch norm keeps a running mean, new = 0.9 × old + 0.1 × batch mean. Old is {o}, the batch mean is {b}. What is the new one?
-      with: { o: [0, 2, 5], b: [10, 1] }
-      answer: 0.9 * o + 0.1 * b
-      traps: { 0.1 * o + 0.9 * b: 'The two factors are swapped.', (o + b) / 2: 'It moves only a tenth of the way.' }
-      steps: ['0.9 × {o} = {= 0.9*o}.', '0.1 × {b} = {= 0.1*b}.', '{= 0.9*o+0.1*b}.']
+    - ask: The running mean of batch norm starts at 0 and moves 10% of the way to each batch mean. Every batch has a mean of {b}. Where is the running mean after {n} batches?
+      with: { b: [2, 5], n: [2, 3, 5] }
+      answer: b * (1 - 0.9 ^ n)
+      digits: 3
+      traps: { 0.1 * n * b: 'Each step covers 10% of the gap that is left, and the gap shrinks.', b: 'It gets there only after many batches.' }
+      steps: ['The gap to {b} shrinks to 90% with each batch.', 'After {n} batches: {b} × 0.9^{n} = {= b*0.9^n} is missing.', '{b} − {= b*0.9^n} = {= b*(1-0.9^n)}. This is why evaluation right after the start looks bad.']
     - ask: The same input gives a different prediction every time in production. What was forgotten?
       pick: Turning dropout off
       not:
@@ -1203,7 +1222,10 @@ dropout-batchnorm:
         variance: follow(running.variance, batchVariance),
       };
   drills:
-    keep: ["regularization-inverted-dropout"]
+    warmups:
+      regularization-inverted-dropout:
+        task: "Switch off the neurons whose mask is 0. Scale the others up, so that the average output stays the same."
+        hint: "If only half of the neurons survive, each has to count twice."
     steps:
       - title: "Normalise a batch"
         task: "Return the values of one feature with mean 0 and variance 1 (divide by n). Add 1e-5 to the variance before you take the root."
@@ -1291,7 +1313,10 @@ gradient-problems:
       const verdict = size < 0.001 ? 'vanishing' : size > 1000 ? 'exploding' : 'healthy';
       return { gradients, verdict };
   drills:
-    keep: ["numerical-derivative"]
+    warmups:
+      numerical-derivative:
+        task: "Estimate the slope of any function f at x by looking at a point that is a tiny step h away."
+        hint: "Slope means rise over run."
     steps:
       - title: "Cut the spikes"
         task: "If the gradient is longer than limit, shrink it to that length and keep its direction. Otherwise return it unchanged."
@@ -1368,7 +1393,6 @@ vae:
       const kl = mean.reduce((sum, m, index) => sum + 0.5 * (m ** 2 + Math.exp(logVariance[index]) - 1 - logVariance[index]), 0);
       return { reconstruction, kl, total: reconstruction + beta * kl };
   drills:
-    keep: []
     steps:
       - title: "A random point near the centre"
         task: "The encoder gives a mean and the log of the variance. Return mean + standard deviation × noise."

@@ -48,7 +48,10 @@ model-debugging:
         .filter(({ size }) => size >= minimum);
       return slices.length ? slices.reduce((best, slice) => (slice.impact > best.impact ? slice : best)) : null;
   drills:
-    keep: ["debug-causal-leak"]
+    warmups:
+      debug-causal-leak:
+        task: "Return true if a query looks at a token that it must not see yet."
+        hint: "Looking at itself is fine."
     steps:
       - title: "Can it learn ten examples?"
         task: "losses holds the loss while training on one tiny batch. Return true if the last loss is below 1% of the first one."
@@ -90,11 +93,11 @@ model-interpretability:
         - ['The column has no effect in the real world', 'You tested the model, not the world.']
         - ['The column contains errors', 'Clean columns can be useless too.']
       why: Another column may carry the same information, so check for twins.
-    - ask: The error is {a} before shuffling and {b} after. What is the permutation importance (increase in error)?
-      with: { a: [10, 0.5], b: [14, 25] }
-      answer: b - a
-      traps: { b / a: 'Use the difference here.' }
-      steps: ['After: {b}.', 'Before: {a}.', '{= b-a}.']
+    - ask: The error is {a}. You shuffle one column twice, and the error becomes {b} and then {c}. What is the permutation importance of the column?
+      with: { a: [10, 8], b: [14, 13], c: [16, 19] }
+      answer: (b + c) / 2 - a
+      traps: { (b + c) / 2: 'Compare it with the error before shuffling.', 'max(b, c) - a': 'Shuffling is random. Average over the repeats.' }
+      steps: ['Average after shuffling: {= (b+c)/2}.', 'Before: {a}.', '{= (b+c)/2-a}. The two runs differ by {= abs(b-c)}, so repeat it more often.']
     - ask: 'With no feature the model says {z}. With A alone {a}, with B alone {b}, with both {c}. What is the Shapley value of A?'
       with: { z: [0, 10], a: [20, 30], b: [15], c: [50, 40] }
       answer: ((a - z) + (c - b)) / 2
@@ -137,7 +140,6 @@ model-interpretability:
       }));
       return totals;
   drills:
-    keep: []
     steps:
       - title: "What does a column contribute?"
         task: "after maps each column to the error after shuffling it. Return the importance of each column: that error minus the error before."
@@ -220,7 +222,10 @@ model-monitoring:
       const psi = shares(current).reduce((sum, share, bin) => sum + (share - old[bin]) * Math.log(share / old[bin]), 0);
       return { psi, alarm: psi > 0.2 };
   drills:
-    keep: ["drift-standardized-mean-shift"]
+    warmups:
+      drift-standardized-mean-shift:
+        task: "Return how far the mean has moved, counted in standard deviations of the old data. The sign shows the direction."
+        hint: "A mean that went from 10 to 14 with a deviation of 2 has moved by +2."
     steps:
       - title: "Into bins"
         task: "Return the share of values in each bin. Bin i holds values from edges[i − 1] up to but not including edges[i], and the outer bins are open."
@@ -313,7 +318,6 @@ model-fairness:
         recallGap: Math.max(...list('recall')) - Math.min(...list('recall')),
       };
   drills:
-    keep: []
     steps:
       - title: "Who gets a yes?"
         task: "Return the share of approved rows for each group. rows are { group, approved }."
@@ -399,7 +403,6 @@ uncertainty-estimation:
       const q = errors[Math.ceil((errors.length + 1) * coverage) - 1] ?? Infinity;
       return { width: 2 * q, intervals: fresh.map((value) => [value - q, value + q]) };
   drills:
-    keep: []
     steps:
       - title: "Do the models agree?"
         task: "Several models predict the same case. Return { mean, spread }, where spread is the standard deviation (divide by n)."
@@ -484,7 +487,6 @@ ml-security-robustness-track:
       const attacked = x.map((value, index) => Math.min(1, Math.max(0, value + direction * epsilon * Math.sign(w[index]))));
       return { attacked, before: probability(x), after: probability(attacked) };
   drills:
-    keep: ["adv-perturb-sign"]
     steps:
       - title: "The worst case"
         task: "A linear score has the given weights. Each input may change by at most epsilon. Return the largest change of the score."
@@ -568,7 +570,10 @@ ab-testing-foundations:
       const [low, high] = [lift - margin, lift + margin];
       return { lift, low, high, decision: low > 0 ? 'ship' : high < 0 ? 'stop' : 'unclear' };
   drills:
-    keep: ["experiment-count-treatment"]
+    warmups:
+      experiment-count-treatment:
+        task: "Return how many users are in the group \"treatment\"."
+        hint: "Check each entry and count the matches."
     steps:
       - title: "The lift"
         task: "Return { points, percent }: the difference of the buying rates in percentage points, and relative to A in percent."
@@ -645,7 +650,6 @@ power-sample-size:
       const perGroup = Math.ceil(((1.96 + 0.84) ** 2 * variance) / (target - base) ** 2);
       return { perGroup, days: Math.max(1, Math.ceil((2 * perGroup) / dailyUsers / 7)) * 7 };
   drills:
-    keep: []
     steps:
       - title: "The rule of thumb"
         task: "Return the users per group for 80% power: 16 × p × (1 − p) ÷ effect², rounded to a whole number. effect is the difference of the rates."
@@ -727,7 +731,10 @@ sequential-testing-peeking:
       const share = (test) => verdicts.filter(test).length / experiments.length;
       return { once: share((days) => days.at(-1)), peeking: share((days) => days.includes(true)) };
   drills:
-    keep: ["ab-z-statistic"]
+    warmups:
+      ab-z-statistic:
+        task: "Return how many standard errors the measured effect is away from 0. Keep the sign."
+        hint: "An effect of 6 with a standard error of 2 is 3 of them away."
     steps:
       - title: "Every look is a chance"
         task: "Return the chance of at least one false alarm in k independent looks with a false alarm rate of alpha."
@@ -808,7 +815,6 @@ cuped-variance-reduction:
       const adjusted = [...left, ...right];
       return { theta, difference: mean(right) - mean(left), reduction: 1 - covariance(adjusted, adjusted) / covariance(during, during) };
   drills:
-    keep: ["cuped-centered-adjustment"]
     steps:
       - title: "How strong is the link?"
         task: "Return theta: the covariance of before and during, divided by the variance of before."
@@ -895,7 +901,6 @@ confounding-simpsons-paradox:
       }, 0);
       return { naive: difference(rows), adjusted };
   drills:
-    keep: []
     steps:
       - title: "Look inside the groups"
         task: "rows are { group, treated, success, count }: how many people of this kind there are and how many of them were cured. Return the cure rate within one group as { treated, untreated }."
@@ -987,7 +992,10 @@ causal-graphs-dags:
         return collider ? reachesAdjusted(node) : !adjusted.includes(node);
       });
   drills:
-    keep: ["dag-is-parent"]
+    warmups:
+      dag-is-parent:
+        task: "edges are pairs [from, to]. Return whether an arrow leads directly from the candidate to the node."
+        hint: "Both ends of the edge have to match, in the right order."
     steps:
       - title: "What does it affect?"
         task: "edges are [from, to] pairs without loops. Return all nodes that can be reached from the start by following arrows, in alphabetical order."
@@ -1084,7 +1092,10 @@ treatment-effects:
         gain: groups.reduce((sum, { share, effect }) => sum + share * Math.max(0, effect), 0),
       };
   drills:
-    keep: ["experiment-difference-in-means"]
+    warmups:
+      experiment-difference-in-means:
+        task: "Return the estimated effect of a treatment. It should be positive if the treatment raised the outcome."
+        hint: "You have one average with the treatment and one without."
     steps:
       - title: "The average effect"
         task: "people are { withPill, withoutPill } (we can only see both in a thought experiment). Return the average effect."
@@ -1167,7 +1178,6 @@ propensity-scores:
       };
       return { effect: weightedMean(true) - weightedMean(false), dropped: rows.length - usable.length };
   drills:
-    keep: ["propensity-inverse-weight"]
     steps:
       - title: "How likely was the treatment?"
         task: "rows are { segment, treated }. Return the share of treated rows for each segment."

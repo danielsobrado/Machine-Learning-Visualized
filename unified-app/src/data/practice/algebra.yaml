@@ -44,7 +44,13 @@ matrix-multiplication:
         ? { product: matmul(matmul(A, B), C), cost: left }
         : { product: matmul(A, matmul(B, C)), cost: right };
   drills:
-    keep: ["matrix-shape-read","matrix-shape-can-multiply"]
+    warmups:
+      matrix-shape-read:
+        task: "Return the size of the matrix A as [rows, columns]. A is a list of rows. The number of rows is done."
+        hint: "Every row has the same length, so any row can tell you."
+      matrix-shape-can-multiply:
+        task: "Return whether the product A × B exists."
+        hint: "Each entry pairs a row of A with a column of B, number by number. Which two sizes must agree?"
     steps:
       - title: "One entry of a product"
         task: "Return the entry of A × B in the given row and column, without computing the rest."
@@ -143,7 +149,10 @@ matrix-decompositions:
       }
       return x;
   drills:
-    keep: ["transpose-full"]
+    warmups:
+      transpose-full:
+        task: "Turn rows into columns: the first row of the result is the first column of A."
+        hint: "The new row j walks down column j of A. Which index changes in the inner loop?"
     steps:
       - title: "Solve from the bottom up"
         task: "U is upper triangular with a non-zero diagonal. Return x with U × x = y. The last row has only one unknown, so start there."
@@ -266,7 +275,10 @@ fundamental-subspaces:
       });
       return { rank: pivots.length, nullity: free.length, basis };
   drills:
-    keep: ["matrix-vector-full"]
+    warmups:
+      matrix-vector-full:
+        task: "Return A × x. The helper dot is ready to use."
+        hint: "Each row of A gives one number of the result."
     steps:
       - title: "Is it in the null space?"
         task: "Return true if A sends x to the zero vector. Allow an error of 1e-9 for each entry."
@@ -362,7 +374,13 @@ least-squares-projection:
         checks: [leftover.reduce((sum, value) => sum + value, 0), leftover.reduce((sum, value, i) => sum + value * x[i], 0)],
       };
   drills:
-    keep: ["least-squares-prediction","least-squares-residual-vector"]
+    warmups:
+      least-squares-prediction:
+        task: "Return what the model predicts for all rows of A when the weights are x."
+        hint: "One prediction per row, each a weighted sum. A helper does that already."
+      least-squares-residual-vector:
+        task: "Return the misses of a fit, one per point: positive where the prediction yHat is too low."
+        hint: "If the target is 5 and the prediction 3, the miss is +2."
     steps:
       - title: "The best line through zero"
         task: "Return the slope w of y = w × x with the smallest sum of squared misses. Weight every point by its x."
@@ -455,7 +473,13 @@ pseudoinverse:
         A.map((row) => (a * row[1] - b * row[0]) / determinant),
       ];
   drills:
-    keep: ["pseudoinverse-threshold-singular-values","pseudoinverse-apply"]
+    warmups:
+      pseudoinverse-threshold-singular-values:
+        task: "Invert one singular value for the pseudoinverse. Values below the tolerance are only noise and must not blow up."
+        hint: "What does the pseudoinverse put in place of 1 ÷ 0?"
+      pseudoinverse-apply:
+        task: "You already have the pseudoinverse of A. Return the best x for A × x = b."
+        hint: "With a normal inverse you would multiply it by b."
     steps:
       - title: "The shortest solution"
         task: "One equation a · x = b has endless solutions. Return the shortest one. It points in the direction of a."
@@ -537,7 +561,10 @@ change-of-basis:
         matrix: matmul(matmul(inverse, A), B),
       };
   drills:
-    keep: ["basis-coordinate-one"]
+    warmups:
+      basis-coordinate-one:
+        task: "The basis vectors have length 1 and stand at right angles. Return how far v reaches along one of them."
+        hint: "This is the shadow of v on the basis vector. Pair up the numbers."
     steps:
       - title: "Back to the usual axes"
         task: "coords are the coordinates in a basis, given as a list of basis vectors. Return the vector in the usual coordinates."
@@ -619,7 +646,13 @@ condition-number:
       const solve = ([u, v]) => [(e * u - c * v) / determinant, (a * v - d * u) / determinant];
       return { condition: largest / smallest, relativeChange: Math.hypot(...solve(db)) / Math.hypot(...solve(b)) };
   drills:
-    keep: ["relative-error","condition-number-from-singular-values"]
+    warmups:
+      relative-error:
+        task: "An error of 1 is huge for 2 and nothing for a million. Return the error relative to the size of the true value."
+        hint: "The size must be positive, even for a true value of −4."
+      condition-number-from-singular-values:
+        task: "Return the condition number, given the singular values."
+        hint: "How uneven is the stretching? Compare the two extremes."
     steps:
       - title: "The worst case for a diagonal matrix"
         task: "Return the condition number of a diagonal matrix, given its diagonal entries. Signs do not matter. Return Infinity if an entry is 0."
@@ -711,7 +744,13 @@ determinant-volume:
       }
       return result;
   drills:
-    keep: ["det2-basic","det2-area-scale"]
+    warmups:
+      det2-basic:
+        task: "Return the determinant of the 2 × 2 matrix M. Test your idea with the identity matrix, which must give 1."
+        hint: "Multiply along both diagonals."
+      det2-area-scale:
+        task: "A shape has an area of 1. Return its area after the matrix M was applied to it."
+        hint: "An area is never negative, but a determinant can be."
     steps:
       - title: "Triangular is easy"
         task: "Return the determinant of a triangular matrix of any size."
@@ -791,7 +830,13 @@ projection-matrices:
       const projection = alongAll(v, straight);
       return { projection, rest: minus(v, projection) };
   drills:
-    keep: ["projection-unit-vector","projection-nonunit-vector"]
+    warmups:
+      projection-unit-vector:
+        task: "Return the shadow of v on a line. unitBasis has length 1 and points along the line, and scale already says how far to go."
+        hint: "Walk that far along the direction, in every coordinate."
+      projection-nonunit-vector:
+        task: "Return the shadow of v on the line along b. This time b can have any length."
+        hint: "Doubling b must not move the shadow. The dot product of b with itself helps."
     steps:
       - title: "A matrix for one direction"
         task: "Return the matrix that projects onto the line along u. u can have any length except 0."
@@ -882,7 +927,10 @@ low-rank-approximation:
       const image = forward(v);
       return { strength: Math.hypot(...image), approximation: image.map((value) => v.map((weight) => value * weight)) };
   drills:
-    keep: ["low-rank-entry"]
+    warmups:
+      low-rank-entry:
+        task: "A rank-1 matrix is a column u times a row v, scaled by sigma. Return its entry at the given row and column, without building the matrix."
+        hint: "The entry needs one number from u and one from v."
     steps:
       - title: "Add up the parts"
         task: "Each part is { strength, left, right }. Return the matrix that is the sum of strength × left × rightᵀ over all parts."
@@ -973,7 +1021,10 @@ pca:
       const scale = Math.hypot(...direction) * (q < 0 ? -1 : 1);
       return { mean, component: direction.map((value) => value / scale), explained: largest / (p + r) };
   drills:
-    keep: ["covariance-basic"]
+    warmups:
+      covariance-basic:
+        task: "Return the covariance of x and y. It is positive when both tend to be above their average at the same time."
+        hint: "What do you do with two distances from the mean, so that equal signs count as positive?"
     steps:
       - title: "Centre the data"
         task: "Return the points with the mean of each column subtracted."
@@ -1066,7 +1117,10 @@ eigenvalue:
       }
       return { value: apply(vector).reduce((sum, value, index) => sum + value * vector[index], 0), vector, rounds };
   drills:
-    keep: ["eigen-matvec"]
+    warmups:
+      eigen-matvec:
+        task: "Return A × x. You need this to test whether x is an eigenvector."
+        hint: "The helper rowDot turns one row into one number."
     steps:
       - title: "Is it an eigenvector?"
         task: "Return the eigenvalue if A only stretches v, otherwise null. v is not zero. Allow 1e-9."
@@ -1160,7 +1214,10 @@ svd:
       const values = squares.map(Math.sqrt);
       return { values, rank: values.filter((value) => value > 1e-7 * values[0]).length, energy: squares[0] / (p + r) };
   drills:
-    keep: ["low-rank-build"]
+    warmups:
+      low-rank-build:
+        task: "Build the full matrix from one column u, one row v and a strength sigma."
+        hint: "Look at the entry in row i and column j. What does it get from u and from v?"
     steps:
       - title: "Singular values of two columns"
         task: "A has two columns. Return its singular values, larger one first. They are the roots of the eigenvalues of AᵀA."
@@ -1255,7 +1312,10 @@ qr-decomposition:
       for (let i = n - 1; i >= 0; i -= 1) x[i] = (dot(columns[i], b) - dot(R[i], x)) / R[i][i];
       return { Q: A.map((_, row) => columns.map((column) => column[row])), R, x };
   drills:
-    keep: ["normalize-vector"]
+    warmups:
+      normalize-vector:
+        task: "Return a vector with the same direction and a length of 1."
+        hint: "If the vector is 5 long, every coordinate must shrink by the same factor."
     steps:
       - title: "Split off the part along q"
         task: "q has length 1. Return { amount, rest }, where amount is how far v reaches along q and rest is what remains."

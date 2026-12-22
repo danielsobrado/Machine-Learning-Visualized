@@ -46,7 +46,10 @@ attention-mechanism:
         return values[0].map((_, axis) => values.reduce((sum, value, index) => sum + (raised[index] / total) * value[axis], 0));
       });
   drills:
-    keep: ["attention-one-score"]
+    warmups:
+      attention-one-score:
+        task: "Return how well one key matches a query."
+        hint: "A helper already measures how much two vectors agree."
     steps:
       - title: "How well do they match?"
         task: "Return the score of the query with each key: the dot product divided by the root of the key size."
@@ -135,7 +138,10 @@ self-attention:
       const parts = Array.from({ length: heads }, (_, head) => x.map((row) => row.slice(head * size, (head + 1) * size)));
       return x.map((_, token) => parts.flatMap((slices) => attend(slices[token], slices)));
   drills:
-    keep: ["self-attention-one-query-scores"]
+    warmups:
+      self-attention-one-query-scores:
+        task: "Return the raw scores of one query against all keys, in order. There is no softmax yet."
+        hint: "One key, one score."
     steps:
       - title: "Three views of the same tokens"
         task: "Rows of X are tokens. Return X × W, one projected row for each token. Queries, keys and values are made in this way, each with its own W."
@@ -214,7 +220,10 @@ attention-masks:
         return raised.map((value) => (total ? value / total : 0));
       });
   drills:
-    keep: ["transformer-causal-mask-check"]
+    warmups:
+      transformer-causal-mask-check:
+        task: "Return whether a token may look at another one while text is being written from left to right."
+        hint: "A token may see itself. What about the tokens after it?"
     steps:
       - title: "Who may look at whom?"
         task: "Return an n × n matrix of true and false. Token i may look at token j if j is not in the future."
@@ -258,17 +267,18 @@ positional-encoding:
         - ['Embeddings are too short to hold a whole word', 'Embedding size has nothing to do with order.']
         - ['Softmax sorts tokens by their score', 'Softmax keeps the order. It simply does not use it.']
       why: Without positions, "dog bites man" and "man bites dog" give the same set of vectors.
-    - ask: In sinusoidal encoding, the first number for position p is sin(p). What is it for position {p} (in radians)?
-      with: { p: [1, 2, 3] }
-      answer: sin(p)
-      traps: { sin(p * 3.14159265 / 180): 'Your calculator is in degrees. Switch to radians.', cos(p): 'The first number uses the sine. The second uses the cosine.' }
-      steps: ['For the first pair, the wavelength factor is 1.', 'So the value is sin({p}).', 'That is {= sin(p)}.']
-    - ask: The slowest pair in a model of width {d} divides the position by 10000^((d−2)/d). What is that divisor?
-      with: { d: [4, 8, 10] }
-      digits: 0
-      answer: 10000 ^ ((d - 2) / d)
-      traps: { 10000: 'Close, but the exponent is a little less than 1.' }
-      steps: ['Exponent: ({d} − 2) ÷ {d} = {= (d-2)/d}.', '10000^{= (d-2)/d} = {= round(10000^((d-2)/d))}.', 'Slow waves tell far positions apart, fast waves tell neighbours apart.']
+    - ask: One pair of a sinusoidal encoding uses the sine and cosine of position ÷ {k}. After how many positions do its two numbers repeat?
+      with: { k: [2, 10, 100] }
+      answer: 6.283185307 * k
+      digits: 1
+      traps: { k: 'Sine and cosine repeat after 2π, not after 1.' }
+      steps: ['They repeat when position ÷ {k} grows by 2π ≈ 6.28.', 'Position = 6.28 × {k}.', '{= 6.283185307*k}. Other pairs repeat at other distances, so together they stay unique.']
+    - ask: Moving on by some positions rotates each pair of the encoding by a fixed angle. For a pair that divides positions by {k}, what is the angle for {s} positions, in degrees?
+      with: { k: [2, 10], s: [2, 3, 5] }
+      answer: s / k * 57.29577951
+      digits: 1
+      traps: { s / k: 'That is the angle in radians. One radian is about 57.3°.' }
+      steps: ['In radians: {s} ÷ {k} = {= s/k}.', 'Times 57.3.', '{= s/k*57.29577951}°, wherever you start. So "{s} words back" always looks the same.']
     - ask: A model with learned position embeddings was trained on 512 tokens. You feed it 600 and it crashes or talks nonsense. Why?
       pick: Positions 513 to 600 never got a trained vector
       not:
@@ -287,7 +297,7 @@ positional-encoding:
     fn: positionTable(length, width)
     example: [[2, 2], [[0, 1], [0.8415, 0.5403]]]
     more: [[4, 6], [3, 4]]
-    hints: [Math.floor(column / 2) gives the pair number., Even columns use sine and odd columns use cosine., Array.from with a length avoids nested loops.]
+    hints: [Columns 0 and 1 belong to pair 0, and columns 2 and 3 to pair 1. Get the pair number from the column first., Even columns use sine and odd columns use cosine., Array.from with a length avoids nested loops.]
     solution: |
       return Array.from({ length }, (_, position) => Array.from({ length: width }, (__, column) => {
         const pair = Math.floor(column / 2);
@@ -295,7 +305,10 @@ positional-encoding:
         return column % 2 === 0 ? Math.sin(angle) : Math.cos(angle);
       }));
   drills:
-    keep: ["transformer-add-position"]
+    warmups:
+      transformer-add-position:
+        task: "Tell a token where it stands: combine its embedding with the embedding of its position. The length must stay the same."
+        hint: "Joining the lists would make the vector longer. What keeps the length?"
     steps:
       - title: "Slow and fast waves"
         task: "Pair k of the encoding turns with the angle position ÷ 10000^(2k ÷ width). Return the angles of all pairs for one position."
@@ -381,7 +394,10 @@ rope:
           : vector[index - 1] * Math.sin(angle) + value * Math.cos(angle);
       });
   drills:
-    keep: ["rope-pair-first"]
+    warmups:
+      rope-pair-first:
+        task: "RoPE rotates each pair of numbers by an angle. Return the pairs with only the first number rotated. Cosine c and sine s of the angle are given."
+        hint: "Rotate the point (1, 0), then (0, 1), and see what each adds to the first coordinate."
     steps:
       - title: "Rotate one pair"
         task: "Return the pair [x, y] rotated by the angle (in radians)."
@@ -467,7 +483,10 @@ grouped-query-attention:
       const tensors = 2;
       return tensors * layers * kvHeads * headSize * tokens * batch * bytesPerNumber;
   drills:
-    keep: ["gqa-group-index"]
+    warmups:
+      gqa-group-index:
+        task: "Several query heads share one key-value head. Return the shared heads as a list with one entry per query head. Neighbours share."
+        hint: "With groups of 2, heads 0 and 1 use number 0, and heads 2 and 3 use number 1."
     steps:
       - title: "How much smaller is the cache?"
         task: "Return { factor, share } for a model with the given query heads and key-value heads. factor is how many times smaller the cache is than with full attention, and share is what remains in percent."
@@ -557,7 +576,6 @@ kv-cache:
       }
       return generated;
   drills:
-    keep: []
     steps:
       - title: "How large does it get?"
         task: "Return the size of the cache in megabytes (1 MB = 1,000,000 bytes). Each token stores a key and a value for each layer and head."
@@ -645,7 +663,6 @@ flash-attention:
       });
       return output.map((value) => value / total);
   drills:
-    keep: []
     steps:
       - title: "How large is the matrix?"
         task: "Return the megabytes (1 MB = 1,000,000 bytes) that the full score matrix needs for a text of n tokens."
@@ -729,7 +746,6 @@ spec-sparse-attention:
       const accepted = mismatch === -1 ? draft.length : mismatch;
       return { accepted, produced: accepted + 1, blocksLoaded: new Set(rowBlocks.flat()).size };
   drills:
-    keep: []
     steps:
       - title: "How much of the draft survives?"
         task: "Return how many draft tokens agree with the target, counted from the start until the first difference."
@@ -770,11 +786,12 @@ turboquant:
         - ['Every single number, up to six decimals', 'Individual errors are fine if they cancel out in the dot product.']
         - ['The order of the numbers inside a key', 'Order is never changed by rounding values.']
       why: Attention only uses keys through dot products, so those decide the output.
-    - ask: Cache numbers go from {a} bits to {b} bits each. How many times smaller is the cache?
-      with: { a: [16, 32], b: [4, 2, 8] }
-      answer: a / b
-      traps: { b / a: 'That is the fraction left. The factor is its inverse.' }
-      steps: ['Before: {a} bits per number.', 'After: {b} bits.', '{a} ÷ {b} = {= a/b}.']
+    - ask: A key has 64 numbers of {a} bits. You store them with {b} bits each, plus one 16-bit scale for the whole key. How many times smaller is it?
+      with: { a: [16, 32], b: [4, 2, 1] }
+      answer: 64 * a / (64 * b + 16)
+      digits: 2
+      traps: { a / b: 'The scale needs room, too.' }
+      steps: ['Before: 64 × {a} = {= 64*a} bits.', 'After: 64 × {b} + 16 = {= 64*b+16} bits.', '{= 64*a/(64*b+16)} times. The fewer bits you use, the more the extras count.']
     - ask: You quantise the range −1 to 1 with {b} bits, so there are 2^{b} evenly spaced levels including both ends. How large is one step?
       with: { b: [2, 3, 4] }
       answer: 2 / (2 ^ b - 1)
@@ -809,7 +826,10 @@ turboquant:
       const dot = (vector) => vector.reduce((sum, value, index) => sum + value * query[index], 0);
       return Math.abs(dot(key) - dot(key.map(restore)));
   drills:
-    keep: ["quantize-find-nearest"]
+    warmups:
+      quantize-find-nearest:
+        task: "Return the index of the level that is closest to the value."
+        hint: "Compare each distance with the best one so far, and update both variables."
     steps:
       - title: "The levels of a ruler"
         task: "Return the 2^bits evenly spaced levels from −limit to +limit, both ends included."
@@ -860,11 +880,12 @@ native-sparse-attention:
       answer: n / b + k * b + w
       traps: { n / b + k + w: 'Selected blocks are read in full, so multiply them by the block size.' }
       steps: ['Map: {n} ÷ {b} = {= n/b}.', 'Selected blocks: {k} × {b} = {= k*b}.', 'With the window of {w}: {= n/b+k*b+w}.']
-    - ask: A query reads {r} entries out of {n}. How many times fewer reads is that than full attention?
-      with: { r: [512, 1024], n: [65536, 131072] }
-      answer: n / r
-      traps: { r / n: 'That is the fraction read. The factor is its inverse.' }
-      steps: ['Full attention reads {n}.', 'Sparse attention reads {r}.', '{n} ÷ {r} = {= n/r}.']
+    - ask: Reading the cache takes {m}% of the time of a step. Sparse attention now reads only one entry in {k}. How many times faster is the whole step?
+      with: { m: [80, 50], k: [16, 10] }
+      answer: 1 / (1 - m / 100 + m / (100 * k))
+      digits: 2
+      traps: { k: 'Only the reading gets faster. The rest of the step takes as long as before.' }
+      steps: ['Unchanged: {= 100-m}% of the time.', 'Reading: {m}% ÷ {k} = {= m/k}%.', '100 ÷ {= 100-m+m/k} = {= 1/(1-m/100+m/(100*k))}.']
     - ask: Picking the 512 best single tokens gives fewer reads on paper but runs slower than picking 32 whole blocks. Why?
       pick: Scattered reads are slow on a GPU
       not:
@@ -897,7 +918,10 @@ native-sparse-attention:
       add(length - windowSize, length);
       return [...positions].sort((left, right) => left - right);
   drills:
-    keep: ["sparse-block-attention-check"]
+    warmups:
+      sparse-block-attention-check:
+        task: "Return whether a query may read this block. activeBlocks lists the numbers of the chosen blocks."
+        hint: "JavaScript lists can tell you whether they contain something."
     steps:
       - title: "Cut into blocks"
         task: "Return the blocks of a text as [start, end) pairs. The last one may be shorter."
@@ -945,11 +969,12 @@ multi-head-latent-attention:
       answer: 2 * h * s / c
       traps: { h * s / c: 'Keys and values are both stored, so there is a factor of 2.' }
       steps: ['Before: 2 × {h} × {s} = {= 2*h*s}.', 'After: {c}.', '{= 2*h*s} ÷ {c} = {= 2*h*s/c}.']
-    - ask: A small extra key of {r} numbers is stored next to the latent of {c} to carry position. How many numbers per token and layer is that?
-      with: { r: [64, 32], c: [512, 256] }
-      answer: r + c
-      traps: { 2 * r + c: 'Only the key carries position. The value needs no copy.' }
-      steps: ['Latent: {c}.', 'Position key: {r}.', 'Together: {= r+c}.']
+    - ask: A token keeps a latent of {c} numbers and a small position key of {r}. Normal attention would store a key and a value of {s} numbers for each of {h} heads. How many times smaller is the cache?
+      with: { c: [256, 128], r: [32, 64], s: [64], h: [8, 16] }
+      answer: 2 * h * s / (c + r)
+      digits: 2
+      traps: { 2 * h * s / c: 'The position key needs room as well.', h * s / (c + r): 'Normal attention stores two vectors per head.' }
+      steps: ['Normal: 2 × {h} × {s} = {= 2*h*s}.', 'Latent: {c} + {r} = {= c+r}.', '{= 2*h*s} ÷ {= c+r} = {= 2*h*s/(c+r)}.']
     - ask: Why is the position key kept separate instead of being folded into the latent?
       pick: The rotation would break the shortcut that skips decompression
       not:
@@ -977,7 +1002,6 @@ multi-head-latent-attention:
       const total = raised.reduce((sum, value) => sum + value, 0);
       return values[0].map((_, axis) => values.reduce((sum, value, index) => sum + (raised[index] / total) * value[axis], 0));
   drills:
-    keep: []
     steps:
       - title: "What does the cache hold?"
         task: "Return { full, latent }: the numbers stored per token and layer with ordinary attention (a key and a value per head), and with one latent vector plus one small position key."

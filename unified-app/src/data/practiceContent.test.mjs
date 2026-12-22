@@ -18,6 +18,7 @@ import { readDrafts, saveDraft } from './codeDrafts.js';
 const FOLDER = new URL('./practice/', import.meta.url);
 const MIN_NUMBER_SETS = 3;
 const EXAMPLE_TOLERANCE = 1e-3;
+const MIN_REVEALING_LENGTH = 6;
 const MAX_LENGTH_CLUE = 0.4;
 const RAMP_ORDER = ['warmup', 'core', 'fix', 'challenge', 'build'];
 
@@ -120,7 +121,7 @@ test('examples show what the solution returns', () => {
 test('drills keep existing warm-ups and teach three steps with a real bug', () => {
   for (const [id, { drills }] of Object.entries(lessons)) {
     const raw = getLessonCodeLabExercises(id).map((exercise) => exercise.id.split('--').at(-1));
-    for (const name of drills.keep) assert.ok(raw.includes(name), `${id}: ${name}`);
+    for (const name of Object.keys(drills.warmups ?? {})) assert.ok(raw.includes(name), `${id}: ${name}`);
     const [piece, bug, step] = drills.steps;
     assert.equal(drills.steps.length, 3, id);
     assert.ok(bug.broken && !piece.broken && !step.broken, id);
@@ -133,6 +134,18 @@ test('every exercise has a hint, an example, and at least two checks', () => {
     assert.ok(exercise.hints.length > 0, `${exercise.id} has no hint`);
     assert.ok(exercise.examples.length > 0, `${exercise.id} has no example`);
     assert.ok(new Function(`${exercise.solution}\n${exercise.testCode}`)().length > 1, `${exercise.id} has a single check`);
+  }
+});
+
+test('tasks and first hints do not contain the missing code', () => {
+  const compact = (text) => text.replace(/[\s;`]/g, '');
+  for (const exercise of Object.values(ramps).flat()) {
+    const given = compact(exercise.starterCode);
+    const answers = exercise.solution.split('\n')
+      .map((line) => compact(line.replace(/^\s*(return|(const|let) \w+ =|\w+ \+?= )/, '')))
+      .filter((line) => line.length >= MIN_REVEALING_LENGTH && /[*/+<>=([-]/.test(line) && !given.includes(line));
+    const shown = compact(`${exercise.objective} ${exercise.hints[0]} ${exercise.starterCode.match(/\/\/.*/g)?.join(' ') ?? ''}`);
+    for (const answer of answers) assert.ok(!shown.includes(answer), `${exercise.id} shows ${answer}`);
   }
 });
 

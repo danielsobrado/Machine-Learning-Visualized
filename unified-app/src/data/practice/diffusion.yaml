@@ -6,11 +6,11 @@ diffusion-basics:
         - ['Draw a whole picture in one single stroke', 'It takes many small steps.']
         - ['Store its training pictures in the weights', 'It learns how to clean, not which pictures exist.']
       why: If you can remove a little noise, you can start from pure noise and repeat.
-    - ask: 'A pixel is {x} and the noise is {e}. The signal share is ᾱ = {a}. What is the noisy pixel √ᾱ · x + √(1 − ᾱ) · noise?'
-      with: { x: [1, -1], e: [0.5, 2], a: [0.64, 0.36] }
-      answer: sqrt(a) * x + sqrt(1 - a) * e
-      traps: { a * x + (1 - a) * e: 'Use the square roots.' }
-      steps: ['√{a} × {x} = {= sqrt(a)*x}.', '√{= 1-a} × {e} = {= sqrt(1-a)*e}.', '{= sqrt(a)*x+sqrt(1-a)*e}.']
+    - ask: At one noise level the signal share ᾱ is {a}. By what factor is the original pixel multiplied before the noise is added?
+      with: { a: [0.64, 0.25, 0.81] }
+      answer: sqrt(a)
+      traps: { a: 'ᾱ is a share of the variance. Pixels are scaled by its root.', sqrt(1 - a): 'That is the factor for the noise.' }
+      steps: ['Variance grows with the square of a factor.', 'A share of {a} needs a factor of √{a}.', '{= sqrt(a)}. The noise gets √{= 1-a} = {= sqrt(1-a)}, so the total stays the same.']
     - ask: 'The noisy pixel is {n}, the model guesses the noise as {e}, and ᾱ = 0.64. What clean pixel does that imply?'
       with: { n: [1, 0.2], e: [0.5, -1] }
       answer: (n - 0.6 * e) / 0.8
@@ -44,7 +44,6 @@ diffusion-basics:
         loss: noise.reduce((sum, value, index) => sum + (value - predicted[index]) ** 2, 0) / noise.length,
       };
   drills:
-    keep: ["diffbasics-alpha-bar"]
     steps:
       - title: "Mix in the noise"
         task: "Return √ᾱ × x + √(1 − ᾱ) × noise for each pixel."
@@ -87,11 +86,12 @@ diffusion-sampling:
         - ['Two different pictures', 'That happens with DDPM, which adds fresh noise.']
         - ['The first picture, but sharper', 'Nothing carries over between runs.']
       why: DDIM adds no randomness on the way.
-    - ask: 'The model implies a clean value of {x} and noise of {e}. DDIM moves to ᾱ = {a}. What is the new value √ᾱ · x + √(1 − ᾱ) · e?'
-      with: { x: [1, 2], e: [-1, 0.5], a: [0.64, 0.36] }
+    - ask: The model implies a clean value of {x} and noise of {e}. DDIM moves to a level with a signal share ᾱ of {a}. What is the new value?
+      with: { x: [1, -2], e: [0.5, 2], a: [0.64, 0.36] }
       answer: sqrt(a) * x + sqrt(1 - a) * e
-      traps: { x: 'You are not at the end yet, so some noise stays.' }
-      steps: ['√{a} × {x} = {= sqrt(a)*x}.', '√{= 1-a} × {e} = {= sqrt(1-a)*e}.', '{= sqrt(a)*x+sqrt(1-a)*e}.']
+      digits: 2
+      traps: { a * x + (1 - a) * e: 'Both weights are square roots.', x: 'The next level still contains noise.' }
+      steps: ['Signal: √{a} × {x} = {= sqrt(a)*x}.', 'Noise: √{= 1-a} × {e} = {= sqrt(1-a)*e}.', '{= sqrt(a)*x+sqrt(1-a)*e}. The same noise is used again, so nothing here is random.']
     - ask: A model needs {t} ms per step. How many pictures per minute can you make with {s} steps, one at a time?
       with: { t: [50, 100], s: [10, 20, 50] }
       answer: 60000 / (t * s)
@@ -134,7 +134,6 @@ diffusion-sampling:
       }
       return x;
   drills:
-    keep: []
     steps:
       - title: "Choose fewer steps"
         task: "A model was trained with `total` steps. Return `count` step numbers, evenly spaced from total − 1 down to 0, rounded. count is at least 2."
@@ -175,11 +174,11 @@ classifier-free-guidance:
         - ['One for each half of the picture', 'Both see the whole picture.']
         - ['One forwards and one backwards', 'Both predict noise.']
       why: The difference shows what the prompt adds, and guidance amplifies it.
-    - ask: 'Without the prompt the model predicts {u}, with it {c}. The guidance scale is {w}. What is u + w × (c − u)?'
-      with: { u: [1, 0.2], c: [1.5, 0.6], w: [3, 7.5] }
+    - ask: Without the prompt the model predicts {u}, with it {c}. A guidance scale of 1 would use the second value. What does a scale of {w} use?
+      with: { u: [1, 2], c: [1.5, 3], w: [3, 7] }
       answer: u + w * (c - u)
-      traps: { w * c: 'Amplify only the difference.', c + w * (c - u): 'This formula starts from u.' }
-      steps: ['Difference: {= c-u}.', '× {w} = {= w*(c-u)}.', '+ {u} = {= u+w*(c-u)}.']
+      traps: { w * c: 'Only the difference is amplified.', c + w * (c - u): 'Start from the value without the prompt.' }
+      steps: ['The prompt changes the value by {c} − {u} = {= c-u}.', 'Take {w} times that change: {= w*(c-u)}.', '{u} + {= w*(c-u)} = {= u+w*(c-u)}.']
     - ask: A picture takes {s} steps of {t} ms per run. How many seconds does it take with guidance, without batching the two runs?
       with: { s: [20, 50], t: [40, 100] }
       answer: 2 * s * t / 1000
@@ -213,7 +212,6 @@ classifier-free-guidance:
       const factor = deviation(prompted) / deviation(guided);
       return guided.map((value) => mix * factor * value + (1 - mix) * value);
   drills:
-    keep: []
     steps:
       - title: "Amplify what the prompt adds"
         task: "Return plain + w × (prompted − plain) for each number."
@@ -296,7 +294,6 @@ unet-vs-dit:
       ), new Set([cell]));
       return [...seen].sort((left, right) => left - right);
   drills:
-    keep: []
     steps:
       - title: "Count the tokens"
         task: "A DiT cuts a square latent into square patches. Return { tokens, pairs }: the number of patches and of attention pairs."
@@ -378,7 +375,6 @@ sd3-overview:
       const modelRuns = steps * (guidance === 1 ? 1 : 2);
       return { latentNumbers: places * channels, tokens, modelRuns, seconds: modelRuns * tokens ** 2 * secondsPerPair };
   drills:
-    keep: []
     steps:
       - title: "The compressed picture"
         task: "Return the shape [channels, height, width] of the latent. The VAE divides both sides by 8 and gives 16 channels."
@@ -461,7 +457,6 @@ flow-matching:
       }
       return place;
   drills:
-    keep: ["flow-step-velocity"]
     steps:
       - title: "Walk along the line"
         task: "Return the point at time t on the straight line from noise (t = 0) to data (t = 1), for each number."
@@ -549,7 +544,6 @@ diffusion-vae:
       const restored = picture.map((row, r) => row.map((_, c) => latent[Math.floor(r / size)][Math.floor(c / size)] / scale));
       return { scale, latent, restored, error: mean(picture.flatMap((row, r) => row.map((value, c) => (value - restored[r][c]) ** 2))) };
   drills:
-    keep: []
     steps:
       - title: "How much smaller?"
         task: "Return how many times fewer numbers the code has than the picture (3 colours). Each side shrinks by `shrink`, and the code has `channels` channels."
@@ -642,7 +636,6 @@ tokenizer-bpe:
       }
       return { merges, tokens: merges.reduce(merge, [...text]) };
   drills:
-    keep: []
     steps:
       - title: "Count the pairs"
         task: "Return how often each neighbouring pair occurs, as an object with keys such as \"t h\". words are lists of tokens."
@@ -754,7 +747,6 @@ clip-encoder:
         accuracy: scores.filter((row, index) => row.indexOf(Math.max(...row)) === index).length / scores.length,
       };
   drills:
-    keep: []
     steps:
       - title: "Length one"
         task: "Return the vector scaled to length 1. It is not zero."
@@ -845,7 +837,6 @@ t5-encoder:
       });
       return input.flatMap((token) => (isMarker(token) ? spans.get(token) ?? [token] : [token]));
   drills:
-    keep: ["t5-pad-attention-mask"]
     steps:
       - title: "Hide a span"
         task: "Replace the tokens from start to end (end not included) by one marker \"<0>\". Return the input for the encoder."
@@ -939,7 +930,6 @@ joint-attention:
       const shares = weights.slice(words).map((row) => row.slice(0, words).reduce((sum, value) => sum + value, 0));
       return { text: mixed.slice(0, words), picture: mixed.slice(words), textShare: shares.reduce((sum, value) => sum + value, 0) / shares.length };
   drills:
-    keep: []
     steps:
       - title: "Split the result again"
         task: "After joint attention the first `textCount` rows belong to the text and the rest to the picture. Return { text, picture }."
@@ -1023,7 +1013,6 @@ dit:
         changed[Math.floor(r / size) * side + Math.floor(c / size)][(r % size) * size + (c % size)]
       )));
   drills:
-    keep: ["dit-attn-residual"]
     steps:
       - title: "Six numbers from the time"
         task: "A DiT block gets shift, scale and gate for attention and again for the MLP, all in one list. Cut it into { attention, mlp }, each with { shift, scale, gate }. Every one is a vector of the given width."

@@ -45,7 +45,6 @@ rl-foundations:
       const spread = Math.sqrt(returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / returns.length) || 1;
       return { returns, advantages: returns.map((value) => (value - mean) / spread) };
   drills:
-    keep: []
     steps:
       - title: "What is it worth today?"
         task: "Return the discounted sum of the rewards. Each step later counts gamma times as much."
@@ -143,7 +142,6 @@ mdp-formalism:
       }
       return values;
   drills:
-    keep: []
     steps:
       - title: "The value of an action"
         task: "outcomes are { probability, reward, next }, where next is the value of the next state. Return the average of reward + gamma × next."
@@ -194,12 +192,12 @@ value-iteration:
       digits: 3
       traps: { g ^ k: 'The tile next to the goal gets the full reward of 1.' }
       steps: ['One step away: 1.', 'Each further step multiplies by {g}.', '{g}^{= k-1} = {= g^(k-1)}.']
-    - ask: The biggest change in the last sweep was {d}, and the discount is {g}. The values are off by at most d × γ ÷ (1 − γ). How much is that?
-      with: { d: [0.01, 0.1], g: [0.9, 0.5, 0.99] }
-      answer: d * g / (1 - g)
+    - ask: A state pays 1 in every step for ever, with a discount of {g}. Value iteration starts at 0. What value does it show after {n} sweeps?
+      with: { g: [0.5, 0.9], n: [3, 4] }
+      answer: (1 - g ^ n) / (1 - g)
       digits: 3
-      traps: { d: 'Later sweeps can still add up.' }
-      steps: ['{g} ÷ {= 1-g} = {= g/(1-g)}.', '× {d}.', '{= d*g/(1-g)}. With a discount near 1 you must sweep longer.']
+      traps: { n: 'Later rewards count less.', 1 / (1 - g): 'That is the final value. After {n} sweeps it only knows {n} steps.' }
+      steps: ['Each sweep: new value = 1 + {g} × old value.', 'After {n} sweeps it counts the first {n} rewards.', '{= (1-g^n)/(1-g)}, on the way to {= 1/(1-g)}.']
     - ask: The best actions stopped changing after 12 sweeps, but the values still move. What can you do?
       pick: Stop if you only need the actions
       not:
@@ -239,7 +237,6 @@ value-iteration:
       }
       return values;
   drills:
-    keep: []
     steps:
       - title: "Update one state"
         task: "options are { reward, next } for each action, where next is the current value of the state it leads to. Return the new value: the best reward + gamma × next."
@@ -346,7 +343,6 @@ policy-iteration:
       }
       return { policy, rounds };
   drills:
-    keep: []
     steps:
       - title: "Judge a fixed plan"
         task: "In every state the plan pays `reward` and leads to `next` (an index, or −1 for the end). Do one sweep: return reward + gamma × old value of next for each state."
@@ -429,7 +425,6 @@ q-learning:
         state, actions.find((action) => read(state, action) === best(state)),
       ]));
   drills:
-    keep: []
     steps:
       - title: "Learn from one step"
         task: "Return the new Q value: move from q towards target by the share rate."
@@ -477,11 +472,12 @@ rl-exploration:
       digits: 3
       traps: { 1 - e: 'A random choice can also hit the best action.' }
       steps: ['Greedy: {= 1-e}.', 'By chance: {e} ÷ {n} = {= e/n}.', '{= 1-e+e/n}.']
-    - ask: UCB adds √(2 ln t ÷ n) to the average. After t = {t} pulls, an arm was tried {n} times. How large is its bonus?
-      with: { t: [100, 1000], n: [5, 10, 50] }
-      answer: sqrt(2 * ln(t) / n)
-      traps: { sqrt(2 * ln(t)): 'Divide by the number of tries.' }
-      steps: ['ln({t}) = {= ln(t)}.', '2 × {= ln(t)} ÷ {n} = {= 2*ln(t)/n}.', 'Root: {= sqrt(2*ln(t)/n)}. Rarely tried arms get more.']
+    - ask: UCB gives an arm a bonus that shrinks with the square root of its tries. The bonus is {b} now. What is it after {k} times as many tries, if nothing else changes?
+      with: { b: [0.6, 1.2], k: [4, 9] }
+      answer: b / sqrt(k)
+      digits: 2
+      traps: { b / k: 'It shrinks with the square root.' }
+      steps: ['√{k} = {= sqrt(k)}.', '{b} ÷ {= sqrt(k)}.', '{= b/sqrt(k)}. The first few tries tell you the most.']
     - ask: ε stays at 0.1 for a million steps. What is the cost?
       pick: About one step in ten goes to a random try for ever
       not:
@@ -523,7 +519,6 @@ rl-exploration:
       }
       return { pulls, wins };
   drills:
-    keep: []
     steps:
       - title: "Explore or exploit?"
         task: "If roll is below epsilon, return randomAction. Otherwise return the index of the highest value (the first one in a tie)."
@@ -588,7 +583,7 @@ policy-gradients:
       why: Q-learning needs the best of all actions, which is hard with endless choices.
   build:
     title: REINFORCE on a bandit
-    task: 'Scores start at 0. For each number in `rolls`: choose the action by running through the softmax probabilities until their sum exceeds the roll, get rewards[action], and update each score by rate × (reward − baseline) × (1 for the chosen action, else 0, minus its probability). The baseline is the mean of all earlier rewards (0 at first). Return the final probabilities.'
+    task: 'Scores start at 0. For each number in `rolls`: choose the action by running through the softmax probabilities until their sum exceeds the roll, collect the reward of this action, and update each score by rate × (reward − baseline) × (1 for the chosen action, else 0, minus its probability). The baseline is the mean of all earlier rewards (0 at first). Return the final probabilities.'
     fn: reinforce(rewards, rolls, rate)
     example: [[[1, 0], [0.2], 1], [0.7311, 0.2689]]
     more: [[[0, 1, 0.5], [0.9, 0.4, 0.5, 0.1, 0.6], 0.5]]
@@ -615,7 +610,6 @@ policy-gradients:
       });
       return softmax();
   drills:
-    keep: []
     steps:
       - title: "Scores to chances"
         task: "Return the chances of all actions: the softmax of the scores."
@@ -699,7 +693,6 @@ actor-critic:
       }
       return { advantages, targets: advantages.map((advantage, t) => advantage + values[t]) };
   drills:
-    keep: []
     steps:
       - title: "The surprise"
         task: "Return the TD error: reward + gamma × value of the next state − value of this state. After the end the next value is 0."
@@ -788,7 +781,10 @@ ppo-clipped-policy-gradient:
         clipFraction: ratios.filter((ratio) => Math.abs(ratio - 1) > clip).length / ratios.length,
       };
   drills:
-    keep: ["ppo-clip-ratio-bounds"]
+    warmups:
+      ppo-clip-ratio-bounds:
+        task: "Keep the ratio inside the allowed band. The limits are already computed."
+        hint: "Values in the band stay as they are. Math.min and Math.max together do the rest."
     steps:
       - title: "How much has the policy changed?"
         task: "Return the ratio between the new and the old chance of an action, given their natural logs."
@@ -830,11 +826,12 @@ reward-shaping:
         - ['The reward at the goal itself is then no longer needed', 'It still defines the task.']
         - ['The agent then explores more', 'Hints usually focus it.']
       why: With one reward at the end, an agent may wander for ages without any feedback.
-    - ask: 'The potential here is {a} and at the next state {b}. With discount {g}, what is the shaping bonus γ × next − here?'
-      with: { a: [2, 5], b: [4, 3], g: [0.9, 1] }
-      answer: g * b - a
-      traps: { b - a: 'Discount the next potential.', a - g * b: 'It is next minus here.' }
-      steps: ['{g} × {b} = {= g*b}.', '− {a}.', '{= g*b-a}.']
+    - ask: The agent stands still in a state with a potential of {a}. The discount is {g}. What shaping bonus does each step of waiting give?
+      with: { a: [10, 5], g: [0.9, 0.99] }
+      answer: g * a - a
+      digits: 2
+      traps: { 0: 'The next potential is discounted, so the two do not cancel.', a: 'The bonus is a difference of potentials.' }
+      steps: ['Bonus = discount × next potential − potential here.', '{g} × {a} − {a}.', '{= g*a-a}. Waiting costs a little, so nothing is gained by standing still.']
     - ask: 'The agent goes from a potential of {a} to {b} and back again, with a discount of 1. What do the two bonuses add up to?'
       with: { a: [1, 3], b: [6, 8] }
       answer: 0
@@ -870,7 +867,6 @@ reward-shaping:
       const winner = (list) => list.indexOf(Math.max(...list));
       return { plain, shaped, sameWinner: winner(plain) === winner(shaped) };
   drills:
-    keep: []
     steps:
       - title: "A bonus from a potential"
         task: "Return the bonus for moving from one state to the next: gamma × potential of next − potential of here."
@@ -914,11 +910,11 @@ grpo-reasoning:
       answer: 1 - (1 + a + b) / 4
       traps: { 1: 'Subtract the group mean.' }
       steps: ['Sum: {= 1+a+b}.', 'Mean: {= (1+a+b)/4}.', '1 − {= (1+a+b)/4} = {= 1-(1+a+b)/4}.']
-    - ask: Of {n} answers {k} are right (reward 1). What is the scaled advantage of a right answer, √((1 − p) ÷ p) with p = k ÷ n?
-      with: { n: [8, 16], k: [1, 2, 4] }
-      answer: sqrt((1 - k / n) / (k / n))
-      traps: { 1 - k / n: 'Now divide by the standard deviation √(p(1 − p)).' }
-      steps: ['p = {= k/n}.', '(1 − p) ÷ p = {= (1-k/n)/(k/n)}.', 'Root: {= sqrt((1-k/n)/(k/n))}. A rare success counts more.']
+    - ask: Of {n} answers in a group, {k} are right (reward 1) and the rest are wrong (reward 0). How many times larger is the push for a right answer than the push against a wrong one?
+      with: { n: [8, 16], k: [2, 4] }
+      answer: (n - k) / k
+      traps: { n / k: 'Compare the distances to the average, {= 1-k/n} and {= k/n}.' }
+      steps: ['Average: {= k/n}.', 'Right: {= 1-k/n} above. Wrong: {= k/n} below.', 'Ratio: {= (n-k)/k}. Rare successes get the strongest push.']
     - ask: The question is so hard that all 8 answers are wrong. What does the model learn from it?
       pick: Nothing
       not:
@@ -953,7 +949,6 @@ grpo-reasoning:
       });
       return { objective: mean(objectives), useful };
   drills:
-    keep: ["grpo-reasoning-mean"]
     steps:
       - title: "Better than your siblings"
         task: "Return for each reward how far it lies above the average of the group."
@@ -1049,7 +1044,6 @@ dapo-reasoning-rl:
         });
       return objectives.length ? mean(objectives) : 0;
   drills:
-    keep: []
     steps:
       - title: "Clip with two limits"
         task: "Return the ratio clipped to the range from 1 − low to 1 + high."

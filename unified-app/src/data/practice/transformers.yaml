@@ -47,7 +47,10 @@ transformer:
         .map((row) => addRows(row, attend(row)))
         .map((row) => addRows(row, times(times(row, up).map((value) => Math.max(0, value)), down)));
   drills:
-    keep: ["residual-add-vector"]
+    warmups:
+      residual-add-vector:
+        task: "Return the token after a layer: what was there before, and the update on top."
+        hint: "An update of zeros must leave the token as it is."
     steps:
       - title: "Each token on its own"
         task: "The MLP of a block widens a token, applies ReLU and brings it back: ReLU(token × up) × down. Return the result for one token."
@@ -129,7 +132,6 @@ transformer-architecture-families:
         family === 'encoder' || column <= row || (family === 'prefix' && column < prefix)
       )));
   drills:
-    keep: []
     steps:
       - title: "Who looks at whom?"
         task: "Return true if token i may look at token j in an \"encoder\" (everything) or a \"decoder\" (itself and the past)."
@@ -205,7 +207,10 @@ llm-training-objectives:
       }
       return losses.reduce((sum, loss) => sum + loss, 0) / losses.length;
   drills:
-    keep: ["sequence-nll-one-position"]
+    warmups:
+      sequence-nll-one-position:
+        task: "Return the loss for one token, given the probability that the model gave to the right one."
+        hint: "A probability of 1 must cost nothing. The logarithm of a number below 1 is negative."
     steps:
       - title: "Shift by one"
         task: "Return { inputs, targets } for training on a text: at each position the target is the next token."
@@ -293,7 +298,10 @@ transformer-token-generation:
       }
       return tokens.slice(prompt.length);
   drills:
-    keep: ["lm-argmax-logit"]
+    warmups:
+      lm-argmax-logit:
+        task: "Return the index of the token with the highest score."
+        hint: "Remember the best value so far and where it was."
     steps:
       - title: "Pick the next token"
         task: "Return the index of the highest score, ignoring the ids in `banned`."
@@ -382,7 +390,10 @@ sampling-strategies:
       }
       return probabilities.map((value, index) => (kept.has(index) ? value / mass : 0));
   drills:
-    keep: ["temperature-scale-logits"]
+    warmups:
+      temperature-scale-logits:
+        task: "Prepare the scores for softmax with a temperature. A low temperature should pull the scores further apart."
+        hint: "With a temperature of 0.5, a gap of 1 should become a gap of 2."
     steps:
       - title: "Turn a random number into a token"
         task: "draw is a random number from 0 to 1. Add up the probabilities from the left and return the first index where the sum is larger than draw."
@@ -443,11 +454,12 @@ coconut-latent-reasoning:
       answer: d
       traps: { d * 16: 'That is the number of bits in the thought. Compare it with the 16 bits of a token.' }
       steps: ['Thought: {d} × 16 = {= d*16} bits.', 'Token: 16 bits.', 'Ratio: {d}. This is an upper limit, not what the model really uses.']
-    - ask: A solution needs {w} written reasoning tokens, or {c} latent thoughts. How many forward passes are saved?
-      with: { w: [40, 60], c: [4, 6] }
-      answer: w - c
-      traps: { w: 'Latent thoughts also cost one pass each.' }
-      steps: ['Written: {w} passes.', 'Latent: {c} passes.', 'Saved: {= w-c}.']
+    - ask: A reply needs {w} written reasoning tokens and {a} tokens for the answer. Now {c} latent thoughts replace the written reasoning. How many times fewer passes does the reply take?
+      with: { w: [60, 200], a: [20, 40], c: [6, 10] }
+      answer: (w + a) / (c + a)
+      digits: 2
+      traps: { w / c: 'The answer itself still has to be written.' }
+      steps: ['Before: {w} + {a} = {= w+a} passes.', 'Now: {c} + {a} = {= c+a}.', '{= w+a} ÷ {= c+a} = {= (w+a)/(c+a)}.']
     - ask: You switch all reasoning steps to latent ones at once and training collapses. What does the curriculum do instead?
       pick: It replaces the written steps a few at a time
       not:
@@ -478,7 +490,6 @@ coconut-latent-reasoning:
       const scores = words.map((word) => word.reduce((sum, value, index) => sum + value * state[index], 0));
       return scores.indexOf(Math.max(...scores));
   drills:
-    keep: []
     steps:
       - title: "Which word would it say?"
         task: "words is a list of word vectors. Return the index of the one with the highest dot product with the state."
@@ -562,7 +573,6 @@ residual-stream:
       ));
       return [...contributions, contributions.reduce((sum, value) => sum + value, 0)];
   drills:
-    keep: []
     steps:
       - title: "Listen to a single layer"
         task: "A word is scored by the dot product of the final stream with its vector. The stream is a sum, so every part has its own share. Return the score that each part contributes."
@@ -661,7 +671,6 @@ bert:
         targets: tokens.map((token, index) => (chosen[index] ? token : -100)),
       };
   drills:
-    keep: []
     steps:
       - title: "The 80/10/10 rule"
         task: "For each selected token there is a random number from 0 to 1. Return \"mask\" below 0.8, \"random\" below 0.9 and \"keep\" otherwise."
@@ -713,12 +722,12 @@ gpt2-comprehensive:
       digits: 1
       traps: { 1024 * d / 1000000: 'That is the position table. The vocabulary is 50,257.' }
       steps: ['One row of {d} numbers per token.', '50,257 × {d} = {= 50257*d}.', 'About {= 50257*d/1000000} million.']
-    - ask: GPT-2 uses the embedding table again as its output layer. How many million weights does sharing save at width {d}?
-      with: { d: [768, 1024, 1280] }
-      answer: 50257 * d / 1000000
+    - ask: GPT-2 uses the embedding table again as its output layer. How many megabytes does this save with a width of {d} and {b} bytes per number (1 MB = 1 million bytes)?
+      with: { d: [768, 1600], b: [2, 4] }
+      answer: 50257 * d * b / 1000000
       digits: 1
-      traps: { 2 * 50257 * d / 1000000: 'Sharing removes one of the two tables, not both.' }
-      steps: ['A separate output layer would also be 50,257 × {d}.', 'Sharing removes exactly one such table.', 'Saved: {= 50257*d/1000000} million.']
+      traps: { 50257 * d / 1000000: 'Each number takes {b} bytes.', 2 * 50257 * d * b / 1000000: 'One table stays. Only the second one is saved.' }
+      steps: ['One table: 50,257 × {d} = {= 50257*d/1000000} million numbers.', 'Times {b} bytes.', '{= 50257*d*b/1000000} MB.']
     - ask: You load GPT-2 weights into your own code. All shapes match, but the text is noise from the first word on. Which bug fits?
       pick: Layer norm is placed after instead of before each part
       not:
@@ -745,7 +754,10 @@ gpt2-comprehensive:
       const block = dense(width, 3 * width) + dense(width, width) + dense(width, 4 * width) + dense(4 * width, width) + 2 * norm;
       return (vocabulary + positions) * width + layers * block + norm;
   drills:
-    keep: ["causal-input-label-pairs"]
+    warmups:
+      causal-input-label-pairs:
+        task: "Turn a text into training pairs: a token, and the one that the model should say next."
+        hint: "The last token has no successor. The loop already takes care of that."
     steps:
       - title: "The weights of one attention layer"
         task: "GPT-2 makes queries, keys and values with one projection from width d to 3d, and a second one from d to d. Both have biases. Return the number of weights."
@@ -826,7 +838,10 @@ moe:
         sum + (raised[rank] / total) * (value * experts[index].scale + experts[index].shift)
       ), 0));
   drills:
-    keep: ["moe-topk-indices"]
+    warmups:
+      moe-topk-indices:
+        task: "Return the numbers of the k experts with the highest scores, best first. The sorting is done."
+        hint: "Each sorted entry remembers where it came from."
     steps:
       - title: "Is the load balanced?"
         task: "assignments holds the expert chosen for each token. Return { counts, worst }, where worst is the largest count divided by the average count."
@@ -909,7 +924,6 @@ fine-tuning:
       const correction = times(times(x, A), B);
       return times(x, W).map((value, index) => value + scale * correction[index]);
   drills:
-    keep: ["lora-scaling-factor"]
     steps:
       - title: "Full or LoRA?"
         task: "Return the share of weights that LoRA trains for an inputs × outputs matrix, in percent. Its two matrices are inputs × rank and rank × outputs."
@@ -990,7 +1004,6 @@ eagle-3-1-speculative-decoding:
       while (accepted < draft.length && draft[accepted] === targetChoices[accepted]) accepted += 1;
       return [...draft.slice(0, accepted), targetChoices[accepted]];
   drills:
-    keep: []
     steps:
       - title: "How far does a draft get?"
         task: "Each draft token is accepted with chance p, as long as all earlier ones were. Return the average number of accepted tokens in a draft of length k."
@@ -1045,11 +1058,12 @@ recommender-systems-ranking-track:
       answer: h / r
       traps: { h / 10: 'That is precision@10. Recall divides by all liked items.' }
       steps: ['Found: {h}.', 'All liked items: {r}.', '{h} ÷ {r} = {= h/r}.']
-    - ask: 'In DCG, a relevant item at rank k adds 1 / log2(k + 1). Relevant items sit at ranks 1 and {k}. What is the DCG?'
-      with: { k: [2, 3, 7] }
-      answer: 1 + 1 / log2(k + 1)
-      traps: { 1 + 1 / log2(k): 'Use k + 1 inside the log.', 1 + 1 / k: 'DCG discounts with a log, not with the rank itself.' }
-      steps: ['Rank 1: 1 ÷ log2(2) = 1.', 'Rank {k}: 1 ÷ log2({= k+1}) = {= 1/log2(k+1)}.', 'Sum: {= 1+1/log2(k+1)}.']
+    - ask: DCG divides the value of a hit at rank k by log2(k + 1). How many times more does a hit count at rank 1 than at rank {k}?
+      with: { k: [3, 7, 10] }
+      answer: log2(k + 1)
+      digits: 2
+      traps: { k: 'The discount grows with the logarithm of the rank and not with the rank.' }
+      steps: ['Rank 1: 1 ÷ log2(2) = 1.', 'Rank {k}: 1 ÷ log2({= k+1}) = {= 1/log2(k+1)}.', '{= log2(k+1)} times.']
     - ask: Training only on clicks makes the system push items that were already shown on top. What causes this?
       pick: Position decides much of who gets clicked
       not:
@@ -1074,7 +1088,6 @@ recommender-systems-ranking-track:
       const best = dcg([...relevance].sort((left, right) => right - left));
       return best ? dcg(relevance) / best : 0;
   drills:
-    keep: []
     steps:
       - title: "Found and shown"
         task: "Return { precision, recall } for the first k results. results is a list of ids in order, and liked holds the ids that the user really likes."
@@ -1150,7 +1163,6 @@ efficient-inference-compression-track:
       const worstError = Math.max(...weights.map((weight, index) => Math.abs(weight - codes[index] * scale)));
       return { codes, scale, worstError };
   drills:
-    keep: []
     steps:
       - title: "Gigabytes on disk"
         task: "Return the size of a model in gigabytes, given its billions of weights and the bits per weight."

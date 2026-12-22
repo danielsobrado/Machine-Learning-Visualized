@@ -161,6 +161,7 @@
 
 .ua-codefix-progress {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 0.45rem;
   margin: 0;
   padding: 0.65rem 0 0.75rem;
@@ -172,9 +173,9 @@
 
 .ua-codefix-progress-group {
   display: grid;
-  grid-template-columns: minmax(110px, 150px) minmax(0, 1fr);
-  gap: 0.65rem;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+  align-content: start;
 }
 
 .ua-codefix-progress-label {
@@ -209,8 +210,10 @@
   border-radius: 0;
   background: transparent;
   color: var(--ds-muted);
+  font-family: var(--ds-font-sans);
   font-size: var(--ui-text-sm);
   text-align: left;
+  cursor: pointer;
   cursor: pointer;
 }
 
@@ -588,11 +591,6 @@
     border-bottom: 1px solid var(--ds-rule);
   }
 
-  .ua-codefix-progress-group {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.25rem;
-  }
-
   .ua-codefix-progress-label {
     min-height: 1.3rem;
   }
@@ -622,13 +620,40 @@
     grid-column: auto;
   }
 
+  .ua-codefix-progress,
   .ua-codefix-progress-steps {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .ua-codefix-progress-group {
+    display: contents;
+  }
+
+  .ua-codefix-progress-steps {
+    flex: 1 1 auto;
+  }
+
+  .ua-codefix-progress-label,
+  .ua-codefix-step-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .ua-codefix-step {
-    width: 100%;
+    flex: 1 1 3rem;
+    min-height: 44px;
+    justify-content: center;
+    border: 1px solid var(--ds-rule);
+  }
+
+  .ua-codefix-step.active {
+    border-color: var(--ds-accent);
   }
 
   .ua-codefix-actions {
@@ -643,19 +668,11 @@
   .ua-codefix-editor-shell,
   .ua-codefix-highlight,
   .ua-codefix-editor {
-    min-height: 340px;
+    min-height: 260px;
   }
 }
 
 @media (max-width: 480px) {
-  .ua-codefix-progress-steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ua-codefix-step-title {
-    white-space: normal;
-  }
-
   .ua-codefix-action-buttons {
     width: 100%;
   }

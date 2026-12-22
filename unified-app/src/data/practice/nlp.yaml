@@ -6,17 +6,18 @@ bag-of-words:
         - [They differ because the order changed, 'Order is exactly what the bag throws away. Only the counts remain.']
         - [They are opposites of each other, 'Counts are never negative, so two count vectors cannot be opposites.']
       why: Both sentences contain each word once, so every count matches.
-    - ask: A review has {n} words. "good" appears {k} times. What is its term frequency (count divided by length)?
-      with: { n: [20, 40, 50], k: [2, 3, 4] }
-      answer: k / n
+    - ask: A review of {n} words contains "good" {k} times. A second one is twice as long and contains it just as often. What is the term frequency of "good" in the second one?
+      with: { n: [100, 50], k: [2, 5] }
+      answer: k / (2 * n)
       digits: 3
-      traps: { n / k: 'That is length over count. Divide the count by the length.', k: 'That is the raw count. Divide it by the number of words.' }
-      steps: ['Count of the word: {k}.', 'Length of the review: {n}.', 'Term frequency = {k} ÷ {n} = {= k/n}.']
-    - ask: A corpus has {N} documents and "good" appears in {d} of them. Using idf = ln(N / d), what is its idf?
-      with: { N: [1000, 2000], d: [10, 50, 500] }
-      answer: ln(N / d)
-      traps: { log10(N / d): 'That used log base 10. This formula uses the natural log.', N / d: 'You stopped before taking the log.' }
-      steps: ['N / d = {= N/d}.', 'ln({= N/d}) = {= ln(N/d)}.', 'Rare words get a larger idf than common ones.']
+      traps: { k / n: 'That belongs to the first review.', k: 'That is the count. Divide by the length.' }
+      steps: ['The second review has {= 2*n} words.', '{k} ÷ {= 2*n}.', '{= k/(2*n)}. The same count means less in a longer text.']
+    - ask: A word makes up {t} of a review and appears in {d} of {N} documents. What is its TF-IDF score, with the natural logarithm?
+      with: { t: [0.02, 0.05], d: [10, 100], N: [1000, 10000] }
+      answer: t * ln(N / d)
+      digits: 4
+      traps: { t * N / d: 'Take the logarithm of the ratio.', ln(N / d): 'That is the IDF. Multiply it by the term frequency.' }
+      steps: ['IDF: ln({N} ÷ {d}) = {= ln(N/d)}.', 'TF: {t}.', 'Product: {= t*ln(N/d)}. A word that is in every document would score 0.']
     - ask: A spam filter built its vocabulary from the training and test mails together. What went wrong?
       pick: The test set leaked into the features
       not:
@@ -45,7 +46,10 @@ bag-of-words:
         (words.filter((item) => item === word).length / words.length) * idf[column]
       )));
   drills:
-    keep: ["bow-count-word"]
+    warmups:
+      bow-count-word:
+        task: "Return how often a word occurs in a list of words."
+        hint: "Compare each word with the target."
     steps:
       - title: "Build the vocabulary"
         task: "Return all different words of the documents in alphabetical order. Each document is a list of words."
@@ -132,7 +136,6 @@ word2vec:
         (sum, [vector, label]) => sum + (sigmoid(dot(centre, vector)) - label) * vector[index], 0,
       ));
   drills:
-    keep: ["word2vec-dot-similarity"]
     steps:
       - title: "Make training pairs"
         task: "For each word return pairs [centre, neighbour] with all words at most `window` places away, from left to right."
@@ -177,12 +180,12 @@ glove:
         - ['The definition of each word in a printed dictionary', 'GloVe only uses counts from raw text.']
         - ['One sentence at a time, in reading order', 'That is how word2vec streams the text. GloVe first summarises the whole corpus in a table.']
       why: It factorises one global co-occurrence table.
-    - ask: '"ice" occurs near "solid" {a} times out of {n} neighbours. What is P(solid | ice)?'
-      with: { a: [19, 40, 8], n: [1000, 200, 400] }
-      answer: a / n
-      digits: 4
-      traps: { n / a: 'The division is upside down.' }
-      steps: ['Count for the pair: {a}.', 'All neighbours of "ice": {n}.', '{a} ÷ {n} = {= a/n}.']
+    - ask: '"solid" was counted {a} times near "ice" and {b} times near "steam". Biases aside, GloVe makes each dot product match the log of its count. By how much do the two dot products differ?'
+      with: { a: [800, 90], b: [10, 30] }
+      answer: ln(a / b)
+      digits: 3
+      traps: { a / b: 'That is the ratio. Take its logarithm.', a - b: 'Subtract the logarithms, not the counts.' }
+      steps: ['ln({a}) − ln({b}).', 'That is ln({a} ÷ {b}) = ln({= a/b}).', '{= ln(a/b)}. Differences between vectors stand for ratios of counts.']
     - ask: GloVe wants w·c + b + b′ = ln(count). The pair count is {x} and both biases are {b}. What should the dot product be?
       with: { x: [100, 50, 1000], b: [0.5, 1] }
       answer: ln(x) - 2 * b
@@ -217,7 +220,6 @@ glove:
       }));
       return loss;
   drills:
-    keep: ["glove-loss-weight"]
     steps:
       - title: "Count neighbours"
         task: "Return how often b occurs at most `window` places away from a in the list of words."
@@ -269,11 +271,11 @@ fasttext:
       answer: n
       traps: { n - 2: 'You forgot the two boundary marks, which add two characters.', n + 2: 'That is the padded length. A piece of 3 cannot start at the last two characters.' }
       steps: ['With < and > the length is {= n+2}.', 'A window of 3 fits {= n+2} − 3 + 1 times.', 'That gives {n} pieces.']
-    - ask: 'A word vector is the average of its piece vectors. In one dimension the pieces are {a}, {b} and {c}. What is the value?'
-      with: { a: [1, 2], b: [4, -2], c: [4, 6] }
-      answer: (a + b + c) / 3
-      traps: { a + b + c: 'That is the sum. Divide by the number of pieces.' }
-      steps: ['Sum: {= a+b+c}.', 'Number of pieces: 3.', '{= a+b+c} ÷ 3 = {= (a+b+c)/3}.']
+    - ask: fastText uses pieces of {k} letters. Someone mistypes one letter in the middle of a long word. How many of its pieces change?
+      with: { k: [3, 4, 5] }
+      answer: k
+      traps: { 1: 'Pieces overlap, so one letter sits in several of them.' }
+      steps: ['Pieces start at every letter and overlap.', 'The letter can be the first, second, … or last one of a piece.', 'So {k} pieces change, and all the others still match. That is why typos do little harm.']
     - ask: '"cat" and "category" look very similar to your fastText model, though they mean different things. Why?'
       pick: They share several character pieces
       not:
@@ -292,7 +294,7 @@ fasttext:
     fn: subwordVector(word, table, size, dimensions)
     example: [[cat, { <ca: [2, 0], cat: [0, 4] }, 3, 2], [1, 2]]
     more: [[zz, { abc: [1] }, 3, 1], [aba, { <ab: [1, 1], aba: [3, 5], ba>: [2, 0] }, 3, 2]]
-    hints: ['Build the padded word with `<${word}>`.', Slide a window with slice(start, start + size)., Handle the case without known pieces before dividing.]
+    hints: ['Add the two border signs to the word first, then cut.', Slide a window with slice(start, start + size)., Handle the case without known pieces before dividing.]
     solution: |
       const padded = `<${word}>`;
       const known = [];
@@ -304,7 +306,6 @@ fasttext:
         known.length ? known.reduce((sum, vector) => sum + vector[axis], 0) / known.length : 0
       ));
   drills:
-    keep: ["fasttext-embed-ngrams"]
     steps:
       - title: "Cut a word into pieces"
         task: "Put < in front and > behind the word. Return all pieces of the given size."
@@ -395,7 +396,6 @@ tokenization:
       }
       return tokens;
   drills:
-    keep: []
     steps:
       - title: "Text to numbers"
         task: "Return the id of every character in the text. The id is its position in the vocabulary, and unknown characters get the id of \"?\"."
@@ -478,7 +478,10 @@ embeddings:
         .slice(0, k)
         .map(({ word }) => word);
   drills:
-    keep: ["transformer-token-embedding-lookup"]
+    warmups:
+      transformer-token-embedding-lookup:
+        task: "Return the vector of a token. The table has one row per token number."
+        hint: "No arithmetic is needed."
     steps:
       - title: "Look up a sentence"
         task: "Return the vectors for a list of token ids. Row i of the table belongs to id i. Return copies, so that no one can change the table by accident."

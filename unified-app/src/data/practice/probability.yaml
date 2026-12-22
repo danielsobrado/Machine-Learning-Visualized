@@ -48,7 +48,6 @@ probability-distributions:
       ));
       return { poisson, binomial, better: binomial > poisson ? 'binomial' : 'poisson' };
   drills:
-    keep: ["dist-value-bernoulli"]
     steps:
       - title: "Exactly k successes"
         task: "Return the chance of exactly k successes in n independent tries, each with probability p."
@@ -134,7 +133,6 @@ conditional-probability:
       const base = share(matches(given));
       return { conditional: base ? both / base : null, independent: Math.abs(both - share(matches(event)) * base) < 0.01 };
   drills:
-    keep: []
     steps:
       - title: "Look only at the group"
         task: "Each row is { event, given } with true or false. Return the share of rows with the event among the rows where given is true, or null if there are none."
@@ -216,7 +214,6 @@ bayes-rule-ml:
       const reached = history.findIndex((value) => value >= goal);
       return { history, needed: reached === -1 ? null : reached + 1 };
   drills:
-    keep: ["bayes-posterior-numerator"]
     steps:
       - title: "Update a belief"
         task: "Return the probability of the hypothesis after the evidence. ifTrue and ifFalse are the chances of the evidence when the hypothesis is true or false."
@@ -305,7 +302,10 @@ sampling-confidence-intervals:
         high: medians[Math.ceil(0.975 * medians.length) - 1],
       };
   drills:
-    keep: ["experiment-sample-variance"]
+    warmups:
+      experiment-sample-variance:
+        task: "Return the sample variance of the values. The mean and the final division are done."
+        hint: "Distances above and below the mean must not cancel out."
     steps:
       - title: "The standard error"
         task: "Return the standard error of the mean of the values. Divide the squared distances by n − 1 for the variance."
@@ -397,7 +397,6 @@ hypothesis-testing-intuition:
       choose(0, a.length, 0);
       return extreme / all;
   drills:
-    keep: []
     steps:
       - title: "The size of the effect"
         task: "Return the difference between the means of b and a."
@@ -478,7 +477,10 @@ maximum-likelihood-estimation:
       ), 0);
       return { mean, sd: Math.sqrt(variance), logLikelihood, climbed };
   drills:
-    keep: ["mle-loglik-term"]
+    warmups:
+      mle-loglik-term:
+        task: "data holds coin flips (1 is heads) and p is the chance of heads. Return the log-likelihood of all flips together."
+        hint: "Heads adds the log of p. What does tails add? k can switch between the two."
     steps:
       - title: "How well does p explain the flips?"
         task: "flips is a list of 1 (heads) and 0 (tails). Return the natural log of the chance to see exactly this list if heads has probability p."
@@ -566,7 +568,6 @@ loss-functions-likelihoods:
         return [name, candidates[totals.indexOf(Math.min(...totals))]];
       }));
   drills:
-    keep: ["cross-entropy-one-hot"]
     steps:
       - title: "Calm about outliers"
         task: "Return the Huber loss: ½ × error² up to a size of delta, and delta × (|error| − ½ × delta) beyond it."
@@ -652,7 +653,6 @@ expected-value-variance:
       const risks = shares.map((share) => measure([share, 1 - share]).sd);
       return { ...measure(weights), bestWeight: shares[risks.indexOf(Math.min(...risks))] };
   drills:
-    keep: []
     steps:
       - title: "The long-run average"
         task: "Return the expected value of a game, given its outcomes as { value, probability }."
@@ -744,7 +744,6 @@ entropy:
         })
         .reduce((best, question) => (question.gain > best.gain ? question : best));
   drills:
-    keep: []
     steps:
       - title: "Average surprise"
         task: "Return the entropy of a distribution in bits. A probability of 0 adds nothing."
@@ -840,7 +839,10 @@ cross-entropy:
       });
       return losses.reduce((sum, loss) => sum + loss, 0) / losses.length;
   drills:
-    keep: ["cross-entropy-one-hot"]
+    warmups:
+      cross-entropy-one-hot:
+        task: "Return the loss for one example. It is 0 if the right class got a probability of 1, and it grows without limit as this probability approaches 0."
+        hint: "Only the probability of the right class matters. The logarithm of a number below 1 is negative."
     steps:
       - title: "How wrong is one guess?"
         task: "Return the cross-entropy (natural log) between the true distribution and the prediction. Terms with a true share of 0 add nothing."
@@ -925,7 +927,6 @@ cosine-similarity:
         .sort((left, right) => right.score - left.score)
         .map(({ pair }) => pair);
   drills:
-    keep: ["cosine-dot"]
     steps:
       - title: "Compare directions"
         task: "Return the cosine similarity of two vectors that are not zero."
@@ -974,12 +975,12 @@ spearman-correlation:
       answer: 1
       traps: { 0: 'The relation is curved, but the order is the same.' }
       steps: ['When x grows, y grows, too.', 'Both columns have the ranks 1, 2, 3, 4.', 'So it is exactly 1.']
-    - ask: 'The squared rank differences of {n} pairs add up to {d}. What is ρ = 1 − 6Σd² ÷ (n(n² − 1))?'
-      with: { n: [5, 10], d: [4, 10, 20] }
-      answer: 1 - 6 * d / (n * (n ^ 2 - 1))
+    - ask: Two rankings of {n} items agree, except that two neighbours are swapped. Spearman is 1 − 6 × (sum of squared rank differences) ÷ (n(n² − 1)). What is it here?
+      with: { n: [3, 4, 5] }
+      answer: 1 - 12 / (n * (n ^ 2 - 1))
       digits: 3
-      traps: { 6 * d / (n * (n ^ 2 - 1)): 'Subtract that from 1.' }
-      steps: ['6 × {d} = {= 6*d}.', '{n} × ({n}² − 1) = {= n*(n^2-1)}.', '1 − {= 6*d/(n*(n^2-1))} = {= 1-6*d/(n*(n^2-1))}.']
+      traps: { 1 - 6 / (n * (n ^ 2 - 1)): 'Both swapped items are off by 1.' }
+      steps: ['Two items are off by 1, so the sum is 1 + 1 = 2.', 'n(n² − 1) = {= n*(n^2-1)}.', '1 − 12 ÷ {= n*(n^2-1)} = {= 1-12/(n*(n^2-1))}. In a longer list the same swap matters less.']
     - ask: Pearson says 0.2 and Spearman says 0.95 for the same data. What do you expect in the plot?
       pick: A steadily rising curve or a few extreme points
       not:
@@ -1012,7 +1013,6 @@ spearman-correlation:
       const size = Math.sqrt(dot(a, a) * dot(b, b));
       return size ? dot(a, b) / size : null;
   drills:
-    keep: []
     steps:
       - title: "From values to ranks"
         task: "All values are different. Return the rank of each one, with 1 for the smallest."
@@ -1103,7 +1103,6 @@ markov-chains:
       }
       return { states, matrix, steady };
   drills:
-    keep: []
     steps:
       - title: "One step ahead"
         task: "shares[i] is the share of state i, and matrix[i][j] the chance to go from i to j. Return the shares after one step."
@@ -1152,12 +1151,12 @@ bloom-filter:
         - ['It is probably right', 'It can only be wrong when it says yes.']
         - ['Not sure at all', 'A missing bit is proof.']
       why: Adding an item sets all its bits. If one is 0, it was never added.
-    - ask: The filter has {m} bits and {k} hash functions, and holds {n} items. What share of the bits is set, using 1 − e^(−kn/m)?
-      with: { m: [1000, 10000], k: [3, 7], n: [100, 500] }
-      answer: 1 - exp(-k * n / m)
+    - ask: An empty filter has {m} bits. {n} items each set {k} random bits, and a bit may be hit more than once. How likely is it that one particular bit is still 0?
+      with: { m: [10, 20], n: [2, 4], k: [2, 3] }
+      answer: (1 - 1 / m) ^ (k * n)
       digits: 3
-      traps: { k * n / m: 'Several items can hit the same bit.' }
-      steps: ['kn/m = {= k*n/m}.', 'e^−{= k*n/m} = {= exp(-k*n/m)}.', '{= 1-exp(-k*n/m)}.']
+      traps: { 1 - k * n / m: 'Some bits are hit twice, so fewer of them are set.' }
+      steps: ['One hit misses this bit with a chance of 1 − 1/{m} = {= 1-1/m}.', 'There are {k} × {n} = {= k*n} hits.', '{= 1-1/m}^{= k*n} = {= (1-1/m)^(k*n)}.']
     - ask: A share of {s} of the bits is set, and there are {k} hash functions. What is the false positive rate?
       with: { s: [0.5, 0.3], k: [3, 5, 7] }
       answer: s ^ k
@@ -1193,7 +1192,6 @@ bloom-filter:
       const bits = new Set(items.flatMap(positions));
       return { bits: bits.size, maybe: queries.map((query) => positions(query).every((position) => bits.has(position))) };
   drills:
-    keep: []
     steps:
       - title: "How full is it?"
         task: "Return the expected share of set bits, 1 − e^(−k × n ÷ m), for m bits, k hash functions and n items."
@@ -1277,7 +1275,6 @@ pagerank:
       }
       return ranks;
   drills:
-    keep: []
     steps:
       - title: "Share your rank"
         task: "Page i passes its rank evenly to all pages that it links to. links[i] lists them. Return what each page receives. Pages without links pass on nothing."

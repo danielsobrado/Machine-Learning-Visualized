@@ -49,7 +49,10 @@ rag:
         sources: chosen.map(({ id }) => id),
       };
   drills:
-    keep: ["retrieval-dot-score"]
+    warmups:
+      retrieval-dot-score:
+        task: "Return how well a document matches a query. Both are embeddings."
+        hint: "A helper already measures how much two vectors agree."
     steps:
       - title: "Words that count"
         task: "Turn a text into a list of different lower-case words. Everything that is not a letter or a digit separates words."
@@ -137,7 +140,10 @@ rag-chunking-context:
       });
       return groups.map((group) => `${title}: ${group.join(' ')}`);
   drills:
-    keep: ["rag-count-tokens"]
+    warmups:
+      rag-count-tokens:
+        task: "Return the number of words in a text. There may be several spaces between two words."
+        hint: "Split at runs of white space. The pattern \\s+ stands for one run."
     steps:
       - title: "Overlapping chunks"
         task: "Return the chunks of a list of tokens. Each has `size` tokens and starts `size − overlap` after the last one. Stop as soon as a chunk reaches the end."
@@ -224,7 +230,10 @@ rag-vector-indexing:
       const candidates = [...vectors.keys()].filter((id) => open.has(assignment[id]));
       return { ids: nearest(candidates, vectors, k), compared: candidates.length };
   drills:
-    keep: ["retrieval-cosine-score"]
+    warmups:
+      retrieval-cosine-score:
+        task: "Return the similarity of a query and a document. A longer document vector must not get an advantage."
+        hint: "Take the dot product and undo both lengths. The helpers dot and norm are ready."
     steps:
       - title: "The honest search"
         task: "Return the indexes of the k vectors nearest to the query by squared distance, nearest first."
@@ -279,12 +288,12 @@ rag-reranking-grounding:
       answer: ceil(n / b) * t
       traps: { n * t: 'Passages in a batch run at the same time.' }
       steps: ['Batches: {n} ÷ {b}, rounded up, = {= ceil(n/b)}.', 'Each takes {t} ms.', '{= ceil(n/b)*t} ms.']
-    - ask: Reciprocal rank fusion adds 1 ÷ (60 + rank) per list. A passage is at rank {a} in keyword search and rank {b} in vector search. What is its score?
-      with: { a: [1, 3], b: [2, 10, 5] }
-      answer: 1 / (60 + a) + 1 / (60 + b)
-      digits: 4
-      traps: { 1 / (60 + a + b): 'Add one fraction for each list.' }
-      steps: ['Keyword: 1 ÷ {= 60+a} = {= 1/(60+a)}.', 'Vector: 1 ÷ {= 60+b} = {= 1/(60+b)}.', 'Sum: {= 1/(60+a)+1/(60+b)}.']
+    - ask: Rank fusion gives a passage 1 ÷ (60 + rank) points per list. A is first in one list and missing in the other. B is at rank {a} in both. How many times as many points does B get?
+      with: { a: [5, 10, 40] }
+      answer: 122 / (60 + a)
+      digits: 2
+      traps: { 61 / (60 + a): 'B collects points in both lists.' }
+      steps: ['A: 1 ÷ 61 = {= 1/61}.', 'B: 2 ÷ {= 60+a} = {= 2/(60+a)}.', '{= 122/(60+a)} times. Agreement between the lists beats one first place.']
     - ask: The answer has a source link, but the source does not say that. What check is missing?
       pick: Whether the source supports the sentence
       not:
@@ -313,7 +322,10 @@ rag-reranking-grounding:
       const best = [...scores.keys()].sort((left, right) => scores.get(right) - scores.get(left));
       return best.find((id) => clean(texts[id]).includes(clean(quote))) ?? null;
   drills:
-    keep: ["grounding-answer-phrase-check"]
+    warmups:
+      grounding-answer-phrase-check:
+        task: "Return whether the cited text really contains the phrase that the answer uses."
+        hint: "JavaScript strings can tell you whether they contain another one."
     steps:
       - title: "Merge two rankings"
         task: "Each list holds ids from best to worst. An id scores 1 ÷ (60 + rank) in each list where it appears, with ranks from 1. Return all ids, best first. In a tie the id that appears first in the lists wins."
@@ -401,7 +413,6 @@ rag-failure-modes:
         return used.includes(needed) ? 'misread' : 'ignored';
       });
   drills:
-    keep: []
     steps:
       - title: "Which half failed?"
         task: "Return \"ok\" if the answer is correct, \"search\" if the right passage was not in the prompt, and \"answer\" if it was there and the answer is still wrong."
@@ -495,7 +506,10 @@ rag-retrieval-evaluation:
       const mean = (key) => scores.reduce((sum, score) => sum + score[key], 0) / scores.length;
       return { recall: mean('recall'), mrr: mean('mrr') };
   drills:
-    keep: ["retrieval-hit-at-k"]
+    warmups:
+      retrieval-hit-at-k:
+        task: "Return whether at least one of the first k results is relevant."
+        hint: "One hit is enough, so you can stop at once."
     steps:
       - title: "Precision and recall at k"
         task: "Return { precision, recall } for the first k results, given the ids that are relevant."
@@ -577,7 +591,6 @@ multimodal-llm:
       }
       return tokens;
   drills:
-    keep: ["multimodal-project-bias"]
     steps:
       - title: "What does a picture cost?"
         task: "Return the number of image tokens. Divide each side by the patch size and round up. Then groups of merge × merge patches become one token, so divide by merge and round up again."

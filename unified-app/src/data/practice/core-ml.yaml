@@ -51,7 +51,13 @@ gradient-descent:
       }
       return { w, b, losses };
   drills:
-    keep: ["derivative-square","derivative-squared-error"]
+    warmups:
+      derivative-square:
+        task: "Return the slope of f(x) = x² at the point x."
+        hint: "The curve is flat at 0 and has a slope of 6 at x = 3."
+      derivative-squared-error:
+        task: "The loss is the squared error. Return its slope with respect to the prediction."
+        hint: "Which sign should it have when the prediction is too high?"
     steps:
       - title: "One step downhill"
         task: "The model is y = w × x, and the loss is the mean of (w·x − y)². Return w after one step."
@@ -107,17 +113,17 @@ optimization:
         - ['It is always reached in one step', 'You may still need many steps.']
         - ['It has no gradient', 'It has one everywhere.']
       why: You cannot get stuck in the wrong valley.
-    - ask: At a flat point the curvature is {a} in one direction and {b} in the other. Multiply them. A negative product means a saddle. What is the product?
-      with: { a: [2, 4], b: [-3, 5, -1] }
-      answer: a * b
-      traps: { a + b: 'Multiply the curvatures.' }
-      steps: ['{a} × {b}.', '{= a*b}.', 'Different signs mean up one way and down the other: a saddle.']
-    - ask: On a valley with curvatures {s} and {l}, gradient descent only stays stable below a learning rate of 2 ÷ the largest curvature. What is that limit?
-      with: { s: [1, 2], l: [10, 40, 100] }
-      answer: 2 / l
+    - ask: The loss is x² − {k}y². You stand on the flat point (0, 0) and move {d} in the y direction. By how much does the loss change?
+      with: { k: [2, 3], d: [2, 0.5] }
+      answer: 0 - k * d ^ 2
+      traps: { k * d ^ 2: 'The y part has a minus sign, so this direction leads down.' }
+      steps: ['x stays 0, so only −{k}y² matters.', '−{k} × {d}² = {= 0-k*d^2}.', 'Moving in x would raise the loss instead. Up one way and down the other is a saddle.']
+    - ask: The loss is {s}x² + {l}y². With too large a learning rate, each step lands further from the valley than it started. What is the largest rate that just avoids this?
+      with: { s: [2, 3], l: [10, 40, 100] }
+      answer: 1 / l
       digits: 3
-      traps: { 2 / s: 'The steepest direction sets the limit.' }
-      steps: ['Largest curvature: {l}.', '2 ÷ {l} = {= 2/l}.', 'The flat direction then moves slowly, which is why such valleys are hard.']
+      traps: { 1 / s: 'The steepest direction sets the limit.', 2 / l: 'The gradient of {l}y² is {= 2*l}y.' }
+      steps: ['A step in y gives y − rate × {= 2*l}y = (1 − {= 2*l} × rate) × y.', 'It stays in reach while {= 2*l} × rate is at most 2.', 'Rate = 2 ÷ {= 2*l} = {= 1/l}. The flat x direction then crawls.']
     - ask: Two runs with different seeds end with different weights and the same loss. What does that tell you?
       pick: The landscape has many equally good spots
       not:
@@ -147,7 +153,10 @@ optimization:
       }
       return position.reduce((sum, value, axis) => sum + 0.5 * curvature[axis] * value ** 2, 0);
   drills:
-    keep: ["optimizer-sgd-update"]
+    warmups:
+      optimizer-sgd-update:
+        task: "Take one step downhill and return the new parameter."
+        hint: "If the gradient is positive, the parameter has to shrink."
     steps:
       - title: "What kind of flat spot?"
         task: "The slope is 0. Given the curvature in two directions, return \"minimum\", \"maximum\" or \"saddle\", or \"unclear\" if one of them is 0."
@@ -247,7 +256,10 @@ linear-regression:
       const missed = Z.reduce((sum, row, index) => sum + (y[index] - dot(row, weights)) ** 2, 0);
       return { weights, r2: 1 - missed / y.reduce((sum, value) => sum + (value - mean) ** 2, 0) };
   drills:
-    keep: ["line-fit-predict-one"]
+    warmups:
+      line-fit-predict-one:
+        task: "Return what a fitted line predicts for x. The parameters are the intercept and the slope, in this order."
+        hint: "What should it return for x = 0?"
     steps:
       - title: "Better than the mean?"
         task: "Return R²: 1 minus the squared misses of the predictions divided by the squared misses of always guessing the mean of y."
@@ -297,11 +309,11 @@ train-validation-test-split:
       answer: n * (100 - a - b) / 100
       traps: { n * (100 - a) / 100: 'Take off the validation part, too.' }
       steps: ['Left: 100 − {a} − {b} = {= 100-a-b}%.', '{n} × {= (100-a-b)/100}.', '{= n*(100-a-b)/100} rows.']
-    - ask: The test set has {n} rows and the accuracy is {p}%. What is the margin of error in points, using 1.96 × √(p(1 − p) / n)?
-      with: { n: [100, 400, 10000], p: [80, 90] }
-      answer: 196 * sqrt(p / 100 * (1 - p / 100) / n)
-      traps: { 100 * sqrt(p / 100 * (1 - p / 100) / n): 'You left out the 1.96.' }
-      steps: ['{= p/100} × {= 1-p/100} ÷ {n} = {= p/100*(1-p/100)/n}.', 'Root: {= sqrt(p/100*(1-p/100)/n)}.', '× 196 = {= 196*sqrt(p/100*(1-p/100)/n)} points.']
+    - ask: A test set of {n} rows gives a margin of error of ±{m} points. How many rows do you need for ±{= m/2} points?
+      with: { n: [500, 1000], m: [2, 4] }
+      answer: 4 * n
+      traps: { 2 * n: 'The margin shrinks with the square root of the rows.' }
+      steps: ['The margin falls with √rows.', 'Half the margin needs 2² = 4 times the rows.', '4 × {n} = {= 4*n}.']
     - ask: A patient has 30 scans, and they are spread over training and test. The result is excellent. Why should you doubt it?
       pick: The model can recognise the patient
       not:
@@ -332,7 +344,10 @@ train-validation-test-split:
       });
       return sets;
   drills:
-    keep: ["split-pipeline-leak-check"]
+    warmups:
+      split-pipeline-leak-check:
+        task: "Return false if any row belongs to more than one of the three sets."
+        hint: "Training rows must not turn up in either of the other two sets."
     steps:
       - title: "How many rows for each part?"
         task: "Return { train, validation, test } as numbers of rows. Round the first two down, and give the rest to the test set."
@@ -419,7 +434,6 @@ cross-validation:
       })));
       return { scores, best: candidates[scores.indexOf(Math.min(...scores))] };
   drills:
-    keep: ["kfold-split-bounds"]
     steps:
       - title: "Who is held out?"
         task: "Row i belongs to fold i % folds. Return { train, validation } with the row numbers for one fold."
@@ -503,7 +517,6 @@ data-leakage-deep-dive:
         return { count: past.length, average: past.length ? total / past.length : null };
       });
   drills:
-    keep: []
     steps:
       - title: "Known in time?"
         task: "Columns are { name, knownAt }, in hours before (negative) or after (positive) the event. Return the names of the columns that you know when you predict, `hoursBefore` hours before the event."
@@ -594,7 +607,6 @@ feature-scaling-preprocessing:
       });
       return rows.map((row) => columns.flatMap(({ name }, index) => encoders[index](row[name])));
   drills:
-    keep: ["scale-standardize"]
     steps:
       - title: "Learn the scale once"
         task: "Return { mean, sd } of the training values (divide by n). Use an sd of 1 if all values are equal, so that no one divides by 0 later."
@@ -687,7 +699,10 @@ k-means:
       }
       return { centres, assignment, inertia: points.reduce((sum, point, index) => sum + distance(point, centres[assignment[index]]), 0) };
   drills:
-    keep: ["kmeans-nearest-centroid"]
+    warmups:
+      kmeans-nearest-centroid:
+        task: "Return the index of the centre that is closest to the point."
+        hint: "The squared distance d2 is ready. When is it news?"
     steps:
       - title: "Everyone picks a centre"
         task: "Return for every point the index of the nearest centre. In a tie the first centre wins."
@@ -740,11 +755,12 @@ overfitting:
         - ['Bad on both', 'That is underfitting.']
         - ['Slow training that never seems to finish', 'Speed has nothing to do with it.']
       why: The model learned the noise along with the pattern.
-    - ask: Training error is {a}% and validation error is {b}%. How large is the gap in points?
-      with: { a: [2, 5], b: [12, 20] }
-      answer: b - a
-      traps: { b / a: 'Take the difference.' }
-      steps: ['Validation: {b}.', 'Training: {a}.', '{= b-a} points.']
+    - ask: Training error is {a}% and validation error is {b}%. What is the lowest validation error you can hope for from more data of the same kind, in percent?
+      with: { a: [2, 8], b: [14, 20] }
+      answer: a
+      unit: '%'
+      traps: { b - a: 'That is the gap. More data can close it, but not go below the training error.', 0: 'More data does not make the model itself more capable.' }
+      steps: ['More data closes the gap of {= b-a} points.', 'It does not lower the training error.', 'So about {a}% is the limit. To go lower, you need a better model or better features.']
     - ask: A polynomial of degree {d} has d + 1 coefficients. What is the largest number of points with different x that it can always hit exactly?
       with: { d: [2, 5, 9] }
       answer: d + 1
@@ -774,7 +790,6 @@ overfitting:
       if (validation[bestEpoch] <= target) return { bestEpoch, verdict: 'good' };
       return { bestEpoch, verdict: training[bestEpoch] > target ? 'underfitting' : 'overfitting' };
   drills:
-    keep: []
     steps:
       - title: "Watch the gap"
         task: "Return the first epoch (from 0) in which validation loss is more than `limit` above training loss, or −1 if that never happens."
@@ -872,7 +887,10 @@ logistic-regression:
       const threshold = falseAlarmCost / (falseAlarmCost + missCost);
       return { weights, bias, labels: X.map((row) => (predict(row) >= threshold ? 1 : 0)) };
   drills:
-    keep: ["logistic-sigmoid"]
+    warmups:
+      logistic-sigmoid:
+        task: "Turn any score into a probability. A score of 0 must give 0.5, and large scores must approach 1."
+        hint: "Use Math.exp. A large score has to make the exponential disappear."
     steps:
       - title: "From features to a probability"
         task: "Return the probability that logistic regression gives for the features x."
@@ -963,7 +981,10 @@ classification-metrics:
         .map(evaluate)
         .reduce((best, candidate) => (candidate.cost < best.cost ? candidate : best));
   drills:
-    keep: ["eval-confusion-counts"]
+    warmups:
+      eval-confusion-counts:
+        task: "Count the four outcomes: tp and tn are right, fp is a false alarm, and fn is a missed case."
+        hint: "Each pair falls into exactly one of the four cases. \"Positive\" describes the prediction."
     steps:
       - title: "Two views of the alarms"
         task: "Return { precision, recall } from the counts. Use null where the formula would divide by 0."
@@ -1052,7 +1073,10 @@ roc-pr-curves:
       const top = scores.map((_, index) => index).sort((left, right) => scores[right] - scores[left]).slice(0, k);
       return { auc: wins / (positives.length * negatives.length), precisionAtK: top.filter((index) => labels[index] === 1).length / k };
   drills:
-    keep: ["threshold-predict"]
+    warmups:
+      threshold-predict:
+        task: "Turn a score into a decision, 1 or 0. A score that hits the threshold exactly counts as 1."
+        hint: "This is one comparison."
     steps:
       - title: "One point of the curve"
         task: "Predict 1 if score ≥ threshold. Return { tpr, fpr }: the share of positives and the share of negatives that raise an alarm."
@@ -1151,7 +1175,10 @@ calibration:
       });
       return gaps.reduce((sum, gap) => sum + Math.abs(gap), 0) / probabilities.length;
   drills:
-    keep: ["calibration-bin-index"]
+    warmups:
+      calibration-bin-index:
+        task: "Scores from 0 to 1 are sorted into bins of equal width. Return the number of the bin, starting at 0."
+        hint: "Which bin should a score of exactly 1 get?"
     steps:
       - title: "Promise against result"
         task: "A bin holds pairs { p, happened } with happened 0 or 1. Return { promised, observed, gap }, where gap is the size of the difference."
@@ -1237,7 +1264,6 @@ bias-variance-tradeoff:
       });
       return Object.fromEntries(['bias2', 'variance', 'error'].map((key) => [key, mean(parts.map((part) => part[key]))]));
   drills:
-    keep: []
     steps:
       - title: "Systematically off"
         task: "predictions come from models that were trained on different samples, all for the same point. Return the squared bias: the squared distance between their average and the truth."
@@ -1314,7 +1340,10 @@ regularization:
         return { lambda, ridge: z.map((value) => value / (1 + lambda)), lasso, zeros: lasso.filter((weight) => weight === 0).length };
       });
   drills:
-    keep: ["regularization-l2-penalty"]
+    warmups:
+      regularization-l2-penalty:
+        task: "Return the L2 penalty of a list of weights. It should hit large weights much harder than small ones."
+        hint: "A weight of 10 should cost 100 times as much as a weight of 1."
     steps:
       - title: "The price of large weights"
         task: "Return the data loss plus l1 × (sum of the sizes) plus l2 × (sum of the squares) of the weights."
@@ -1360,11 +1389,11 @@ knn-naive-bayes-svm:
       digits: 1
       traps: { a: 'That is how often spam says "win", not the other way round.' }
       steps: ['Spam with "win": {= s/100} × {= a/100} = {= s*a/10000}.', 'Normal with "win": {= 1-s/100} × {= b/100} = {= (100-s)*b/10000}.', '{= s*a/10000} ÷ {= (s*a+(100-s)*b)/10000} = {= 100*s*a/(s*a+(100-s)*b)}%.']
-    - ask: An SVM scores a point of class +1 with {f}. The hinge loss is max(0, 1 − score). What is it?
-      with: { f: [0.3, 2, -1] }
-      answer: max(0, 1 - f)
-      traps: { 1 + f: 'Subtract the score from 1.' }
-      steps: ['1 − {f} = {= 1-f}.', 'max(0, {= 1-f}).', '{= max(0,1-f)}. Points beyond the margin cost nothing.']
+    - ask: An SVM gives a point of class −1 a score of {f}. What is its hinge loss?
+      with: { f: [0.5, -0.4, -2, 1] }
+      answer: max(0, 1 + f)
+      traps: { 'max(0, 1 - f)': 'That is the loss for class +1. A point of class −1 should score −1 or less.' }
+      steps: ['Class −1 is safe at a score of −1 or below.', 'The loss is the distance to that point: {f} − (−1) = {= 1+f}.', 'It is never negative: {= max(0,1+f)}.']
     - ask: Naive Bayes gives a probability of 0 because one word never appeared in spam. What is the fix?
       pick: Add 1 to every count
       not:
@@ -1400,7 +1429,6 @@ knn-naive-bayes-svm:
       const total = scores.reduce((sum, score) => sum + Math.exp(score - top), 0);
       return { label: classes[scores.indexOf(top)], probability: 1 / total };
   drills:
-    keep: []
     steps:
       - title: "Ask the neighbours"
         task: "rows are { x, label } with x as a list of numbers. Return the labels of the k rows nearest to the point, nearest first."
@@ -1444,11 +1472,11 @@ tree-ensembles:
         - ['Forest trees fix the errors that earlier trees made', 'They are built independently.']
         - ['Only boosting can predict numbers', 'Both can.']
       why: A forest averages independent trees, and boosting adds them up one by one.
-    - ask: A node has {a} cats and {b} dogs. What is its Gini impurity, 1 − Σ p²?
-      with: { a: [5, 8, 9], b: [5, 2, 3] }
-      answer: 1 - (a / (a + b)) ^ 2 - (b / (a + b)) ^ 2
-      traps: { a / (a + b): 'That is one share. Square both and subtract from 1.' }
-      steps: ['Shares: {= a/(a+b)} and {= b/(a+b)}.', 'Squares: {= (a/(a+b))^2+(b/(a+b))^2} together.', '1 − that = {= 1-(a/(a+b))^2-(b/(a+b))^2}.']
+    - ask: A node holds {a} cats and {b} dogs. You pick an animal, put it back and pick again. How likely are the two of different kinds? (This is the Gini impurity.)
+      with: { a: [3, 8], b: [2, 7] }
+      answer: 2 * a * b / (a + b) ^ 2
+      traps: { a * b / (a + b) ^ 2: 'Cat then dog and dog then cat both count.' }
+      steps: ['Cat, then dog: {a}/{= a+b} × {b}/{= a+b} = {= a*b/(a+b)^2}.', 'Dog, then cat: the same.', 'Together {= 2*a*b/(a+b)^2}. In a pure node it would be 0.']
     - ask: The model predicts {p}, the truth is {y}, and the new tree predicts the full leftover. With a learning rate of {r}, what is the new prediction?
       with: { p: [10, 20], y: [30], r: [0.1, 0.5] }
       answer: p + r * (y - p)
@@ -1490,7 +1518,6 @@ tree-ensembles:
       }
       return predictions;
   drills:
-    keep: []
     steps:
       - title: "How mixed is a node?"
         task: "counts holds the number of examples per class. Return the Gini impurity: 1 minus the sum of the squared shares."
@@ -1547,16 +1574,19 @@ time-series-forecasting-track:
         - ['The most complex model that is available', 'You need to know whether complexity pays at all.']
         - ['The average of all years', 'It ignores trend and season.']
       why: Simple rules are surprisingly hard to beat.
-    - ask: Exponential smoothing uses new = {a} × value + {= 1-a} × old. The old level is {l} and the value is {v}. What is the new level?
-      with: { a: [0.2, 0.5], l: [100, 40], v: [120, 60] }
-      answer: a * v + (1 - a) * l
-      traps: { (1 - a) * v + a * l: 'The weights are swapped.' }
-      steps: ['{a} × {v} = {= a*v}.', '{= 1-a} × {l} = {= (1-a)*l}.', '{= a*v+(1-a)*l}.']
-    - ask: The model's mean absolute error is {m} and the naive forecast has {n}. What is the scaled error (model ÷ naive)?
-      with: { m: [8, 12], n: [10, 16] }
-      answer: m / n
-      traps: { n / m: 'Divide by the naive error.' }
-      steps: ['{m} ÷ {n}.', '{= m/n}.', 'Below 1 means better than the naive rule.']
+    - ask: Exponential smoothing mixes {a} of the newest value with {= 1-a} of the old level each day. What weight does the value from {k} days before the newest one still have?
+      with: { a: [0.5, 0.2], k: [2, 3, 4] }
+      answer: a * (1 - a) ^ k
+      digits: 4
+      traps: { (1 - a) ^ k: 'It entered with a weight of {a} on its own day.' }
+      steps: ['It entered with weight {a}.', 'Each day since then kept {= 1-a} of it.', '{a} × {= 1-a}^{k} = {= a*(1-a)^k}.']
+    - ask: The model is off by {m} units on average. The rule "same as last week" is off by {n}. What percentage of the error does the model remove?
+      with: { m: [4, 9], n: [10, 12] }
+      answer: 100 * (1 - m / n)
+      unit: '%'
+      digits: 1
+      traps: { 100 * m / n: 'That is the part of the error that is left.' }
+      steps: ['Left over: {m} ÷ {n} = {= m/n}.', '1 − {= m/n} = {= 1-m/n}.', '{= 100*(1-m/n)}%. If this were negative, the simple rule would win.']
     - ask: The test error is tiny, but the live forecast is poor. The feature was "7-day average centred on the day". What is wrong?
       pick: It uses the next three days
       not:
@@ -1584,7 +1614,6 @@ time-series-forecasting-track:
       const average = score((t) => mean(series.slice(t - window, t)));
       return { seasonal, average, winner: seasonal <= average ? 'seasonal' : 'average' };
   drills:
-    keep: []
     steps:
       - title: "Same as last week"
         task: "Return a forecast for the next `steps` values by repeating the last full season."
@@ -1631,11 +1660,12 @@ data-engineering-for-ml-track:
         - ['The model is trained on far too little data for its real use', 'That is another problem.']
         - ['The server is slower than the laptop', 'That is latency.']
       why: Share one piece of code for both.
-    - ask: A job reads {r} million rows and drops {d}% as invalid. How many million rows remain?
-      with: { r: [20, 50], d: [5, 12] }
-      answer: r * (1 - d / 100)
-      traps: { r * d / 100: 'That is what was dropped.' }
-      steps: ['Kept: {= 100-d}%.', '{r} × {= 1-d/100}.', '{= r*(1-d/100)} million.']
+    - ask: Of {r} million rows, {a}% have no price and are dropped. Of the remaining rows, {b}% have an impossible date and are dropped too. How many million rows are left?
+      with: { r: [10, 50], a: [10, 20], b: [10, 50] }
+      answer: r * (1 - a / 100) * (1 - b / 100)
+      digits: 2
+      traps: { r * (1 - (a + b) / 100): 'The second share is taken from the remaining rows only.' }
+      steps: ['After the first check: {= r*(1-a/100)} million.', 'Of these, {= 100-b}% survive.', '{= r*(1-a/100)*(1-b/100)} million.']
     - ask: 'Orders ({o} rows) are joined with a customer table in which every customer appears {k} times by mistake. How many rows come out?'
       with: { o: [1000, 5000], k: [2, 3] }
       answer: o * k
@@ -1680,7 +1710,6 @@ data-engineering-for-ml-track:
       });
       return { valid, problems };
   drills:
-    keep: []
     steps:
       - title: "Which rows look wrong?"
         task: "Return the indexes of values that are missing (null) or outside min to max."
