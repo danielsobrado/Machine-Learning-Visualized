@@ -995,3 +995,16 @@ frontier-llm-architecture-overview:
     maxHeight: 1.55
     stepSeconds: 1.6
     camera: { distance: 3.6, fitAspect: 1.5, yaw: -0.3, pitch: 0.28, sway: 0.12, spin: 0.15, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+rag:
+  title: Retrieval moves the facts out of the weights
+  caption: A seeded toy corpus of planted facts, the same queries for every strategy. The 40 nearest documents stand on the left, brightness is the exact cosine score, gold chunks enter the retrieved context in the middle and feed the answer. Rose is a chunk this user may not see or a stale index copy. Turn the access filter off and accuracy rises because private chunks leak into the prompt. The reader is a labelled stand-in; retrieval, permissions, versions and token counts are exact. Drag to turn the plate.
+  controls:
+    - { id: updateRate, type: range, label: Facts changed since cutoff, min: 0, max: 0.9, step: 0.05, value: 0.35, digits: 2 }
+    - { id: k, type: range, label: Retrieved chunks k, min: 1, max: 12, step: 1, value: 5, digits: 0 }
+    - { id: filter, type: choice, label: Access filter, value: 'on', options: [{ id: 'on', label: Filter first }, { id: 'off', label: No filter }] }
+  sim:
+    seed: 20261224
+    spread: 1.8
+    stepSeconds: 1.4
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
