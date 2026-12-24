@@ -883,3 +883,17 @@ matrix-multiplication:
     cell: 0.052
     stepSeconds: 0.9
     camera: { distance: 3.2, fitAspect: 1.5, yaw: -0.28, pitch: 0.34, sway: 0.16, spin: 0.22, target: [0, 0.05, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+matrix-decompositions:
+  title: Structure chooses the decomposition
+  caption: A (ice) splits into two factor plates whose tile heights are the exact factor entries, log-scaled so growth stays on the plate. Switch the matrix to Wilkinson and grow it to watch LU entries reach 2^(n-1); switch to the indefinite matrix with Cholesky and the second plate stays dark, because no factor exists. Drag to turn the plate.
+  controls:
+    - { id: matrix, type: choice, label: Matrix, value: wilkinson, options: [{ id: wilkinson, label: Wilkinson }, { id: tiny-pivot, label: Tiny pivot }, { id: well, label: SPD }, { id: indefinite, label: Indefinite }, { id: defective, label: Defective }, { id: rectangular, label: Rectangular }] }
+    - { id: method, type: choice, label: Method, value: lu, options: [{ id: lu, label: LU }, { id: qr, label: QR }, { id: cholesky, label: Cholesky }, { id: svd, label: SVD }] }
+    - { id: size, type: range, label: Wilkinson size, min: 3, max: 12, step: 1, value: 6, digits: 0 }
+  sim:
+    seed: 7
+    gap: 0.11
+    cell: 0.095
+    stepSeconds: 0.8
+    camera: { distance: 3.2, fitAspect: 1.5, yaw: -0.28, pitch: 0.34, sway: 0.16, spin: 0.22, target: [0, 0.05, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }

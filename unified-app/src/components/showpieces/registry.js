@@ -36,4 +36,5 @@ export const SHOWPIECE_SIMS = {
   't5-encoder': () => import('./sims/spanTiles.js'),
   'diffusion-language-models': () => import('./sims/parallelWriter.js'),
   'matrix-multiplication': () => import('./sims/tileFlow.js'),
+  'matrix-decompositions': () => import('./sims/factorTiles.js'),
 };
