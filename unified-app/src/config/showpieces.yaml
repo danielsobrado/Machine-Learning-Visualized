@@ -940,3 +940,18 @@ positional-encoding:
     spread: 1.7
     stepSeconds: 2.4
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.5, pitch: 0.32, sway: 0.16, spin: 0.2, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+fundamental-subspaces:
+  title: What A erases, and what it can never reach
+  caption: Domain left, codomain right, planes from the lesson model's SVD bases. The sky plane is Row(A) and the rose line through it is Null(A); slide the null amount and x moves along that line while Ax stays fixed. The gold plane is Col(A); lift b along the rose left-null line and the residual is exactly that lift, so no solution exists. Each side is scaled to fit; directions are exact. Drag to turn the plate.
+  controls:
+    - { id: matrix, type: choice, label: Matrix, value: rank-deficient, options: [{ id: rank-deficient, label: Rank-deficient }, { id: full, label: Full rank }, { id: near, label: Near-deficient }] }
+    - { id: nullAmount, type: range, label: Null amount in x, min: -2, max: 2, step: 0.1, value: 1, digits: 1 }
+    - { id: leftAmount, type: range, label: Left-null lift of b, min: -1, max: 1, step: 0.1, value: 0.6, digits: 1 }
+    - { id: epsLog, type: range, label: Near-deficient ε (log₁₀), min: -6, max: -1, step: 1, value: -3, digits: 0 }
+  sim:
+    spread: 1.05
+    planeRadius: 0.62
+    grid: 4
+    stepSeconds: 1.2
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.35, pitch: 0.3, sway: 0.14, spin: 0.18, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }

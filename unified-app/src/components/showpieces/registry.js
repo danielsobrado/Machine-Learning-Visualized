@@ -40,4 +40,5 @@ export const SHOWPIECE_SIMS = {
   'eagle-3-1-speculative-decoding': () => import('./sims/draftTree.js'),
   'native-sparse-attention': () => import('./sims/sparseBlocks.js'),
   'positional-encoding': () => import('./sims/positionDials.js'),
+  'fundamental-subspaces': () => import('./sims/subspacePlanes.js'),
 };
