@@ -163,7 +163,7 @@ const EQUATION_OVERRIDES = {
   'ppo-clipped-policy-gradient': 'L^{clip}=\\mathbb{E}[\\min(r_tA_t,\\operatorname{clip}(r_t,1-\\epsilon,1+\\epsilon)A_t)]',
   'reward-shaping': "r'=r+\\gamma\\Phi(s')-\\Phi(s)",
   'bloom-filter': 'p\\approx(1-e^{-kn/m})^k',
-  pagerank: 'PR(v)=\\frac{1-d}{N}+d\\sum_{u\\in B_v}\\frac{PR(u)}{L(u)}',
+  pagerank: '\\pi=\\pi G,\\quad G=d(P+a v^{\\top})+(1-d)\\mathbf{1}v^{\\top}',
 };
 
 function cardSet(def, intuition, equation, example, why, tryIt) {

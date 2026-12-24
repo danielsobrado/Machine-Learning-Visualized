@@ -100,9 +100,9 @@ export const MATH_STATISTICS_LEARNING_CARD_OVERRIDES = Object.freeze({
   pagerank: cardSet(
     'PageRank assigns importance through a random-surfer model: important pages receive links from other important pages.',
     'Think of votes that are weighted by the authority of the voter and divided among that voter’s outgoing links.',
-    'PR(v)=(1-d)/N + d sum_{u->v} PR(u)/L(u), with teleportation preventing traps and dead ends.',
+    'pi = pi G with G = d(P + a v^T) + (1-d) 1 v^T: dangling rows (a) and teleportation both follow the personalization vector v, so G is row-stochastic and pi is unique for d < 1.',
     'Increase one page’s incoming links and compare how rank redistributes after several iterations instead of only after one local update.',
-    'Mistake to avoid: PageRank is not raw in-degree; one link from a highly ranked page can matter more than many weak links.',
+    'Mistake to avoid: PageRank is not raw in-degree, and d = 1 is not the pure version — without teleportation the stationary distribution may not be unique and iteration can oscillate or drain into a spider trap.',
     'Try it: create a dangling node with no outgoing links and predict why teleportation or dangling-mass redistribution is necessary.',
   ),
 });
