@@ -897,3 +897,17 @@ matrix-decompositions:
     cell: 0.095
     stepSeconds: 0.8
     camera: { distance: 3.2, fitAspect: 1.5, yaw: -0.28, pitch: 0.34, sway: 0.16, spin: 0.22, target: [0, 0.05, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+eagle-3-1-speculative-decoding:
+  title: The draft is wrong on purpose; the distribution is exact
+  caption: A seeded draft tree from the lesson's toy distributions. The gold path is the accepted prefix of one real rejection-sampling round, rose is the chain past the first rejection, and branch brightness follows exact path probability under the draft q. Drag alignment down and acceptance falls, but the emitted distribution stays exactly the target p. Drag to turn the plate.
+  controls:
+    - { id: alignment, type: range, label: Draft alignment, min: 0, max: 1, step: 0.01, value: 0.65, digits: 2 }
+    - { id: gamma, type: range, label: Draft depth γ, min: 1, max: 6, step: 1, value: 4, digits: 0 }
+    - { id: width, type: range, label: Tree width, min: 1, max: 3, step: 1, value: 2, digits: 0 }
+  sim:
+    seed: 7
+    depthGap: 0.55
+    spread: 1.15
+    stepSeconds: 0.8
+    camera: { distance: 3.2, fitAspect: 1.5, yaw: -0.28, pitch: 0.3, sway: 0.16, spin: 0.22, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }

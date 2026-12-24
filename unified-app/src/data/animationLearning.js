@@ -56,6 +56,7 @@ const EQUATION_OVERRIDES = {
   'max-pooling': 'Y_{i,j}=\\max_{0\\le m,n<k} X_{si+m,sj+n}',
   softmax: 'p_i=\\frac{e^{z_i}}{\\sum_j e^{z_j}}',
   'matrix-multiplication': 'C_{ij}=\\sum_k A_{ik}B_{kj},\\quad \\text{MACs}=mnk,\\quad \\text{intensity}=\\frac{2mnk}{\\text{bytes}}',
+  'eagle-3-1-speculative-decoding': '\\alpha=\\sum_x\\min(p_x,q_x),\\ E[tokens]=1+\\alpha+\\cdots+\\alpha^\\gamma',
   'matrix-decompositions': 'PA=LU,\\ A=QR,\\ A=LL^T,\\ A=U\\Sigma V^T,\\ \\kappa(A^TA)=\\kappa(A)^2',
   'fundamental-subspaces': '\\dim Row(A)=\\dim Col(A)=r,\\quad \\dim Null(A)=n-r,\\quad \\dim Null(A^T)=m-r',
   eigenvalue: 'Av=\\lambda v',

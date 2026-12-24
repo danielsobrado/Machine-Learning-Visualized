@@ -37,4 +37,5 @@ export const SHOWPIECE_SIMS = {
   'diffusion-language-models': () => import('./sims/parallelWriter.js'),
   'matrix-multiplication': () => import('./sims/tileFlow.js'),
   'matrix-decompositions': () => import('./sims/factorTiles.js'),
+  'eagle-3-1-speculative-decoding': () => import('./sims/draftTree.js'),
 };
