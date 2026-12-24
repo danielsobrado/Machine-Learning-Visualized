@@ -955,3 +955,18 @@ fundamental-subspaces:
     grid: 4
     stepSeconds: 1.2
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.35, pitch: 0.3, sway: 0.14, spin: 0.18, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+turboquant:
+  title: Rotate first, then one codebook fits every vector
+  caption: Coordinate pairs of seeded spiky vectors in d=64. Left, outlier channels stretch the cloud along one axis, so a naive quantizer wastes its levels on the range. Right, after a random rotation the cloud is round and the gold Lloyd-Max bin boundaries at the chosen bit-width fit every coordinate. Each side is scaled to fit; shapes and boundary positions within a side are exact. Drag to turn the plate.
+  controls:
+    - { id: bits, type: range, label: Bits per coordinate, min: 1, max: 4, step: 1, value: 3, digits: 0 }
+    - { id: spike, type: range, label: Outlier channel scale, min: 1, max: 30, step: 1, value: 10, digits: 0 }
+  sim:
+    seed: 23
+    dimension: 64
+    vectors: 220
+    spread: 1.05
+    radius: 0.62
+    stepSeconds: 1.6
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.35, pitch: 0.3, sway: 0.14, spin: 0.18, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }

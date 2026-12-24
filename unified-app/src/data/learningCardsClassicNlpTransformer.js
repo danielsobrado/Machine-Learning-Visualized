@@ -50,12 +50,12 @@ export const CLASSIC_NLP_TRANSFORMER_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: predict whether a wider sparse block budget improves quality, memory traffic, or both before changing the control.',
   ),
   turboquant: cardSet(
-    'TurboQuant compresses KV-cache state so long-context decoding can move fewer bits through memory.',
-    'The bottleneck is often not multiplying numbers but repeatedly reading old keys and values. Compression helps when those reads dominate.',
-    'The core tradeoff is cache bytes per token versus distortion of attention-relevant dot products after quantization and reconstruction.',
-    'Lower KV precision while keeping context length fixed and compare memory footprint, reconstruction error, and attention-score drift.',
-    'Mistake to avoid: fewer bits are useful only if the compressed representation preserves the geometry attention actually relies on.',
-    'Try it: halve the bits per cached value and predict the memory reduction before inspecting the quality penalty.',
+    'TurboQuant rotates vectors randomly, then scalar-quantizes each coordinate with one precomputed Lloyd-Max codebook, reaching near-optimal distortion at a few bits per coordinate with no calibration data.',
+    'Rotation makes every coordinate of every unit vector follow the same known distribution, so the optimal rounding levels can be computed once, in advance.',
+    'D_mse is within about 2.72x of the 4^(-b) lower bound; spending the last bit on a 1-bit QJL sketch of the residual makes inner-product estimates unbiased instead of shrunk.',
+    'Quantize spiky vectors with and without rotation at 3 bits and compare distortion, then check the slope of estimated against true attention scores.',
+    'Mistake to avoid: lowest reconstruction error is not best attention — the MSE quantizer shrinks every logit by a fixed factor, flattening the softmax.',
+    'Try it: predict the distortion change from 3 to 4 bits (about fourfold) and the effective bits once the stored norms are counted.',
   ),
   bert: cardSet(
     'BERT is an encoder-only Transformer pretrained to build bidirectional contextual token representations.',
