@@ -124,7 +124,7 @@ test('lesson pages and the central labs route can resolve code lab groups', asyn
   assert.ok(getLessonCodeLabExercises('word2vec').length > 0);
 
   const appSource = await readFile(new URL('../../App.jsx', import.meta.url), 'utf8');
-  const animationPageSource = await readFile(new URL('../../pages/AnimationPage.jsx', import.meta.url), 'utf8');
+  const animationPageSource = await readFile(new URL('../../components/lesson/LessonSectionView.jsx', import.meta.url), 'utf8');
 
   assert.match(appSource, /path="\/labs"/);
   assert.match(animationPageSource, /LessonCodeLab/);

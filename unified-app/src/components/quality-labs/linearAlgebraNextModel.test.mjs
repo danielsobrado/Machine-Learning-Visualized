@@ -55,8 +55,8 @@ test('row reduction derives all four fundamental subspaces consistently', () => 
     nullSpace: 1,
     leftNullSpace: 1,
   });
-  assert.deepEqual(lab.nullBasis[0].map(Math.round), [1, -2, 1]);
-  assert.deepEqual(lab.leftNullBasis[0].map(Math.round), [-2, 1, 0]);
+  assert.deepEqual(lab.nullBasis[0].map((v) => Math.round(v) || 0), [1, -2, 1]);
+  assert.deepEqual(lab.leftNullBasis[0].map((v) => Math.round(v) || 0), [-2, 1, 0]);
   for (const basisVector of lab.nullBasis) {
     for (const value of matrixVector(SUBSPACES_NEXT_DEFAULTS.matrix, basisVector)) close(value, 0);
   }

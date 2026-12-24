@@ -57,7 +57,7 @@ export function validateLessonCodeLabGroup(group) {
       errors.push(`${lessonId}/${exerciseId}: starter code must differ from the solution`);
     }
     if (!Array.isArray(exercise?.hints) || exercise.hints.length < 1) {
-      errors.push(`${lessonId}/${exerciseId}: at least one useful hint is required`);
+      errors.push(`${lessonId}/${exerciseId}: hints must contain at least one useful hint`);
     }
     if (!exercise?.explanation || exercise.explanation.trim().length < 30) {
       errors.push(`${lessonId}/${exerciseId}: explanation is too thin`);

@@ -31,7 +31,7 @@ export function computeChainGraph({ x, w, b, target, learningRate }) {
   const loss = 0.5 * error * error;
   const dLossDa = error;
   const dAdZ = z > 0 ? 1 : 0;
-  const dLossDz = dLossDa * dAdZ;
+  const dLossDz = dLossDa * dAdZ || 0; // normalize -0 when the ReLU blocks
   const dLossDw = dLossDz * x;
   const dLossDb = dLossDz;
   const dLossDx = dLossDz * w;

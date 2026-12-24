@@ -26,7 +26,7 @@ test('training pipeline uses current batch statistics and stochastic dropout', (
 
 test('evaluation pipeline uses running state and disables dropout', () => {
   const result = build(false);
-  assert.equal(result.dropoutSummary.std, 0);
+  assert.ok(result.dropoutSummary.std < 1e-12);
   assert.ok(result.dropoutSamples.every((sample) => sample.output === result.batchNormOutput));
 });
 

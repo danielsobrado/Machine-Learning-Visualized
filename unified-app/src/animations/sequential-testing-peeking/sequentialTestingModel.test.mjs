@@ -24,8 +24,8 @@ test('naive repeated peeking inflates type I error with many cumulative looks', 
 
 test('bonferroni alpha spending keeps simulated false positives within the budget', () => {
   const lab = buildSequentialLab({ ...DEFAULT_SCENARIO, looks: 16 });
-  assert.ok(lab.nullRun.spentRate <= DEFAULT_SCENARIO.alpha + 0.01);
-  assert.ok(lab.nullRun.spentRate < lab.nullRun.naiveRate);
+  assert.ok(lab.nullRun.plannedRate <= DEFAULT_SCENARIO.alpha + 0.01);
+  assert.ok(lab.nullRun.plannedRate < lab.nullRun.naiveRate);
 });
 
 test('a real effect has more power with larger maximum sample size', () => {

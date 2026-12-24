@@ -1,4 +1,5 @@
 import { chapters } from '../../../data/qwenNext.js';
+import { getLessonCatalogNumber } from '../../../data/lessonCatalogNumbers.js';
 
 // Executable JavaScript exercises use the existing sandboxed lesson-code runner.
 const specs = [
@@ -33,11 +34,12 @@ function literal(value) {
 }
 export const QWEN_NEXT_LABS = chapters.map((chapter, chapterIndex) => ({
   lessonId: chapter.id, title: chapter.title, categoryId: 'frontier-llms',
+  groupNumber: getLessonCatalogNumber(chapter.id, 'frontier-llms'),
   exercises: specs[chapterIndex].map(([title, objective, signature, body, cases], index) => {
     const name = signature.split('(')[0];
     return {
       id: `${chapter.id}-code-${index + 1}`, lessonId: chapter.id, group: chapter.title,
-      stepLabel: `Practice ${index + 1}`, title, objective, concept: chapter.formula,
+      stepLabel: `${getLessonCatalogNumber(chapter.id, 'frontier-llms')}.${index + 1}`, title, objective, concept: chapter.formula,
       difficulty: index ? 'core' : 'warmup', language: 'javascript',
       starterCode: `function ${signature} {\n  // TODO: ${objective}\n  return null;\n}`,
       solution: `function ${signature} {\n  ${body}\n}`,

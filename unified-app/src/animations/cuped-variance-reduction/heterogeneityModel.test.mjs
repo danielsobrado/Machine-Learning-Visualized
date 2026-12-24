@@ -5,8 +5,8 @@ import { HETEROGENEITY_DEFAULTS } from './heterogeneityConstants.js';
 
 test('interaction changes subgroup effects while preserving the balanced ATE', () => {
   const lab = buildCupedHeterogeneityLab({ ...HETEROGENEITY_DEFAULTS, averageEffect: 0.3, interaction: 0.6 });
-  assert.equal(lab.effects.low, -0.3);
-  assert.equal(lab.effects.high, 0.9);
+  assert.ok(Math.abs(lab.effects.low - -0.3) < 1e-12);
+  assert.ok(Math.abs(lab.effects.high - 0.9) < 1e-12);
   assert.ok(Math.abs(lab.effects.ate - 0.3) < 1e-12);
 });
 

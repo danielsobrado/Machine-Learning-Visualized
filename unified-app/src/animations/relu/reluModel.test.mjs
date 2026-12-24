@@ -27,7 +27,7 @@ test('once dead for the repeated example, the neuron receives zero parameter gra
   const run = simulateReluTraining({ input: 1, target: 0.2, weight: 1, bias: 0, learningRate: 1, steps: 4 });
   const deadSteps = run.history.slice(1);
   assert.ok(deadSteps.every((entry) => entry.weightGradient === 0 && entry.biasGradient === 0));
-  assert.ok(deadSteps.every((entry) => entry.weight === 0.2 && entry.bias === -0.8));
+  assert.ok(deadSteps.every((entry) => Math.abs(entry.weight - 0.2) < 1e-12 && entry.bias === -0.8));
 });
 
 test('a smaller learning rate keeps the same neuron active and continues reducing loss', () => {

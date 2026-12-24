@@ -52,7 +52,7 @@ export function generateEvents(scenario) {
     const entityId = `E${(i % ENTITY_COUNT) + 1}`;
     const eventTime = Math.floor(i / ENTITY_COUNT) * 6 + (i % ENTITY_COUNT);
     const isLate = hash01(i, 1) < scenario.lateArrivalRate / 100;
-    const delay = isLate ? 8 + Math.floor(hash01(i, 2) * 18) : Math.floor(hash01(i, 3) * 3);
+    const delay = isLate ? 8 + Math.floor(hash01(i, 2) * 18) : 0;
     const schemaVersion = schemaVersionForEvent(i, scenario.schemaDriftRate);
     const value = 40 + (i % ENTITY_COUNT) * 7 + Math.sin(i / 4) * 12 + Math.floor(hash01(i, 5) * 8);
     const base = {

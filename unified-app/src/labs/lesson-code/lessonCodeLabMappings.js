@@ -35,6 +35,12 @@ const SOURCES = {
 export const CUSTOM_LESSON_CODE_LABS = new Set([
   'optimizers',
   'ppo-clipped-policy-gradient',
+  'qwen-hybrid-qsa',
+  'qwen-gated-residual',
+  'qwen-ngram-embedding',
+  'qwen-multimodal-moe',
+  'qwen-training-recipe',
+  'qwen-reasoning-control',
 ]);
 
 /**
@@ -310,7 +316,7 @@ export const LESSON_GROUP_MAPPINGS = {
     groups: ['Uncond branch', 'Cond branch', 'Scale mix', 'Zero-scale identity'],
   },
   'unet-vs-dit': { source: 'diffusion', groups: ['U-Net vs DiT step'] },
-  'sd3-overview': { source: 'diffusion', groups: ['VAE downscale'] },
+  'sd3-overview': { source: 'diffusion', groups: ['encode scale', 'Joint attention sequence'] },
   'flow-matching': { source: 'diffusion', groups: ['Flow matching step'] },
   'diffusion-vae': { source: 'diffusion', groups: ['encode scale'] },
   'tokenizer-bpe': { source: 'diffusion', groups: ['BPE train step'] },

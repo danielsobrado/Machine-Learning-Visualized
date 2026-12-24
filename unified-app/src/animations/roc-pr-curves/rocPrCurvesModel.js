@@ -91,7 +91,7 @@ export function curvePoints(bands = REFERENCE_BANDS, thresholds = null) {
 
 export function trapezoidArea(points, xKey, yKey) {
   if (!Array.isArray(points) || points.length < 2) return 0;
-  const sorted = [...points].sort((left, right) => left[xKey] - right[xKey] || left[yKey] - right[yKey]);
+  const sorted = [...points].sort((left, right) => left[xKey] - right[xKey] || right[yKey] - left[yKey]);
   return sorted.slice(1).reduce((area, point, index) => {
     const previous = sorted[index];
     const width = point[xKey] - previous[xKey];

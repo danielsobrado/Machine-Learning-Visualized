@@ -10,7 +10,7 @@ export function requireAlpha(alpha) {
 export function leakyRelu(value, alpha) {
   requireFinite(value, 'value');
   requireAlpha(alpha);
-  return value >= 0 ? value : alpha * value;
+  return value >= 0 ? value : alpha * value || 0; // normalize -0 at alpha = 0
 }
 
 export function leakyReluDerivative(value, alpha) {

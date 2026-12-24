@@ -28,7 +28,7 @@ export function reluTrainingStep({ input, target, weight, bias, learningRate }) 
   const error = activation - target;
   const loss = 0.5 * error * error;
   const localSlope = reluDerivative(z);
-  const dLossDz = error * localSlope;
+  const dLossDz = error * localSlope || 0; // normalize -0 for a dead neuron
   const weightGradient = dLossDz * input;
   const biasGradient = dLossDz;
   const nextWeight = weight - (learningRate * weightGradient);

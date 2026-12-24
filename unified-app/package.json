@@ -12,7 +12,7 @@
     "audit:assessment-semantic": "node scripts/audit-assessment-semantic-coverage.mjs",
     "audit:assessment-duplicates": "node scripts/audit-assessment-near-duplicates.mjs",
     "images:optimize": "node scripts/optimize-images.mjs",
-    "test": "node --test src/**/*.test.mjs",
+    "test": "node scripts/run-tests.mjs",
     "build": "vite build",
     "postbuild": "node scripts/generate-route-meta.mjs",
     "preview": "vite preview"
