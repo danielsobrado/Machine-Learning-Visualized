@@ -110,6 +110,7 @@ const EQUATION_OVERRIDES = {
   'rag-chunking-context': 'chunks=\\operatorname{Split}(D,size,overlap)\\quad pack=\\arg\\max_{token\\ budget}\\sum relevance',
   'rag-vector-indexing': '\\operatorname{ANN}(q,I)\\approx \\arg\\max_{x_i\\in D}\\cos(q,x_i)',
   'rag-reranking-grounding': '\\text{Recall@}k \\le \\text{Recall@}D_{\\text{pool}},\\quad \\text{RRF}=\\sum \\frac{1}{60+\\text{rank}},\\quad \\text{MMR}=\\lambda\\,\\text{rel}-(1-\\lambda)\\max\\text{sim}',
+  'multimodal-llm': 'N=(R/P)^2\\ \\text{per tile},\\quad \\text{signal}\\le(\\text{size}/P)^2,\\quad \\text{details carried}\\le Q,\\quad \\text{answer}\\sim\\sigma(\\text{evidence}-\\text{prior})',
   rag: 'p(y\\mid q,\\operatorname{top\\text{-}}k(q))\\quad \\text{accuracy}\\le\\text{recall@}k,\\quad \\text{filter before search}',
   'rag-failure-modes': '\\text{answer} \\le \\text{context} \\le \\text{pool} \\le \\text{chunk} \\le \\text{corpus ceilings}',
   'diffusion-basics': 'x_t=\\sqrt{\\bar{\\alpha}_t}\\,x_0+\\sqrt{1-\\bar{\\alpha}_t}\\,\\epsilon,\\quad \\hat{x}_0=(x_t-\\sqrt{1-\\bar{\\alpha}_t}\\,\\hat{\\epsilon}_\\theta)/\\sqrt{\\bar{\\alpha}_t}',

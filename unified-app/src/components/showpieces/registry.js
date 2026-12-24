@@ -45,4 +45,5 @@ export const SHOWPIECE_SIMS = {
   'spec-sparse-attention': () => import('./sims/specSparseBlocks.js'),
   'frontier-llm-architecture-overview': () => import('./sims/archTowers.js'),
   rag: () => import('./sims/ragFlow.js'),
+  'multimodal-llm': () => import('./sims/visionTokens.js'),
 };

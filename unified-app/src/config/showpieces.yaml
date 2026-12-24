@@ -1008,3 +1008,20 @@ rag:
     spread: 1.8
     stepSeconds: 1.4
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+multimodal-llm:
+  title: The connector decides what of the image survives
+  caption: A seeded synthetic scene with a large object, a small object (gold) and a text glyph stroke (rose). Patch brightness is exact coverage of the planted objects; ribbons carry surviving evidence through the connector tokens in the middle to the answer. Pooling thins the middle column and fades the small object; a resampler caps it at Q tokens however fine the grid. The reader is a labelled stand-in; coverage, token counts and costs are exact. Drag to turn the plate.
+  controls:
+    - { id: grid, type: choice, label: Patch grid, value: 24, options: [{ id: 16, label: 16x16 }, { id: 24, label: 24x24 }, { id: 48, label: 48x48 }] }
+    - { id: connector, type: choice, label: Connector, value: projector, options: [{ id: projector, label: Projector }, { id: pooling, label: Pooling }, { id: qformer, label: Q-Former }, { id: cross, label: Cross-attn }] }
+    - { id: prior, type: range, label: Language prior, min: 0, max: 5, step: 0.5, value: 2, digits: 1 }
+  sim:
+    seed: 20261224
+    queries: 32
+    pool: 2
+    spread: 1.7
+    patchSpread: 0.85
+    maxShownTokens: 36
+    stepSeconds: 1.4
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
