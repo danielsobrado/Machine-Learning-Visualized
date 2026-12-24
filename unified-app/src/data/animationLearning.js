@@ -94,7 +94,7 @@ const EQUATION_OVERRIDES = {
   moe: '\\text{active}=\\text{base}+k\\cdot\\text{expert},\\quad \\text{total}=\\text{base}+E\\cdot\\text{expert},\\quad L_{aux}=E\\sum_e f_e P_e',
   'frontier-moe-systems': '\\operatorname{MoE}(x)=\\operatorname{SharedExpert}(x) + \\sum_{e\\in E_{selected}} g_e(x) \\cdot \\operatorname{Expert}_e(x)',
   'multi-head-latent-attention': 'c_t = W_{down} x_t \\quad K_t, V_t \\approx W_{up} c_t',
-  'native-sparse-attention': 'z=g_c z_c + g_s z_s + g_w z_w',
+  'native-sparse-attention': 'o = g_{cmp} o_{cmp} + g_{slc} o_{slc} + g_{win} o_{win},\\ g \\in [0,1] \\text{ each}',
   'grpo-reasoning': 'A_i = \\frac{r_i - \\operatorname{mean}(r)}{\\operatorname{std}(r)}',
   'dapo-reasoning-rl': 'L=\\operatorname{mean}_{tokens}\\min(r_t A,\\operatorname{clip}(r_t,1-\\epsilon_{low},1+\\epsilon_{high})A)',
   'coconut-latent-reasoning': 'x_{t+1}=h_t,\\quad \\text{mass(correct leaf)}=q^{d}\\ \\text{without late evidence}',

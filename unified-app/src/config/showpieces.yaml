@@ -911,3 +911,16 @@ eagle-3-1-speculative-decoding:
     spread: 1.15
     stepSeconds: 0.8
     camera: { distance: 3.2, fitAspect: 1.5, yaw: -0.28, pitch: 0.3, sway: 0.16, spin: 0.22, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+native-sparse-attention:
+  title: Read the map, then zoom into blocks
+  caption: A seeded toy with dense attention as ground truth. Eight context blocks feed one query; ribbon brightness is block importance derived from the compression branch's own scores, gold blocks are read in full, and a rose block holds signal the ranking missed. Switch to the diffuse pattern and recall falls toward the budget share, because no ranking can concentrate what is spread evenly. Drag to turn the plate.
+  controls:
+    - { id: pattern, type: choice, label: Pattern, value: needle, options: [{ id: needle, label: Needle }, { id: local, label: Local }, { id: clustered, label: Clustered }, { id: diffuse, label: Diffuse }] }
+    - { id: topK, type: range, label: Selected blocks k, min: 1, max: 8, step: 1, value: 4, digits: 0 }
+    - { id: sharpness, type: range, label: Query sharpness, min: 4, max: 24, step: 1, value: 16, digits: 0 }
+  sim:
+    seed: 7
+    spread: 1.5
+    stepSeconds: 0.8
+    camera: { distance: 3.2, fitAspect: 1.5, yaw: -0.28, pitch: 0.3, sway: 0.16, spin: 0.22, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }

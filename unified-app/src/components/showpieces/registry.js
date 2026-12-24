@@ -38,4 +38,5 @@ export const SHOWPIECE_SIMS = {
   'matrix-multiplication': () => import('./sims/tileFlow.js'),
   'matrix-decompositions': () => import('./sims/factorTiles.js'),
   'eagle-3-1-speculative-decoding': () => import('./sims/draftTree.js'),
+  'native-sparse-attention': () => import('./sims/sparseBlocks.js'),
 };
