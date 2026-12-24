@@ -792,14 +792,15 @@ diffusion-vae:
     camera: { distance: 3.15, fitAspect: 1.72, yaw: -0.3, pitch: 0.66, sway: 0.2, spin: 0.2, target: [0, 0.16, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
 
 tokenizer-bpe:
-  title: Letters fuse into tokens
-  caption: The tokenizer looks for the pair that appears most often and glues it together everywhere, then looks again. Pieces that keep coming back grow into whole words. Type your own text and repeat a few words.
+  title: Frequent byte pairs fuse into tokens
+  caption: Byte-level BPE trained on your text. The most frequent adjacent byte pair inside each pretoken is glued everywhere, then pairs are recounted; merges never cross a pretoken boundary, and a leading space can fuse into the word after it. Type your own text and repeat a few words.
   timeline: true
   controls:
     - { id: text, type: text, label: Your text, value: she sells sea shells by the sea shore the shells she sells are sea shells, maxLength: 90 }
+    - { id: merges, type: range, label: Merges learned, min: 0, max: 40, step: 1, value: 24, digits: 0 }
   sim:
     fallback: low lower lowest slow slower slowest
-    maxLetters: 90
+    maxLetters: 180
     maxMerges: 24
     secondsPerMerge: 1.15
     letter: 0.128

@@ -1,6 +1,6 @@
 import { hashSeed } from '../../terrain/terrainModel.js';
 import { createBoxField } from './boxField.js';
-import { learnMerges } from './bytePairModel.js';
+import { displayToken, planMerges } from '../../../animations/tokenizer-bpe/bpeModel.js';
 import { createOrbit } from './camera.js';
 import { beginOverlay, beginScene, blend, rgbPalette, smooth } from './scene.js';
 import { addTile, flowRows, wallWidth, wallZoom, writeOnTile } from './tileText.js';
@@ -26,7 +26,7 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
   };
   const load = () => {
     const text = params.text.trim() ? params.text : config.fallback;
-    frames = learnMerges(text.toLowerCase(), config.maxMerges);
+    frames = planMerges(text, params.merges ?? config.maxMerges);
     time = 0;
     arrange();
   };
@@ -46,6 +46,7 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
       arrange();
     },
     setParams(next) {
+      if (JSON.stringify(next) === JSON.stringify(params)) return;
       params = next;
       load();
     },
@@ -86,7 +87,9 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
             const excited = pairs ? smooth(phase / 0.3) * (1 - joining * 0.6) : 0;
             const tile = { x: (left + right) / 2, y: y + layout.middle, width: right - left, height: config.height, depth };
             addTile(boxes, { ...tile, colour: blend(colour, [1, 1, 1], excited * 0.45), glow: 0.15 + excited });
-            [...token].forEach((letter, k) => written.push({ text: letter, x: cursor + (k + 0.5) * config.letter, y: tile.y, height: config.height, depth }));
+            const shown = displayToken(token);
+            const letters = shown.length === token.length ? [...shown] : Array(token.length).fill('·');
+            letters.forEach((letter, k) => written.push({ text: letter, x: cursor + (k + 0.5) * config.letter, y: tile.y, height: config.height, depth }));
             cursor += width;
           });
           if (pairs) item += 1;

@@ -422,7 +422,7 @@ export const categories = [
       { id: 'sd3-overview', name: 'SD3 Architecture Overview', icon: Cpu, description: 'Complete Stable Diffusion 3 pipeline' },
       { id: 'flow-matching', name: 'Flow Matching', icon: Workflow, description: 'Flow-based generative modeling' },
       { id: 'diffusion-vae', name: 'VAE for Diffusion', icon: Shuffle, description: 'Latent space encoding for images' },
-      { id: 'tokenizer-bpe', name: 'BPE & Unigram Tokenizers', icon: Hash, description: 'Text tokenization methods' },
+      { id: 'tokenizer-bpe', name: 'BPE Tokenizer', icon: Hash, description: 'Byte-level merges, fertility and vocabulary cost' },
       { id: 'clip-encoder', name: 'CLIP Text Encoder', icon: Target, description: 'Contrastive language-image pretraining' },
       { id: 't5-encoder', name: 'T5 Text Encoder', icon: FileText, description: 'Text-to-text transfer transformer' },
       { id: 'joint-attention', name: 'Joint Attention', icon: CircleDot, description: 'Multi-modal attention mechanism' },

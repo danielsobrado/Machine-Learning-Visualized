@@ -66,12 +66,12 @@ export const GENERATIVE_RELIABILITY_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: keep the diffusion model perfect but make the autoencoder reconstruction worse and predict the final image quality ceiling.',
   ),
   'tokenizer-bpe': cardSet(
-    'BPE tokenization builds a vocabulary by repeatedly merging frequent adjacent symbol pairs.',
-    'Start with small pieces, then glue together pairs that repeatedly occur. Common strings become short token sequences while rare strings remain more fragmented.',
-    'Each merge replaces every applicable occurrence of a selected pair with one new vocabulary symbol, reducing sequence length where that pair occurs.',
-    'Apply one merge to a short corpus and count exactly how many tokens disappear before choosing the next pair.',
-    'Mistake to avoid: changing the tokenizer vocabulary changes token IDs and therefore the interface to learned embeddings; it is not a drop-in serving tweak.',
-    'Try it: compare a general tokenizer with a domain tokenizer on one biomedical word and predict the context-budget difference.',
+    'Byte-level BPE builds a vocabulary by repeatedly merging the most frequent adjacent byte pair inside pretokens.',
+    'Start with 256 byte tokens, then glue together pairs that repeatedly occur. Common strings become short token sequences while rare strings remain fragmented, and nothing is ever unknown.',
+    'Vocab = 256 + merges; encoding replays merges in learned rank order, lowest rank first, and embedding parameters cost vocab × hidden.',
+    'Change the merges kept and watch held-out compression flatten while the embedding table and the share of unused merges keep growing.',
+    'Mistake to avoid: encoding is not greedy longest-match and does not recount frequencies in new text; rank order decides, and changing merges changes token IDs.',
+    'Try it: encode the same sentence in English and Finnish with an English-heavy tokenizer and predict the fertility difference.',
   ),
   'clip-encoder': cardSet(
     'CLIP learns image and text encoders whose outputs are close when an image and caption match.',

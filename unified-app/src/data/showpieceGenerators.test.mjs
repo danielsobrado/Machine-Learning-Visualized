@@ -40,7 +40,7 @@ test('influence spreads one pixel per convolution and everywhere after attention
 test('merges take the most common pair first and never lose letters', () => {
   const frames = learnMerges('low lower lowest', 10);
   assert.deepEqual(frames[1].pair, ['l', 'o']);
-  frames.forEach(({ words }) => assert.equal(words.map((word) => word.join('')).join(' '), 'low lower lowest'));
+  frames.forEach(({ words }) => assert.equal(words.map((word) => word.join('')).join(''), 'low lower lowest'));
 });
 
 test('span corruption keeps every word exactly once', () => {
