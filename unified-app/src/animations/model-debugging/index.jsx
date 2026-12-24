@@ -1,468 +1,260 @@
 import React, { useMemo, useState } from 'react';
+import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  RotateCcw,
-  Search,
-  SlidersHorizontal,
-} from 'lucide-react';
+  ControlBench, Formula, Note, NoteRow, Plate, Readouts, Slider,
+} from '../_shared/notebook';
+import { FAULTS, diagnose, signatureMatrix } from './debuggingModel';
 
-const SCENARIOS = [
-  {
-    id: 'segment-weakness',
-    title: 'Recall is fine overall, but one segment regresses',
-    description:
-      'The total metric is stable, yet support quality drops for a specific user population in production.',
-    rootCause: 'data',
-    evidence: {
-      data: 'Traffic mix changed after a rollout: more low-activity users now dominate recent logs.',
-      training: 'Training and validation looked stable at the end of model fit.',
-      evaluation: 'Aggregate validation and calibration looked healthy; a subgroup has rising FN.',
-      serving: 'Postprocessing and scaling stayed constant.',
-    },
-    slices: [
-      { segment: 'High-activity users', support: 180, errorRate: 0.13 },
-      { segment: 'Low-activity users', support: 72, errorRate: 0.52 },
-      { segment: 'New regions', support: 29, errorRate: 0.58 },
-    ],
-    metrics: { train: 0.93, valid: 0.91, prod: 0.83, falseNeg: 0.38 },
-    interventions: [
-      {
-        id: 'split-audit',
-        target: 'data',
-        label: 'Recompute production train/serving diagnostics by segment',
-        lift: 0.08,
-        collateral: 0,
-      },
-      {
-        id: 'harder-regularization',
-        target: 'overfit',
-        label: 'Add additional regularization and early stop',
-        lift: 0.01,
-        collateral: -0.02,
-      },
-      {
-        id: 'threshold-only',
-        target: 'threshold',
-        label: 'Raise global decision threshold',
-        lift: 0.0,
-        collateral: -0.06,
-      },
-    ],
-  },
-  {
-    id: 'leakage-learn',
-    title: 'Impossibly high validation with disappointing production',
-    description: 'Cross-validation seems excellent, but fresh holdout traffic still crashes performance.',
-    rootCause: 'training',
-    evidence: {
-      data: 'A feature is generated from an external identifier that leaks future activity.',
-      training: 'Leak-prone feature is learned with the rest of the pipeline before splitting.',
-      evaluation: 'Leakage appears strongest in long-tail campaigns.',
-      serving: 'Serving contract still receives the same field and appears overconfident.',
-    },
-    slices: [
-      { segment: 'Campaign A', support: 102, errorRate: 0.11 },
-      { segment: 'Campaign B', support: 130, errorRate: 0.47 },
-      { segment: 'Campaign C', support: 60, errorRate: 0.49 },
-    ],
-    metrics: { train: 0.96, valid: 0.95, prod: 0.78, falseNeg: 0.29 },
-    interventions: [
-      {
-        id: 'remove-leaky-feature',
-        target: 'training',
-        label: 'Remove target-derived feature and rebalance data splits',
-        lift: 0.11,
-        collateral: -0.01,
-      },
-      {
-        id: 'strict-split',
-        target: 'training',
-        label: 'Fit all transforms inside each split',
-        lift: 0.06,
-        collateral: 0,
-      },
-      {
-        id: 'model-size-up',
-        target: 'capacity',
-        label: 'Increase model capacity and fit longer',
-        lift: 0.0,
-        collateral: -0.03,
-      },
-    ],
-  },
-  {
-    id: 'serving-noise',
-    title: 'Decision rules flap even while data looks stable',
-    description: 'Input stats are stable, but predictions vary with non-material request noise.',
-    rootCause: 'serving',
-    evidence: {
-      data: 'Feature names, units, and source coverage did not materially shift.',
-      training: 'Weights are unchanged and checkpoints are frozen.',
-      evaluation: 'Calibration is acceptable at periodic checkpoints.',
-      serving: 'Feature ordering and preprocessing version changed with backend rollout.',
-    },
-    slices: [
-      { segment: 'High confidence', support: 135, errorRate: 0.22 },
-      { segment: 'Mid confidence', support: 198, errorRate: 0.31 },
-      { segment: 'Low confidence', support: 76, errorRate: 0.37 },
-    ],
-    metrics: { train: 0.9, valid: 0.89, prod: 0.8, falseNeg: 0.24 },
-    interventions: [
-      {
-        id: 'pin-preprocessing',
-        target: 'serving',
-        label: 'Lock feature schema, scaling version, and input ordering',
-        lift: 0.07,
-        collateral: 0.01,
-      },
-      {
-        id: 'recalibrate',
-        target: 'calibration',
-        label: 'Run post-hoc recalibration and recalibrate decision boundary',
-        lift: 0.03,
-        collateral: -0.01,
-      },
-      {
-        id: 'wait-for-volume',
-        target: 'serving',
-        label: 'Collect more production traffic before tuning',
-        lift: 0.01,
-        collateral: 0,
-      },
-    ],
-  },
-];
+const pct = (v, digits = 1) => `${(v * 100).toFixed(digits)}%`;
+const pts = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)} pts`;
 
-const STAGE_ORDER = ['data', 'training', 'evaluation', 'serving'];
-const STAGE_LABELS = {
-  data: 'Data',
-  training: 'Training',
-  evaluation: 'Evaluation',
-  serving: 'Serving',
-};
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function pct(value, digits = 1) {
-  return `${(value * 100).toFixed(digits)}%`;
-}
-
-function computeMetrics(base, intervention, isAlignedGuess, isAlignedIntervention) {
-  const lift = isAlignedGuess && isAlignedIntervention ? intervention.lift : 0;
-  const collateral = intervention.collateral || 0;
-  return {
-    train: clamp(base.train - 0.02 + lift * 0.4, 0.62, 1),
-    valid: clamp(base.valid + lift * 0.5, 0.63, 1),
-    prod: clamp(base.prod + lift + collateral, 0.45, 1),
-    precision: clamp(base.prod * 0.88 + (isAlignedGuess ? 0.03 : 0), 0.45, 1),
-    recall: clamp(0.73 + lift * 1.8 + collateral * 1.3, 0.45, 0.98),
-    falseNeg: clamp(base.falseNeg - lift * 1.3 - collateral * 0.7, 0.02, 0.95),
-    gain: lift,
-  };
-}
-
-function Stat({ label, value, detail, tone = 'slate' }) {
-  const classes = {
-    slate: 'border-slate-200 bg-white text-slate-900',
-    amber: 'border-amber-200 bg-amber-50 text-amber-950',
-    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-950',
-    rose: 'border-rose-200 bg-rose-50 text-rose-950',
-  }[tone];
+function SignatureTable({ rows, selected, onSelect }) {
   return (
-    <div className={`rounded-lg border p-4 ${classes}`}>
-      <p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p>
-      <strong className="mt-1 block text-2xl font-black">{value}</strong>
-      <span className="mt-2 block text-sm leading-6 text-slate-700">{detail}</span>
-    </div>
-  );
-}
-
-function StageCard({ label, selected, isSignal }) {
-  return (
-    <div className={`rounded-lg border p-3 text-left text-sm ${selected ? 'border-cyan-300 bg-cyan-50' : 'border-slate-200 bg-white'}`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-black text-slate-800">{label}</span>
-        {selected && <CheckCircle2 size={16} className="text-cyan-900" />}
-      </div>
-      <span className="text-slate-600">
-        {selected
-          ? isSignal
-            ? 'This check is the strongest candidate for the current suspicion.'
-            : 'Useful context, but not the likely primary fault.'
-          : 'Not checked yet'}
-      </span>
-    </div>
-  );
-}
-
-function SliceChart({ slices, appliedLift }) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <h3 className="text-sm font-black uppercase tracking-wide text-slate-600">Slice-level errors</h3>
-      <div className="mt-4 space-y-3">
-        {slices.map((slice) => {
-          const predicted = clamp(slice.errorRate - appliedLift, 0.02, 0.99);
-          return (
-            <div key={slice.segment} className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-semibold text-slate-700">{slice.segment}</span>
-                <span className="text-xs font-black text-slate-500">n={slice.support}</span>
-              </div>
-              <div className="h-4 rounded bg-slate-100">
-                <div className="h-4 rounded bg-rose-500" style={{ width: `${predicted * 100}%` }} />
-              </div>
-              <div className="flex items-center justify-between text-xs text-slate-500">
-                <span>after patch: {pct(predicted)}</span>
-                <span>before: {pct(slice.errorRate)}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-slate-500">
+            <th className="py-1 pr-3 font-bold">Injected fault</th>
+            <th className="py-1 pr-3 font-bold">Train</th>
+            <th className="py-1 pr-3 font-bold">Val</th>
+            <th className="py-1 pr-3 font-bold">Prod</th>
+            <th className="py-1 pr-3 font-bold">Train−val</th>
+            <th className="py-1 pr-3 font-bold">Slice A−B</th>
+            <th className="py-1 pr-3 font-bold">Shuffle-labels val</th>
+            <th className="py-1 pr-3 font-bold">Verdict from probes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const label = FAULTS.find((f) => f.id === row.fault)?.label || row.fault;
+            const isSelected = row.fault === selected;
+            return (
+              <tr key={row.fault} className={`border-t border-slate-200 ${isSelected ? 'bg-slate-100' : ''}`}>
+                <td className="py-1.5 pr-3">
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onSelect(row.fault)}
+                    className={`text-left font-semibold underline-offset-2 hover:underline ${isSelected ? 'text-slate-950' : 'text-slate-700'}`}
+                  >
+                    {label}
+                  </button>
+                </td>
+                <td className="py-1.5 pr-3 font-mono">{pct(row.trainAcc)}</td>
+                <td className="py-1.5 pr-3 font-mono">{pct(row.valAcc)}</td>
+                <td className="py-1.5 pr-3 font-mono font-bold">{pct(row.prodAcc)}</td>
+                <td className="py-1.5 pr-3 font-mono">{pts(row.trainValGap)}</td>
+                <td className="py-1.5 pr-3 font-mono">{pts(row.sliceGap)}</td>
+                <td className="py-1.5 pr-3 font-mono">{pct(row.shuffleValAcc)}</td>
+                <td className="py-1.5 pr-3 font-semibold text-slate-800">{diagnose(row).verdict}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
 
 export default function ModelDebugging() {
-  const [scenarioId, setScenarioId] = useState(SCENARIOS[0].id);
-  const [checked, setChecked] = useState({
-    data: false,
-    training: false,
-    evaluation: false,
-    serving: false,
-  });
-  const [rootCauseGuess, setRootCauseGuess] = useState('data');
-  const [interventionId, setInterventionId] = useState(SCENARIOS[0].interventions[0].id);
+  const [fault, setFault] = useState('leakage');
+  const [severity, setSeverity] = useState(0.7);
+  const [trainSize, setTrainSize] = useState(800);
 
-  const scenario = useMemo(
-    () => SCENARIOS.find((entry) => entry.id === scenarioId) || SCENARIOS[0],
-    [scenarioId],
+  const rows = useMemo(
+    () => signatureMatrix({ severity, trainSize }),
+    [severity, trainSize],
   );
-  const intervention = useMemo(
-    () => scenario.interventions.find((entry) => entry.id === interventionId) || scenario.interventions[0],
-    [interventionId, scenario.interventions],
-  );
+  const selected = rows.find((r) => r.fault === fault) || rows[0];
+  const control = rows.find((r) => r.fault === 'none');
+  const verdict = diagnose(selected);
+  const faultMeta = FAULTS.find((f) => f.id === fault);
 
-  const causeOptions = useMemo(() => STAGE_ORDER.slice(), []);
-  const checkedCount = STAGE_ORDER.filter((stage) => checked[stage]).length;
-  const alignedGuess = rootCauseGuess === scenario.rootCause;
-  const alignedIntervention = intervention.target === scenario.rootCause;
-  const localization = alignedGuess ? Math.min(100, Math.round((checkedCount / STAGE_ORDER.length) * 100)) : 0;
-  const metrics = useMemo(
-    () => computeMetrics(scenario.metrics, intervention, alignedGuess, alignedIntervention),
-    [scenario.metrics, intervention, alignedGuess, alignedIntervention],
-  );
-
-  const reset = () => {
-    setChecked({
-      data: false,
-      training: false,
-      evaluation: false,
-      serving: false,
-    });
-    setRootCauseGuess(scenario.rootCause);
-    setInterventionId(scenario.interventions[0].id);
-  };
+  const probes = [
+    {
+      name: 'Overfit one batch (12 examples)',
+      value: pct(selected.batchAcc, 0),
+      healthy: '100%',
+      reads: 'Can the training code fit anything at all? If not, stop: the bug is in the update rule, loss, or labels wiring — no data check can outrank it.',
+    },
+    {
+      name: 'Initial loss',
+      value: selected.initialLoss.toFixed(3),
+      healthy: 'ln 2 ≈ 0.693',
+      reads: 'A fresh binary classifier should start at chance. Far from ln 2 means the head, label encoding, or loss is wrong before training begins.',
+    },
+    {
+      name: 'Shuffle labels, re-run pipeline, retrain',
+      value: `${pct(selected.shuffleValAcc)} val`,
+      healthy: `≈ majority ${pct(selected.majority)}`,
+      reads: 'Still scoring after shuffling means features carry the label (leakage) or rows duplicate across splits. The feature pipeline must be re-run after shuffling, or a target-derived field hides.',
+    },
+    {
+      name: 'Simple baseline (one feature)',
+      value: `${pct(selected.simpleValAcc)} val`,
+      healthy: 'full model clearly above',
+      reads: 'If the full model cannot beat one honest feature, capacity, features, or labels are the problem — not tuning.',
+    },
+    {
+      name: 'Hand-audit of 200 training labels',
+      value: `${pct(selected.auditAgreement, 0)} agree`,
+      healthy: '≈100%',
+      reads: 'The only probe that directly sees label noise. Asymmetric noise (missed positives) moves the boundary; symmetric noise mostly wrecks calibration.',
+    },
+    {
+      name: 'Train→production distribution (max SMD)',
+      value: `${selected.maxSmd.toFixed(2)} SD`,
+      healthy: '< 0.2 SD',
+      reads: 'Standardized mean difference on raw inputs. Large values say production inputs moved; they do not by themselves prove accuracy fell.',
+    },
+    {
+      name: 'Offline replay vs serving, same rows',
+      value: `${pct(selected.replayAgreement)} agree`,
+      healthy: '100%',
+      reads: 'Disagreement on identical rows isolates train/serve transform skew — feature order, units, scaling version — from every data explanation.',
+    },
+    {
+      name: 'Slice accuracy in production',
+      value: `A ${pct(selected.sliceA.acc)} · B ${pct(selected.sliceB.acc)} (n=${selected.sliceB.n})`,
+      healthy: 'gap within noise',
+      reads: 'Aggregate accuracy can look merely mediocre while one slice is broken. Report support with every slice rate.',
+    },
+    {
+      name: 'Strongest single feature (val AUC)',
+      value: selected.maxFeatureAuc.toFixed(3),
+      healthy: 'well below 1',
+      reads: 'A feature that alone separates the label almost perfectly is leakage until proven otherwise — check its timestamp against prediction time.',
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-black uppercase tracking-wide text-slate-500">Reliability diagnostics</p>
-            <h1 className="mt-1 text-2xl font-black text-slate-950">Model Debugging</h1>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
-              Follow a practical loop: localize the failure first, then test one hypothesis and one intervention at a time.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={reset}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800"
-          >
-            <RotateCcw size={16} />
-            Reset scenario
-          </button>
-        </div>
-
-        <div className="mt-5 grid gap-2">
-          <label className="text-xs font-black uppercase tracking-wide text-slate-600">Choose an incident mode</label>
-          <div className="grid gap-2 lg:grid-cols-3">
-            {SCENARIOS.map((item) => (
+      <Plate
+        label="Reliability diagnostics"
+        title="Same drop, different disease"
+        note={`One known data-generating process, one logistic pipeline, and faults injected one at a time into identical seeded rows (train n=${trainSize}, validation 1,000, production 2,000). The control run scores ${pct(control.prodAcc)} in production. Several faults land production accuracy in the same low-60s — the drop alone cannot tell you which one you have. The probes can.`}
+      >
+        <Formula lines={[
+          'true logit = −0.2 + 1.5·x₁ + 1.0·x₂ + 0.8·x₁x₂     (group B is a slice label only)',
+          'diagnose = ordered probes, each with a healthy range, none told the fault',
+        ]} />
+        <ControlBench label="Injected fault">
+          <div className="flex flex-wrap gap-2">
+            {FAULTS.map((f) => (
               <button
-                key={item.id}
+                key={f.id}
                 type="button"
-                onClick={() => {
-                  setScenarioId(item.id);
-                  setChecked({
-                    data: false,
-                    training: false,
-                    evaluation: false,
-                    serving: false,
-                  });
-                  setRootCauseGuess(item.rootCause);
-                  setInterventionId(item.interventions[0].id);
-                }}
-                className={`rounded-lg border px-3 py-2 text-left text-sm font-black transition ${
-                  scenarioId === item.id
-                    ? 'border-sky-600 bg-sky-600 text-white'
-                    : 'border-slate-300 bg-slate-50 text-slate-800'
-                }`}
-              >
-                {item.title}
-              </button>
-            ))}
-          </div>
-          <p className="text-sm leading-6 text-slate-700">{scenario.description}</p>
-        </div>
-      </section>
-
-      <div className="grid gap-3 md:grid-cols-4">
-        <Stat label="Checks completed" value={`${checkedCount}/${STAGE_ORDER.length}`} detail="Pipeline stages inspected" tone={checkedCount ? 'emerald' : 'slate'} />
-        <Stat label="Root-cause localization" value={`${localization}%`} detail={alignedGuess ? 'Evidence now points to one layer' : 'Need more evidence signals'} tone={alignmentTone(localization)} />
-        <Stat label="Production recall estimate" value={pct(metrics.recall)} detail={`False-negative rate ${pct(metrics.falseNeg, 0)}`} tone={metrics.recall >= 0.82 ? 'emerald' : metrics.recall >= 0.76 ? 'amber' : 'rose'} />
-        <Stat label="Intervention impact" value={alignedIntervention ? `+${pct(metrics.gain)}` : 'No clear lift'} detail={alignedIntervention ? 'Cause and mitigation align' : 'Likely partial or noisy change'} tone={alignedIntervention ? 'emerald' : 'amber'} />
-      </div>
-
-      <section className="grid gap-4 xl:grid-cols-[1fr_1.1fr]">
-        <div className="rounded-lg border border-slate-200 bg-white p-5">
-          <div className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <Search size={16} />
-            Pipeline checklist
-          </div>
-          <div className="grid gap-2">
-            {STAGE_ORDER.map((stage) => (
-              <button key={stage} type="button" onClick={() => setChecked((state) => ({ ...state, [stage]: !state[stage] }))} className="text-left">
-                <StageCard label={STAGE_LABELS[stage]} selected={checked[stage]} isSignal={scenario.rootCause === stage && alignedGuess} />
-              </button>
-            ))}
-          </div>
-
-          {Object.values(checked).some(Boolean) && (
-            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-              <p className="font-black uppercase text-xs tracking-wide text-slate-500">Evidence snippets</p>
-              <ul className="mt-2 space-y-1">
-                {STAGE_ORDER.filter((stage) => checked[stage]).map((stage) => (
-                  <li key={stage}>- {STAGE_LABELS[stage]}: {scenario.evidence[stage]}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-5">
-          <div className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <SlidersHorizontal size={16} />
-            Cause and intervention
-          </div>
-
-          <label className="mb-4 block text-sm font-bold text-slate-700">
-            Root-cause guess
-            <select
-              value={rootCauseGuess}
-              onChange={(event) => setRootCauseGuess(event.target.value)}
-              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-            >
-              {causeOptions.map((cause) => (
-                <option key={cause} value={cause}>
-                  {cause}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="grid gap-2">
-            {scenario.interventions.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setInterventionId(item.id)}
-                className={`rounded-lg border px-3 py-2 text-left text-sm ${
-                  interventionId === item.id
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                aria-pressed={fault === f.id}
+                onClick={() => setFault(f.id)}
+                className={`rounded border px-3 py-1.5 text-sm font-semibold ${
+                  fault === f.id
+                    ? 'border-orange-600 bg-orange-600 text-white'
                     : 'border-slate-300 bg-white text-slate-800'
                 }`}
               >
-                <strong>{item.label}</strong>
-                <p className="mt-1 text-xs text-slate-600">{item.target}</p>
+                {f.label}
               </button>
             ))}
           </div>
+          <Slider label="Fault severity" value={severity} min={0.1} max={1} step={0.05} onChange={setSeverity} format={(v) => v.toFixed(2)} />
+          <Slider label="Training rows" value={trainSize} min={200} max={2000} step={100} onChange={setTrainSize} />
+        </ControlBench>
+        <Readouts
+          items={[
+            { label: 'Train accuracy', value: pct(selected.trainAcc), detail: `loss ${selected.initialLoss.toFixed(3)} → ${selected.finalLoss.toFixed(3)}` },
+            { label: 'Validation accuracy', value: pct(selected.valAcc), detail: `train−val gap ${pts(selected.trainValGap)}` },
+            { label: 'Production accuracy', value: pct(selected.prodAcc), detail: `control ${pct(control.prodAcc)}, val−prod gap ${pts(selected.valProdGap)}` },
+            { label: 'Majority baseline', value: pct(selected.majority), detail: 'validation, always predict the common class' },
+          ]}
+        />
+      </Plate>
 
-          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-            <p className="font-black uppercase tracking-wide text-slate-500 text-xs">Debug rule</p>
-            <p className="mt-2 leading-6">
-              {alignedGuess && alignedIntervention
-                ? 'Cause and intervention are aligned. Run one intervention, re-measure all stages, and then re-run checks.'
-                : 'Try a different root-cause guess or a targeted intervention before changing modeling complexity.'}
-            </p>
-          </div>
-        </div>
-      </section>
+      <Plate
+        label="Signature matrix"
+        title="Every fault, same rows, measured signatures"
+        note="Each row re-runs the whole pipeline with one fault injected; base rows, seeds, and budgets are identical, so differences are the fault, not luck. Read across: leakage is the only row validation loves and production hates; overfitting is the only huge train−val gap; the slice fault hides inside a mediocre aggregate. Click a row to inspect its probes."
+      >
+        <SignatureTable rows={rows} selected={fault} onSelect={setFault} />
+      </Plate>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <section className="rounded-lg border border-slate-200 bg-white p-5">
-          <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600">
-            <Activity size={16} />
-            Before/after metrics
-          </div>
-          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="grid gap-2 sm:grid-cols-3 text-sm">
-              <span>Train: {pct(scenario.metrics.train)} {'->'} {pct(metrics.train)}</span>
-              <span>Valid: {pct(scenario.metrics.valid)} {'->'} {pct(metrics.valid)}</span>
-              <span>Prod: {pct(scenario.metrics.prod)} {'->'} {pct(metrics.prod)}</span>
-            </div>
-            <div className="mt-3 text-sm">
-              <span>Precision: {pct(metrics.precision)}</span>
-              <span className="ml-4">Recall: {pct(metrics.recall)}</span>
-              <span className="ml-4">FN: {pct(metrics.falseNeg, 0)}</span>
-            </div>
-          </div>
-        </section>
-        <SliceChart slices={scenario.slices} appliedLift={alignedGuess && alignedIntervention ? intervention.lift : 0.02} />
-      </div>
+      <Plate
+        label="Diagnostic probes"
+        title={`Probes for: ${faultMeta?.label}`}
+        note={`Stage implicated: ${faultMeta?.stage}. Each probe is measured from the same run and compared with its healthy range. The verdict below is computed from these numbers by fixed rules — it is never told which fault was injected.`}
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-slate-500">
+                <th className="py-1 pr-3 font-bold">Probe</th>
+                <th className="py-1 pr-3 font-bold">Measured</th>
+                <th className="py-1 pr-3 font-bold">Healthy</th>
+                <th className="py-1 pr-3 font-bold">What it discriminates</th>
+              </tr>
+            </thead>
+            <tbody>
+              {probes.map((probe) => (
+                <tr key={probe.name} className="border-t border-slate-200 align-top">
+                  <td className="py-2 pr-3 font-semibold text-slate-800">{probe.name}</td>
+                  <td className="py-2 pr-3 font-mono font-bold text-slate-900">{probe.value}</td>
+                  <td className="py-2 pr-3 text-slate-600">{probe.healthy}</td>
+                  <td className="py-2 pr-3 leading-6 text-slate-700">{probe.reads}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Note tone="warning" label="Verdict from probes">
+          <strong>{verdict.verdict}.</strong> {verdict.evidence}. Order matters: code
+          checks first (one batch, initial loss), then leakage, then serving parity, then
+          labels, slices, and shift, and only then capacity. Tuning before localizing
+          spends the budget hiding the fault.
+        </Note>
+      </Plate>
 
-      <section className="grid gap-3 xl:grid-cols-3">
-        <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-4 text-sm leading-6 text-cyan-900">
-          <h3 className="text-sm font-black uppercase tracking-wide text-cyan-700">First move</h3>
-          <p className="mt-2">
-            Validate data pipeline and serving contracts before touching model weights.
-            Most production incidents are not random model failures; they are boundary mismatches.
-          </p>
-        </div>
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">
-          <h3 className="text-sm font-black uppercase tracking-wide text-rose-700">Common anti-pattern</h3>
-          <p className="mt-2">
-            Tuning one global threshold for every segment can appear to fix one metric while hiding subgroup drift.
-          </p>
-        </div>
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900">
-          <h3 className="text-sm font-black uppercase tracking-wide text-emerald-700">Lesson checkpoint</h3>
-          <p className="mt-2">
-            Consider the run complete when one slice improves and at least two non-target slices remain stable.
-          </p>
-        </div>
-      </section>
+      <Plate label="Failure modes" title="Where the probes themselves mislead">
+        <NoteRow>
+          <Note label="Symmetric label noise">
+            Flipping labels symmetrically preserves the optimal boundary, so accuracy
+            barely moves while probabilities rot. The audit probe and calibration checks
+            see it; accuracy does not. This lab injects asymmetric noise, which is the
+            kind that moves decisions.
+          </Note>
+          <Note label="Shift without harm">
+            Covariate shift with the same P(y|x) and a well-specified model can leave
+            accuracy untouched — inputs moved, the rule still holds. A large SMD is a
+            reason to look, not a verdict. Here the shift also rotates the boundary,
+            which is why production collapses.
+          </Note>
+          <Note label="Small slices">
+            A slice rate on n=29 has a standard error near 9 points. Slice first, but
+            carry support and uncertainty with every slice claim, or noise becomes the
+            incident.
+          </Note>
+        </NoteRow>
+      </Plate>
 
-      <div className="rounded-lg border border-slate-200 bg-slate-900 p-4 text-sm text-white">
-        <div className="flex items-center gap-2 font-black uppercase tracking-wide text-slate-200">
-          <AlertTriangle size={16} />
-          Quick check
-        </div>
-        <p className="mt-2">
-          Do not skip pipeline checks when symptoms look urgent. Slice first, then stage, then mitigation.
+      <Plate label="Check" title="The misconception">
+        <p className="text-sm leading-6 text-slate-700">
+          “Production accuracy fell to the low 60s, so the model is overfitting — add
+          regularization.” At the default settings leakage, label noise, overfitting,
+          and a slice failure all land production in that same band, and regularization
+          fixes only one of them; applied to leakage it can even entrench the leaky
+          feature. A validation or production drop is a symptom with many causes.
+          Localize with probes that discriminate — shuffle labels, replay serving
+          rows offline, audit labels, slice with support — then change one thing and
+          re-measure.
         </p>
-      </div>
+        <p className="mt-3 text-sm text-slate-600">
+          Cluster: <a className="font-bold underline" href="../overfitting/">Overfitting</a> ·{' '}
+          <a className="font-bold underline" href="../data-leakage-deep-dive/">Data leakage deep dive</a> ·{' '}
+          <a className="font-bold underline" href="../model-monitoring/">Model monitoring</a> ·{' '}
+          <a className="font-bold underline" href="../cross-validation/">Cross-validation</a> ·{' '}
+          <a className="font-bold underline" href="../calibration/">Calibration</a>
+        </p>
+      </Plate>
+
+      <AssessmentPanel lessonId="model-debugging" title="Model debugging check" />
     </div>
   );
-}
-
-function alignmentTone(localization) {
-  if (localization >= 100) return 'emerald';
-  if (localization >= 50) return 'amber';
-  return 'slate';
 }
