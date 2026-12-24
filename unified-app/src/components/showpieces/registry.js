@@ -43,4 +43,5 @@ export const SHOWPIECE_SIMS = {
   'fundamental-subspaces': () => import('./sims/subspacePlanes.js'),
   'turboquant': () => import('./sims/rotationCloud.js'),
   'spec-sparse-attention': () => import('./sims/specSparseBlocks.js'),
+  'frontier-llm-architecture-overview': () => import('./sims/archTowers.js'),
 };
