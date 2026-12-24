@@ -247,12 +247,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by choosing Cholesky for an SPD solve, QR over normal equations for least squares, and SVD for rank.',
   ),
   eigenvalue: cardSet(
-    'Eigenvalue analysis solves the problem of finding directions a square matrix only scales, rather than rotates into a new direction.',
-    'Picture dragging a vector until A v lands on the same line; that line is an eigenvector direction.',
-    'The math is A v = lambda v, with nonzero v and lambda recording the scale, flip, or collapse along that direction.',
-    'Use the circle-to-ellipse view and the vector explorer to compare ordinary directions with aligned eigenvector directions.',
-    'Mistake to avoid: a length ratio is not automatically an eigenvalue unless the transformed vector stays aligned with the original direction.',
-    'Check understanding by explaining why rectangular matrices need SVD instead of ordinary eigenvectors of A.',
+    'Eigenvalue analysis solves the problem of finding directions a square matrix only scales, rather than turns into a new direction.',
+    'Picture the unit circle mapped to an ellipse; eigenvector lines are where the image stays on the same line, and some matrices have one such line or none.',
+    'The math is A v = lambda v with det(A - lambda I) = 0; complex pairs rotate, defective matrices lack a second direction, and cond(V) measures eigenvector geometry.',
+    'Switch presets and watch power iteration stall at gap ratio 0.99, flip sign under a negative dominant eigenvalue, and never settle under rotation.',
+    'Mistake to avoid: eigenvalues below 1 do not mean repeated application only shrinks; a nonnormal matrix can amplify 27-fold before decaying.',
+    'Check understanding by explaining why the largest stretch is sigma1, not lambda1, unless A is symmetric.',
   ),
   'qr-decomposition': cardSet(
     'QR decomposition solves the problem of building a stable orthonormal basis for the columns of a matrix.',

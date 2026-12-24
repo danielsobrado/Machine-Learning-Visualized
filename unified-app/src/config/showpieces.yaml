@@ -1025,3 +1025,17 @@ multimodal-llm:
     maxShownTokens: 36
     stepSeconds: 1.4
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+eigenvalue:
+  title: Only eigenvector directions survive unturned
+  caption: The ice unit circle and its gold image under A, computed from the lesson model. Gold and rose lines are real eigenvector directions where they exist; the defective preset has one line for a double eigenvalue and the rotation preset has none, because a complex pair turns every real direction. The sky points are a test vector carried through repeated applications of A, renormalised to the circle for direction, while the growth readout reports the true norm. Drag to turn the plate.
+  controls:
+    - { id: matrix, type: choice, label: Matrix, value: nonnormal, options: [{ id: symmetric, label: Symmetric }, { id: shear, label: Triangular }, { id: rotation, label: Rotation }, { id: defective, label: Defective }, { id: repeated, label: Repeated }, { id: negative, label: Negative dominant }, { id: nonnormal, label: Nonnormal }, { id: close-gap, label: Close gap }] }
+    - { id: angle, type: range, label: Test vector angle (degrees), min: 0, max: 175, step: 5, value: 35, digits: 0 }
+    - { id: power, type: range, label: Applications of A, min: 0, max: 30, step: 1, value: 6, digits: 0 }
+  sim:
+    radius: 0.92
+    segments: 96
+    spokeEvery: 8
+    stepSeconds: 1.4
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
