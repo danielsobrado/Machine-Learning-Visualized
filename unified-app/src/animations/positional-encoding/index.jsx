@@ -1,338 +1,236 @@
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, ArrowRight, Braces, Grid3X3, Waves } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import {
+  BarTrack, ControlBench, Formula, Note, Plate, Readouts, Slider,
+} from '../_shared/notebook';
+import {
+  SCHEMES, aliasRevival, alibiNeedleMass, alibiSlope, equivarianceError,
+  frequencyRatio, learnedRow, learnedTable, norm, offsetCosine, pairFrequency,
+  retrieval, sinusoidal, targetMass, wavelength,
+} from './positionalModel';
 
-const SENTENCES = [
-  ['the', 'model', 'reads', 'tokens', 'left', 'to', 'right'],
-  ['dog', 'bites', 'man'],
-  ['man', 'bites', 'dog'],
-];
+const pct = (x) => `${(x * 100).toFixed(1)}%`;
+const num = (x, d = 2) => x.toFixed(d);
+const SCHEME_LABEL = {
+  none: 'No position signal',
+  learned: 'Learned absolute (clamped past table)',
+  sinusoidal: 'Sinusoidal absolute',
+  pi: 'Sinusoidal + position interpolation',
+  ntk: 'Sinusoidal + NTK-aware base',
+};
+const LENGTHS = [64, 128, 256, 512, 1024];
 
-const ENCODING_TYPES = [
-  { id: 'sinusoidal', label: 'Sinusoidal absolute' },
-  { id: 'learned', label: 'Learned absolute (toy lookup)' },
-  { id: 'none', label: 'No explicit position signal' },
-];
-
-const DIMENSIONS = [16, 32, 64, 128];
-const VISIBLE_DIMENSIONS = 16;
-const VECTOR_SLICE_DIMENSIONS = 12;
-const MAX_PROBE_POSITION = 64;
-
-function positionalValue(type, position, dimIndex, dimension) {
-  if (type === 'none') return 0;
-  if (type === 'learned') {
-    const seed = (position + 1) * 97 + (dimIndex + 3) * 53;
-    return Math.sin(seed) * 0.65 + Math.cos(seed * 0.37) * 0.35;
-  }
-  const angle = position / Math.pow(10000, (2 * Math.floor(dimIndex / 2)) / dimension);
-  return dimIndex % 2 === 0 ? Math.sin(angle) : Math.cos(angle);
-}
-
-function cosineSimilarity(left, right) {
-  const dot = left.reduce((sum, value, index) => sum + value * right[index], 0);
-  const leftNorm = Math.sqrt(left.reduce((sum, value) => sum + value * value, 0));
-  const rightNorm = Math.sqrt(right.reduce((sum, value) => sum + value * value, 0));
-  if (leftNorm === 0 || rightNorm === 0) return 0;
-  return dot / (leftNorm * rightNorm);
-}
-
-function colorFor(value) {
-  const normalized = (value + 1) / 2;
-  const blue = Math.round(220 - normalized * 120);
-  const green = Math.round(130 + normalized * 80);
-  const red = Math.round(80 + normalized * 150);
-  return `rgb(${red}, ${green}, ${blue})`;
-}
-
-function ControlButton({ active, children, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${
-        active
-          ? 'border-cyan-800 bg-cyan-700 text-white shadow-sm'
-          : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-400'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Metric({ label, value, helper }) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="mt-2 text-2xl font-bold text-slate-950">{value}</div>
-      <p className="mt-1 text-sm text-slate-600">{helper}</p>
-    </div>
-  );
-}
-
-function extensionDescription(encodingType) {
-  if (encodingType === 'sinusoidal') {
-    return {
-      value: 'Formula defined',
-      helper: 'The sinusoidal function can be evaluated at unseen positions; model quality beyond training is not guaranteed.',
-    };
-  }
-  if (encodingType === 'learned') {
-    return {
-      value: 'Lookup bounded',
-      helper: 'A learned absolute table needs a row or another strategy for positions outside its configured range.',
-    };
-  }
-  return {
-    value: 'No signal',
-    helper: 'There is no explicit position representation to extend.',
-  };
-}
-
-export default function PositionalEncodingAnimation() {
-  const [sentenceIndex, setSentenceIndex] = useState(0);
-  const [encodingType, setEncodingType] = useState('sinusoidal');
+export default function PositionalEncoding() {
   const [dimension, setDimension] = useState(64);
-  const [selectedPosition, setSelectedPosition] = useState(3);
-  const [probePosition, setProbePosition] = useState(32);
+  const [trainLength, setTrainLength] = useState(64);
+  const [noise, setNoise] = useState(0.35);
+  const [probeOffset, setProbeOffset] = useState(12);
+  const [heads, setHeads] = useState(8);
+  const [content, setContent] = useState(2.5);
 
-  const tokens = SENTENCES[sentenceIndex];
-
-  const encodingRows = useMemo(
-    () =>
-      tokens.map((token, position) => ({
-        token,
-        position,
-        values: Array.from({ length: VISIBLE_DIMENSIONS }, (_, dimIndex) =>
-          positionalValue(encodingType, position, dimIndex, dimension),
-        ),
-      })),
-    [dimension, encodingType, tokens],
+  const equivNone = useMemo(() => equivarianceError({}), []);
+  const equivCausal = useMemo(() => equivarianceError({ causal: true }), []);
+  const equivSinusoidal = useMemo(() => equivarianceError({ mode: 'sinusoidal' }), []);
+  const alias = useMemo(() => aliasRevival(dimension), [dimension]);
+  const table = useMemo(() => learnedTable(trainLength, dimension), [trainLength, dimension]);
+  const runs = useMemo(
+    () => LENGTHS.map((length) => retrieval({ length, trainLength, dimension, noise, trials: 200 })),
+    [trainLength, dimension, noise],
   );
-
-  const selectedValues = useMemo(
-    () =>
-      Array.from({ length: VECTOR_SLICE_DIMENSIONS }, (_, dimIndex) =>
-        positionalValue(encodingType, selectedPosition, dimIndex, dimension),
-      ),
-    [dimension, encodingType, selectedPosition],
-  );
-
-  const similarity = useMemo(() => {
-    const current = Array.from({ length: dimension }, (_, dimIndex) =>
-      positionalValue(encodingType, selectedPosition, dimIndex, dimension),
-    );
-    const probe = Array.from({ length: dimension }, (_, dimIndex) =>
-      positionalValue(encodingType, probePosition, dimIndex, dimension),
-    );
-    return cosineSimilarity(current, probe);
-  }, [dimension, encodingType, probePosition, selectedPosition]);
-
-  const extension = extensionDescription(encodingType);
-  const explicitSignal = encodingType === 'none' ? 'Absent' : 'Present';
+  const pairRows = [0, 1, 2, 4, 8, 16, dimension / 2 - 1]
+    .filter((pair, i, all) => pair < dimension / 2 && all.indexOf(pair) === i)
+    .map((pair) => ({
+      pair,
+      frequency: pairFrequency(pair, dimension),
+      wavelength: wavelength(pair, dimension),
+      turns: (trainLength * pairFrequency(pair, dimension)) / (2 * Math.PI),
+    }));
 
   return (
-    <div className="min-h-full bg-slate-50">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 p-4 md:p-6">
-        <header className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-cyan-700">
-                <Waves size={17} />
-                Additive absolute position signals
-              </div>
-              <h1 className="mt-2 text-2xl font-bold text-slate-950 md:text-3xl">Positional encoding</h1>
-              <p className="mt-2 max-w-3xl text-slate-700">
-                Plain unmasked self-attention is permutation-equivariant: reordering input tokens reorders the outputs in
-                the same way unless position information is supplied. Additive absolute encodings attach a position-dependent
-                vector to each token representation before attention.
-              </p>
-            </div>
-            <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-950">
-              <div className="font-bold">Scope</div>
-              <div>Absolute additive encodings, not RoPE.</div>
-            </div>
-          </div>
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-            A causal mask does introduce index-dependent visibility, so decoder-only attention is not fully permutation-equivariant.
-            The mask controls <strong>which positions are visible</strong>; an explicit position mechanism supplies a representation
-            of <strong>where tokens are</strong>. Do not treat those as the same mechanism.
-          </div>
-        </header>
+    <div className="space-y-6">
+      <Plate
+        label="Positional encoding"
+        title="Attention is order-blind until position is supplied"
+        note="Unmasked self-attention is permutation-equivariant: shuffle the tokens and the outputs shuffle identically, so dog bites man and man bites dog are the same bag of vectors. Every scheme below is a different way of breaking that symmetry — absolute vectors added to embeddings (sinusoidal, learned), a distance penalty on scores (ALiBi), or rotations of queries and keys (RoPE, its own lesson). The numbers are exact or seeded; the retrieval task is a constructed probe of how discriminable positions are under each code, not a trained model."
+      >
+        <Formula lines={[
+          'PE(pos, 2i) = sin(pos · θᵢ),   PE(pos, 2i+1) = cos(pos · θᵢ),   θᵢ = 10000^(−2i/d)',
+          'PE(m)·PE(n) = Σᵢ cos((m−n)θᵢ)   — the dot product sees only the offset',
+          'ALiBi: score(i, j) −= slope · |i − j|,   slopes 2^(−8h/H) per head',
+        ]} />
+        <Readouts
+          items={[
+            { label: 'Equivariance error, no position', value: equivNone.toExponential(1), detail: 'exact attention layer, shuffled input: outputs shuffle identically' },
+            { label: 'With causal mask only', value: num(equivCausal), detail: 'the mask leaks index through visibility, but supplies no position vector' },
+            { label: 'With sinusoidal added', value: num(equivSinusoidal), detail: 'order now changes the outputs themselves, not just their order' },
+            { label: 'PE norm at any position', value: num(norm(sinusoidal(12345, dimension))), detail: `√(d/2) at d=${dimension}, position 12,345 included` },
+          ]}
+        />
+        <Note label="Mask is not position">
+          A causal mask makes decoder attention not fully permutation-equivariant — a token
+          can count how many predecessors it sees. But visibility is a blunt signal: it says
+          nothing direct about distance, and encoder or bidirectional attention has no mask
+          at all. That is why explicit position mechanisms exist alongside masks
+          (attention-masks covers mask shapes; embeddings covers the token vectors these add to).
+        </Note>
+      </Plate>
 
-        <section className="grid gap-4 lg:grid-cols-[320px_1fr]">
-          <aside className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="flex items-center gap-2 font-semibold text-slate-950">
-              <Grid3X3 size={18} />
-              Controls
-            </div>
+      <Plate
+        label="Sinusoidal geometry"
+        title="Many clocks, one fingerprint"
+        note="Each dimension pair is a clock hand turning at its own rate: the fastest completes a turn every 2π ≈ 6.3 positions, the slowest at d=64 needs about 47,000. Fast pairs separate neighbours, slow pairs separate distant places, and the combination is unique. Because each pair is a sine/cosine couple, shifting position rotates every pair by a fixed angle — which is why the dot product above depends only on offset, the same identity RoPE exploits in QK space."
+      >
+        <ControlBench label="Geometry">
+          <Slider label="Dimension d" value={dimension} min={16} max={128} step={16} onChange={setDimension} />
+          <Slider label="Probe offset" value={probeOffset} min={1} max={512} step={1} onChange={setProbeOffset} help="positions apart" />
+        </ControlBench>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-300">
+                <th className="py-1 pr-4">Pair i</th><th className="py-1 pr-4">θᵢ rad/position</th>
+                <th className="py-1 pr-4">Wavelength (positions)</th><th className="py-1">Turns within trained length {trainLength}</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono">
+              {pairRows.map((row) => (
+                <tr key={row.pair} className="border-b border-slate-200">
+                  <td className="py-1 pr-4">{row.pair}</td>
+                  <td className="py-1 pr-4">{row.frequency.toExponential(2)}</td>
+                  <td className="py-1 pr-4">{Math.round(row.wavelength).toLocaleString()}</td>
+                  <td className="py-1">{num(row.turns)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Readouts
+          items={[
+            { label: 'Neighbour cosine (offset 1)', value: num(offsetCosine(1, dimension), 3), detail: 'adjacent fingerprints are close; discrimination is a small margin' },
+            { label: `Cosine at offset ${probeOffset}`, value: num(offsetCosine(probeOffset, dimension), 3), detail: 'same value wherever the pair sits — offset only' },
+            { label: 'Strongest near-alias revival', value: `${num(alias.cosine, 3)} at offset ${alias.offset}`, detail: 'similarity does not decay monotonically; distant positions can look alike again' },
+            { label: 'Slowest pair turns in training', value: num(pairRows[pairRows.length - 1].turns, 3), detail: 'under one turn: past the trained length its angles are unseen' },
+          ]}
+        />
+        <Note label="Aliasing">
+          No single pair identifies a position — pair 0 repeats every ~6 positions. Uniqueness
+          is joint, like clock hands. But similarity revives: at d={dimension} positions{' '}
+          {alias.offset} apart already reach cosine {num(alias.cosine, 3)}, so a head reading
+          only position similarity cannot treat far as dissimilar by default.
+        </Note>
+      </Plate>
 
-            <div className="mt-5 space-y-5">
-              <div>
-                <div className="mb-2 text-sm font-semibold text-slate-700">Sentence</div>
-                <div className="space-y-2">
-                  {SENTENCES.map((sentence, index) => (
-                    <ControlButton
-                      key={sentence.join('-')}
-                      active={sentenceIndex === index}
-                      onClick={() => {
-                        setSentenceIndex(index);
-                        setSelectedPosition(Math.min(selectedPosition, sentence.length - 1));
-                      }}
-                    >
-                      {sentence.join(' ')}
-                    </ControlButton>
-                  ))}
-                </div>
-              </div>
+      <Plate
+        label="Length generalisation"
+        title="The formula extends; the behaviour may not"
+        note={`Exact-position retrieval: the query is built from the scheme's own code for a target position, scores add the same seeded noise for every scheme, and we count how often the target wins. Trained length is ${trainLength}; longer rows are extrapolation. Learned rows past the table do not exist — here they clamp to the last trained row, one common failure shape; sinusoidal values are defined everywhere, which is not the same as a trained network handling them.`}
+      >
+        <ControlBench label="Retrieval probe">
+          <Slider label="Trained length" value={trainLength} min={32} max={256} step={32} onChange={setTrainLength} />
+          <Slider label="Score noise σ" value={noise} min={0} max={0.8} step={0.05} onChange={setNoise} format={(v) => num(v)} help="paired across schemes" />
+        </ControlBench>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-300">
+                <th className="py-1 pr-4">Scheme</th>
+                {LENGTHS.map((length) => <th key={length} className="py-1 pr-4">Length {length}</th>)}
+              </tr>
+            </thead>
+            <tbody className="font-mono">
+              {SCHEMES.map((scheme) => (
+                <tr key={scheme} className="border-b border-slate-200">
+                  <td className="py-1 pr-4 font-sans">{SCHEME_LABEL[scheme]}</td>
+                  {runs.map((run) => <td key={run.length} className="py-1 pr-4">{pct(run.accuracy[scheme])}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Readouts
+          items={[
+            { label: 'Learned row past table', value: learnedRow(table, trainLength) === null ? 'undefined' : 'present', detail: `position ${trainLength} has no trained vector; clamping makes all later positions identical` },
+            { label: 'Softmax mass on exact target, length 64', value: pct(targetMass({ length: 64, dimension })), detail: 'sinusoidal scores, no noise: dilution alone shrinks the winner' },
+            { label: 'Same, length 16,384', value: pct(targetMass({ length: 16384, dimension })), detail: 'argmax can survive while attention mass collapses — entropy grows with length' },
+            { label: 'Neighbour cosine under interpolation ×16', value: num(offsetCosine(1 / 16, dimension), 4), detail: 'positions squeezed into the trained range become near-identical' },
+          ]}
+        />
+        <Note label="Reading the table">
+          Learned absolute wins inside its table (random rows are near-orthogonal, easy to tell
+          apart) and falls to roughly the trained fraction beyond it. Sinusoidal holds up in
+          this probe because its dot product is offset-only — real networks still degrade past
+          trained length, through unseen angle combinations in slow pairs and softmax dilution,
+          neither of which a formula being defined prevents.
+        </Note>
+      </Plate>
 
-              <div>
-                <div className="mb-2 text-sm font-semibold text-slate-700">Position signal</div>
-                <div className="grid grid-cols-1 gap-2">
-                  {ENCODING_TYPES.map((type) => (
-                    <ControlButton key={type.id} active={encodingType === type.id} onClick={() => setEncodingType(type.id)}>
-                      {type.label}
-                    </ControlButton>
-                  ))}
-                </div>
-                {encodingType === 'learned' && (
-                  <p className="mt-2 text-xs text-slate-500">
-                    The displayed lookup rows are deterministic toy values standing in for parameters that would be learned during training.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <div className="mb-2 text-sm font-semibold text-slate-700">Model dimension</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {DIMENSIONS.map((dim) => (
-                    <ControlButton key={dim} active={dimension === dim} onClick={() => setDimension(dim)}>
-                      {dim}
-                    </ControlButton>
-                  ))}
-                </div>
-              </div>
-
-              <label className="block">
-                <div className="mb-2 flex items-center justify-between text-sm font-semibold text-slate-700">
-                  <span>Probe position</span>
-                  <span>{probePosition}</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max={MAX_PROBE_POSITION}
-                  step="1"
-                  value={probePosition}
-                  onChange={(event) => setProbePosition(Number(event.target.value))}
-                  className="w-full accent-cyan-700"
-                />
-              </label>
-            </div>
-          </aside>
-
-          <main className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-3">
-              <Metric
-                label="Explicit position signal"
-                value={explicitSignal}
-                helper={encodingType === 'none' ? 'This toy unmasked-attention setup has no position vector.' : 'Each position receives a distinct vector.'}
+      <Plate
+        label="Relative schemes and extension"
+        title="Pay for distance, or rescale the clocks"
+        note="ALiBi adds no vector at all: each head's scores are penalised linearly with distance, steep slopes for local heads, shallow for global ones. It extrapolates by construction — the penalty formula has no trained length — but a distant needle must out-shout the penalty. Position interpolation (PI) and NTK-aware scaling instead rescale sinusoidal/RoPE frequencies so long positions land in the trained angle range; they differ in which clocks they slow."
+      >
+        <ControlBench label="ALiBi needle">
+          <Slider label="Heads H" value={heads} min={2} max={32} step={2} onChange={setHeads} />
+          <Slider label="Needle content score" value={content} min={0} max={6} step={0.5} onChange={setContent} format={(v) => num(v, 1)} />
+        </ControlBench>
+        {[0, heads - 1].map((head) => {
+          const slope = alibiSlope(head, heads);
+          return [64, 256, 1024].map((distance) => {
+            const mass = alibiNeedleMass({ slope, distance, content });
+            return (
+              <BarTrack
+                key={`${head}-${distance}`}
+                label={`Head ${head} (slope ${slope.toExponential(1)}), needle ${distance} back: ${pct(mass)} of attention`}
+                value={pct(mass)}
+                width={mass * 100}
+                tone="accent"
               />
-              <Metric label="Probe similarity" value={similarity.toFixed(2)} helper={`Position ${selectedPosition} compared with position ${probePosition}.`} />
-              <Metric label="Outside trained positions" value={extension.value} helper={extension.helper} />
-            </div>
+            );
+          });
+        })}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-300">
+                <th className="py-1 pr-4">Extension ×8</th><th className="py-1 pr-4">Fastest pair θ ratio</th>
+                <th className="py-1 pr-4">Slowest pair θ ratio</th><th className="py-1">Neighbour cosine after</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono">
+              <tr className="border-b border-slate-200">
+                <td className="py-1 pr-4 font-sans">Position interpolation</td>
+                <td className="py-1 pr-4">{num(frequencyRatio(0, dimension, 8, 'pi'), 3)}</td>
+                <td className="py-1 pr-4">{num(frequencyRatio(dimension / 2 - 1, dimension, 8, 'pi'), 3)}</td>
+                <td className="py-1">{num(offsetCosine(1 / 8, dimension), 4)}</td>
+              </tr>
+              <tr className="border-b border-slate-200">
+                <td className="py-1 pr-4 font-sans">NTK-aware base</td>
+                <td className="py-1 pr-4">{num(frequencyRatio(0, dimension, 8, 'ntk'), 3)}</td>
+                <td className="py-1 pr-4">{num(frequencyRatio(dimension / 2 - 1, dimension, 8, 'ntk'), 3)}</td>
+                <td className="py-1">{num(offsetCosine(1, dimension, 10000 * Math.pow(8, dimension / (dimension - 2))), 4)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <Note label="The trade">
+          PI slows every clock by the extension factor: all angles stay in the trained range,
+          but neighbours blur together (retrieval table above) and fine-tuning is normally
+          needed to relearn local detail. NTK-aware raises the base so the fastest pair is
+          untouched and only slow pairs are fully interpolated — local order stays sharp,
+          middle pairs still extrapolate somewhat. YaRN refines this per wavelength band.
+          RoPE's lesson covers the rotation mechanics; self-attention covers the scoring these
+          schemes feed.
+        </Note>
+        <Note label="Check question">
+          A colleague says sinusoidal encoding extrapolates for free because the formula is
+          defined at any position. Why is that wrong? The values exist, but slow pairs enter
+          angle ranges training never produced, downstream weights never learned to read those
+          combinations, and softmax mass dilutes as length grows. Defined is not the same as
+          handled — which is why interpolation tricks and long-context fine-tuning exist.
+        </Note>
+      </Plate>
 
-            <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-950">Token plus absolute position</h2>
-                  <p className="text-sm text-slate-600">
-                    Click a token to inspect its position vector. The heatmap shows the first {VISIBLE_DIMENSIONS} position dimensions.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 rounded-md bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">
-                  token embedding <ArrowRight size={14} /> token + absolute position
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                {encodingRows.map((row) => (
-                  <button
-                    key={`${row.token}-${row.position}`}
-                    type="button"
-                    onClick={() => setSelectedPosition(row.position)}
-                    className={`grid w-full gap-3 rounded-lg border p-3 text-left transition md:grid-cols-[110px_1fr] ${
-                      selectedPosition === row.position
-                        ? 'border-cyan-500 bg-cyan-50'
-                        : 'border-slate-200 bg-white hover:border-cyan-300'
-                    }`}
-                  >
-                    <div>
-                      <div className="text-sm font-bold text-slate-950">{row.token}</div>
-                      <div className="text-xs text-slate-500">position {row.position}</div>
-                    </div>
-                    <div className="grid grid-cols-8 gap-1 md:grid-cols-[repeat(16,minmax(0,1fr))]">
-                      {row.values.map((value, dimIndex) => (
-                        <div
-                          key={dimIndex}
-                          className="h-7 rounded-sm border border-white"
-                          style={{ backgroundColor: colorFor(value) }}
-                          title={`dim ${dimIndex}: ${value.toFixed(2)}`}
-                        />
-                      ))}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="grid gap-4 md:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="flex items-center gap-2 font-bold text-slate-950">
-                  <AlertCircle size={17} />
-                  Predict before running
-                </div>
-                <p className="mt-2 text-sm text-slate-700">
-                  In the unmasked setup modeled here, reorder the same token set with no position signal. Attention has no
-                  explicit coordinate telling it that one occurrence is position 0 and another is position 2.
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="flex items-center gap-2 font-bold text-slate-950">
-                  <Braces size={17} />
-                  Sinusoidal formula
-                </div>
-                <p className="mt-2 text-sm text-slate-700">
-                  Even dimensions use sine and odd dimensions use cosine at different frequencies, giving every position
-                  a deterministic multi-scale coordinate. The function extends past training positions, but learned behavior may not.
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="font-bold text-slate-950">Related mechanism</h3>
-                <p className="mt-2 text-sm text-slate-700">
-                  RoPE does not add this vector to the token embedding. It rotates query and key dimension pairs before
-                  attention scoring so position enters the QK geometry instead.
-                </p>
-              </div>
-            </section>
-
-            <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-950">Selected vector slice</h2>
-              <div className="mt-4 grid gap-2 md:grid-cols-12">
-                {selectedValues.map((value, index) => (
-                  <div key={index} className="rounded-md border border-slate-200 bg-slate-50 p-2 text-center">
-                    <div className="text-xs font-semibold text-slate-500">d{index}</div>
-                    <div className="text-sm font-bold text-slate-900">{value.toFixed(2)}</div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          </main>
-        </section>
-
-        <AssessmentPanel lessonId="positional-encoding" />
-      </div>
+      <AssessmentPanel lessonId="positional-encoding" title="Positional encoding check" />
     </div>
   );
 }

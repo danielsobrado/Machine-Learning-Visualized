@@ -773,12 +773,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why memory traffic can drop while the attention formula remains the same.',
   ),
   'positional-encoding': cardSet(
-    'Positional encoding solves the problem of self-attention not having built-in knowledge of token order.',
-    'A position vector is combined with each token embedding so the same word can mean different things at different places.',
-    'The sinusoidal formula uses sine and cosine waves at different frequencies to create repeatable position fingerprints.',
-    'Manipulate sentence order, encoding type, model dimension, and probe position to see what order information is present.',
-    'Mistake to avoid: positional encodings do not replace token meaning; they add order information to token representations.',
-    'Check understanding by explaining why "dog bites man" and "man bites dog" need different position-aware representations.',
+    'Positional encoding solves the problem of self-attention being permutation-equivariant: without it, shuffling tokens shuffles outputs identically and word order is invisible.',
+    'Sinusoidal pairs are clocks at geometrically spaced rates; their dot product depends only on offset, while learned tables have no row past the trained length and ALiBi penalises score by distance instead of adding a vector.',
+    'The math: PE(pos, 2i) = sin(pos·θᵢ), PE(pos, 2i+1) = cos(pos·θᵢ), θᵢ = 10000^(−2i/d), so PE(m)·PE(n) = Σᵢ cos((m−n)θᵢ) and the norm is √(d/2) at every position.',
+    'Manipulate dimension, trained length, score noise and head count to measure retrieval past the trained length and compare interpolation against NTK-aware scaling.',
+    'Mistake to avoid: a formula defined at any position does not extrapolate for free; slow pairs enter unseen angles and softmax mass dilutes as length grows.',
+    'Check understanding by explaining why position interpolation blurs neighbours while NTK-aware scaling leaves the fastest pair untouched.',
   ),
   rope: cardSet(
     'RoPE solves the problem of giving attention scores relative-position information without just adding absolute position vectors.',

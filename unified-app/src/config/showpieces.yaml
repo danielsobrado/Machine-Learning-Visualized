@@ -924,3 +924,19 @@ native-sparse-attention:
     spread: 1.5
     stepSeconds: 0.8
     camera: { distance: 3.2, fitAspect: 1.5, yaw: -0.28, pitch: 0.3, sway: 0.16, spin: 0.22, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+positional-encoding:
+  title: Many clocks, one fingerprint
+  caption: Each helix is one sinusoidal dimension pair turning at its exact rate, one point per position. Ice points lie inside the trained length of 64, rose points past it; the slowest pair barely turns during training, so its rose arc is angle space no weight ever read. Switch to position interpolation and every clock slows until neighbours blur; NTK-aware leaves the fast clocks alone. Drag to turn the plate.
+  controls:
+    - { id: length, type: range, label: Sequence length, min: 64, max: 1024, step: 64, value: 256, digits: 0 }
+    - { id: method, type: choice, label: Extension, value: none, options: [{ id: none, label: None }, { id: pi, label: Interpolation }, { id: ntk, label: NTK-aware }] }
+  sim:
+    trainLength: 64
+    dimension: 64
+    base: 10000
+    pairs: 6
+    samples: 160
+    radius: 0.62
+    spread: 1.7
+    stepSeconds: 2.4
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.5, pitch: 0.32, sway: 0.16, spin: 0.2, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
