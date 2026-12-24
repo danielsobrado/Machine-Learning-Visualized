@@ -55,7 +55,7 @@ const EQUATION_OVERRIDES = {
   'conv-relu': 'A=\\max(0, X*K+b)',
   'max-pooling': 'Y_{i,j}=\\max_{0\\le m,n<k} X_{si+m,sj+n}',
   softmax: 'p_i=\\frac{e^{z_i}}{\\sum_j e^{z_j}}',
-  'matrix-multiplication': 'C_{ij}=\\sum_k A_{ik}B_{kj}',
+  'matrix-multiplication': 'C_{ij}=\\sum_k A_{ik}B_{kj},\\quad \\text{MACs}=mnk,\\quad \\text{intensity}=\\frac{2mnk}{\\text{bytes}}',
   'matrix-decompositions': 'A\\rightarrow LU,QR,V\\Lambda V^{-1},U\\Sigma V^T,LL^T',
   'fundamental-subspaces': '\\dim Row(A)=\\dim Col(A)=r,\\quad \\dim Null(A)=n-r,\\quad \\dim Null(A^T)=m-r',
   eigenvalue: 'Av=\\lambda v',
@@ -180,12 +180,12 @@ function cardSet(def, intuition, equation, example, why, tryIt) {
 export const LEARNING_CARD_OVERRIDES = {
   ...EXCEPTIONAL_LEARNING_CARD_OVERRIDES,
   'matrix-multiplication': cardSet(
-    'Matrix multiplication solves the problem of composing many weighted sums into one reusable operation.',
-    'Read each output cell as one row asking one column how strongly they line up.',
-    'The math is a row-column dot product: multiply aligned entries, then add the products.',
-    'Manipulate one entry in A or B and predict exactly which output cells can change.',
-    'Mistake to avoid: this is not elementwise multiplication; order and shape decide what the product means.',
-    'Check understanding by computing one highlighted cell before revealing the animation result.',
+    'Matrix multiplication composes many weighted sums into one operation — and its cost is set by memory traffic as much as by arithmetic.',
+    'Read each output cell as one row asking one column how strongly they line up; read the whole product as tiles streaming past a block of C kept on chip.',
+    'MACs = m·n·k and FLOPs = 2·m·n·k, but time = max(FLOPs/peak, bytes/bandwidth): arithmetic intensity decides which bound applies.',
+    'Sweep m from 1 (decode) to 512 (prefill) and watch achieved TFLOP/s climb from ~2 to the 100 peak at fixed FLOPs per output.',
+    'Mistake to avoid: FLOPs are not time, transposing is not free, and a shape mismatch is undefined — matmul does not broadcast.',
+    'Check understanding by predicting whether a skinny GEMM is compute- or memory-bound before moving the shape sliders.',
   ),
   'linear-regression': cardSet(
     'Linear regression solves the problem of fitting a simple numeric trend from features to a continuous target.',

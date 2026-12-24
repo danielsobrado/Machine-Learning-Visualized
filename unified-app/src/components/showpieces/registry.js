@@ -35,4 +35,5 @@ export const SHOWPIECE_SIMS = {
   'clip-encoder': () => import('./sims/meaningSphere.js'),
   't5-encoder': () => import('./sims/spanTiles.js'),
   'diffusion-language-models': () => import('./sims/parallelWriter.js'),
+  'matrix-multiplication': () => import('./sims/tileFlow.js'),
 };

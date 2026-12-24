@@ -866,3 +866,20 @@ diffusion-language-models:
     fitLetters: 1.45
     wall: { view: 2.05, widest: 3 }
     camera: { distance: 3.1, fitAspect: 0.5, yaw: -0.24, pitch: 0.12, sway: 0.18, spin: 0.26, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -0.5, maxPitch: 1.1 }
+
+matrix-multiplication:
+  title: FLOPs are not time — shape decides the bound
+  caption: Tiles of A (sky) and B (mint) stream into C (gold), whose cells brighten by their exact partial sum as the k sweep advances. Drag the row count from 1 (a decode step, memory-bound) upward and watch achieved TFLOP/s climb; tile size sets how much traffic reuse saves. Drag to turn the plate.
+  controls:
+    - { id: m, type: range, label: Rows m, min: 1, max: 12, step: 1, value: 3, digits: 0 }
+    - { id: tile, type: range, label: Tile size, min: 1, max: 6, step: 1, value: 2, digits: 0 }
+    - { id: order, type: choice, label: Loop order, value: ikj, options: [{ id: ijk, label: ijk }, { id: ikj, label: ikj }, { id: kij, label: kij }] }
+  sim:
+    seed: 7
+    rows: 12
+    inner: 12
+    cols: 12
+    gap: 0.062
+    cell: 0.052
+    stepSeconds: 0.9
+    camera: { distance: 3.2, fitAspect: 1.5, yaw: -0.28, pitch: 0.34, sway: 0.16, spin: 0.22, target: [0, 0.05, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
