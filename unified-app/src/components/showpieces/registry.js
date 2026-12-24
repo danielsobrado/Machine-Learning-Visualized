@@ -42,4 +42,5 @@ export const SHOWPIECE_SIMS = {
   'positional-encoding': () => import('./sims/positionDials.js'),
   'fundamental-subspaces': () => import('./sims/subspacePlanes.js'),
   'turboquant': () => import('./sims/rotationCloud.js'),
+  'spec-sparse-attention': () => import('./sims/specSparseBlocks.js'),
 };

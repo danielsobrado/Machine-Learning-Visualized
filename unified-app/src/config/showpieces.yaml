@@ -970,3 +970,16 @@ turboquant:
     radius: 0.62
     stepSeconds: 1.6
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.35, pitch: 0.3, sway: 0.14, spin: 0.18, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+spec-sparse-attention:
+  title: Share the loads, not the layout
+  caption: A seeded toy with dense attention as ground truth. Thirty-two KV blocks feed the verifier rows; ribbons are each row's routed block set, gold blocks are the Collect-2-Query guided set for the next draft, and a rose block holds future mass the guidance missed. Switch to the shift pattern and the guided set points at yesterday's cluster. Drag to turn the plate.
+  controls:
+    - { id: pattern, type: choice, label: Pattern, value: clustered, options: [{ id: needle, label: Needle }, { id: clustered, label: Clustered }, { id: local, label: Local }, { id: diffuse, label: Diffuse }, { id: shift, label: Shift }] }
+    - { id: k, type: range, label: Selected blocks k, min: 1, max: 8, step: 1, value: 4, digits: 0 }
+    - { id: drift, type: range, label: Row drift, min: 0, max: 1.5, step: 0.25, value: 1, digits: 2 }
+  sim:
+    seed: 11
+    spread: 1.7
+    stepSeconds: 1.4
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.35, pitch: 0.3, sway: 0.14, spin: 0.18, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }

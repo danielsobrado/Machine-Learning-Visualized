@@ -42,12 +42,12 @@ export const CLASSIC_NLP_TRANSFORMER_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: add the same constant to every logit and predict the full output distribution before running the visualizer.',
   ),
   'spec-sparse-attention': cardSet(
-    'Speculative sparse attention reduces decode work by predicting which KV blocks a future group of drafted tokens is likely to need.',
-    'Think of the cache as a huge library: draft several requests first, then open only the shelves likely to matter instead of scanning every shelf for every token.',
-    'The efficiency comes from combining speculative multi-token work with a sparse block-selection rule over cached keys and values.',
-    'Increase the number of drafted tokens and tighten the selected KV-block budget, then watch acceptance, reuse, and missed-context risk trade off.',
-    'Mistake to avoid: sparse attention is not free speed; selecting too few blocks can remove evidence the target attention computation needs.',
-    'Try it: predict whether a wider sparse block budget improves quality, memory traffic, or both before changing the control.',
+    'SpecAttn drafts sparsely using KV entries ranked by logits collected during dense verification; SpecSA verifies sparsely by loading the union of per-row block sets once and masking per row.',
+    'Speculation profits when verifier rows share work; dynamic sparsity gives every row its own layout. The whole game is harvesting the overlap without changing the semantics you claimed.',
+    'Exact merged scheduling is exact only against the sparse model; shared-index layouts and refresh/reuse are approximations to it. Dense verification alone is exact against the dense target.',
+    'Compare Collect-2-Query against last-row and all-rows selection on clustered rows, then check naive vs exact vs shared block loads and the extra error sharing introduces.',
+    'Mistake to avoid: multiplying the speculation speedup by the sparsity speedup. Amdahl caps the memory share, and per-row layouts fragment the shared loads.',
+    'Try it: predict guided recall when the future needs a cluster no verification row attended to, then switch to the shift pattern.',
   ),
   turboquant: cardSet(
     'TurboQuant rotates vectors randomly, then scalar-quantizes each coordinate with one precomputed Lloyd-Max codebook, reaching near-optimal distortion at a few bits per coordinate with no calibration data.',
