@@ -493,9 +493,9 @@ ml-security-robustness-track:
     - ["What is data poisoning?", "Harmful examples in the training data."]
     - ["What is model extraction?", "Copying a model by asking it many questions."]
     - ["What is membership inference?", "Finding out whether a certain record was in the training data."]
-    - ["How does FGSM build an attack?", "It moves every input a tiny step in the direction that raises the loss."]
+    - ["How does FGSM build an attack?", "One step of size epsilon per coordinate along the sign of the loss gradient: x + epsilon sign(grad loss). PGD repeats smaller steps and projects back into the budget ball."]
     - ["What is adversarial training?", "Training on attacked examples. It helps, but often costs some accuracy."]
-    - ["What is prompt injection?", "Text from outside that a language model takes for an instruction."]
+    - ["What is gradient masking?", "A defense that hides or shatters the gradient an attacker differentiates, without moving the decision boundary. Adaptive attacks (BPDA, transfer, query-only search) walk straight past it."]
     - ["Why is secrecy a weak defence?", "Attackers can probe the system. A defence should hold even if it is known."]
   path:
     - ask: What is an adversarial example?

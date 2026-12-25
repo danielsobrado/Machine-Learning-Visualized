@@ -339,7 +339,7 @@ export const categories = [
       { id: 'model-monitoring', name: 'Model Monitoring', icon: BarChart3, description: 'Track drift, data quality, performance, latency, and alert thresholds after deployment' },
       { id: 'model-fairness', name: 'Model Fairness', icon: ShieldCheck, description: 'Group metrics, threshold tradeoffs, proxy features, and mitigation strategies' },
       { id: 'uncertainty-estimation', name: 'Uncertainty Estimation', icon: Dice1, description: 'Confidence, calibration, prediction intervals, and out-of-distribution uncertainty' },
-      { id: 'ml-security-robustness-track', name: 'ML Security & Robustness', icon: ShieldCheck, description: 'Prompt injection, poisoning, adversarial examples, privacy leakage, tool safety, and jailbreak evaluation' },
+      { id: 'ml-security-robustness-track', name: 'ML Security & Robustness', icon: ShieldCheck, description: 'Threat models, FGSM/PGD evasion, gradient masking and adaptive evaluation, certified smoothing, poisoning, backdoors, extraction and membership inference' },
     ],
   },
   {
@@ -1123,13 +1123,14 @@ const CURRICULUM_OVERRIDES = {
   'ml-security-robustness-track': {
     difficulty: 'advanced',
     estimatedMinutes: 24,
-    prerequisites: ['model-monitoring', 'rag-failure-modes', 'model-debugging'],
+    prerequisites: ['model-monitoring', 'model-debugging', 'uncertainty-estimation'],
     learningObjectives: [
-      'Map prompt injection, poisoning, adversarial, privacy, and tool-call threats',
-      'Connect defenses to isolation, validation, evaluation, monitoring, and policy gates',
-      'Design robustness checks for RAG and LLM systems before release',
+      'State a threat model: attacker knowledge, access, goal, and perturbation budget',
+      'Run FGSM/PGD evasion and evaluate defenses adaptively, exposing gradient masking',
+      'Compare adversarial training, certified randomized smoothing, and data-provenance defenses against poisoning and backdoors',
+      'Measure membership-inference advantage and model-extraction agreement against query budget',
     ],
-    commonMisconception: 'Model safety is not only a prompt problem; retrieval, tools, data access, and monitoring all affect security.',
+    commonMisconception: 'A defense that reports 0% attack success against a naive attack has usually masked the gradient, not moved the boundary; adaptive attacks decide.',
   },
   'efficient-inference-compression-track': {
     difficulty: 'advanced',
