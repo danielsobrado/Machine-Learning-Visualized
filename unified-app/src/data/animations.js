@@ -73,7 +73,7 @@ export const categories = [
       { id: 'attention-masks', name: 'Attention Masks', icon: ShieldCheck, description: 'Causal, padding, bidirectional, and cross-attention visibility rules' },
       { id: 'positional-encoding', name: 'Positional Encoding', icon: Workflow, description: 'Adding position information' },
       { id: 'rope', name: 'RoPE (Rotary Embeddings)', icon: RotateCcw, description: 'Modern position encoding via rotation' },
-      { id: 'transformer', name: 'Transformer Architecture', icon: Cpu, description: 'Complete transformer model' },
+      { id: 'transformer', name: 'Transformer: Residual Stream', icon: Cpu, description: 'Residual stream, pre/post-norm propagation, MLP parameter share, original base/big accounting and cross-attention' },
       { id: 'transformer-architecture-families', name: 'Transformer Architecture Families', icon: GitBranch, description: 'Encoder-only, decoder-only, and encoder-decoder model patterns' },
       { id: 'llm-training-objectives', name: 'LLM Training Objectives', icon: BookOpen, description: 'Pretraining, instruction tuning, and preference optimization signals' },
       { id: 'transformer-token-generation', name: 'Token Generation Loop', icon: MessageSquare, description: 'Logits, sampling, token append, and KV cache reuse' },

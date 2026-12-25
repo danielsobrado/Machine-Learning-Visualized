@@ -9,7 +9,7 @@ export const LESSON_METADATA_OVERRIDES = {
     description: 'Compare ReLU, Leaky ReLU, sigmoid, tanh, and GELU through their outputs, local derivatives, saturation, and gradient-flow tradeoffs',
   },
   transformer: {
-    description: 'Canonical Transformer block mechanics: attention, feed-forward layers, residual flow, normalization, shapes, and parameters',
+    description: 'Residual-stream block mechanics: pre/post-norm signal and gradient propagation, MLP parameter share, original base/big accounting, compute crossover and cross-attention',
   },
   'transformer-architecture-families': {
     description: 'Compare encoder-only, decoder-only, and encoder-decoder topologies and choose the right family for a workload',

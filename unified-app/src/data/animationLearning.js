@@ -719,12 +719,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by predicting which keys a decoder query can read before revealing the selected row.',
   ),
   transformer: cardSet(
-    'A transformer solves sequence modeling by stacking attention, feed-forward transforms, residual paths, and normalization.',
-    'Attention moves information across positions; feed-forward layers transform each position; residuals preserve the stream.',
-    'The math alternates token mixing and per-token nonlinear transforms inside repeated blocks.',
-    'Manipulate or step through a token path and watch what attention changes versus what the MLP changes.',
-    'Mistake to avoid: a transformer is not only attention; residual, normalization, and feed-forward layers are essential.',
-    'Check understanding by naming what information is mixed across tokens and what is processed per token.',
+    'A transformer solves sequence modeling by stacking blocks that write into a shared residual stream.',
+    'Attention moves information across positions; the MLP transforms each position alone; residuals preserve the stream and carry gradient.',
+    'The math alternates token mixing and per-token transforms: encoder matrices are 4d² attention and 8d² MLP, so the MLP holds two thirds.',
+    'Sweep depth and switch pre-norm, post-norm and no residual on one seeded stack to watch stream RMS, input cosine and first-layer gradient move.',
+    'Mistake to avoid: attention is not most of the model — by parameters and short-context compute the MLP dominates.',
+    'Check understanding by explaining why pre-norm stream RMS grows with depth while post-norm stays pinned at 1.',
   ),
   'transformer-architecture-families': cardSet(
     'Transformer architecture families solve the problem of matching a transformer stack to the way a task consumes and produces text.',

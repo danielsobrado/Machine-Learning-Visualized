@@ -2,10 +2,10 @@ transformer:
   recall:
     - ["What are the parts of a transformer block?", "Attention, an MLP, a residual connection around each, and normalisation."]
     - ["What does the MLP do?", "It processes each token on its own. Much of the stored knowledge seems to sit there."]
-    - ["What do residual connections do?", "They let each layer add to a token without replacing it."]
+    - ["What do residual connections do?", "They let each sublayer add to the stream without replacing it, and give gradient an identity path to early layers."]
     - ["Why can it be trained faster than an LSTM?", "All positions are processed at the same time."]
     - ["How does the output become a word?", "The last vector is compared with all word vectors, and softmax gives the chances."]
-    - ["Which part has most of the weights?", "The MLPs, with about two thirds of each block."]
+    - ["Which part has most of the weights?", "The MLPs: 8d² of the 12d² matrices in an encoder layer, two thirds. A decoder layer with cross-attention is half MLP."]
     - ["What limits the text length?", "Attention cost, memory for the cache, and the position method."]
     - ["Explain a transformer in one minute.", "Tokens become vectors. In each layer they first exchange information and then think on their own. At the end the last vector predicts the next token."]
   path:

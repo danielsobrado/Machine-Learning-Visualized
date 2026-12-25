@@ -4,6 +4,7 @@ import { createOrbit } from './camera.js';
 import { createRibbonField } from './ribbonField.js';
 import { beginOverlay, beginScene, blend, clamp01, drawLabel, rgbPalette, smooth } from './scene.js';
 import { createSorter } from './sorterModel.js';
+import { residualStats } from '../../../animations/transformer/transformerModel.js';
 
 const HEAD_COLOURS = ['gold', 'rose', 'mint', 'violet'];
 const SHEET_LABELS = ['Letters as numbers', 'After block 1', 'After block 2'];
@@ -30,7 +31,9 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
     const word = sorter.clean(params.word).length ? params.word : config.fallbackWord;
     trace = sorter.run(word);
     const { residuals } = trace.steps[trace.steps.length - 1];
-    peaks = residuals.map((sheet) => Math.max(...sheet.map((state) => Math.max(...state.map(Math.abs)))));
+    // One global scale across sheets, so residual-stream growth stays visible.
+    const peak = Math.max(...residuals.flatMap((sheet) => sheet.flatMap((state) => [...state].map(Math.abs))));
+    peaks = residuals.map(() => peak);
     time = 0;
   };
   load();
@@ -143,7 +146,7 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
       return [
         { label: 'Written so far', value: written.join('') || 'Reading' },
         { label: 'Confidence', value: `${(trace.steps[beat].confidence * 100).toFixed(1)}%` },
-        { label: 'Weights in the model', value: asset.parameters.toLocaleString('en') },
+        { label: 'Residual RMS growth', value: `×${residualStats(trace.steps[beat].residuals).growth.toFixed(2)}` },
       ];
     },
     dispose() {

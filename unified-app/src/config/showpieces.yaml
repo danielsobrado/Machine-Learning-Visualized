@@ -124,8 +124,8 @@ diffusion-basics:
     pointSize: 3.2
 
 transformer:
-  title: A real transformer, one letter at a time
-  caption: This small model was trained to put letters in order, and it runs live in your browser. Every bar is a number inside it; every ribbon shows where an attention head is looking to write the next letter.
+  title: Blocks write into a residual stream
+  caption: A small trained pre-norm transformer (2 layers, width 32, 23,424 weights) sorting letters live in your browser — a miniature, not a language model. Sheets are the residual stream before and after each block, drawn on one shared scale so its growth is visible; ribbons show where each attention head reads to write the next letter.
   timeline: true
   controls:
     - { id: word, type: text, label: Letters to sort, value: learning, maxLength: 8 }
