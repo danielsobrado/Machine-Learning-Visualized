@@ -782,14 +782,16 @@ bert:
         learned: "Most sentence-embedding models end with exactly this step."
 gpt2-comprehensive:
   recall:
-    - ["What kind of model is GPT-2?", "A decoder-only transformer that predicts the next token."]
-    - ["What was the surprise in 2019?", "It could do tasks it had never been trained for, only from the prompt."]
-    - ["How long is its context?", "1,024 tokens."]
-    - ["Which position method does it use?", "A learned vector for each position."]
-    - ["Where does the layer norm sit?", "Before each part, with one more at the end."]
-    - ["What is weight tying?", "The embedding table is used again to score the output words."]
-    - ["How do newer models differ?", "RoPE, RMSNorm, SwiGLU, shared key-value heads, and far more data."]
-    - ["Why do people still build it from scratch?", "It has all the main parts and runs on a laptop."]
+    - ["What kind of model is GPT-2, and why does the mask matter?", "A decoder-only transformer predicting the next token; the causal mask stops each position reading the answer it must predict."]
+    - ["Why is 'hello' a different token from ' hello'?", "The leading space belongs to the following token in byte-level BPE, so the two strings are different vocabulary entries with different ids (31373 vs 23748)."]
+    - ["Why does the context stop at 1,024 tokens?", "Positions are learned vectors with exactly 1,024 rows; position 1,025 has no vector to add."]
+    - ["Where do the layer norms sit, and why is there one at the end?", "Before attention and before the MLP in each block (pre-LN, for stable deep training), plus a final norm before the tied head scores the vocabulary."]
+    - ["What is weight tying and where does it matter most?", "The token table is reused transposed as the output head, saving a second table — about 31% of GPT-2 small, but only about 5% of XL because blocks dominate there."]
+    - ["Why can kept top-p mass exceed p?", "The token that crosses the cumulative threshold is kept; the survivors are then renormalised to sum to one before drawing."]
+    - ["What does a KV cache cost GPT-2 small at full context?", "36 MiB in fp16 for one sequence: 2 (K and V) × 12 layers × 1,024 positions × 768 × 2 bytes, because heads split the width rather than shrink it."]
+    - ["Why divide by accumulation steps?", "Microbatch gradients must be averaged; without the division the effective gradient is multiplied by the step count."]
+    - ["117M or 124,439,808 — which is GPT-2 small?", "Both, under different counting conventions: 117M is the paper table, 124,439,808 counts the released checkpoint with biases, norms and final norm, token table once."]
+    - ["Which training constants are recipe, not documented?", "Peak learning rate and exact schedule length in reproductions; the paper documents WebText, Adam, batch 512 sequences and cosine annealing with warmup, not every constant."]
   path:
     - ask: What kind of transformer is GPT-2?
       pick: 'A decoder that predicts the next token'
@@ -797,7 +799,7 @@ gpt2-comprehensive:
         - ['An encoder that fills in hidden words', 'That is BERT.']
         - ['An encoder-decoder for translation', 'That is the original transformer or T5.']
       why: All its blocks use causal attention.
-    - ask: GPT-2 small has 50,257 tokens and width 768. Longer versions use width {d}. How many million weights does the token embedding have?
+    - ask: GPT-2 has 50,257 tokens. A size with width {d} — how many million weights does its token embedding table have?
       with: { d: [768, 1024, 1600] }
       answer: 50257 * d / 1000000
       digits: 1
@@ -810,7 +812,7 @@ gpt2-comprehensive:
       traps: { 50257 * d / 1000000: 'Each number takes {b} bytes.', 2 * 50257 * d * b / 1000000: 'One table stays. Only the second one is saved.' }
       steps: ['One table: 50,257 × {d} = {= 50257*d/1000000} million numbers.', 'Times {b} bytes.', '{= 50257*d*b/1000000} MB.']
     - ask: You load GPT-2 weights into your own code. All shapes match, but the text is noise from the first word on. Which bug fits?
-      pick: Layer norm is placed after instead of before each part
+      pick: Layer norm sits after each part instead of before it
       not:
         - ['The prompt is too short for the model to understand', 'Even a one-word prompt gives fluent text.']
         - ['The temperature is slightly too low', 'That makes text dull, not noisy.']
@@ -840,39 +842,50 @@ gpt2-comprehensive:
         task: "Turn a text into training pairs: a token, and the one that the model should say next."
         hint: "The last token has no successor. The loop already takes care of that."
     steps:
+      - title: "Bytes in a KV cache"
+        task: "One sequence caches keys and values for every layer, position and width channel. Return the cache size in bytes."
+        fn: "kvBytes(layers, context, width, bytesPerValue)"
+        example: [[12, 1024, 768, 2], 37748736]
+        more: [[48, 1024, 1600, 2], [1, 10, 8, 4]]
+        solution: |
+          return 2 * layers * context * width * bytesPerValue;
+        hint: "Two tensors per layer: keys and values. Heads split the width, they do not divide it."
+        learned: "GPT-2 small at full context is 36 MiB in fp16; XL is 300 MiB. The cache is the memory bill for not recomputing the prefix."
+      - title: "The nucleus that does not sum to one"
+        task: "Probabilities are sorted descending. Keep the smallest prefix whose cumulative probability reaches p, then return those kept probabilities renormalised to sum to one. The code keeps the right tokens but returns them unrenormalised."
+        fn: "nucleus(probabilities, p)"
+        example: [[[0.5, 0.3, 0.2], 0.7], [0.625, 0.375]]
+        more: [[[0.9, 0.1], 0.5], [[0.4, 0.4, 0.2], 0.9]]
+        broken: |
+          const kept = [];
+          let cumulative = 0;
+          for (const probability of probabilities) {
+            kept.push(probability);
+            cumulative += probability;
+            if (cumulative >= p) break;
+          }
+          return kept;
+        solution: |
+          const kept = [];
+          let cumulative = 0;
+          for (const probability of probabilities) {
+            kept.push(probability);
+            cumulative += probability;
+            if (cumulative >= p) break;
+          }
+          return kept.map((probability) => probability / cumulative);
+        hint: "Kept mass may exceed p because the crossing token stays. Divide by the kept mass, not by p."
+        learned: "Drawing from unrenormalised kept probabilities silently changes the distribution; renormalising is what makes it the nucleus distribution."
       - title: "The weights of one attention layer"
-        task: "GPT-2 makes queries, keys and values with one projection from width d to 3d, and a second one from d to d. Both have biases. Return the number of weights."
+        task: "GPT-2 makes queries, keys and values with one fused projection from width d to 3d, and a second one from d to d. Both have biases. Return the number of weights."
         fn: "attentionWeights(d)"
         example: [[768], 2362368]
         more: [[2]]
         solution: |
           return d * 3 * d + 3 * d + d * d + d;
         hint: "A layer from a to b has a × b weights and b biases."
-        learned: "The number of heads does not appear. Heads only share the width."
-      - title: "Forbidden words become more likely"
-        task: "To avoid loops, tokens that were already used get a penalty (above 1). Scores can be negative. The code makes negative scores better instead of worse."
-        fn: "penalise(scores, used, penalty)"
-        example: [[[4,-4,1],[0,1],2], [2,-8,1]]
-        more: [[[2,3],[],1.5],[[-1,-1],[1],4]]
-        broken: |
-          return scores.map((score, id) => (used.includes(id) ? score / penalty : score));
-        solution: |
-          return scores.map((score, id) => {
-            if (!used.includes(id)) return score;
-            return score > 0 ? score / penalty : score * penalty;
-          });
-        hint: "What does \"worse\" mean for a negative score?"
-        learned: "Dividing −4 by 2 gives −2, which is a higher score. Watch the sign when you scale."
-      - title: "The weights of one block"
-        task: "Add the MLP (from d to 4d and back, with biases) and two layer norms (each with d gains and d biases) to the attention weights. Return the total for one block."
-        fn: "blockWeights(d)"
-        example: [[768], 7087872]
-        more: [[1]]
-        solution: |
-          const layer = (from, to) => from * to + to;
-          return layer(d, 3 * d) + layer(d, d) + layer(d, 4 * d) + layer(4 * d, d) + 4 * d;
-        hint: "Write a helper for a linear layer. Four of them and two norms make a block."
-        learned: "Twelve of these blocks hold 85 of the 124 million weights of GPT-2 small. The rest are mostly tables."
+        learned: "The number of heads does not appear. Heads only share the width, which is also why the KV cache keeps full width."
+
 moe:
   recall:
     - ["What is a mixture of experts?", "A layer with many small networks, of which each token uses only a few."]

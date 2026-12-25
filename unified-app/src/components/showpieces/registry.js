@@ -54,4 +54,5 @@ export const SHOWPIECE_SIMS = {
   'long-context-frontier-models': () => import('./sims/needleRibbon.js'),
   'ml-security-robustness-track': () => import('./sims/attackPaths.js'),
   'data-engineering-for-ml-track': () => import('./sims/eventTimeline.js'),
+  'gpt2-comprehensive': () => import('./sims/gpt2Miniature.js'),
 };

@@ -1131,3 +1131,22 @@ data-engineering-for-ml-track:
     laneGap: 0.32
     seconds: 3
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+gpt2-comprehensive:
+  title: A miniature decoder, sampled honestly
+  caption: A small trained miniature stand-in, not GPT-2 and holding none of its weights - a width-32, 2-layer letter sorter (23,424 parameters, ReLU MLP, untied head) generating its sorted output one token at a time through the lesson's own temperature and top-p code. Bars are the renormalised candidate probabilities at each step and gold is the seeded draw; raise temperature or lower top-p and the nucleus and the pick change, change the seed and the same distribution draws again. It stops when it samples its end token. The readouts quote real GPT-2 small beside it - 124,439,808 parameters and a 36 MiB fp16 KV cache at 1,024 tokens - so the scale gap stays visible. Drag to turn the plate.
+  timeline: true
+  controls:
+    - { id: word, type: text, label: Letters to sort, value: learning, maxLength: 8 }
+    - { id: temperature, type: range, label: Temperature, min: 0, max: 2, step: 0.05, value: 0.7, digits: 2 }
+    - { id: topP, type: range, label: Top-p, min: 0.1, max: 1, step: 0.05, value: 0.9, digits: 2 }
+    - { id: seed, type: range, label: Seed, min: 1, max: 99, step: 1, value: 7, digits: 0 }
+  sim:
+    seed: 7
+    gpt2SmallParameters: 124439808
+    kvMebibytesAt1024: 36
+    spacing: 0.34
+    barHeight: 1.15
+    baseY: -0.72
+    stepSeconds: 1.1
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }

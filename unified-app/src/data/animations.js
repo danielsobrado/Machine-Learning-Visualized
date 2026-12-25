@@ -98,7 +98,7 @@ export const categories = [
       { id: 'efficient-inference-compression-track', name: 'Efficient Inference & Compression', icon: Cpu, description: 'Quantization, pruning, distillation, batching, decoding, latency, and memory tradeoffs' },
       { id: 'residual-stream', name: 'Residual Stream', icon: GitMerge, description: 'How information flows and accumulates through layers' },
       { id: 'bert', name: 'BERT', icon: BookOpen, description: 'Bidirectional encoder representations' },
-      { id: 'gpt2-comprehensive', name: 'GPT-2 Comprehensive', icon: MessageSquare, description: 'Detailed look at GPT-2 architecture' },
+      { id: 'gpt2-comprehensive', name: 'GPT-2 Comprehensive', icon: MessageSquare, description: 'Exact checkpoint counting, verified BPE ids, masked softmax, top-p renormalisation, KV-cache bytes' },
       { id: 'moe', name: 'Mixture of Experts', icon: GitBranch, description: 'Scaling models with conditional computation' },
       { id: 'fine-tuning', name: 'Fine-Tuning Methods', icon: Settings, description: 'LoRA, QLoRA, instruction tuning, and preference optimization' },
     ],
@@ -1633,7 +1633,14 @@ const CURRICULUM_OVERRIDES = {
   'gpt2-comprehensive': {
     difficulty: 'advanced',
     estimatedMinutes: 30,
-    prerequisites: ['transformer', 'positional-encoding'],
+    prerequisites: ['transformer', 'positional-encoding', 'tokenizer-bpe'],
+    learningObjectives: [
+      'Count GPT-2 parameters exactly under a stated convention and reconcile 117M with 124,439,808',
+      'Explain leading-space BPE ids, learned positions, pre-LN blocks, fused QKV and the tied head',
+      'Compute KV-cache bytes and decode cost, and renormalise a top-p nucleus correctly',
+      'Separate documented GPT-2 training facts from reproduction-recipe constants',
+    ],
+    commonMisconception: 'GPT-2 small is not both 117M and 124M by contradiction; the counts use different conventions for biases, norms and the tied table, and mixing them corrupts every derived number.',
   },
   'flash-attention': {
     difficulty: 'advanced',
