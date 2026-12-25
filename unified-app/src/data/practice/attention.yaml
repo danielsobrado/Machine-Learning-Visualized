@@ -673,11 +673,11 @@ kv-cache:
         learned: "For 500 new tokens after a prompt of 1,000 the cache saves more than 99% of the work."
 flash-attention:
   recall:
-    - ["Is FlashAttention an approximation?", "No. It gives the exact result."]
+    - ["Is FlashAttention an approximation?", "No. Tiled online softmax gives the dense result exactly, up to floating-point order; every required pair is still computed."]
     - ["What is the bottleneck that it attacks?", "Moving data between slow and fast memory, not the arithmetic."]
     - ["How does it avoid the large score matrix?", "It works in small tiles and never writes all scores to memory."]
-    - ["How does memory grow then?", "In line with the text length and not with its square."]
-    - ["Does the amount of computation fall?", "No. The number of scores stays the same."]
+    - ["How does memory grow then?", "Stored state is output plus one log-sum-exp per row, linear in N. HBM traffic falls by about 2*tile/d, so tile height and head dim set the win."]
+    - ["Does the amount of computation fall?", "No, FLOPs stay 4N^2d; backward even adds about 1/6 by recomputing scores. Causal tile skipping is the mask, not the tiling."]
     - ["How is softmax possible with tiles?", "Each row keeps its running maximum and total."]
     - ["What happens in the backward pass?", "Scores are computed again. That is faster than reading them from slow memory."]
     - ["When do you notice the benefit?", "With long texts. For short ones the matrix is small anyway."]

@@ -767,12 +767,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by identifying when a configuration is MHA, MQA, or GQA and explaining the tradeoff.',
   ),
   'flash-attention': cardSet(
-    'Flash Attention solves the problem of exact attention spending too much time moving the full score matrix through memory.',
-    'It streams query/key/value tiles through fast memory and maintains per-row softmax state instead of materializing all scores.',
-    'The math is still scaled dot-product attention; the implementation computes it tile by tile with online normalization.',
-    'Manipulate sequence length, tile size, head dimension, and dtype to compare full score-matrix memory with tile working-set memory.',
-    'Mistake to avoid: Flash Attention is not sparse or approximate attention; it changes the schedule, not the target result.',
-    'Check understanding by explaining why memory traffic can drop while the attention formula remains the same.',
+    'FlashAttention solves exact attention being memory-bound: the unfused kernel writes and re-reads an N x N score matrix in HBM, at arithmetic intensity far below the hardware ridge.',
+    'It streams key/value tiles through SRAM past a resident query tile, keeping per-row running max, denominator and fp32 output accumulator (online softmax), and stores only the output plus one log-sum-exp per row.',
+    'The math is unchanged dense attention, 4N^2d FLOPs; HBM traffic falls by about 2*tile/d because K and V are re-read once per query block instead of scores making four HBM passes.',
+    'Manipulate sequence length, head dimension and query tile height to measure traffic ratio, SRAM fit, causal tiles skipped and backward recompute cost.',
+    'Mistake to avoid: it is not sparse, approximate or linear-time; causal skipping is the mask reducing work, and short sequences or single-row decode gain little.',
+    'Check understanding by explaining why backward recomputes scores (+1/6 FLOPs) instead of storing probabilities, and why tile height is bounded by SRAM.',
   ),
   'positional-encoding': cardSet(
     'Positional encoding solves the problem of self-attention being permutation-equivariant: without it, shuffling tokens shuffles outputs identically and word order is invisible.',

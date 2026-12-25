@@ -1180,3 +1180,19 @@ tokenization:
     rowGap: 0.34
     peakHeight: 0.55
     camera: { distance: 4.2, fitAspect: 1.7, yaw: -0.3, pitch: 0.5, sway: 0.15, spin: 0.15, target: [0, 0.1, 0], fieldOfView: 0.72, minPitch: 0.1, maxPitch: 1.4 }
+
+flash-attention:
+  title: Exact attention, streamed tile by tile through SRAM
+  caption: The tile grid of dense attention at head dimension 128, drawn as a scaled 24 by 24 picture. Each tile is computed in on-chip SRAM with online softmax and discarded, so the full score matrix never reaches HBM. Gold is the tile being computed, mint tiles are done, and rose causal tiles are never loaded at all. Readouts are the lesson model's exact traffic accounting on stated A100 numbers. Drag to turn the plate.
+  timeline: true
+  controls:
+    - { id: n, type: choice, label: Sequence, value: '8192', options: [{ id: '4096', label: 4k }, { id: '8192', label: 8k }, { id: '16384', label: 16k }, { id: '32768', label: 32k }] }
+    - { id: tileQ, type: range, label: Query tile, min: 64, max: 256, step: 64, value: 128, digits: 0 }
+    - { id: causal, type: choice, label: Mask, value: causal, options: [{ id: causal, label: Causal }, { id: full, label: Full }] }
+  sim:
+    seconds: 6
+    span: 4.4
+    gridBlocks: 24
+    headDim: 128
+    peakHeight: 0.6
+    camera: { distance: 4.4, fitAspect: 1.7, yaw: -0.3, pitch: 0.55, sway: 0.12, spin: 0.12, target: [0, 0.1, 0], fieldOfView: 0.72, minPitch: 0.1, maxPitch: 1.4 }

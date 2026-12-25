@@ -81,7 +81,7 @@ export const categories = [
       { id: 'coconut-latent-reasoning', name: 'Coconut: Chain of Continuous Thought', icon: Brain, description: 'Reasoning in hidden-state space instead of language tokens' },
       { id: 'grouped-query-attention', name: 'Grouped-Query Attention', icon: Users, description: 'Efficient attention with grouped queries' },
       { id: 'kv-cache', name: 'KV Cache', icon: Database, description: 'Caching keys and values for fast inference' },
-      { id: 'flash-attention', name: 'Flash Attention', icon: Zap, description: 'Hardware-aware tiled attention for efficiency' },
+      { id: 'flash-attention', name: 'FlashAttention: Exact, IO-Aware', icon: Zap, description: 'Tiled online softmax: same dense attention, less HBM traffic, linear stored state' },
       {
         id: 'spec-sparse-attention',
         name: 'SpecSA / SpecAttn: Draft Many Tokens, Read Fewer KV Blocks',
@@ -1658,7 +1658,14 @@ const CURRICULUM_OVERRIDES = {
   'flash-attention': {
     difficulty: 'advanced',
     estimatedMinutes: 18,
-    prerequisites: ['self-attention', 'matrix-multiplication'],
+    prerequisites: ['self-attention', 'attention-masks'],
+    learningObjectives: [
+      'Show tiled online softmax equals dense attention exactly, including extreme scores',
+      'Compute HBM traffic for standard vs tiled attention and why the ratio is about 2*tile/d',
+      'Size tiles against SRAM with an fp32 accumulator, and account for causal tile skipping',
+      'Explain backward recompute: more FLOPs, far less stored state',
+    ],
+    commonMisconception: 'FlashAttention is approximate or makes attention linear; it keeps 4N^2d FLOPs and cuts bytes moved and state stored.',
   },
   'eagle-3-1-speculative-decoding': {
     difficulty: 'advanced',
