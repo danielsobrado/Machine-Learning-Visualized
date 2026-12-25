@@ -688,14 +688,14 @@ residual-stream:
         learned: "This is the logit lens. It often shows that the answer is ready long before the last layer."
 bert:
   recall:
-    - ["What does BERT stand for?", "Bidirectional Encoder Representations from Transformers."]
-    - ["How is it pretrained?", "It guesses hidden words from both sides."]
-    - ["What is the [CLS] token for?", "Its vector stands for the whole text and feeds a classifier."]
-    - ["How do you use BERT for a task?", "Put a small layer on top and train everything a little further."]
-    - ["Can it write text?", "Not well. It was trained to fill gaps."]
-    - ["What did RoBERTa change?", "More data, longer training, new masks each time, and no sentence-pair task."]
-    - ["How do you get good sentence vectors?", "Use a version trained on pairs of sentences, such as Sentence-BERT."]
-    - ["Why is it still used?", "It is small, fast and cheap for classification and search."]
+    - ["BERT selects 15% of tokens. What share literally shows [MASK]?", "12%: 80% of the selected 15%. Another 1.5% show a random token and 1.5% look unchanged, and all 15% carry loss."]
+    - ["Why the 80/10/10 corruption instead of masking everything selected?", "Fine-tuning inputs never contain [MASK]. Random and unchanged cases force useful representations for ordinary tokens and soften the mismatch."]
+    - ["What is wrong with NSP as originally sampled?", "Random negatives usually come from another document and topic, so topic overlap alone separates the classes without coherence or order. RoBERTa dropped NSP; ALBERT used same-document sentence-order prediction."]
+    - ["How many parameters is BERT-base, exactly?", "109,482,240 for encoder plus pooler, 110,106,428 including MLM and NSP pretraining heads — the rounded 110M headline."]
+    - ["Why is the embedding table such a large share of BERT-base?", "30,522 vocabulary rows times 768 width is about 22% of encoder plus pooler; in BERT-large the layers dominate and the share falls under 10%."]
+    - ["What does WordPiece do when one position of a word has no matching piece?", "The whole word becomes [UNK]. Greedy longest-match has no partial credit and no byte fallback."]
+    - ["How long is BERT pretraining, in tokens?", "1M steps of batch 256, 90% at length 128 and 10% at 512: about 42.6B padded tokens, average length 166, with MLM targets on 15%."]
+    - ["Can BERT generate text left to right?", "Not naturally: bidirectional attention reads the future, so there is no causal next-token training. It is built for classification, tagging and span extraction."]
   path:
     - ask: What does BERT practise during pretraining?
       pick: Filling in hidden words using both sides

@@ -97,7 +97,7 @@ export const categories = [
       { id: 'recommender-systems-ranking-track', name: 'Recommender Systems & Ranking', icon: Target, description: 'Collaborative filtering, learning to rank, ranking metrics, cold start, and exploration' },
       { id: 'efficient-inference-compression-track', name: 'Efficient Inference & Compression', icon: Cpu, description: 'Quantization, pruning, distillation, batching, decoding, latency, and memory tradeoffs' },
       { id: 'residual-stream', name: 'Residual Stream', icon: GitMerge, description: 'How information flows and accumulates through layers' },
-      { id: 'bert', name: 'BERT', icon: BookOpen, description: 'Bidirectional encoder representations' },
+      { id: 'bert', name: 'BERT', icon: BookOpen, description: 'Bidirectional encoder: 15% selected, 12% masked, NSP shortcut, exact 110M/340M counts' },
       { id: 'gpt2-comprehensive', name: 'GPT-2 Comprehensive', icon: MessageSquare, description: 'Exact checkpoint counting, verified BPE ids, masked softmax, top-p renormalisation, KV-cache bytes' },
       { id: 'moe', name: 'Mixture of Experts', icon: GitBranch, description: 'Scaling models with conditional computation' },
       { id: 'fine-tuning', name: 'Fine-Tuning Methods', icon: Settings, description: 'LoRA, QLoRA, instruction tuning, and preference optimization' },
@@ -1625,10 +1625,17 @@ const CURRICULUM_OVERRIDES = {
     commonMisconception: 'A benchmark score is not a deployment decision; frontier safety is a layered evidence case over capabilities, workflows, tools, adversaries, incentives, autonomy, mitigations, monitoring, and deployment gates.',
   },
   bert: {
-
     difficulty: 'advanced',
     estimatedMinutes: 24,
     prerequisites: ['transformer', 'tokenization'],
+    learningObjectives: [
+      'Separate MLM selection (15%), literal [MASK] (12%) and loss targets (15%)',
+      'Explain the 80/10/10 corruption and the fine-tuning mismatch it softens',
+      'Show how NSP negatives let a topic check cheat, and how same-document negatives fix it',
+      'Rebuild BERT-base/large parameter counts and pretraining compute from dimensions and schedule',
+      'Size fine-tuning heads against the encoder they sit on',
+    ],
+    commonMisconception: 'BERT does not mask 15% of tokens: it selects 15% for prediction, masks 80% of those (12% of all tokens), and computes loss at every selected position including unchanged ones.',
   },
   'gpt2-comprehensive': {
     difficulty: 'advanced',

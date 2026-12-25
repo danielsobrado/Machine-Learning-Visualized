@@ -58,12 +58,12 @@ export const CLASSIC_NLP_TRANSFORMER_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: predict the distortion change from 3 to 4 bits (about fourfold) and the effective bits once the stored norms are counted.',
   ),
   bert: cardSet(
-    'BERT is an encoder-only Transformer pretrained to build bidirectional contextual token representations.',
-    'A token can look left and right at the same time, so its representation answers “what does this token mean in this whole sentence?” rather than “what token comes next?”',
-    'Masked-language modeling predicts selected hidden tokens from visible surrounding context using bidirectional self-attention.',
-    'Mask “bank” in a river sentence and a finance sentence and compare how the surrounding words push its hidden representation toward different senses.',
-    'Mistake to avoid: BERT is not naturally an autoregressive text generator because its pretraining visibility pattern uses both left and right context.',
-    'Try it: hide one token and predict which surrounding words should receive the largest attention before revealing the mask prediction.',
+    'BERT is an encoder-only Transformer pretrained by predicting selected tokens from both sides at once.',
+    'Selection, corruption and loss are three sets: 15% selected, 12% literally [MASK], 15% judged — including random and unchanged tokens.',
+    'MLM with 80/10/10 corruption plus NSP; the NSP negatives let a topic check cheat, which is why RoBERTa dropped it.',
+    'Raise the selection rate in the showpiece and watch literal [MASK] stay at 80% of selected, never 15% of all tokens.',
+    'Mistake to avoid: BERT does not mask 15% of tokens, and raw [CLS] is not a sentence embedding until something trains it to be.',
+    'Try it: rebuild 110M from L=12, H=768, vocab 30,522 and find where the embedding table share goes in BERT-large.',
   ),
   'gpt2-comprehensive': cardSet(
     'GPT-2 is a decoder-only Transformer trained to predict the next token from tokens that came before it.',

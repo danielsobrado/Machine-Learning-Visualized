@@ -1150,3 +1150,17 @@ gpt2-comprehensive:
     baseY: -0.72
     stepSeconds: 1.1
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+bert:
+  title: Selected is not masked
+  caption: Six seeded sentences under BERT's corruption, computed by the lesson model. Tiles rise where loss is computed — gold literally [MASK], rose replaced by a random token, mint selected but left unchanged. At the paper's 15% selection only about 12% of tokens show [MASK], yet every raised tile is judged. Drag to turn the plate.
+  controls:
+    - { id: rate, type: range, label: Share selected, min: 0.05, max: 0.5, step: 0.01, value: 0.15, digits: 2 }
+    - { id: again, type: action, label: New sentences }
+  sim:
+    seed: 5
+    rows: 6
+    seconds: 6
+    cell: 0.16
+    peakHeight: 0.7
+    camera: { distance: 3.4, fitAspect: 1.7, yaw: -0.35, pitch: 0.55, sway: 0.18, spin: 0.18, target: [0, 0.12, 0], fieldOfView: 0.72, minPitch: 0.12, maxPitch: 1.4 }
