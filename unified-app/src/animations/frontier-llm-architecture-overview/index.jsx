@@ -39,7 +39,7 @@ export default function FrontierLlmArchitectureOverview() {
       <Plate
         label="Frontier architectures"
         title="Total, active and cached are three different numbers"
-        note={`A frontier architecture is a set of answers to three budgets: how many parameters exist (memory), how many a token touches (compute), and how much state each token leaves behind (KV cache). This page computes all three from published configs — Qwen3, gpt-oss and DeepSeek-V3 config.json files checked ${CHECKED} — and rebuilds each vendor's reported total from the dimensions. Closed frontier models publish no config, so their row is nulls: any parameter count you have read for them is a rumour, and the honest entry is "undisclosed".`}
+        note={`A frontier architecture is a set of answers to three budgets: how many parameters exist (memory), how many a token touches (compute), and how much state each token leaves behind (KV cache). This page computes all three from published configs — Qwen3, gpt-oss, DeepSeek-V3 and Llama 4 Maverick config.json files checked ${CHECKED} — and rebuilds each vendor's reported total from the dimensions. Closed frontier models publish no config, so their row is nulls: any parameter count you have read for them is a rumour, and the honest entry is "undisclosed".`}
       >
         <Formula lines={[
           'total = embedding + lm_head + attention + dense MLP + all experts',

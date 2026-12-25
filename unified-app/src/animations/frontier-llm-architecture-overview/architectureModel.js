@@ -80,6 +80,21 @@ export const MODELS = [
     },
   },
   {
+    id: 'llama4-maverick',
+    name: 'Llama 4 Maverick',
+    year: 2025,
+    kind: 'MoE, GQA + chunked attention',
+    source: 'meta-llama/Llama-4-Maverick-17B-128E config.json; totals from Meta',
+    reported: { totalB: 400, activeB: 17 },
+    config: {
+      hidden: 5120, layers: 48, heads: 40, kvHeads: 8, headDim: 128,
+      vocab: 202048, tieEmbeddings: false, context: 1048576,
+      denseLayers: 24, denseIntermediate: 16384,
+      moeLayers: 24, experts: 128, sharedExperts: 1, topK: 1, expertIntermediate: 8192,
+      attention: 'gqa', slidingLayers: 36, slidingWindow: 8192,
+    },
+  },
+  {
     id: 'closed-frontier',
     name: 'Closed frontier model',
     year: null,

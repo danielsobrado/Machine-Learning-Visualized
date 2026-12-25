@@ -979,7 +979,7 @@ spec-sparse-attention:
 
 frontier-llm-architecture-overview:
   title: Most of the tower is never touched
-  caption: Four disclosed frontier architectures as towers segmented by where the parameters live, computed from published configs checked 2026-12-24. Gold is the experts a token activates, dim sky is expert mass stored but skipped, mint is embedding plus head, ice is attention. Heights are sqrt-scaled. Switch the metric to active parameters or KV cache at the chosen context and the ranking reshuffles. The fifth plinth is a closed frontier model - no config is published, so there is nothing honest to draw. Drag to turn the plate.
+  caption: Five disclosed frontier architectures as towers segmented by where the parameters live, computed from published configs checked 2026-12-24. Gold is the experts a token activates, dim sky is expert mass stored but skipped, mint is embedding plus head, ice is attention. Heights are sqrt-scaled. Switch the metric to active parameters or KV cache at the chosen context and the ranking reshuffles. The sixth plinth is a closed frontier model - no config is published, so there is nothing honest to draw. Drag to turn the plate.
   controls:
     - { id: metric, type: choice, label: Tower height, value: total, options: [{ id: total, label: Total params }, { id: active, label: Active params }, { id: kv, label: KV cache }] }
     - { id: contextK, type: range, label: Context (K tokens), min: 4, max: 256, step: 4, value: 128, digits: 0 }
@@ -988,6 +988,19 @@ frontier-llm-architecture-overview:
     maxHeight: 1.55
     stepSeconds: 1.6
     camera: { distance: 3.6, fitAspect: 1.5, yaw: -0.3, pitch: 0.28, sway: 0.12, spin: 0.15, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+frontier-moe-systems:
+  title: Unbalanced routing drops a third of its work
+  caption: A seeded toy, not a frontier model - 4096 tokens routed top-2 to 32 experts on 8 GPUs, bar height is routed load in units of the mean, gold is kept work and rose stacked on top is overflow dropped at the capacity line. At gamma 0 the router collapses and 35.6% of assignments drop; raise gamma, DeepSeek-style bias correction, and the same seeded tokens level out. Experts here are a soft partition of token space (measured purity about 57%), not semantic departments. Drag to turn the plate.
+  controls:
+    - { id: gamma, type: range, label: Bias correction gamma, min: 0, max: 3, step: 0.1, value: 0, digits: 1 }
+    - { id: capacityFactor, type: range, label: Capacity factor, min: 0.5, max: 2, step: 0.05, value: 1, digits: 2 }
+  sim:
+    seed: 12345
+    spacing: 0.34
+    unitHeight: 0.34
+    stepSeconds: 1.6
+    camera: { distance: 3.6, fitAspect: 1.5, yaw: -0.3, pitch: 0.3, sway: 0.12, spin: 0.15, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
 
 rag:
   title: Retrieval moves the facts out of the weights

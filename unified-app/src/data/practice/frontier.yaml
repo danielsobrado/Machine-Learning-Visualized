@@ -621,6 +621,9 @@ frontier-moe-systems:
     - ["What is a shared expert?", "One that every token uses. It holds general knowledge."]
     - ["Why many small experts?", "They can be combined in far more ways."]
     - ["Which numbers belong on the dashboard?", "Load per expert, dropped tokens, and the slowest device."]
+    - ["671B total, 37B active: what is the 5.5%?", "The share of parameters each token uses. It is not compute saved; the other 94.5% still occupies memory."]
+    - ["A closed model is said to have 256 experts. How do you treat that?", "As a rumour. Without a published config the honest entry is undisclosed, for totals and balancers alike."]
+    - ["How do DeepSeek-V3 and Qwen3 balance load differently?", "V3 shifts routing scores with a bias term outside the loss; Qwen3 adds an auxiliary balancing loss computed over the global batch."]
   path:
     - ask: Why do large MoE models often use many small experts instead of a few big ones?
       pick: Tokens can combine more specialised pieces
@@ -628,11 +631,13 @@ frontier-moe-systems:
         - ['Small experts need no router', 'They need one even more, as there is more to choose from.']
         - ['Small experts never have to be balanced at all', 'Load balancing still matters.']
       why: Choosing 8 of 256 gives far more combinations than 2 of 16.
-    - ask: How many different pairs of experts can a router choose from {n} experts?
-      with: { n: [8, 16, 64] }
-      answer: n * (n - 1) / 2
-      traps: { n ^ 2: 'The order does not matter, and an expert cannot be chosen twice.', n * (n - 1): 'Each pair is counted twice.' }
-      steps: ['First choice: {n}. Second: {= n-1}.', 'Order does not matter, so divide by 2.', '{= n*(n-1)/2} pairs.']
+    - ask: A model has {t} billion parameters in total and {a} billion active per token. What percentage of its parameters does one token use?
+      with: { t: [671, 400, 235], a: [37, 17, 22] }
+      answer: a / t * 100
+      digits: 1
+      unit: '%'
+      traps: { 100 - a / t * 100: 'That is the share a token skips, not the share it uses. The active share is used, not saved.', t / a: 'That is how many times larger the total is, not a percentage.' }
+      steps: ['Active share is active divided by total: {a} / {t}.', 'As a percentage, multiply by 100.', '{= a/t*100}% of the parameters compute for one token; the rest still sit in memory.']
     - ask: Of {t} tokens, a perfectly even router with {k} experts per token and {n} experts gives each expert how many tokens?
       with: { t: [1000, 4000], k: [2, 8], n: [16, 64] }
       answer: t * k / n
@@ -699,7 +704,7 @@ frontier-moe-systems:
           const average = load.reduce((sum, tokens) => sum + tokens, 0) / load.length;
           return bias.map((value, i) => value - rate * Math.sign(load[i] - average));
         hint: "Math.sign gives the direction."
-        learned: "DeepSeek-V3 balances its experts in this way, without a large extra term in the loss."
+        learned: "DeepSeek-V3 balances this way: a bias on the routing scores, auxiliary-loss-free apart from a small sequence-wise term. Qwen3 instead puts the pressure in an auxiliary loss."
 reasoning-rlvr-grpo:
   recall:
     - ["What does RLVR mean?", "Reinforcement learning with verifiable rewards: a program checks the answer."]

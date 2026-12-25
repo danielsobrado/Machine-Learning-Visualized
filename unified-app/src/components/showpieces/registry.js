@@ -44,6 +44,7 @@ export const SHOWPIECE_SIMS = {
   'turboquant': () => import('./sims/rotationCloud.js'),
   'spec-sparse-attention': () => import('./sims/specSparseBlocks.js'),
   'frontier-llm-architecture-overview': () => import('./sims/archTowers.js'),
+  'frontier-moe-systems': () => import('./sims/expertDispatch.js'),
   rag: () => import('./sims/ragFlow.js'),
   'multimodal-llm': () => import('./sims/visionTokens.js'),
   eigenvalue: () => import('./sims/eigenCircle.js'),
