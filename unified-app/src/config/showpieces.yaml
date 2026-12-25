@@ -812,15 +812,18 @@ tokenizer-bpe:
 
 clip-encoder:
   title: Pictures move in next to their words
-  caption: One small network places 420 handwritten digits on a globe and another places ten words. Training pulls each picture towards its own word and away from the rest. This is a recording of that training. Digits by Alpaydin and Kaynak, UCI, CC BY 4.0.
+  caption: A seeded synthetic dual encoder trains live in the plate — two linear projections of planted image and caption features, optimised by symmetric InfoNCE. Sky points are held-out images, gold points their captions, lines join matched pairs; the 8-d embeddings are projected to the sphere by a fixed seeded map. Raise the duplicate share and exact retrieval falls while class prompts improve. Drag to turn the plate.
   timeline: true
-  controls: []
+  controls:
+    - { id: batch, type: choice, label: Batch size, value: '64', options: [{ id: '8', label: '8' }, { id: '32', label: '32' }, { id: '64', label: '64' }, { id: '128', label: '128' }] }
+    - { id: scale, type: range, label: Logit scale, min: 1, max: 30, step: 1, value: 7, digits: 0 }
+    - { id: duplicates, type: range, label: Duplicate captions, min: 0, max: 0.5, step: 0.05, value: 0, digits: 2 }
   sim:
-    seconds: 14
+    seed: 7
+    seconds: 12
     radius: 0.98
-    threadEvery: 3
-    spriteSize: 92
-    camera: { distance: 3.3, fitAspect: 1.05, yaw: 0.3, pitch: 0.24, sway: 0, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -1.2, maxPitch: 1.2 }
+    threadEvery: 2
+    camera: { distance: 3.3, fitAspect: 1.05, yaw: 0.3, pitch: 0.24, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: -1.2, maxPitch: 1.2 }
 
 t5-encoder:
   title: T5 learns by filling in blanks

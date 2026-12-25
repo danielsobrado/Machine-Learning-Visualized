@@ -74,12 +74,12 @@ export const GENERATIVE_RELIABILITY_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: encode the same sentence in English and Finnish with an English-heavy tokenizer and predict the fertility difference.',
   ),
   'clip-encoder': cardSet(
-    'CLIP learns image and text encoders whose outputs are close when an image and caption match.',
-    'Picture two maps—one for images, one for text—trained so corresponding examples land near the same coordinates.',
-    'Contrastive training raises similarity for matched image-text pairs and lowers it for mismatched pairs within the batch.',
-    'Move one caption embedding toward the wrong image and watch how the similarity matrix changes the contrastive objective.',
-    'Mistake to avoid: CLIP similarity measures learned cross-modal compatibility, not a guarantee that every visual detail or factual claim is represented.',
-    'Try it: compare one image against several captions and predict which negative caption becomes hardest when it is semantically similar.',
+    'CLIP trains separate image and text encoders with symmetric InfoNCE: the matched pair must beat every other pairing in the batch, in both directions.',
+    'The batch is the dataset of wrong answers — 32,768 pairs supply about a billion negatives, some of them secretly valid matches the objective still pushes away.',
+    'Logits are exp(logit_scale) times cosine similarity; chance loss is ln(batch), and zero-shot classification is retrieval against prompt embeddings, averaged over templates.',
+    'Raise the duplicate-caption share and watch exact retrieval fall while class-level zero-shot accuracy rises.',
+    'Mistake to avoid: a zero-shot softmax percentage is set by the logit scale and candidate set, not by accuracy; the cosine ranking is the measurement.',
+    'Try it: score “dog bites man” against “man bites dog” and predict the gap before checking.',
   ),
   't5-encoder': cardSet(
     'T5 casts every task as text in, text out: a bidirectional encoder reads a task-prefixed input and a decoder writes the answer, pretrained by span corruption with sentinel tokens.',

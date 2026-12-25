@@ -57,17 +57,6 @@ vae:
   rate: 0.002
   klWeight: 0.35
 
-clip:
-  seed: 5
-  hidden: 64
-  letters: 16
-  steps: 2400
-  batch: 160
-  rate: 0.003
-  temperature: 0.12
-  snapshots: 48
-  images: 420
-
 diffusionTransformer:
   seed: 7
   width: 40
