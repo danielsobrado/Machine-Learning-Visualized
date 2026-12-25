@@ -951,12 +951,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why doubling retries raised visible pass rate but barely moved hidden solve rate.'
   ),
   'test-time-compute-thinking-budgets': cardSet(
-    'Test-time compute scaling spends more inference-time tokens on harder queries to raise accuracy without retraining the model.',
-    'Tokens equal compute: generating N candidates, running beam search, or extending a thinking trace all trade latency for accuracy.',
-    'Best-of-N expected accuracy approaches the oracle bound as N grows, but cost is O(N × L) and gains are sub-logarithmic.',
-    'Slide the thinking-token budget from 64 to 4096 tokens and observe where accuracy plateaus while latency continues to grow.',
-    'Mistake to avoid: more thinking tokens do not always help; past the plateau, cost rises linearly while accuracy is flat.',
-    'Check understanding by finding the budget where a hard math problem is solved but a trivial query wastes at least 90% of allocated tokens.'
+    'Test-time compute is budget allocation: the same tokens buy one long attempt, many short attempts, or attempts plus a verifier, and the best split is interior.',
+    'Coverage is not selection: pass@N says a correct attempt exists, majority and verifiers decide whether the system finds it.',
+    'At 8,192 tokens on the planted population, 4 attempts beat both serial and 32 attempts; majority solves ~6% of hard problems at 16x512 while a d-prime 1.5 verifier solves ~64%.',
+    'Sweep the budget and split, watch the hard class under majority, then turn the verifier separation to zero and see selection collapse to the single-attempt rate.',
+    'Mistake to avoid: quoting pass@k as deployed accuracy, and assuming attempts are independent — correlation cuts pass@16 from 99.9% to about 85% at kappa 2.',
+    'Check understanding by explaining why shortening easy problems can raise accuracy while saving tokens, and when training a larger model beats paying the inference premium.'
   ),
   'rag-chunking-context': cardSet(
     'RAG chunking and context packing solve the problem of turning long documents into evidence the model can actually use.',

@@ -188,7 +188,7 @@ export const categories = [
         id: 'test-time-compute-thinking-budgets',
         name: 'Test-Time Compute & Thinking Budgets',
         icon: Cpu,
-        description: 'Inference-time scaling via sampling strategies, beam search, adaptive budgets, tool augmentation, and cost-accuracy tradeoffs',
+        description: 'Serial vs parallel allocation at equal budget: majority collapse on hard problems, verifier selection, overthinking, adaptive budgets, and cost-latency tradeoffs',
       },
       {
         id: 'coconut-latent-reasoning',

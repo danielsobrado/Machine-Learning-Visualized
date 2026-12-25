@@ -49,4 +49,5 @@ export const SHOWPIECE_SIMS = {
   eigenvalue: () => import('./sims/eigenCircle.js'),
   vae: () => import('./sims/vaeLatent.js'),
   'multi-head-latent-attention': () => import('./sims/latentBottleneck.js'),
+  'test-time-compute-thinking-budgets': () => import('./sims/budgetTree.js'),
 };
