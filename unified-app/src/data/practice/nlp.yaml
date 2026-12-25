@@ -385,14 +385,15 @@ fasttext:
         learned: "This is why fastText copes with typos and endings that it has never seen."
 tokenization:
   recall:
-    - ["What is a token?", "A piece of text from a fixed vocabulary: a word, a part of a word, or a sign."]
-    - ["Why not single letters?", "Texts would become very long, and attention gets expensive."]
-    - ["Why not whole words?", "There would always be unknown ones."]
-    - ["How many tokens does an English word have on average?", "About 1.3."]
-    - ["Why do other languages often cost more?", "The vocabulary was mostly learned from English, so their words are cut into more pieces."]
-    - ["Can you swap the tokenizer of a trained model?", "No. The embeddings belong to its ids."]
-    - ["What are special tokens?", "Signs with a fixed job, such as the end of a text or the start of an answer."]
-    - ["Name two model weaknesses that come from tokens.", "Counting letters and doing arithmetic with long numbers."]
+    - ["Why subwords instead of whole words or characters?", "Whole words collapse every unseen word to one [UNK] id and destroy the information; characters cover everything but make sequences long and attention quadratic in that length. Subwords spell rare strings from pieces."]
+    - ["What is fertility, and what does it depend on?", "Tokens per word for a given tokenizer on a given text. It is a property of the pair, not of a language: merges are bought where the training text is, so unseen languages are cut into near-single bytes."]
+    - ["How do BPE, WordPiece and Unigram choose pieces differently?", "BPE applies merges in learned rank order; WordPiece greedily takes the longest vocabulary match and discards the whole word if one position fails; Unigram scores segmentations with a probability model and decodes the most probable by Viterbi."]
+    - ["Why does byte-level tokenization round-trip exactly?", "Its base vocabulary is all 256 bytes, so any valid Unicode string is representable and decodable. Losses come from normalisation before it — lowercasing, whitespace collapsing, NFC — which no decoder can undo."]
+    - ["Why can a trailing space or capitalisation change the answer?", "Spaces and case are inside the learned strings, so they change the cut and therefore the ids the model sees."]
+    - ["What is a glitch token?", "A vocabulary entry the fine-tuning data never uses, so its embedding stays near initialisation and the model behaves unpredictably when it appears."]
+    - ["What does a bigger vocabulary buy and cost?", "Shorter sequences with diminishing returns, paid in embedding-table parameters (vocab times dim), output-projection cost per token, and fewer training updates per rare row."]
+    - ["Can you swap the tokenizer of a trained model?", "No. Every embedding row and output logit belongs to the old ids; a new cut is a new language for the model."]
+    - ["Name two model weaknesses that come from tokens.", "Counting letters inside a merged token, where there are no letter positions, and arithmetic on long numbers whose digit chunks shift with length."]
   path:
     - ask: Why do language models use pieces of words instead of whole words?
       pick: Any text can be written with a fixed set of pieces

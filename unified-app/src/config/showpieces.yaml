@@ -1164,3 +1164,19 @@ bert:
     cell: 0.16
     peakHeight: 0.7
     camera: { distance: 3.4, fitAspect: 1.7, yaw: -0.35, pitch: 0.55, sway: 0.18, spin: 0.18, target: [0, 0.12, 0], fieldOfView: 0.72, minPitch: 0.12, maxPitch: 1.4 }
+
+tokenization:
+  title: The same sentence costs more outside the training language
+  caption: Held-out lines split by the lesson's byte-level BPE, trained on a mostly-English toy corpus. Each row is one line and tile width is the token's byte length, so rows of similar length stretch to very different token counts. Gold is English, rose is Finnish, which the corpus never saw. Drag the merges control — more merges shorten every row, but the ratio between rows barely moves. Drag to turn the plate.
+  timeline: true
+  controls:
+    - { id: merges, type: range, label: BPE merges, min: 0, max: 320, step: 32, value: 192, digits: 0 }
+  sim:
+    seconds: 4
+    span: 4.6
+    byteWidth: 0.085
+    minTile: 0.05
+    gap: 0.018
+    rowGap: 0.34
+    peakHeight: 0.55
+    camera: { distance: 4.2, fitAspect: 1.7, yaw: -0.3, pitch: 0.5, sway: 0.15, spin: 0.15, target: [0, 0.1, 0], fieldOfView: 0.72, minPitch: 0.1, maxPitch: 1.4 }

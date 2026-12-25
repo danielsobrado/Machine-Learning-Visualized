@@ -58,7 +58,7 @@ export const categories = [
       { id: 'word2vec', name: 'Word2Vec', icon: Network, description: 'Word embeddings using neural networks' },
       { id: 'glove', name: 'GloVe', icon: Sparkles, description: 'Global vectors for word representation' },
       { id: 'fasttext', name: 'FastText', icon: Zap, description: 'Subword-based word embeddings' },
-      { id: 'tokenization', name: 'Tokenization', icon: Hash, description: 'Breaking text into tokens' },
+      { id: 'tokenization', name: 'Tokenization: Granularity and Fertility', icon: Hash, description: 'Word, character, byte, BPE, WordPiece and Unigram on one corpus: fertility, reversibility, glitch tokens and cost' },
       { id: 'embeddings', name: 'Embeddings: Learned Lookup', icon: Boxes, description: 'Table rows trained by context: neighbours, analogy limits, pooling and vocabulary cost' },
     ],
   },
@@ -933,6 +933,12 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'beginner',
     estimatedMinutes: 15,
     prerequisites: [],
+    learningObjectives: [
+      'Compare word, character, byte, BPE, WordPiece and Unigram cuts on the same text',
+      'Explain fertility and why it depends on the training language',
+      'Trace how token count drives context, KV cache and attention cost',
+    ],
+    commonMisconception: 'A token is not three quarters of a word in general; that average is English-specific and changes with the tokenizer and the text.',
   },
   embeddings: {
     difficulty: 'beginner',

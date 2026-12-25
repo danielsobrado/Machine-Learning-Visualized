@@ -56,4 +56,5 @@ export const SHOWPIECE_SIMS = {
   'data-engineering-for-ml-track': () => import('./sims/eventTimeline.js'),
   'gpt2-comprehensive': () => import('./sims/gpt2Miniature.js'),
   bert: () => import('./sims/maskReveal.js'),
+  tokenization: () => import('./sims/fertilityTiles.js'),
 };
