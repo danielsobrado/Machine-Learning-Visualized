@@ -496,15 +496,17 @@ flow-matching:
     task: 'pairs lists [noise, data] numbers that were matched in training. At (x, t) the learned velocity is the average of data − noise over the pairs, weighted by e^(−(x − position)² ÷ (2·width²)), where position = (1 − t)·noise + t·data. Start at x and take `steps` equal Euler steps from t = 0 to 1. Return the end point.'
     fn: followFlow(x, pairs, width, steps)
     example: [[0, [[0, 4]], 1, 1], 4]
-    more: [[-1, [[-1, 2], [1, -2]], 0.3, 20], [0.2, [[0, 1], [0.5, 3], [-1, -1]], 0.5, 4]]
+    more: [[-1, [[-1, 2], [1, -2]], 0.3, 20], [0.2, [[0, 1], [0.5, 3], [-1, -1]], 0.5, 4], [10, [[0, 4]], 0.01, 1]]
     hints: [Use the time at the start of each step., 'x += velocity ÷ steps.', With a single pair the weight cancels out.]
     solution: |
       let place = x;
       for (let step = 0; step < steps; step += 1) {
         const t = step / steps;
-        const weighted = pairs.map(([noise, data]) => ({
+        const logits = pairs.map(([noise, data]) => -((place - (1 - t) * noise - t * data) ** 2) / (2 * width ** 2));
+        const top = Math.max(...logits);
+        const weighted = pairs.map(([noise, data], i) => ({
           velocity: data - noise,
-          weight: Math.exp(-((place - (1 - t) * noise - t * data) ** 2) / (2 * width ** 2)),
+          weight: Math.exp(logits[i] - top),
         }));
         const total = weighted.reduce((sum, { weight }) => sum + weight, 0);
         place += weighted.reduce((sum, { velocity, weight }) => sum + (weight / total) * velocity, 0) / steps;

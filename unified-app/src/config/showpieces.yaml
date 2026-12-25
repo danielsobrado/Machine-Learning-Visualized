@@ -731,19 +731,20 @@ dit:
     camera: { distance: 3.6, fitAspect: 1.62, yaw: -0.16, pitch: 0.24, sway: 0.24, spin: 0.24, target: [0, 0.84, 0], fieldOfView: 0.72, minPitch: -0.1, maxPitch: 1.2 }
 
 flow-matching:
-  title: One word flows into another
-  caption: Every point asks which way the example pairs around it are going, and takes a step that way. Random pairs cross, so paths bend and few steps blur the word. Pairs matched with near neighbours go almost straight, so even two steps work.
+  title: Near pairs go straight, so two steps land the word
+  caption: It starts on the claim — pairs matched with near neighbours, two Euler steps, and the word still lands. Every point asks which way the 1,600 example pairs around it are going (a kernel-weighted average, bandwidth 0.045, not a trained network) and steps that way. Flip Pairs to Random and two steps blur; raise Steps toward 48 and it recovers. Near pairing is swap improvement capped at 12 sweeps, approaching optimal transport, not exact OT. Landing error and extra path length are measured on 80 starts integrated on the CPU with the same pairs and kernel.
   timeline: true
   controls:
     - { id: from, type: text, label: From, value: noise, maxLength: 10 }
     - { id: to, type: text, label: To, value: signal, maxLength: 10 }
-    - { id: pairing, type: choice, label: Pairs, value: random, options: [{ id: random, label: Random }, { id: nearest, label: Close by }] }
-    - { id: steps, type: range, label: Steps, min: 1, max: 48, step: 1, value: 48, digits: 0 }
+    - { id: pairing, type: choice, label: Pairs, value: nearest, options: [{ id: random, label: Random }, { id: nearest, label: Close by }] }
+    - { id: steps, type: range, label: Steps, min: 1, max: 48, step: 1, value: 2, digits: 0 }
   sim:
     seed: 5
     fallback: { from: noise, to: signal }
     particles: 6400
     samples: 1600
+    measuredStarts: 80
     maxSteps: 48
     sweeps: 12
     bandwidth: 0.045

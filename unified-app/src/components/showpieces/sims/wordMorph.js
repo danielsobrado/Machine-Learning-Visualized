@@ -1,10 +1,14 @@
 import { createRandom } from '../../terrain/terrainModel.js';
-import { averageTravel, pairPoints } from './pairedFlowModel.js';
+import {
+  averageTravel,
+  landingStats,
+  pairPointsDetailed,
+} from '../../../animations/flow-matching/flowMatchingModel.js';
 import { createParticleFlow } from './particleFlow.js';
 import { beginOverlay, rgbPalette } from './scene.js';
 import { sampleWord } from './wordSampling.js';
 
-// GPU twin of pairVelocity in pairedFlowModel.js, followed by one Euler step.
+// GPU twin of pairVelocity in flowMatchingModel.js, followed by one Euler step.
 const stepShader = (pairs) => `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -41,17 +45,32 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
   let params = initialParams;
   let words = {};
   let travel = 0;
+  let pairingInfo = { swaps: 0, sweepsUsed: 0, capped: false };
+  let stats = { chamfer: 0, excessLength: 0 };
+  let clouds = null;
   let span = [0, 1];
   let time = 0;
   let size = null;
 
+  // Measured on a CPU twin of the GPU integration: land a subset of starts
+  // with the same pairs, steps and kernel, and score the landing.
+  const measure = () => {
+    const stride = Math.max(1, Math.floor(config.samples / config.measuredStarts));
+    const starts = clouds.from.filter((_, index) => Math.floor(index / 2) % stride === 0);
+    stats = landingStats(starts, clouds.pairs, params.steps, config.bandwidth, clouds.to);
+  };
+
   const load = () => {
     words = { from: params.from.trim() || config.fallback.from, to: params.to.trim() || config.fallback.to };
+    const fallbacks = [config.fallback.from, config.fallback.to];
     const [from, to] = [words.from, words.to].map((word, index) => (
-      sampleWord(word, config, fontFamily, index + 3) ?? sampleWord(config.fallback.from, config, fontFamily, index + 3)
+      sampleWord(word, config, fontFamily, index + 3) ?? sampleWord(fallbacks[index], config, fontFamily, index + 3)
     ));
-    const pairs = pairPoints(from, to, params.pairing, config.seed, config.sweeps);
-    travel = averageTravel(pairs);
+    const detailed = pairPointsDetailed(from, to, params.pairing, config.seed, config.sweeps);
+    pairingInfo = detailed;
+    clouds = { from, to, pairs: detailed.pairs };
+    travel = averageTravel(detailed.pairs);
+    measure();
     const random = createRandom(config.seed);
     const start = new Float32Array(particles * 2);
     for (let index = 0; index < particles; index += 1) {
@@ -60,7 +79,7 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
     }
     const xs = from.filter((_, index) => index % 2 === 0);
     span = [Math.min(...xs), Math.max(...xs)];
-    flow.setData(pairs, 4, config.samples);
+    flow.setData(detailed.pairs, 4, config.samples);
     flow.start(start);
     time = 0;
   };
@@ -78,8 +97,14 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
   return {
     resize(next) { size = next; },
     setParams(next) {
+      const reload = next.from !== params.from || next.to !== params.to || next.pairing !== params.pairing;
+      const restep = next.steps !== params.steps;
       params = next;
-      load();
+      if (reload) load();
+      else if (restep) {
+        measure();
+        time = 0;
+      }
     },
     restart() { time = 0; },
     finish() { moveTo(steps()); },
@@ -90,6 +115,7 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
       return time < steps();
     },
     draw() {
+      if (!size) return;
       moveTo(time);
       const { width, height, pixelRatio } = size;
       flow.draw({
@@ -113,9 +139,14 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
       context.fillText(`${words.from} to ${words.to}`, width / 2, height - 20);
     },
     readouts: () => [
-      { label: 'Journey done', value: `${Math.round((time / steps()) * 100)}%` },
-      { label: 'Steps taken', value: `${Math.floor(time + 1e-6)} of ${steps()}` },
-      { label: 'Average distance', value: travel.toFixed(2) },
+      { label: 'Landing error (chamfer)', value: stats.chamfer.toFixed(3) },
+      { label: 'Extra path length', value: stats.excessLength.toFixed(3) },
+      {
+        label: 'Average pair travel',
+        value: params.pairing === 'nearest'
+          ? `${travel.toFixed(2)} (${pairingInfo.swaps} swaps${pairingInfo.capped ? ', cap hit' : ''})`
+          : travel.toFixed(2),
+      },
     ],
     dispose: () => flow.dispose(),
   };

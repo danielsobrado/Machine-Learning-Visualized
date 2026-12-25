@@ -420,7 +420,7 @@ export const categories = [
       { id: 'classifier-free-guidance', name: 'Classifier-Free Guidance', icon: Target, description: 'Steer prompt following with conditional and unconditional predictions' },
       { id: 'unet-vs-dit', name: 'U-Net vs DiT', icon: Boxes, description: 'Compare convolutional diffusion backbones with patch transformers' },
       { id: 'sd3-overview', name: 'SD3 System Overview', icon: Cpu, description: '16-channel latent, three text encoders, rectified flow, sampling cost' },
-      { id: 'flow-matching', name: 'Flow Matching', icon: Workflow, description: 'Flow-based generative modeling' },
+      { id: 'flow-matching', name: 'Flow Matching', icon: Workflow, description: 'Exact two-atom toy: marginal velocity, coupling straightness, logit-normal times, solver error per NFE' },
       { id: 'diffusion-vae', name: 'VAE for Diffusion', icon: Shuffle, description: 'The latent workspace: f8 compression, 0.18215 scaling, reconstruction ceiling' },
       { id: 'tokenizer-bpe', name: 'BPE Tokenizer', icon: Hash, description: 'Byte-level merges, fertility and vocabulary cost' },
       { id: 'clip-encoder', name: 'CLIP Dual Encoder', icon: Target, description: 'Symmetric InfoNCE, batch negatives, prompt ensembling' },
