@@ -59,7 +59,7 @@ export const categories = [
       { id: 'glove', name: 'GloVe', icon: Sparkles, description: 'Global vectors for word representation' },
       { id: 'fasttext', name: 'FastText', icon: Zap, description: 'Subword-based word embeddings' },
       { id: 'tokenization', name: 'Tokenization', icon: Hash, description: 'Breaking text into tokens' },
-      { id: 'embeddings', name: 'Embeddings', icon: Boxes, description: 'Dense vector representations' },
+      { id: 'embeddings', name: 'Embeddings: Learned Lookup', icon: Boxes, description: 'Table rows trained by context: neighbours, analogy limits, pooling and vocabulary cost' },
     ],
   },
   {

@@ -169,8 +169,8 @@ conv2d:
     camera: { distance: 3.5, fitAspect: 1.2, yaw: -0.5, pitch: 0.62, sway: 0.08, target: [0, 0.5, 0], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
 
 embeddings:
-  title: Meaning you can do arithmetic with
-  caption: Real GloVe word vectors, learned from Wikipedia and news text. Tap a word to see its closest neighbours, or pick a sum to see the direction that carries the meaning. The map squeezes 100 dimensions into three, so trust the similarity scores over the distances.
+  title: Neighbours are evidence, not definitions
+  caption: 310 selected real GloVe word vectors (100 dimensions, Wikipedia + Gigaword), projected to three dimensions — trust the similarity scores over the distances. Tap a word for its closest neighbours, or pick a sum; the three input words are excluded from the search, as in every analogy demo, and the margin over the runner-up is shown.
   controls:
     - { id: view, type: choice, label: Show, value: map, options: [{ id: map, label: Word map }, { id: royal, label: king - man + woman }, { id: capital, label: paris - france + japan }, { id: tense, label: walked - walk + swim }, { id: compare, label: bigger - big + small }] }
     - { id: word, type: text, label: Word, value: coffee, maxLength: 16 }

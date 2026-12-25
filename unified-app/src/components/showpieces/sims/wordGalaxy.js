@@ -2,6 +2,7 @@ import asset from '../assets/glove.json';
 import { createBuffer, createProgram, createVertexArray } from '../../terrain/glKit.js';
 import { createOrbit } from './camera.js';
 import { createLexicon } from './embeddingModel.js';
+import { analogyMargin } from '../../../animations/embeddings/embeddingsModel.js';
 import { createRibbonField } from './ribbonField.js';
 import { beginOverlay, beginScene, drawLabel, rgbPalette } from './scene.js';
 
@@ -213,13 +214,17 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
           { label: 'Closest word', value: first.word },
           { label: 'Similarity', value: first.similarity.toFixed(2) },
           { label: 'Runner-up', value: `${second.word} ${second.similarity.toFixed(2)}` },
+          { label: 'Margin', value: analogyMargin(focus.ranked).toFixed(2) },
         ];
       }
       if (focus.chosen < 0) return [{ label: 'This word', value: 'Not in the map' }];
-      return focus.near.slice(0, 3).map(({ word, similarity }, index) => ({
-        label: ['Closest', 'Second', 'Third'][index],
-        value: `${word} ${similarity.toFixed(2)}`,
-      }));
+      return [
+        ...focus.near.slice(0, 2).map(({ word, similarity }, index) => ({
+          label: ['Closest', 'Second'][index],
+          value: `${word} ${similarity.toFixed(2)}`,
+        })),
+        { label: 'Gap to second', value: analogyMargin(focus.near).toFixed(2) },
+      ];
     },
     dispose() {
       gl.deleteProgram(star.program);

@@ -477,14 +477,15 @@ tokenization:
         learned: "Cutting after you add the end token removes it, and the model then does not know that the text is over."
 embeddings:
   recall:
-    - ["What is an embedding?", "A list of numbers that stands for a word, a text or an image."]
-    - ["What does closeness mean?", "Similar use or meaning, as far as the training data shows it."]
-    - ["How are embeddings trained inside a language model?", "Like all other weights, by gradient descent."]
-    - ["What is the difference between static and contextual ones?", "Static ones are fixed for each word. Contextual ones depend on the sentence."]
-    - ["Which similarity do you use?", "The one that the model was trained with, usually cosine."]
-    - ["May you compare vectors from two models?", "No. Each model has its own coordinates."]
-    - ["What must you do when you change the embedding model?", "Compute all stored vectors again."]
-    - ["Where are embeddings weak?", "With exact codes, numbers and negation."]
+    - ["What does an embedding layer do with token id 42?", "It returns row 42 of a learned table. Ids are labels, not amounts, and only rows used in a batch receive gradient."]
+    - ["Where does the geometry come from?", "The training objective: shared contexts pull vectors together, so neighbours are evidence about training data, not definitions."]
+    - ["What does SGNS implicitly factorise?", "Shifted PMI, PMI minus log k for k negatives (Levy and Goldberg), which is why factorisation and SGNS are relatives."]
+    - ["Why do analogy demos exclude the input words?", "Without exclusion the nearest vector to b minus a plus c is often one of the inputs, so the demo would grade itself."]
+    - ["What is the difference between static and contextual embeddings?", "Static gives one row per type, so polysemy is averaged into one vector. Contextual representations mix in the surrounding tokens, so the same word lands differently per sentence."]
+    - ["Why is mean pooling order-blind, and what else breaks it?", "A mean is invariant to permutation, and padding rows left in the average drag short sentences toward the pad vector."]
+    - ["May you compare vectors from two models?", "No. Each model has its own coordinates, so changing the embedding model means re-embedding everything stored."]
+    - ["What does tying embeddings save?", "One whole vocab by dim table: the input lookup and output projection share a matrix, coupling the two jobs."]
+    - ["Where are embeddings weak?", "Rare words with few updates, exact codes and numbers, negation, and hub vectors that neighbour everything."]
   path:
     - ask: What does an embedding layer actually do with token id 42?
       pick: Returns row 42 of a table
