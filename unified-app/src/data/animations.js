@@ -198,9 +198,9 @@ export const categories = [
       },
       {
         id: 'long-context-frontier-models',
-        name: 'Long Context: 1M to 10M Tokens',
+        name: 'Long Context: Effective vs Advertised',
         icon: Maximize,
-        description: 'What massive context windows buy, what still fails, and when RAG, compression, or hybrid memory is better',
+        description: 'Needle depth, similar distractors, multi-fact retrieval, KV/prefill accounting, prompt caching, extrapolation and the RAG crossover',
       },
       {
         id: 'omni-multimodal-architectures',

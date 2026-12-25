@@ -100,7 +100,7 @@ const EQUATION_OVERRIDES = {
   'coconut-latent-reasoning': 'x_{t+1}=h_t,\\quad \\text{mass(correct leaf)}=q^{d}\\ \\text{without late evidence}',
   'reasoning-rlvr-grpo': 'A_i = \\frac{r_i - \\mu}{\\sigma + \\epsilon} \\quad \\Delta \\theta \\propto \\mathbb{E}[\\nabla \\log \\pi_\\theta(y_i|x) A_i]',
   'test-time-compute-thinking-budgets': 'acc(N) \\approx 1 - (1 - p_{correct})^N \\quad cost(N) = N \\cdot L_{avg}',
-  'long-context-frontier-models': 'score = Q + \\lambda_g G - \\lambda_c C - \\lambda_l L - \\lambda_r R',
+  'long-context-frontier-models': '\\text{effective}(\\theta)=\\max\\{L: P(\\text{found}\\mid L,\\text{depth},\\text{distractors})\\ge\\theta\\}\\quad \\text{prefill}\\propto L^2,\\ \\text{KV}\\propto L',
   'omni-multimodal-architectures': 'N = N_{text} + \\lceil HW/P^2\\rceil \\cdot \\text{frames} + \\text{rate}_{audio}\\cdot T,\\quad \\text{pairs}\\approx N^2/2,\\quad \\text{KV}\\propto N',
   'diffusion-language-models': 'q(x_t|x_0)=\\operatorname{mask}(x_0,t) \\quad \\mathcal{L}=-\\mathbb{E}\\left[\\frac{1}{t}\\sum_{i:\\,x_t^i=[M]}\\log p_\\theta(x_0^i|x_t)\\right]',
   'efficient-llm-serving': 't_{\\text{step}} \\ge \\max\\left(\\frac{\\text{FLOPs}}{\\text{peak}}, \\frac{\\text{weight+KV bytes}}{\\text{bandwidth}}\\right) \\quad \\text{goodput}=\\frac{\\text{requests within SLO}}{\\text{s}}',
@@ -903,12 +903,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by diagnosing whether a failure was transient, silent, systematic, injected, or a permission boundary, and which mechanism would actually fix it.'
   ),
   'long-context-frontier-models': cardSet(
-    'Long-context systems work with large documents, codebases, histories, and multimodal streams without discarding most information up front.',
-    'Think of context as expensive attention real estate: every included token can help, distract, or add memory and latency cost.',
-    'Full context maximizes direct access; RAG controls evidence; compression saves tokens; hybrid systems retrieve broadly and reason over selected evidence.',
-    'Move a hidden fact through a 1M-token context, then compare full context, RAG, memory compression, and hybrid packing.',
-    'Mistake to avoid: passing a needle test does not prove the model can perform multi-hop reasoning over real long documents.',
-    'Check understanding by choosing the cheapest strategy that still includes all evidence, avoids distractors, and supports citations.'
+    'Advertised context is capacity; effective context is measured retrieval at a depth, under a distractor load, for all required facts at once.',
+    'Think maximum of many scores: lengthening the context raises the best distractor and splits softmax mass, so retrieval degrades even if per-token quality never changes.',
+    'In the seeded toy a middle needle falls from about 72% success at 512 positions to 7% at 32,768 while an end needle stays high; similar distractors, not random text, do most of the damage, and five needles raise total mass while lowering all-found success.',
+    'Sweep depth, length and similar-distractor share, then compare full context with recall@k times reader success and read KV, prefill and decode accounting from disclosed configs.',
+    'Mistake to avoid: a needle test at one depth, or a config context length, certifies neither middle-depth use nor multi-fact reasoning; closed-model architecture numbers without a config are rumours and render undisclosed.',
+    'Check understanding by stating the three measurements that decide full context versus RAG: depth/distractor/multi-fact success, recall ceiling, and per-question prefill plus KV plus decode cost with caching.'
   ),
   'omni-multimodal-architectures': cardSet(
     'Omni models solve the problem of understanding and generating across text, image, video, and audio in one interactive system.',

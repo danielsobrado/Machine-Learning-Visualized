@@ -50,4 +50,5 @@ export const SHOWPIECE_SIMS = {
   vae: () => import('./sims/vaeLatent.js'),
   'multi-head-latent-attention': () => import('./sims/latentBottleneck.js'),
   'test-time-compute-thinking-budgets': () => import('./sims/budgetTree.js'),
+  'long-context-frontier-models': () => import('./sims/needleRibbon.js'),
 };
