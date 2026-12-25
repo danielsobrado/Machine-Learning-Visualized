@@ -1043,3 +1043,20 @@ eigenvalue:
     spokeEvery: 8
     stepSeconds: 1.4
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+vae:
+  title: The prior is one blob, the posterior is four clouds
+  caption: A seeded linear-Gaussian VAE trains live in the plate, importing the lesson model. Coloured clouds are posterior samples q(z|x) for four data clusters in a 2-d latent; faint ice points are prior draws, rose where a draw decodes into a hole the decoder never trained on. The ice circle is one prior standard deviation. Raise beta and the clouds shrink toward the prior while the bound loosens; drop it to zero and the clouds tighten while prior sampling breaks. Drag to turn the plate.
+  timeline: true
+  controls:
+    - { id: beta, type: range, label: Beta (KL weight), min: 0, max: 4, step: 0.25, value: 1, digits: 2 }
+    - { id: sigmaX, type: range, label: Decoder noise, min: 0.25, max: 2, step: 0.25, value: 0.5, digits: 2 }
+  sim:
+    radius: 0.95
+    segments: 96
+    seconds: 3
+    priorSize: 9
+    holeSize: 13
+    posteriorSize: 15
+    meanSize: 20
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }

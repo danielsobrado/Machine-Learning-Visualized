@@ -269,7 +269,7 @@ export const categories = [
     icon: Atom,
     color: 'from-orange-500 to-red-500',
     items: [
-      { id: 'vae', name: 'Variational Autoencoder', icon: Shuffle, description: 'Generative latent variable model' },
+      { id: 'vae', name: 'Variational Autoencoder', icon: Shuffle, description: 'ELBO identity, β rate–distortion, posterior collapse and prior holes, computed exactly' },
       { id: 'rag', name: 'RAG', icon: Database, description: 'Retrieval-augmented generation' },
       { id: 'rag-chunking-context', name: 'RAG Chunking & Context Packing', icon: Scissors, description: 'Chunk size, overlap, top-k, and token budget tradeoffs' },
       { id: 'rag-vector-indexing', name: 'Vector Indexing & ANN Search', icon: Database, description: 'Exact search, IVF clusters, HNSW graphs, latency, and recall' },

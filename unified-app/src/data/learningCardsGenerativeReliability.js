@@ -2,12 +2,12 @@ import { cardSet } from './learningCardUtils.js';
 
 export const GENERATIVE_RELIABILITY_LEARNING_CARD_OVERRIDES = Object.freeze({
   vae: cardSet(
-    'A Variational Autoencoder learns a probability distribution over useful latent codes instead of assigning each input one fixed hidden point.',
-    'Think of each input as choosing a fuzzy cloud in latent space. Sampling from nearby points should reconstruct similar data while keeping the latent map smooth enough to generate from.',
-    'The ELBO balances reconstruction quality with KL divergence that keeps q(z|x) close to a simple prior such as N(0,I).',
-    'Move the KL weight upward and watch latent clouds become more regular while reconstruction detail can weaken.',
-    'Mistake to avoid: the KL term is not decorative regularization; if it dominates, the decoder can ignore the latent code and posterior collapse can occur.',
-    'Try it: predict what happens to reconstruction and latent smoothness when the encoder variance is pushed almost to zero.',
+    'A Variational Autoencoder trains an encoder q(z|x) and decoder p(x|z) by maximising a lower bound on log p(x), so codes can be sampled from the prior to generate.',
+    'Think of each input as choosing a fuzzy cloud in latent space. The bound charges the cloud a rate in nats for departing from the prior, and pays back reconstruction quality.',
+    'log p(x) = ELBO + KL(q(z|x) ‖ p(z|x)), with ELBO = E_q[log p(x|z)] − KL(q(z|x) ‖ p(z)) and z = μ + s·ε.',
+    'Move β upward and watch the rate fall, unused latent dimensions switch off, and the inference gap reopen.',
+    'Mistake to avoid: the KL term is not decorative regularization; remove it and prior sampling breaks, inflate it and the decoder ignores the code (posterior collapse).',
+    'Try it: predict the prior-hole share when β is set to zero, then check it in the plate.',
   ),
   rag: cardSet(
     'RAG augments generation with external evidence retrieved at query time.',
