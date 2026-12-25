@@ -95,7 +95,7 @@ const EQUATION_OVERRIDES = {
   'frontier-moe-systems': '\\operatorname{MoE}(x)=\\operatorname{SharedExpert}(x) + \\sum_{e\\in E_{selected}} g_e(x) \\cdot \\operatorname{Expert}_e(x)',
   'multi-head-latent-attention': 'c_t = W_{down} x_t \\quad K_t, V_t \\approx W_{up} c_t',
   'native-sparse-attention': 'o = g_{cmp} o_{cmp} + g_{slc} o_{slc} + g_{win} o_{win},\\ g \\in [0,1] \\text{ each}',
-  'grpo-reasoning': 'A_i = \\frac{r_i - \\operatorname{mean}(r)}{\\operatorname{std}(r)}',
+  'grpo-reasoning': 'A_i^{LOO}=r_i-\\operatorname{mean}_{j\\ne i} r_j\\quad A_i^{GRPO}=\\frac{r_i-\\bar r}{\\operatorname{std}(r)}\\quad P(\\text{zero signal})=p^G+(1-p)^G',
   'dapo-reasoning-rl': 'L=\\operatorname{mean}_{tokens}\\min(r_t A,\\operatorname{clip}(r_t,1-\\epsilon_{low},1+\\epsilon_{high})A)',
   'coconut-latent-reasoning': 'x_{t+1}=h_t,\\quad \\text{mass(correct leaf)}=q^{d}\\ \\text{without late evidence}',
   'reasoning-rlvr-grpo': 'A_i = \\frac{r_i - \\mu}{\\sigma + \\epsilon} \\quad \\Delta \\theta \\propto \\mathbb{E}[\\nabla \\log \\pi_\\theta(y_i|x) A_i]',
@@ -863,12 +863,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why native training, blockwise selection, and shared GQA-group KV loads matter together.'
   ),
   'grpo-reasoning': cardSet(
-    'GRPO trains reasoning behavior by sampling a group of candidate answers for the same prompt and comparing their rewards.',
-    'Think of one prompt as a small classroom competition: better-than-average answers get reinforced and worse-than-average answers get suppressed.',
-    'The core statistic is A_i = (r_i - mean(r)) / std(r), so the group replaces the learned critic baseline used in PPO.',
-    'Move group size, reward type, KL strength, clip range, difficulty, and temperature to see when the group has useful contrast.',
-    'Mistake to avoid: all-correct or all-wrong groups can provide weak or misleading relative learning signals.',
-    'Check understanding by explaining why R1-Zero can discover self-checking behavior while R1 adds cold-start data for readability.'
+    'GRPO replaces the critic with the group itself; which group statistic you divide by decides what estimator you actually run.',
+    'Think of grading on a curve: leave-one-out grades against classmates only, GRPO also divides by how spread out the class was.',
+    'Leave-one-out is exactly unbiased; the group mean is it shrunk by (G-1)/G; std division multiplies the expected gradient by a difficulty-dependent factor.',
+    'Sweep success probability, group size and reward offset; compare exact bias and sd, zero-signal share, length aggregation and KL estimators.',
+    'Mistake to avoid: a rare success with advantage +2.65 is not 2.65x the learning; unanimous groups teach nothing and the multiplier is an expectation over outcomes.',
+    'Check understanding by explaining why G = 2 makes GRPO and leave-one-out identical, and why sequence-mean aggregation dilutes long wrong answers.'
   ),
   'dapo-reasoning-rl': cardSet(
     'DAPO makes GRPO-style reasoning RL train reliably at long chain-of-thought scale.',

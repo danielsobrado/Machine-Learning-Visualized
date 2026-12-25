@@ -491,38 +491,20 @@ reward-shaping:
     camera: { distance: 3.2, fitAspect: 1.9, yaw: 0, pitch: 0.86, sway: 0.14, spin: 0.22, target: [0, 0.06, 0.06], fieldOfView: 0.72, minPitch: 0.2, maxPitch: 1.45 }
 
 grpo-reasoning:
-  title: Answers compete inside their own group
-  caption: Each row is a question and each column a possible answer. The model samples a group of answers, and those that beat the group average grow. Gold columns are correct. Grey sparks are groups where everyone agreed, so nothing was learned.
+  title: Rare successes tower over their group
+  caption: Each row is one prompt's sampled group at the same difficulty; gold answers are correct, rose wrong, steel rows are unanimous groups that teach nothing. Column height is the exact advantage magnitude under the chosen rule — switch GRPO to leave-one-out and watch rare successes shrink. Readouts are exact population values, not this draw's averages.
   controls:
     - { id: group, type: range, label: Answers per group, min: 2, max: 16, step: 1, value: 8, digits: 0 }
-    - { id: again, type: action, label: New questions }
+    - { id: p, type: range, label: Success probability, min: 0.02, max: 0.98, step: 0.01, value: 0.15, digits: 2 }
+    - { id: estimator, type: choice, label: Advantage rule, value: grpo, options: [{ id: grpo, label: GRPO std }, { id: loo, label: Leave-one-out }, { id: mean, label: Mean only }, { id: raw, label: Raw reward }] }
+    - { id: again, type: action, label: New groups }
   sim:
-    policy:
-      seed: 3
-      questions: 12
-      answers: 14
-      groupSize: 8
-      groupsPerUpdate: 6
-      patience: 6
-      epochs: 4
-      rate: 0.55
-      lowerClip: 0.2
-      upperClip: 0.2
-      filterGroups: false
-      easiest: 0.35
-      hardest: 0.02
-      exploit: false
-    fields: [{}]
-    maxUpdates: 140
-    warmupUpdates: 30
-    updatesPerSecond: { slow: 2.4, fast: 10 }
-    easing: 6
-    maxSamples: 800
-    separation: 0
-    cell: [0.17, 0.17]
-    peakHeight: 0.72
+    seed: 5
+    rows: 10
+    seconds: 6
+    cell: 0.21
+    peakHeight: 0.85
     camera: { distance: 3.15, fitAspect: 1.62, yaw: -0.45, pitch: 0.62, sway: 0.2, spin: 0.2, target: [0, 0.14, 0], fieldOfView: 0.72, minPitch: 0.15, maxPitch: 1.45 }
-
 dapo-reasoning-rl:
   title: Two small changes that rescue hard questions
   caption: Both models start equal. DAPO skips any group where every answer was right or every answer was wrong and asks again, and it lets rare good answers grow faster. The price is more questions asked.

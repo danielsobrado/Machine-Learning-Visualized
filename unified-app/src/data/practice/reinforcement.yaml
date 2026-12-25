@@ -995,8 +995,8 @@ grpo-reasoning:
     - ["How is an answer rated?", "By its distance from the group average, divided by the spread."]
     - ["When does a group teach nothing?", "When all answers are equally good or equally bad."]
     - ["Why does it suit maths and code?", "A program can check the answers."]
-    - ["What does it take from PPO?", "The clipped ratio."]
-    - ["What does it save?", "A second large network for the critic."]
+    - ["Why is leave-one-out unbiased?", "Its baseline never sees the answer it grades, so it cannot correlate with that answer's score."]
+    - ["What does dividing by the group std do?", "It reweights prompts by difficulty: lopsided groups get the largest multiplier, unanimous groups still teach nothing."]
     - ["What do you watch during training?", "Reward on new problems, answer length, and attempts to cheat the checker."]
   path:
     - ask: What does GRPO use instead of a critic?
