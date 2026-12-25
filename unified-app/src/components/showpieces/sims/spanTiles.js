@@ -1,7 +1,7 @@
 import { createBoxField } from './boxField.js';
 import { createOrbit } from './camera.js';
 import { beginOverlay, beginScene, blend, rgbPalette, smooth } from './scene.js';
-import { corruptSpans } from './spanCorruptionModel.js';
+import { corruptSpans } from '../../../animations/t5-encoder/t5Model.js';
 import { addTile, flowRows, wallWidth, wallZoom, writeOnTile } from './tileText.js';
 
 const SENTINEL_COLOURS = ['mint', 'violet', 'coral', 'sky', 'lime', 'orchid'];

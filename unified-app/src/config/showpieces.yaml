@@ -824,12 +824,12 @@ clip-encoder:
 
 t5-encoder:
   title: T5 learns by filling in blanks
-  caption: Runs of words are lifted out and numbered blanks take their place. The encoder reads what is left, and the decoder must write back what is missing. Here each word stands for one token.
+  caption: Runs of words are lifted out and numbered blanks take their place. The encoder reads what is left, and the decoder must write back only what is missing, never the whole sentence. Defaults are the paper's setting, 15% hidden in spans averaging 3. Here each word stands for one token; real T5 uses SentencePiece pieces.
   timeline: true
   controls:
     - { id: text, type: text, label: Your sentence, value: the small red fox jumped over the lazy dog and ran into the quiet forest before dark, maxLength: 110 }
-    - { id: rate, type: range, label: Share hidden, min: 0.1, max: 0.6, step: 0.05, value: 0.3, digits: 2 }
-    - { id: span, type: range, label: Words per blank, min: 1, max: 5, step: 1, value: 2, digits: 0 }
+    - { id: rate, type: range, label: Share hidden, min: 0.1, max: 0.6, step: 0.05, value: 0.15, digits: 2 }
+    - { id: span, type: range, label: Words per blank, min: 1, max: 5, step: 1, value: 3, digits: 0 }
     - { id: again, type: action, label: New blanks }
   sim:
     seed: 3

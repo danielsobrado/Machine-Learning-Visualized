@@ -82,12 +82,12 @@ export const GENERATIVE_RELIABILITY_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: compare one image against several captions and predict which negative caption becomes hardest when it is semantically similar.',
   ),
   't5-encoder': cardSet(
-    'The T5 encoder turns a text sequence into contextual hidden states using bidirectional Transformer attention.',
-    'Every token representation can gather evidence from the full visible text, making the encoder a rich conditioning source for downstream models.',
-    'Encoder self-attention repeatedly mixes token states through attention and feed-forward blocks while preserving one contextual vector per input position.',
-    'Change one important prompt word and trace which encoder token states shift before those states are consumed by the downstream model.',
-    'Mistake to avoid: the encoder does not generate the final image or text by itself; it produces contextual conditioning representations.',
-    'Try it: remove a descriptive adjective from the prompt and predict which semantic information the downstream conditioning loses.',
+    'T5 casts every task as text in, text out: a bidirectional encoder reads a task-prefixed input and a decoder writes the answer, pretrained by span corruption with sentinel tokens.',
+    'Hide 15% of tokens in spans averaging 3, replace each span by one sentinel, and the decoder writes back only the holes: 104 tokens for a 512-token text, not 512.',
+    'Position is a learned scalar bias per head indexed by 32 relative-distance buckets, exact under offset 8 and saturated past 128; there is no absolute position embedding.',
+    'Move the offset slider past 128 and watch the bucket stop changing, then check which bucket can never be selected.',
+    'Mistake to avoid: the T5 v1.1-XXL encoder in image models (d_model 4096, gated, ~4.76B) is not the original T5-11B (d_model 1024, ReLU); same headline, different network.',
+    'Try it: set the target to 8 tokens and the source to 512, and predict what share of the work the one parallel encoder pass takes.',
   ),
   'joint-attention': cardSet(
     'Joint attention lets tokens from different modalities participate in one attention interaction so each can directly read relevant information from the other.',

@@ -9,7 +9,7 @@ import { createLatentDecoder, neighbourLabel } from '../components/showpieces/si
 import { createMaskedWriter, isConsistent } from '../components/showpieces/sims/maskedTextModel.js';
 import { averageTravel, pairPoints, pairVelocity } from '../components/showpieces/sims/pairedFlowModel.js';
 import { averageLength, landedShare, samplePaths } from '../components/showpieces/sims/samplerModel.js';
-import { corruptSpans } from '../components/showpieces/sims/spanCorruptionModel.js';
+import { corruptSpans } from '../animations/t5-encoder/t5Model.js';
 import { flowRows } from '../components/showpieces/sims/tileText.js';
 import { createRandom } from '../components/terrain/terrainModel.js';
 
