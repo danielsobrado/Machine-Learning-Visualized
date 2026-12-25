@@ -758,19 +758,21 @@ flow-matching:
     pointSize: 5
 
 diffusion-vae:
-  title: Every digit, described by two numbers
-  caption: The floor is the whole space of codes, and each spot shows what the decoder draws from it. The standing picture is decoded live as the code moves. Tap the floor to send it somewhere. Digits by Alpaydin and Kaynak, UCI, CC BY 4.0.
+  title: A small trained VAE — every digit in two numbers
+  caption: This is a toy stand-in, not Stable Diffusion's spatial f8 VAE. A small VAE trained on 8x8 digits (KL weight 0.35) squeezes each whole digit into two numbers, so its entire code space fits on the floor. Every cell is decoded live and coloured by the vote of its 9 nearest real codes. Move the probe with the sliders or tap the floor, and watch the vote share and the distance to the nearest real code — far corners decode to smears no digit ever produced. Digits by Alpaydin and Kaynak, UCI, CC BY 4.0.
   controls:
     - { id: show, type: choice, label: Floor shows, value: map, options: [{ id: map, label: Decoded pictures }, { id: real, label: Where real digits land }] }
+    - { id: probeX, type: range, label: Probe code, first number, min: -3.4, max: 3.4, step: 0.1, value: 0, digits: 1 }
+    - { id: probeY, type: range, label: Probe code, second number, min: -2.6, max: 2.6, step: 0.1, value: 0, digits: 1 }
   sim:
     grid: [30, 20]
     reach: [3.4, 2.6]
     half: [1.5, 1.05]
     neighbours: 9
+    farDistance: 0.35
     start: [0, 0]
     wander: [0.31, 0.43]
     easing: 2.4
-    holdSeconds: 8
     lift: 0.24
     pixel: 0.078
     depth: 0.1

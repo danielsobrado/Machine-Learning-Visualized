@@ -421,7 +421,7 @@ export const categories = [
       { id: 'unet-vs-dit', name: 'U-Net vs DiT', icon: Boxes, description: 'Compare convolutional diffusion backbones with patch transformers' },
       { id: 'sd3-overview', name: 'SD3 System Overview', icon: Cpu, description: '16-channel latent, three text encoders, rectified flow, sampling cost' },
       { id: 'flow-matching', name: 'Flow Matching', icon: Workflow, description: 'Flow-based generative modeling' },
-      { id: 'diffusion-vae', name: 'VAE for Diffusion', icon: Shuffle, description: 'Latent space encoding for images' },
+      { id: 'diffusion-vae', name: 'VAE for Diffusion', icon: Shuffle, description: 'The latent workspace: f8 compression, 0.18215 scaling, reconstruction ceiling' },
       { id: 'tokenizer-bpe', name: 'BPE Tokenizer', icon: Hash, description: 'Byte-level merges, fertility and vocabulary cost' },
       { id: 'clip-encoder', name: 'CLIP Dual Encoder', icon: Target, description: 'Symmetric InfoNCE, batch negatives, prompt ensembling' },
       { id: 't5-encoder', name: 'T5 Text-to-Text', icon: FileText, description: 'Span corruption, relative buckets, encoder-decoder cost' },
@@ -1790,8 +1790,15 @@ const CURRICULUM_OVERRIDES = {
   },
   'diffusion-vae': {
     difficulty: 'advanced',
-    estimatedMinutes: 24,
-    prerequisites: ['vae'],
+    estimatedMinutes: 20,
+    prerequisites: ['vae', 'diffusion-basics'],
+    learningObjectives: [
+      'Compute latent shape and compression for a given image side, shrink factor f and channel count',
+      'Explain the 0.18215 latent scale and what forgetting it does to signal-to-noise at every step',
+      'Measure a VAE reconstruction ceiling and say why diffusion cannot restore discarded detail',
+      'Describe the perceptual and adversarial loss recipe, frozen training and decode-once generation',
+    ],
+    commonMisconception: 'Melted tiny text is usually the VAE ceiling, not the sampler: more steps cannot restore detail the code never held, and 0.18215 is scale bookkeeping, not a quality knob.',
   },
   'diffusion-basics': {
     difficulty: 'beginner',
