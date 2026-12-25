@@ -847,12 +847,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by diagnosing whether poor behavior comes from routing collapse, dead experts, token dropping, or communication bottlenecks.'
   ),
   'multi-head-latent-attention': cardSet(
-    'MLA solves the problem of KV cache becoming too wide during long-context autoregressive decoding.',
-    'GQA saves memory by sharing K/V heads; MLA saves memory by factoring the K/V pathway through a cached latent vector.',
-    'The core equations are c_KV = W_DKV h_t and q dot (W_up c_KV) = (W_up^T q) dot c_KV when projection absorption applies.',
-    'Move query heads, KV heads, latent dimension, RoPE mode, and absorption to compare MHA, MQA, GQA, MLA, and TransMLA.',
-    'Mistake to avoid: MLA is not ordinary cache quantization; it changes what is cached and still pays projection and RoPE-handling costs.',
-    'Check understanding by converting repeated GQA heads into a low-rank TransMLA-style latent cache and naming the tradeoff.'
+    'MLA caches one low-rank latent per token (512 numbers plus a 64-number RoPE key at DeepSeek scale) instead of keys and values for all 128 heads (32,768 numbers).',
+    'GQA shares whole KV heads between query heads; MLA shares a compressed state and lets each head read it through its own up-projection, so heads stay distinct at a GQA-2.25 cache size.',
+    'Absorption regroups the algebra: q dot (W_UK c) = (W_UK^T q) dot c, so decode attends to the latent directly and never rebuilds keys; RoPE on the content path would break the fold, hence the decoupled RoPE key.',
+    'Resize the latent, sweep context length and GQA groups, and compare cache bytes against decode arithmetic for MHA, GQA, MQA and MLA.',
+    'Mistake to avoid: MLA saves bytes read, not arithmetic — the absorbed attention core does about 4.25x MHA multiply-adds per decode step at DeepSeek scale.',
+    'Explain why query compression (1536-wide) shrinks training activations but leaves the KV cache untouched.'
   ),
   'native-sparse-attention': cardSet(
     'Native Sparse Attention reduces how much context each query reads during long-context attention.',

@@ -48,4 +48,5 @@ export const SHOWPIECE_SIMS = {
   'multimodal-llm': () => import('./sims/visionTokens.js'),
   eigenvalue: () => import('./sims/eigenCircle.js'),
   vae: () => import('./sims/vaeLatent.js'),
+  'multi-head-latent-attention': () => import('./sims/latentBottleneck.js'),
 };

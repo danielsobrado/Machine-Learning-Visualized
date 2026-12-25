@@ -119,7 +119,7 @@ export const categories = [
         id: 'multi-head-latent-attention',
         name: 'MLA / TransMLA: Compress the Cache, Reconstruct the Heads',
         icon: BookOpen,
-        description: 'A paper lesson on latent KV-cache compression, decoupled RoPE, TransMLA conversion, and Rust exercises',
+        description: 'Cache one latent per token instead of every head key and value: absorption algebra, decoupled RoPE, and DeepSeek cache accounting',
       },
       {
         id: 'native-sparse-attention',
@@ -170,7 +170,7 @@ export const categories = [
         id: 'multi-head-latent-attention',
         name: 'MLA / TransMLA: Latent KV Cache',
         icon: Cpu,
-        description: 'Compress the KV cache into a learned latent bottleneck, then reconstruct expressive per-head behavior',
+        description: 'Compress the KV cache into a learned latent bottleneck; absorption means decode never rebuilds the heads',
       },
       {
         id: 'reasoning-rlvr-grpo',

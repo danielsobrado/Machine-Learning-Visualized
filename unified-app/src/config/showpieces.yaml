@@ -1060,3 +1060,16 @@ vae:
     posteriorSize: 15
     meanSize: 20
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+multi-head-latent-attention:
+  title: Every head reads one narrow latent
+  caption: The seeded MLA toy from the lesson, computed live. Cached tokens on the left squeeze through the latent bottleneck in the middle to the heads on the right; ribbon brightness is the exact latent magnitude and per-head up-projection strength, and gold token glow is the attention the last query pays each token on the absorbed path. The rose node is the shared decoupled RoPE key cached beside the latent. Narrow the latent and the bottleneck thins while the cache readout falls. Drag to turn the plate.
+  timeline: true
+  controls:
+    - { id: latent, type: range, label: Latent width, min: 4, max: 32, step: 4, value: 16, digits: 0 }
+    - { id: tokens, type: range, label: Cached tokens, min: 8, max: 24, step: 4, value: 24, digits: 0 }
+  sim:
+    seed: 7
+    spread: 1.9
+    seconds: 3
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
