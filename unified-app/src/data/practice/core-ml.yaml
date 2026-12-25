@@ -1817,13 +1817,13 @@ time-series-forecasting-track:
 data-engineering-for-ml-track:
   recall:
     - ["What is a feature store for?", "Training and live use read the same features with the same definition."]
-    - ["What does \"point-in-time correct\" mean?", "Each training row contains only what was known at its own time."]
+    - ["What does \"point-in-time correct\" mean?", "Each training row uses only events whose event time is in the window and whose availability time is no later than prediction time."]
     - ["What does idempotent mean?", "Running a job twice gives the same result as running it once."]
     - ["What should you check when data arrives?", "Columns, types, ranges, missing values, and the number of rows."]
     - ["Batch or streaming?", "Batch is simpler and cheaper. Use streaming if minutes matter for the decision."]
     - ["Why version data as well as code?", "Without the data you cannot reproduce a model or find out what changed."]
     - ["How does a join silently create rows?", "If the key appears several times on one side, every match is copied."]
-    - ["A model gets worse after a pipeline change. What do you do first?", "Compare the features before and after for the same rows."]
+    - ["Offline AUC is unchanged after a serving change but approval rates moved. Is the model fine?", "No. A fixed affine scaler change preserves ranking and AUC but moves thresholds and calibration; compare feature and score distributions for the same rows."]
   path:
     - ask: What is training-serving skew?
       pick: A feature is computed differently in training and in use

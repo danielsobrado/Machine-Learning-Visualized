@@ -52,4 +52,5 @@ export const SHOWPIECE_SIMS = {
   'test-time-compute-thinking-budgets': () => import('./sims/budgetTree.js'),
   'long-context-frontier-models': () => import('./sims/needleRibbon.js'),
   'ml-security-robustness-track': () => import('./sims/attackPaths.js'),
+  'data-engineering-for-ml-track': () => import('./sims/eventTimeline.js'),
 };

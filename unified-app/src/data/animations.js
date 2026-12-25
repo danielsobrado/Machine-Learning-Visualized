@@ -325,7 +325,7 @@ export const categories = [
       { id: 'knn-naive-bayes-svm', name: 'kNN, Naive Bayes, and SVM', icon: Target, description: 'Neighbor voting, probabilistic assumptions, and margin classifiers' },
       { id: 'tree-ensembles', name: 'Tree Ensembles', icon: GitBranch, description: 'Decision trees, random forests, and gradient boosting' },
       { id: 'time-series-forecasting-track', name: 'Time Series & Forecasting', icon: LineChart, description: 'Rolling splits, lag features, autocorrelation, seasonality, leakage, metrics, and backtesting' },
-      { id: 'data-engineering-for-ml-track', name: 'Data Engineering for ML', icon: Database, description: 'Feature stores, point-in-time correctness, label windows, contracts, and train/serve skew' },
+      { id: 'data-engineering-for-ml-track', name: 'Data Engineering for ML', icon: Database, description: 'Point-in-time joins, watermarks, idempotent backfills, schema contracts, freshness, and train/serve skew measured on a seeded event stream' },
     ],
   },
   {

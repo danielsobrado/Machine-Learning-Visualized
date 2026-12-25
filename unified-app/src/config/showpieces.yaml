@@ -1098,3 +1098,18 @@ ml-security-robustness-track:
     scale: 0.42
     seconds: 3
     camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
+
+data-engineering-for-ml-track:
+  title: An event that existed is not an event you knew
+  caption: Event lanes from the lesson toy around one prediction time (gold line). Each point sits at its event time and its ribbon runs to its arrival time, so a rose ribbon crossing the gold line is an in-window event a hindsight join would leak. Mint events are in the feature window and on time; violet events after the line already reflect the outcome. Switch the join rule to brighten what it admits. Readouts are AUCs over all 216 rows, not these lanes. Drag to turn the plate.
+  timeline: true
+  controls:
+    - { id: lateShare, type: range, label: Late arrivals, min: 0, max: 0.8, step: 0.05, value: 0.35, digits: 2 }
+    - { id: mode, type: choice, label: Join rule, value: pit, options: [{ id: pit, label: Point-in-time }, { id: hindsight, label: Hindsight }, { id: future, label: Label window }] }
+  sim:
+    seed: 7
+    lanes: 10
+    scaleX: 0.045
+    laneGap: 0.32
+    seconds: 3
+    camera: { distance: 3.4, fitAspect: 1.5, yaw: -0.3, pitch: 0.26, sway: 0.12, spin: 0.16, target: [0, 0, 0], fieldOfView: 0.72, minPitch: 0.05, maxPitch: 1.1 }
