@@ -678,8 +678,8 @@ sd3-overview:
     camera: { distance: 3.1, fitAspect: 1.5, yaw: -0.36, pitch: 0.14, sway: 0.2, spin: 0.25, target: [0, 0.06, 0], fieldOfView: 0.72, minPitch: -0.5, maxPitch: 1.1 }
 
 joint-attention:
-  title: Words and picture in one conversation
-  caption: Letters and picture patches sit in the same attention layer, so each can look at the other. Ribbons show where the gold one is looking, with one colour per head. Tap any letter or patch to look from there. The model is a small trained copy of the SD3 design.
+  title: Both sides move in one softmax
+  caption: Letters and picture patches sit in the same attention layer with separate stream weights, so each can look at the other and both are rewritten. Ribbons show where the gold token is looking, one colour per head; tap any letter or patch to look from there. The model is a small trained copy of the SD3 design; the pair-share readout is exact SD3 accounting at 4096 image and 333 text tokens.
   timeline: true
   controls:
     - { id: word, type: choice, label: Prompt, value: three, options: *digitWords }
@@ -687,6 +687,8 @@ joint-attention:
     - { id: again, type: action, label: New noise }
   sim:
     seed: 6
+    imageTokens: 4096
+    textTokens: 333
     steps: 24
     seconds: 14
     guidance: 2.5

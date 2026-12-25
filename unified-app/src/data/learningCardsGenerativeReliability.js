@@ -90,12 +90,12 @@ export const GENERATIVE_RELIABILITY_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: set the target to 8 tokens and the source to 512, and predict what share of the work the one parallel encoder pass takes.',
   ),
   'joint-attention': cardSet(
-    'Joint attention lets tokens from different modalities participate in one attention interaction so each can directly read relevant information from the other.',
-    'Instead of two people passing summaries through a wall, put both token sets at one table and let attention decide who should listen to whom.',
-    'Queries, keys, and values are formed for the combined or coordinated modality states, producing attention links within and across modalities.',
-    'Increase the number of image tokens while holding text length fixed and watch cross-modal interaction capacity and attention cost change.',
-    'Mistake to avoid: concatenating modalities is not enough by itself; the projection spaces and attention design determine whether useful cross-modal exchange occurs.',
-    'Try it: block text-to-image attention while preserving image-to-text attention and predict which direction of information flow disappears.',
+    'MMDiT joint attention: image and text keep separate QKV, MLP and modulation weights, then share one softmax over the concatenated sequence, so both streams are rewritten every layer.',
+    'At SD3 counts (4096 image, 333 text tokens) image-to-text is only about 7% of pairs, yet it is the whole conditioning channel; text needs a logit advantage of ln(4096/333) ≈ 2.51 to take half an image row\'s mass at equal logits.',
+    'Untrained, softmax mass follows token share. Unmasked padding competes in the same denominator: 256 pad tokens steal more mass than 77 real prompt tokens.',
+    'Raise the image-token count and watch the δ needed for 50% text mass grow logarithmically, then check the padding readout.',
+    'Mistake to avoid: joint attention is not far pricier than self+cross attention in the core (about 8% at SD3 counts); the bill is the second stream of weights, 36d² vs 22d² per layer.',
+    'Try it: set δ to 2.51 and predict the text mass before checking; then double the image tokens and predict the new δ.',
   ),
   dit: cardSet(
     'A Diffusion Transformer uses Transformer blocks as the denoising backbone over image or latent patches.',

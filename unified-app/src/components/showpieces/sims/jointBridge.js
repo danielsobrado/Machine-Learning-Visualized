@@ -4,6 +4,7 @@ import { createDenoiseRun, jointModel as model } from './denoiseRun.js';
 import { addPatch, patchCentre } from './digitPanel.js';
 import { createRibbonField } from './ribbonField.js';
 import { beginOverlay, beginScene, blend, drawLabel, rgbPalette } from './scene.js';
+import { planJoint } from '../../../animations/joint-attention/jointModel.js';
 
 const HEAD_COLOURS = ['gold', 'rose', 'mint', 'violet'];
 
@@ -11,6 +12,7 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
   const orbit = createOrbit(config.camera);
   const colours = rgbPalette(palette);
   const run = createDenoiseRun(config, params);
+  const plan = planJoint(config);
   const tokens = model.letters + model.patches;
   const boxes = createBoxField(gl, model.side ** 2 + tokens);
   const ribbons = createRibbonField(gl, model.heads * tokens);
@@ -97,7 +99,7 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
     readouts: () => [
       { label: 'Looking from', value: isLetter(focus) ? (run.params().word[focus] ? `letter ${run.params().word[focus]}` : 'a blank') : `patch ${focus - model.letters + 1}` },
       { label: 'Attention on the word', value: `${Math.round(wordShare() * 100)}%` },
-      { label: 'Noise left', value: `${Math.round(run.frame().moment * 100)}%` },
+      { label: 'SD3 image→text pairs', value: `${(plan.imageTextShare * 100).toFixed(1)}%` },
     ],
     dispose() {
       boxes.dispose();
