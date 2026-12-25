@@ -669,8 +669,8 @@ unet-vs-dit:
     camera: { distance: 3.3, fitAspect: 1.62, yaw: 0, pitch: 0.42, sway: 0.24, spin: 0.24, target: [0, 0.72, 0], fieldOfView: 0.72, minPitch: 0.1, maxPitch: 1.4 }
 
 sd3-overview:
-  title: From a word to a picture
-  caption: This is Stable Diffusion 3 in miniature, trained on handwritten digits and running live in your browser. Letters steer the patches through attention while noise turns into a digit. It paints pixels directly, where the real one paints a compressed code. Digits by Alpaydin and Kaynak, UCI, CC BY 4.0.
+  title: Noise becomes a picture in a compressed code
+  caption: Stable Diffusion 3 in miniature, trained on handwritten digits and running live in your browser. Letters steer the patches through joint attention while noise turns into a digit. The miniature paints pixels directly and reads letters; the real SD3 paints a 16-channel compressed code and reads three text encoders. Digits by Alpaydin and Kaynak, UCI, CC BY 4.0.
   timeline: true
   controls:
     - { id: word, type: choice, label: Prompt, value: seven, options: &digitWords [{ id: zero, label: zero }, { id: two, label: two }, { id: three, label: three }, { id: seven, label: seven }, { id: eight, label: eight }] }
@@ -679,6 +679,8 @@ sd3-overview:
   sim:
     seed: 14
     steps: 24
+    side: 1024
+    sampleSteps: 28
     seconds: 8
     picture: [0.42, 0.05, 0.3]
     pixel: 0.142

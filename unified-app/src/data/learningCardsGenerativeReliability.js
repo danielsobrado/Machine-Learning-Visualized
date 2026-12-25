@@ -42,12 +42,12 @@ export const GENERATIVE_RELIABILITY_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Try it: imagine collecting ten times more clean data from the rare region and predict which uncertainty component should shrink.',
   ),
   'sd3-overview': cardSet(
-    'Stable Diffusion 3 is a system-level case study that combines text encoders, latent image representation, transformer-style joint attention, and a flow-based generative objective.',
-    'Do not memorize it as one giant model. Treat it as a pipeline: encode text, represent the image in latent space, mix modalities, then transport noise toward an image.',
-    'The architectural story is compositional: text embeddings and image latents enter a denoising/flow network whose updates move the latent state toward a prompt-conditioned sample.',
-    'Follow one prompt through text encoding, latent initialization, joint attention, iterative updates, and final decoding to see where each component contributes.',
-    'Mistake to avoid: an overview lesson should connect components rather than reteach CLIP, T5, latent autoencoders, attention, and flow matching as if they were unrelated.',
-    'Try it: remove one component conceptually—text conditioning, latent compression, or iterative transport—and predict which capability disappears.',
+    'Stable Diffusion 3 is a system: three frozen text encoders and a frozen 16-channel autoencoder around a 2B MMDiT trained with rectified flow.',
+    'Think of four pretrained specialists handing a compressed code and a detailed reading of the prompt to one trained transformer, which walks noise toward that code.',
+    'z_t = (1−t)·data + t·noise with velocity target noise − data, t sampled logit-normal; at 1024px the sequence is 4096 image + 333 text tokens and 28 guided steps cost 56 forwards.',
+    'Drop the T5 encoder and watch denoiser compute barely move while 4.7B frozen parameters leave memory; double the image side and watch attention take over the cost.',
+    'Mistake to avoid: the 2B headline counts only the denoiser, and straight training paths do not mean straight sampled trajectories — the marginal field bends, which is why few-step Euler sampling loses accuracy.',
+    'Try it: predict the attention-core share at 2048px from the 1024px value, then check it on the page.',
   ),
   'flow-matching': cardSet(
     'Flow matching learns a velocity field that continuously transports samples from a simple base distribution toward the data distribution.',

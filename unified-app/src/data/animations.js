@@ -419,7 +419,7 @@ export const categories = [
       { id: 'diffusion-sampling', name: 'Diffusion Sampling', icon: Workflow, description: 'Compare DDPM, DDIM, and flow-style sampling paths' },
       { id: 'classifier-free-guidance', name: 'Classifier-Free Guidance', icon: Target, description: 'Steer prompt following with conditional and unconditional predictions' },
       { id: 'unet-vs-dit', name: 'U-Net vs DiT', icon: Boxes, description: 'Compare convolutional diffusion backbones with patch transformers' },
-      { id: 'sd3-overview', name: 'SD3 Architecture Overview', icon: Cpu, description: 'Complete Stable Diffusion 3 pipeline' },
+      { id: 'sd3-overview', name: 'SD3 System Overview', icon: Cpu, description: '16-channel latent, three text encoders, rectified flow, sampling cost' },
       { id: 'flow-matching', name: 'Flow Matching', icon: Workflow, description: 'Flow-based generative modeling' },
       { id: 'diffusion-vae', name: 'VAE for Diffusion', icon: Shuffle, description: 'Latent space encoding for images' },
       { id: 'tokenizer-bpe', name: 'BPE Tokenizer', icon: Hash, description: 'Byte-level merges, fertility and vocabulary cost' },

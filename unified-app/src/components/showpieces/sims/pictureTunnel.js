@@ -1,9 +1,10 @@
 import { createBoxField } from './boxField.js';
 import { createOrbit } from './camera.js';
-import { createDenoiseRun, jointModel as model, modelParameters } from './denoiseRun.js';
+import { createDenoiseRun, jointModel as model } from './denoiseRun.js';
 import { addPicture, patchCentre } from './digitPanel.js';
 import { createRibbonField } from './ribbonField.js';
 import { beginOverlay, beginScene, drawLabel, rgbPalette } from './scene.js';
+import { planSd3 } from '../../../animations/sd3-overview/sd3Model.js';
 
 export function createSimulation({ gl, context, fontFamily, config, palette, params }) {
   const orbit = createOrbit(config.camera);
@@ -76,11 +77,14 @@ export function createSimulation({ gl, context, fontFamily, config, palette, par
       const [x, y] = orbit.project([picture.centre[0], picture.centre[1] - model.side * config.pixel * 0.5 - 0.12, picture.centre[2]]);
       drawLabel(context, time >= config.steps ? 'finished picture' : 'picture so far', x, y + 6, { font: `600 14px ${fontFamily}`, night: palette.night, colour: palette.gold });
     },
-    readouts: () => [
-      { label: 'Step', value: `${Math.floor(run.time() + 1e-6)} of ${config.steps}` },
-      { label: 'Noise left', value: `${Math.round(run.frame().moment * 100)}%` },
-      { label: 'Weights in the model', value: modelParameters.toLocaleString('en') },
-    ],
+    readouts: () => {
+      const plan = planSd3(config);
+      return [
+        { label: 'Step', value: `${Math.floor(run.time() + 1e-6)} of ${config.steps}` },
+        { label: 'Real SD3 tokens at 1024px', value: `${plan.imageTokens.toLocaleString('en')} image + ${plan.textTokens} text` },
+        { label: 'Real forwards per picture', value: `${plan.forwards} (${plan.steps} steps, guidance doubles)` },
+      ];
+    },
     dispose() {
       boxes.dispose();
       ribbons.dispose();
