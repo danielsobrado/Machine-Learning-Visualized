@@ -14,7 +14,9 @@ concurrency:
 
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is now Ubuntu 26.04, where Playwright 1.60
+    # does not support Chromium; the install step fails before any test runs.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
