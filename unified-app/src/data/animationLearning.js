@@ -207,12 +207,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by identifying which split should guide threshold or hyperparameter choices.',
   ),
   'cross-validation': cardSet(
-    'Cross-validation solves the problem of model selection depending too much on one validation split.',
-    'Each fold gets one turn as validation while the other folds act as training data.',
-    'The math averages validation scores across k rotations, but each pipeline must be refit inside the rotation.',
-    'Manipulate the fold count and leakage risk, then compare reported validation score with honest signal.',
-    'Mistake to avoid: preprocessing before the fold split lets validation information leak into training.',
-    'Check understanding by naming which unit, such as user or time, must stay grouped before random splitting.',
+    'Cross-validation estimates generalization by rotating held-out folds, but the estimate itself has bias and variance.',
+    'Each fold gets one turn as validation while the other folds act as training data; small K trains on less, so it is pessimistic.',
+    'The math averages fold scores, corrects their standard error for shared training rows, and refits every learned step inside each rotation.',
+    'Manipulate the fold design and feature count, then compare the CV estimate with the exact full-data risk.',
+    'Mistake to avoid: selecting features or fitting preprocessing before the split invents signal that honest folds remove.',
+    'Check understanding: compute a corrected fold-score standard error and choose with the one-SE rule.',
   ),
   'data-leakage-deep-dive': cardSet(
     'Data leakage audits solve the problem of scores looking valid while hidden evaluation information shaped training.',

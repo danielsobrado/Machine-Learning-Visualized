@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import FoldDesignLab from './FoldDesignLab.jsx';
+import EstimatorLab from './EstimatorLab.jsx';
 import NestedSelectionLab from './NestedSelectionLab.jsx';
 import RepeatedCvLab from './RepeatedCvLab.jsx';
 import {
@@ -58,6 +59,7 @@ export default function CrossValidationWorkbench() {
 
       <RepeatedCvLab repeatCount={repeatCount} onRepeatCountChange={setRepeatCount} k={k} />
       <NestedSelectionLab candidateCount={candidateCount} onCandidateCountChange={setCandidateCount} />
+      <EstimatorLab />
 
       <section className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-5">

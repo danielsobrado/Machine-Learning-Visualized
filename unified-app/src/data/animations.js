@@ -311,7 +311,7 @@ export const categories = [
     color: 'from-cyan-600 to-blue-600',
     items: [
       { id: 'train-validation-test-split', name: 'Train / Validation / Test Split', icon: Shuffle, description: 'Separating data for learning, tuning, and honest evaluation' },
-      { id: 'cross-validation', name: 'Cross-Validation & Data Leakage', icon: GitBranch, description: 'Rotating validation folds while keeping leakage out of evaluation' },
+      { id: 'cross-validation', name: 'Cross-Validation: Estimator, Not Oracle', icon: GitBranch, description: 'K bias, exact LOOCV, selection leakage, corrected fold SE and the one-SE rule' },
       { id: 'data-leakage-deep-dive', name: 'Data Leakage Deep Dive', icon: ShieldCheck, description: 'Duplicate users, target leakage, time leakage, and repeated test tuning' },
       { id: 'feature-scaling-preprocessing', name: 'Feature Scaling & Preprocessing', icon: Scale, description: 'Standardization, min-max scaling, robust scaling, and leakage-safe fitting' },
       { id: 'k-means', name: 'K-Means Clustering', icon: CircleDot, description: 'Assigning points to nearest centroids and updating means' },
@@ -798,11 +798,11 @@ const CURRICULUM_OVERRIDES = {
     estimatedMinutes: 18,
     prerequisites: ['train-validation-test-split'],
     learningObjectives: [
-      'Explain why k-fold cross-validation rotates the validation role across training data',
-      'Identify leakage from preprocessing, duplicate entities, target-derived features, or time order',
-      'Choose when grouped or time-aware validation is safer than random folds',
+      'Explain why small K estimates are pessimistic for the full-data model and LOOCV is nearly unbiased for linear models',
+      'Identify leakage from preprocessing, feature selection, duplicate entities, or time order, and keep every learned step inside the fold',
+      'Choose grouped or time-aware folds, correct the fold-score standard error for shared training data, and apply the one-SE rule',
     ],
-    commonMisconception: 'Cross-validation does not fix data leakage; the whole modeling pipeline must be fitted inside each fold.',
+    commonMisconception: 'Fold scores are not independent observations: s/sqrt(K) understates the standard error of the CV mean.',
   },
   'data-leakage-deep-dive': {
     difficulty: 'beginner',

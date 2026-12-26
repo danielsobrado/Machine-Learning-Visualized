@@ -436,22 +436,21 @@ cross-validation:
     - ["When is a single validation set enough?", "When there is a lot of data or training is very expensive."]
     - ["Which model do you ship at the end?", "A new one, trained on all training data with the chosen settings."]
   path:
-    - ask: Why use cross-validation instead of one validation set?
-      pick: Every row is used once for checking
-      not:
-        - ['It trains a better final model by itself', 'It measures. You train the final model afterwards.']
-        - ['It is faster', 'It trains several models.']
-      why: The estimate depends less on one lucky or unlucky split.
+    - ask: '{k} fold scores on {n} rows have standard deviation {s}. Folds share training rows, so what standard error belongs on the CV mean?'
+      with: { s: [0.02, 0.03, 0.05], k: [5, 10], n: [100, 200] }
+      answer: s * sqrt(1/k + 1/(k-1))
+      traps: { s / sqrt(k): 'That treats fold scores as independent, but their training sets overlap.', s / k: 'Dividing by the fold count is not a standard error at all.' }
+      steps: ['Validation rows per fold: {n} ÷ {k} = {= n/k}; training rows are the rest, so their ratio is 1/({k} − 1).', 'Overlap correction inside the root: 1/{k} + 1/{= k-1}.', '{s} × sqrt(that) = {= s * sqrt(1/k + 1/(k-1))}.']
     - ask: With {k} folds on {n} rows, how many rows does each model train on?
       with: { k: [5, 10], n: [100, 500, 2000] }
       answer: n * (k - 1) / k
       traps: { n / k: 'That is the part held out.' }
       steps: ['One fold: {n} ÷ {k} = {= n/k}.', 'Training uses the rest.', '{n} − {= n/k} = {= n*(k-1)/k}.']
-    - ask: You test {a} values of one setting and {b} of another with {k} folds. How many models do you train?
-      with: { a: [3, 4], b: [5, 6], k: [5, 10] }
-      answer: a * b * k
-      traps: { (a + b) * k: 'Every value is combined with every other.' }
-      steps: ['Combinations: {a} × {b} = {= a*b}.', 'Each is trained {k} times.', '{= a*b*k}.']
+    - ask: A least-squares fit has residual {e} on a row with leverage {h}. What is that row's leave-one-out residual, with no refitting?
+      with: { e: [0.6, 1.2, -0.8], h: [0.2, 0.5, 0.75] }
+      answer: e / (1 - h)
+      traps: { e * (1 - h): 'Leverage inflates the held-out error, it does not shrink it.', e / (1 + h): 'The denominator is one minus leverage.' }
+      steps: ['One minus leverage: 1 − {h} = {= 1 - h}.', 'Divide the fitted residual by it.', '{e} ÷ {= 1 - h} = {= e / (1 - h)}.']
     - ask: You picked the best of 200 settings by cross-validation and report its score. What is wrong?
       pick: The winner's score is partly luck
       not:
@@ -470,7 +469,7 @@ cross-validation:
     fn: chooseK(x, y, candidates, folds)
     example: [[[0, 1, 2, 3], [0, 0, 2, 2], [1, 2], 2], { scores: [1, 1], best: 1 }]
     more: [[[1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6], [1, 2, 3], 3]]
-    hints: [Filter the training rows by fold for each held-out row., Sorting is stable in JavaScript and keeps ties in order., Average over rows and not over folds.]
+    hints: [A held-out row may only see neighbours from other folds., Ties keep their original order., Average over rows and not over folds.]
     solution: |
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
       const indexes = x.map((_, index) => index);
@@ -495,7 +494,7 @@ cross-validation:
             train: all.filter((i) => i % folds !== fold),
             validation: all.filter((i) => i % folds === fold),
           };
-        hint: "Build the list of all rows, then filter it twice."
+        hint: "A row is validation exactly when its number lands on this fold."
         learned: "Across all folds each row is held out exactly once."
       - title: "A lucky fold wins"
         task: "scores[s] holds the accuracy of setting s in every fold. pickSetting should return the setting that is best on average. It falls for a single lucky fold."

@@ -2,7 +2,6 @@ export const DEFAULT_K = 5;
 export const DEFAULT_STRATEGY = 'stratified';
 export const DEFAULT_REPEATS = 5;
 export const DEFAULT_CANDIDATE_COUNT = 8;
-export const BASE_GENERALIZATION_SCORE = 0.78;
 
 export const CV_LIMITS = Object.freeze({
   kMin: 3,

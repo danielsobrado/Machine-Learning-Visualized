@@ -165,7 +165,7 @@ export default function FoldDesignLab({
       </div>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-        <Stat label="Fold mean" value={`${(summary.mean * 100).toFixed(1)}%`} detail="each validation fold weighted equally" />
+        <Stat label="Fold mean" value={`${(summary.mean * 100).toFixed(1)}%`} detail="threshold model fitted on train rows, folds weighted equally" />
         <Stat label="Fold spread" value={`${((summary.max - summary.min) * 100).toFixed(1)} pts`} detail="best minus worst fold" />
         <Stat label="Class drift" value={`${(classBalanceDrift * 100).toFixed(1)} pts`} detail="mean validation-rate drift" />
         <Stat label="Entity-leak folds" value={`${summary.entityLeakFolds}/${summary.folds.length}`} detail="validation user also in train" />
