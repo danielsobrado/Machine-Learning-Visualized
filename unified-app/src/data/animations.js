@@ -71,7 +71,7 @@ export const categories = [
       { id: 'attention-mechanism', name: 'Multi-Head Attention: Split, Don\'t Multiply', icon: Target, description: 'Heads split fixed width: concat and output projection, two-relation retrieval, redundancy and pruning by ablation, head-dim rank tradeoff' },
       { id: 'self-attention', name: 'Self-Attention: Content Addressing', icon: CircleDot, description: 'QKV roles, planted retrieval and softmax dilution, permutation equivariance, rank and convex-hull limits, multi-head accounting' },
       { id: 'attention-masks', name: 'Attention Masks: Visibility, Not Sparsity', icon: ShieldCheck, description: 'Finite-bias leakage, padding side, packed-document masks, sliding receptive fields, and why a dense mask saves no compute' },
-      { id: 'positional-encoding', name: 'Positional Encoding', icon: Workflow, description: 'Adding position information' },
+      { id: 'positional-encoding', name: 'Positional Encoding: Absolute vs Relative', icon: Workflow, description: 'Sinusoidal geometry, learned tables, ALiBi, RoPE relative identity, PI/NTK/YaRN extension and the NoPE causal leak' },
       { id: 'rope', name: 'RoPE (Rotary Embeddings)', icon: RotateCcw, description: 'Modern position encoding via rotation' },
       { id: 'transformer', name: 'Transformer: Residual Stream', icon: Cpu, description: 'Residual stream, pre/post-norm propagation, MLP parameter share, original base/big accounting and cross-attention' },
       { id: 'transformer-architecture-families', name: 'Transformer Architecture Families', icon: GitBranch, description: 'Encoder-only, decoder-only, and encoder-decoder model patterns' },
@@ -1222,6 +1222,13 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'intermediate',
     estimatedMinutes: 16,
     prerequisites: ['self-attention'],
+    learningObjectives: [
+      'Prove permutation equivariance and how each scheme breaks it',
+      'Use the offset-only dot product and RoPE relative identity under joint shifts',
+      'Compare PI, NTK theta scaling and the YaRN wavelength ramp for context extension',
+      'Explain the NoPE causal position leak and why bidirectional attention has none',
+    ],
+    commonMisconception: 'A formula defined at any position does not extrapolate for free: slow pairs enter unseen angle ranges and softmax mass dilutes with length.',
   },
   transformer: {
     difficulty: 'advanced',

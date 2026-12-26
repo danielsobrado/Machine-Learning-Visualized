@@ -204,6 +204,78 @@ export function targetMass({ length, dimension = 64, base = 10000, beta = 6 }) {
   return 1 / denominator;
 }
 
+/* ---- RoPE relative identity, YaRN, NoPE, absolute vs relative ---- */
+
+/* Rotate each dimension pair of v by position * theta_i (RoPE). */
+export function ropeRotate(vector, position, base = 10000) {
+  const dimension = vector.length;
+  const out = [];
+  for (let pair = 0; pair < dimension / 2; pair += 1) {
+    const angle = position * pairFrequency(pair, dimension, base);
+    const [x, y] = [vector[2 * pair], vector[2 * pair + 1]];
+    out.push(x * Math.cos(angle) - y * Math.sin(angle),
+      x * Math.sin(angle) + y * Math.cos(angle));
+  }
+  return out;
+}
+
+/* (R_m q)·(R_n k) = q·R_(n-m) k: the score sees only n - m. */
+export const ropeScore = (q, k, m, n, base = 10000) =>
+  dot(ropeRotate(q, m, base), ropeRotate(k, n, base));
+
+/*
+ * Joint-shift behaviour, the absolute/relative split in one number each:
+ * sinusoidal vectors move when both positions shift (absolute code) while
+ * their dot, the RoPE score and the ALiBi bias do not (relative scores).
+ */
+export function shiftInvariance({ dimension = 64, m = 100, n = 137, shift = 5000, seed = 5 } = {}) {
+  const random = createRandom(seed);
+  const q = Array.from({ length: dimension }, () => gaussian(random));
+  const k = Array.from({ length: dimension }, () => gaussian(random));
+  return {
+    sinusoidalVectorMove: norm(sinusoidal(m + shift, dimension)
+      .map((v, i) => v - sinusoidal(m, dimension)[i])),
+    sinusoidalDotChange: Math.abs(
+      dot(sinusoidal(m + shift, dimension), sinusoidal(n + shift, dimension))
+      - dot(sinusoidal(m, dimension), sinusoidal(n, dimension))),
+    ropeScoreChange: Math.abs(ropeScore(q, k, m + shift, n + shift) - ropeScore(q, k, m, n)),
+    alibiBiasChange: Math.abs(alibiBias(1 / 64, Math.abs((m + shift) - (n + shift)))
+      - alibiBias(1 / 64, Math.abs(m - n))),
+    ropeRelativeError: Math.abs(ropeScore(q, k, m, n) - dot(q, ropeRotate(k, n - m))),
+  };
+}
+
+/*
+ * YaRN (NTK-by-parts): per pair, r = trainLength / wavelength. Pairs that
+ * turn many times in training (r > beta) are not interpolated at all,
+ * pairs that barely turn (r < alpha) are fully interpolated, and the ramp
+ * blends between. Plus an attention-logit scale 0.1 ln(s) + 1.
+ */
+export function yarnGamma(pair, dimension, trainLength, { base = 10000, alpha = 1, beta = 32 } = {}) {
+  const r = trainLength / wavelength(pair, dimension, base);
+  if (r < alpha) return 0;
+  if (r > beta) return 1;
+  return (r - alpha) / (beta - alpha);
+}
+
+export const yarnFrequencyRatio = (pair, dimension, scale, trainLength, options) => {
+  const gamma = yarnGamma(pair, dimension, trainLength, options);
+  return (1 - gamma) / scale + gamma;
+};
+
+export const yarnAttentionScale = (scale) => 0.1 * Math.log(scale) + 1;
+
+/*
+ * NoPE: no position code at all, causal mask only. With uniform scores the
+ * row at position i spreads mass 1/(i+1) over its visible predecessors, so
+ * its entropy is exactly ln(i+1) and i = exp(H) - 1 is decodable from the
+ * row alone — the mask leaks absolute position. Bidirectional rows all
+ * have entropy ln(N): nothing to decode.
+ */
+export const nopeRowEntropy = (position) => Math.log(position + 1);
+export const nopeDecodePosition = (entropy) => Math.exp(entropy) - 1;
+export const bidirectionalRowEntropy = (length) => Math.log(length);
+
 /* ---- showpiece plan: frequency dials ---- */
 
 export function planDials({ length = 256, trainLength = 64, dimension = 64, base = 10000, method = 'none', pairs = 6 } = {}) {

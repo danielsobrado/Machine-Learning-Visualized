@@ -4,9 +4,10 @@ import {
   BarTrack, ControlBench, Formula, Note, Plate, Readouts, Slider,
 } from '../_shared/notebook';
 import {
-  SCHEMES, aliasRevival, alibiNeedleMass, alibiSlope, equivarianceError,
-  frequencyRatio, learnedRow, learnedTable, norm, offsetCosine, pairFrequency,
-  retrieval, sinusoidal, targetMass, wavelength,
+  SCHEMES, aliasRevival, alibiNeedleMass, alibiSlope, bidirectionalRowEntropy,
+  equivarianceError, frequencyRatio, learnedRow, learnedTable, nopeDecodePosition,
+  nopeRowEntropy, norm, offsetCosine, pairFrequency, retrieval, shiftInvariance,
+  sinusoidal, targetMass, wavelength, yarnAttentionScale, yarnFrequencyRatio,
 } from './positionalModel';
 
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
@@ -56,7 +57,7 @@ export default function PositionalEncoding() {
         <Formula lines={[
           'PE(pos, 2i) = sin(pos · θᵢ),   PE(pos, 2i+1) = cos(pos · θᵢ),   θᵢ = 10000^(−2i/d)',
           'PE(m)·PE(n) = Σᵢ cos((m−n)θᵢ)   — the dot product sees only the offset',
-          'ALiBi: score(i, j) −= slope · |i − j|,   slopes 2^(−8h/H) per head',
+          'ALiBi: score(i, j) −= slope · |i − j|,   slopes 2^(−8(h+1)/H) per head h',
         ]} />
         <Readouts
           items={[
@@ -209,6 +210,12 @@ export default function PositionalEncoding() {
                 <td className="py-1 pr-4">{num(frequencyRatio(dimension / 2 - 1, dimension, 8, 'ntk'), 3)}</td>
                 <td className="py-1">{num(offsetCosine(1, dimension, 10000 * Math.pow(8, dimension / (dimension - 2))), 4)}</td>
               </tr>
+              <tr className="border-b border-slate-200">
+                <td className="py-1 pr-4 font-sans">YaRN ramp (trained length 4,096)</td>
+                <td className="py-1 pr-4">{num(yarnFrequencyRatio(0, dimension, 8, 4096), 3)}</td>
+                <td className="py-1 pr-4">{num(yarnFrequencyRatio(dimension / 2 - 1, dimension, 8, 4096), 3)}</td>
+                <td className="py-1">logits ×{num(yarnAttentionScale(8), 3)}</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -217,9 +224,16 @@ export default function PositionalEncoding() {
           but neighbours blur together (retrieval table above) and fine-tuning is normally
           needed to relearn local detail. NTK-aware raises the base so the fastest pair is
           untouched and only slow pairs are fully interpolated — local order stays sharp,
-          middle pairs still extrapolate somewhat. YaRN refines this per wavelength band.
-          RoPE's lesson covers the rotation mechanics; self-attention covers the scoring these
-          schemes feed.
+          middle pairs still extrapolate somewhat. YaRN makes the choice per wavelength band
+          instead of per base: with r = trained length / wavelength, pairs turning many times
+          in training (r &gt; 32) are not interpolated at all, pairs that barely turn
+          (r &lt; 1) are fully interpolated, and a linear ramp blends between — at ×8 the
+          fastest pair keeps ratio 1, the slowest takes the full 1/8, and middle pairs land
+          between PI and NTK. YaRN also scales attention logits by 0.1·ln(s) + 1
+          (×{num(yarnAttentionScale(8), 3)} at s = 8) to counter the entropy growth of longer
+          rows. Raising θ's base alone (plain NTK / theta scaling) is the cruder version of
+          the same idea: one knob moves every pair. RoPE's lesson covers the rotation
+          mechanics; self-attention covers the scoring these schemes feed.
         </Note>
         <Note label="Check question">
           A colleague says sinusoidal encoding extrapolates for free because the formula is
@@ -227,6 +241,33 @@ export default function PositionalEncoding() {
           angle ranges training never produced, downstream weights never learned to read those
           combinations, and softmax mass dilutes as length grows. Defined is not the same as
           handled — which is why interpolation tricks and long-context fine-tuning exist.
+        </Note>
+      </Plate>
+
+      <Plate
+        label="Absolute vs relative, and NoPE"
+        title="Shift both positions: what changes?"
+        note="Sinusoidal and learned codes are absolute: the vector at position m is a fingerprint of m itself. RoPE and ALiBi are relative: only the offset enters the score. The exact test is a joint shift — move both positions by 5,000 and see what moves. RoPE's identity is (R_m q)·(R_n k) = q·R_(n−m) k, verified below to float precision; sinusoidal dot products share the offset-only property even though the vectors themselves are absolute. And with no code at all (NoPE), a causal mask still leaks absolute position: a uniform row at position i spreads mass 1/(i+1), so its entropy is exactly ln(i+1) and i is decodable from the row alone. Bidirectional rows all share entropy ln(N) — nothing leaks, which is why encoders need the code and decoders can sometimes skip it."
+      >
+        <Formula lines={[
+          '(R_m q)·(R_n k) = q·R_(n−m) k   — RoPE score sees only n − m',
+          'NoPE causal, uniform scores: H(row i) = ln(i+1),   i = e^H − 1',
+        ]} />
+        <Readouts
+          items={[
+            { label: 'Sinusoidal vector move under +5,000 shift', value: num(shiftInvariance({ dimension }).sinusoidalVectorMove), detail: 'the code itself is absolute: a different fingerprint' },
+            { label: 'Sinusoidal dot change, same shift', value: shiftInvariance({ dimension }).sinusoidalDotChange.toExponential(1), detail: 'but the dot product is relative: offset only' },
+            { label: 'RoPE score change / relative-identity error', value: `${shiftInvariance({ dimension }).ropeScoreChange.toExponential(1)} / ${shiftInvariance({ dimension }).ropeRelativeError.toExponential(1)}`, detail: 'exact identity, float noise only; ALiBi bias change is exactly 0' },
+            { label: 'NoPE position decoded from row entropy', value: num(nopeDecodePosition(nopeRowEntropy(99)), 1), detail: `true position 99, H = ln 100 = ${num(nopeRowEntropy(99), 3)}; bidirectional H = ln N = ${num(bidirectionalRowEntropy(1024), 3)} for every row` },
+          ]}
+        />
+        <Note label="Check question">
+          A decoder with no positional encoding at all (NoPE) can still learn order-sensitive
+          behaviour, but a bidirectional encoder cannot. Why? The causal mask makes each row's
+          visible set size equal to its position, and attention statistics like entropy carry
+          that count into the representation. Without the mask every row sees the same set,
+          permutation equivariance is exact, and no layer can recover order. The mask is a
+          position signal — a blunt one, which is why explicit codes usually beat it.
         </Note>
       </Plate>
 

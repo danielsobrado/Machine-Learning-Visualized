@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { load } from 'js-yaml';
 import {
-  aliasRevival, alibiNeedleMass, alibiSlope, dot, equivarianceError,
-  frequencyRatio, learnedRow, learnedTable, norm, ntkBase, offsetCosine,
-  offsetDot, pairFrequency, planDials, retrieval, sinusoidal, targetMass,
-  wavelength,
+  aliasRevival, alibiNeedleMass, alibiSlope, bidirectionalRowEntropy, dot,
+  equivarianceError, frequencyRatio, learnedRow, learnedTable,
+  nopeDecodePosition, nopeRowEntropy, norm, ntkBase, offsetCosine, offsetDot,
+  pairFrequency, planDials, retrieval, ropeRotate, ropeScore, shiftInvariance,
+  sinusoidal, targetMass, wavelength, yarnAttentionScale, yarnFrequencyRatio,
+  yarnGamma,
 } from './positionalModel.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
@@ -113,4 +115,44 @@ test('showpiece claim at shipped YAML settings', () => {
   const ntk = planDials({ length: 1024, method: 'ntk' });
   assert.ok(pi.neighbourCosine > 0.999);
   assert.ok(ntk.retrieval.ntk > pi.retrieval.pi + 0.2);
+});
+
+test('RoPE relative identity and joint-shift invariance are exact', () => {
+  const q = sinusoidal(3, 64).map((v, i) => v + i / 100);
+  const k = sinusoidal(9, 64).map((v, i) => v - i / 200);
+  close(ropeScore(q, k, 100, 137), dot(q, ropeRotate(k, 37)), 1e-9);
+  close(ropeScore(q, k, 5100, 5137), ropeScore(q, k, 100, 137), 1e-9);
+  // Rotation preserves norm; values are not rotated by RoPE.
+  close(norm(ropeRotate(q, 12345)), norm(q), 1e-9);
+  const shift = shiftInvariance({});
+  assert.ok(shift.sinusoidalVectorMove > 1, 'absolute code moves');
+  assert.ok(shift.sinusoidalDotChange < 1e-9);
+  assert.ok(shift.ropeScoreChange < 1e-9 && shift.ropeRelativeError < 1e-9);
+  assert.equal(shift.alibiBiasChange, 0);
+});
+
+test('YaRN ramp: fast pairs untouched, slow pairs fully interpolated', () => {
+  // Trained length 4096, d=64: pair 0 wavelength ~6.3 (r >> 32), pair 31 ~47k (r < 1).
+  assert.equal(yarnGamma(0, 64, 4096), 1);
+  assert.equal(yarnGamma(31, 64, 4096), 0);
+  close(yarnFrequencyRatio(0, 64, 8, 4096), 1, 1e-12);
+  close(yarnFrequencyRatio(31, 64, 8, 4096), 1 / 8, 1e-12);
+  // Middle pairs land between PI (1/8) and no interpolation (1), monotone in pair.
+  let previous = 1;
+  for (let pair = 0; pair < 32; pair += 1) {
+    const ratio = yarnFrequencyRatio(pair, 64, 8, 4096);
+    assert.ok(ratio <= previous + 1e-12 && ratio >= 1 / 8);
+    previous = ratio;
+  }
+  close(yarnAttentionScale(1), 1, 1e-12);
+  close(yarnAttentionScale(8), 0.1 * Math.log(8) + 1, 1e-12);
+});
+
+test('NoPE causal mask leaks absolute position through row entropy', () => {
+  for (const position of [0, 1, 9, 99, 4095]) {
+    close(nopeRowEntropy(position), Math.log(position + 1), 1e-12);
+    close(nopeDecodePosition(nopeRowEntropy(position)), position, 1e-6);
+  }
+  // Bidirectional uniform rows share one entropy: no position signal.
+  close(bidirectionalRowEntropy(1024), Math.log(1024), 1e-12);
 });
