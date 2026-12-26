@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Activity, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import BiasVarianceResamplingLab from './BiasVarianceResamplingLab.jsx';
+import BiasVarianceLimitsLab from './BiasVarianceLimitsLab.jsx';
 import {
   MODEL_TYPES,
   SAMPLE_LEVELS,
@@ -201,6 +202,8 @@ export default function BiasVarianceTradeoffAnimation() {
       </div>
 
       <BiasVarianceResamplingLab model={model} sampleLevel={sampleLevel} noise={noise} />
+
+      <BiasVarianceLimitsLab />
 
       <section className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-5">

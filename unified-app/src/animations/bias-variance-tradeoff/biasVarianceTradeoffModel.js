@@ -259,3 +259,106 @@ function average(values) {
   if (!values.length) throw new RangeError('Cannot average an empty collection.');
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
+
+// --- Audit additions: complexity sweep, ensembles, classification ---
+
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gaussian(random) {
+  let u = 0; let v = 0;
+  while (!u) u = random();
+  while (!v) v = random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+export function sweepTruth(x) {
+  return Math.sin(2 * Math.PI * x) + 0.5 * Math.sin(6 * Math.PI * x);
+}
+
+function fourierRow(x, features) {
+  const row = [1];
+  for (let harmonic = 1; row.length < features; harmonic += 1) {
+    row.push(Math.sin(2 * Math.PI * harmonic * x));
+    if (row.length < features) row.push(Math.cos(2 * Math.PI * harmonic * x));
+  }
+  return row;
+}
+
+// Same resampled datasets for every complexity, so the comparison is paired.
+// x is redrawn too: variance here is over whole training sets, not just noise.
+export function complexitySweep({ n = 60, sigma = 0.5, reps = 240, seed = 7 } = {}) {
+  if (!Number.isInteger(n) || n < 16) throw new RangeError('Sweep needs at least 16 training points.');
+  if (!(sigma >= 0)) throw new RangeError('Noise sigma must be non-negative.');
+  const featureCounts = [1, 3, 5, 7, 9, 11].filter((count) => count <= Math.max(3, Math.floor(n / 2)));
+  const datasets = Array.from({ length: reps }, (_, rep) => {
+    const random = seededRandom(seed * 100003 + rep);
+    const xs = Array.from({ length: n }, () => random());
+    return { xs, ys: xs.map((x) => sweepTruth(x) + sigma * gaussian(random)) };
+  });
+  const grid = Array.from({ length: 41 }, (_, index) => index / 40);
+  const rows = featureCounts.map((features) => {
+    const fits = datasets.map(({ xs, ys }) => {
+      const size = features;
+      const matrix = Array.from({ length: size }, () => Array(size).fill(0));
+      const vector = Array(size).fill(0);
+      xs.forEach((x, i) => {
+        const row = fourierRow(x, features);
+        for (let j = 0; j < size; j += 1) {
+          vector[j] += row[j] * ys[i];
+          for (let k = 0; k < size; k += 1) matrix[j][k] += row[j] * row[k];
+        }
+      });
+      for (let j = 0; j < size; j += 1) matrix[j][j] += 1e-8;
+      return solveLinearSystem(matrix, vector);
+    });
+    let biasSquared = 0;
+    let variance = 0;
+    grid.forEach((x) => {
+      const row = fourierRow(x, features);
+      const predictions = fits.map((coefficients) => (
+        coefficients.reduce((sum, coefficient, k) => sum + coefficient * row[k], 0)
+      ));
+      const mean = average(predictions);
+      biasSquared += (mean - sweepTruth(x)) ** 2;
+      variance += average(predictions.map((prediction) => (prediction - mean) ** 2));
+    });
+    biasSquared /= grid.length;
+    variance /= grid.length;
+    return {
+      features,
+      biasSquared,
+      variance,
+      noise: sigma * sigma,
+      total: biasSquared + variance + sigma * sigma,
+    };
+  });
+  const optimal = rows.reduce((best, row) => (row.total < best.total ? row : best));
+  return { n, sigma, reps, rows, optimalFeatures: optimal.features };
+}
+
+export function ensembleVariance(variance, correlation, members) {
+  if (!(members >= 1)) throw new RangeError('An ensemble needs at least one member.');
+  return correlation * variance + ((1 - correlation) * variance) / members;
+}
+
+// 0-1 loss does not decompose additively: whether prediction variance helps
+// depends on whether the main (most common) prediction is already right.
+export function classificationError(probabilityOne, predictOneRate) {
+  return probabilityOne * (1 - predictOneRate) + (1 - probabilityOne) * predictOneRate;
+}
+
+export function classificationVarianceRows(probabilityOne = 0.7) {
+  return [0, 0.25, 0.5, 0.75, 0.9, 1].map((predictOneRate) => ({
+    predictOneRate,
+    predictionVariance: predictOneRate * (1 - predictOneRate),
+    error: classificationError(probabilityOne, predictOneRate),
+  }));
+}

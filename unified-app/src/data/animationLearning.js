@@ -496,11 +496,11 @@ export const LEARNING_CARD_OVERRIDES = {
   ),
   'bias-variance-tradeoff': cardSet(
     'Bias-variance solves the problem of diagnosing why a model fails to generalize, not just whether it fails.',
-    'Bias is a model being too rigid; variance is a model being too sensitive to the particular sample it saw.',
-    'The math decomposes expected squared error into bias squared, variance, and irreducible noise.',
-    'Manipulate model complexity, sample size, and noise to see train error, validation error, and the generalization gap change.',
-    'Mistake to avoid: high validation error is not always overfitting; high training error points to underfitting and bias.',
-    'Check understanding by deciding whether the next fix should be more flexibility, more data, regularization, or averaging.',
+    'For squared error it is an identity over resampled training sets: bias squared plus variance plus irreducible noise. Optimal complexity moves with n and noise.',
+    'Averaging removes only the uncorrelated share of variance; the correlated floor and the bias stay. Under 0-1 loss there is no additive identity at all.',
+    'Manipulate complexity, sample size, and noise, then watch the best row of the sweep move as the data budget changes.',
+    'Mistake to avoid: quoting bias squared plus variance plus noise for a classifier, where variance can help when the main prediction is wrong.',
+    'Check understanding by explaining why 3 features can beat the 7 that represent the truth exactly.',
   ),
   regularization: cardSet(
     'Regularization solves the problem of models spending too much complexity on weak evidence.',

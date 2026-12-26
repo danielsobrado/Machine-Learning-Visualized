@@ -320,7 +320,7 @@ export const categories = [
       { id: 'classification-metrics', name: 'Classification Metrics', icon: BarChart3, description: 'Confusion matrix and threshold tradeoffs' },
       { id: 'roc-pr-curves', name: 'ROC / Precision-Recall Curves', icon: BarChart3, description: 'Threshold sweeps, ROC tradeoffs, and PR curves for rare positives' },
       { id: 'calibration', name: 'Calibration', icon: BarChart3, description: 'Reliability diagrams, Brier score, and probability quality' },
-      { id: 'bias-variance-tradeoff', name: 'Bias-Variance Tradeoff', icon: Activity, description: 'Separating underfit bias from sample-sensitive variance' },
+      { id: 'bias-variance-tradeoff', name: 'Bias-Variance: Exact, With Limits', icon: Activity, description: 'Squared-error identity over resampled datasets, optimal complexity shifting with n and noise, ensemble correlation floor, and why classification does not decompose' },
       { id: 'regularization', name: 'Regularization: Shrinkage by Direction', icon: ShieldCheck, description: 'Ridge filters weak singular directions, lasso selects, elastic net groups: effective dof, lambda scaling with n, early stopping and exact augmentation equivalence' },
       { id: 'knn-naive-bayes-svm', name: 'kNN, Naive Bayes, and SVM', icon: Target, description: 'Neighbor voting, probabilistic assumptions, and margin classifiers' },
       { id: 'tree-ensembles', name: 'Tree Ensembles', icon: GitBranch, description: 'Decision trees, random forests, and gradient boosting' },

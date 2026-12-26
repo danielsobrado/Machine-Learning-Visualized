@@ -15,6 +15,10 @@ import {
   resamplingProfile,
   truth,
   truthCurvePath,
+  classificationError,
+  classificationVarianceRows,
+  complexitySweep,
+  ensembleVariance,
 } from './biasVarianceTradeoffModel.js';
 
 function closeTo(actual, expected, tolerance = 1e-8) {
@@ -133,4 +137,43 @@ test('resampling helpers reject empty seed sets', () => {
   assert.throws(() => resamplingProfile('balanced', 'medium', 0.4, 58, []), RangeError);
   assert.throws(() => decompositionProfile('balanced', 'medium', 0.4, []), RangeError);
   assert.throws(() => meanResampledCurvePath('balanced', 'medium', 0.4, []), RangeError);
+});
+
+test('complexity sweep decomposes exactly and the optimum shifts with noise', () => {
+  const noisy = complexitySweep({ n: 24, sigma: 1 });
+  const quieter = complexitySweep({ n: 24, sigma: 0.5 });
+  const larger = complexitySweep({ n: 240, sigma: 0.5 });
+  for (const row of noisy.rows) {
+    closeTo(row.total, row.biasSquared + row.variance + row.noise, 1e-12);
+    closeTo(row.noise, 1, 1e-12);
+  }
+  // 7 features can represent the truth, but at n=24, sigma=1 they lose to 3.
+  assert.equal(noisy.optimalFeatures, 3);
+  assert.equal(quieter.optimalFeatures, 7);
+  assert.equal(larger.optimalFeatures, 7);
+  const seven = noisy.rows.find((row) => row.features === 7);
+  const three = noisy.rows.find((row) => row.features === 3);
+  assert.ok(seven.biasSquared < three.biasSquared / 10);
+  assert.ok(seven.total > three.total);
+  assert.throws(() => complexitySweep({ n: 8 }), RangeError);
+});
+
+test('ensemble averaging keeps the correlated variance floor', () => {
+  closeTo(ensembleVariance(1, 0, 25), 0.04, 1e-12);
+  closeTo(ensembleVariance(1, 0.3, 25), 0.328, 1e-12);
+  closeTo(ensembleVariance(1, 1, 1000), 1, 1e-12);
+  assert.ok(ensembleVariance(1, 0.8, 100000) > 0.8);
+});
+
+test('classification variance has no additive decomposition', () => {
+  const rows = classificationVarianceRows(0.7);
+  const quarter = rows.find((row) => row.predictOneRate === 0.25);
+  const threeQuarters = rows.find((row) => row.predictOneRate === 0.75);
+  closeTo(quarter.predictionVariance, threeQuarters.predictionVariance, 1e-12);
+  closeTo(quarter.error, 0.6, 1e-12);
+  closeTo(threeQuarters.error, 0.4, 1e-12);
+  // Variance helps when the main prediction is wrong, hurts when it is right.
+  assert.ok(classificationError(0.7, 0.5) < classificationError(0.7, 0));
+  assert.ok(classificationError(0.7, 0.5) > classificationError(0.7, 1));
+  closeTo(classificationError(0.7, 1), 0.3, 1e-12);
 });

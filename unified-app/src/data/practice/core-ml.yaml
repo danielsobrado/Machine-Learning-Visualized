@@ -1347,22 +1347,22 @@ bias-variance-tradeoff:
     - ["Which one does more data reduce?", "Variance."]
     - ["Does the classic U-curve hold for huge networks?", "Not always. The error can fall again after the point where the model fits all the data."]
   path:
-    - ask: A model has high variance. How do you notice?
-      pick: It changes a lot when you retrain on other data
+    - ask: 'At one point P(y = 1) = 0.7. Retrained classifiers say 1 a quarter of the time in setup A and three quarters of the time in setup B, so prediction variance is identical. Which setup has lower error?'
+      pick: B, because its main prediction is the more likely class
       not:
-        - ['Its predictions are always too low, whatever data you use', 'That is bias.']
-        - ['Its training error is high', 'That also points to bias.']
-      why: Variance is sensitivity to the particular training sample.
+        - ['They tie, since the variance is the same', 'That additive logic is for squared error, not 0-1 loss.']
+        - ['A, because it predicts the rarer class more often', 'Predicting 0 against a 0.7 majority is wrong 70% of the time when it does.']
+      why: Errors are 0.60 in A and 0.40 in B. Under 0-1 loss variance helps when the main prediction is wrong and hurts when it is right.
     - ask: At one point the truth is {t}. Models trained on three samples predict {a}, {b} and {c}. What is the squared bias?
       with: { t: [10, 6], a: [7, 8], b: [9], c: [11, 13] }
       answer: ((a + b + c) / 3 - t) ^ 2
       traps: { (a + b + c) / 3 - t: 'Now square it.' }
       steps: ['Average prediction: {= (a+b+c)/3}.', 'Difference to the truth: {= (a+b+c)/3-t}.', 'Squared: {= ((a+b+c)/3-t)^2}.']
-    - ask: You average {n} models whose errors are independent, each with variance {v}. What is the variance of the average?
-      with: { n: [5, 10, 20], v: [4, 10] }
-      answer: v / n
-      traps: { v: 'Independent errors partly cancel.', v / n ^ 2: 'The sum has variance n × v, then divide by n².' }
-      steps: ['Variance of the sum: {n} × {v} = {= n*v}.', 'Divide by {n}².', '{= v/n}.']
+    - ask: You average {n} models, each with variance {v}, and every pair of errors has correlation {r}. What is the variance of the average?
+      with: { n: [25, 100], v: [4, 10], r: [0.3, 0.5] }
+      answer: r * v + (1 - r) * v / n
+      traps: { v / n: 'That is only the independent case. The correlated share never cancels.', r * v: 'Close, but the uncorrelated share still shrinks with n.' }
+      steps: ['Correlated floor: {r} × {v} = {= r*v}, whatever n is.', 'Uncorrelated share: (1 − {r}) × {v} ÷ {n} = {= (1-r)*v/n}.', 'Total {= r*v+(1-r)*v/n}. More members cannot cross the floor.']
     - ask: You make a tree deeper, and the test error first falls and then rises. What happened after the turning point?
       pick: Variance grew faster than bias fell
       not:
@@ -1419,13 +1419,13 @@ bias-variance-tradeoff:
         hint: "Disagreement is measured around their own average."
         learned: "The broken version returned the full error, which is bias² plus variance."
       - title: "Why forests grow different trees"
-        task: "You average n models with the same variance, and each pair has the same correlation. Return the variance of the average: correlation × variance + (1 − correlation) × variance ÷ n."
+        task: "You average n models with the same variance, and each pair of errors has the same correlation. Return the variance of the average. Independent models and perfectly correlated models are the two ends to check against."
         fn: "averagedVariance(variance, correlation, n)"
         example: [[10,0,10], 1]
         more: [[10,1,10],[10,0.3,100]]
         solution: |
           return correlation * variance + ((1 - correlation) * variance) / n;
-        hint: "Type in the formula, then look closely at what remains for a very large n."
+        hint: "Split the variance into a shared part that averaging cannot touch and a private part that it divides by n."
         learned: "With correlated trees more of them stop helping. Random forests therefore make their trees different on purpose."
 regularization:
   recall:
