@@ -1523,12 +1523,13 @@ knn-naive-bayes-svm:
     - ["What does the kernel trick do?", "It draws a curved border by comparing points as if they had many more features."]
     - ["When is each a good choice?", "Neighbours for small data with good distances, Naive Bayes for text, SVMs for medium-sized data with clear margins."]
   path:
-    - ask: Which of these models does almost no work during training?
-      pick: k nearest neighbours
-      not:
-        - ['SVM', 'It solves an optimisation problem.']
-        - ['Naive Bayes', 'It counts, which is fast but still learning.']
-      why: It only stores the data and does the work when you ask.
+    - ask: 'In {d} dimensions the nearest of 200 points is {a} away and the farthest is {b} away. How many times farther is the farthest, roughly?'
+      with: { d: [512, 128], a: [20.8, 9.6], b: [24.9, 13.4] }
+      answer: b / a
+      unit: 'x'
+      digits: 2
+      traps: { 'b - a': 'That is the gap, not the ratio. Contrast is about how many times farther.', '(b - a) / b': 'That divides by the farthest. The ratio of distances is farthest over nearest.' }
+      steps: ['Divide farthest by nearest: {b} ÷ {a}.', 'That is {= b/a} — in high dimensions even the farthest point is barely farther than the nearest.']
     - ask: 'Spam makes up {s}% of mails. "win" appears in {a}% of spam and {b}% of normal mails. A mail contains "win". How likely is it spam, in percent?'
       with: { s: [20, 40], a: [50, 30], b: [5, 1] }
       answer: 100 * s * a / (s * a + (100 - s) * b)
@@ -1547,15 +1548,15 @@ knn-naive-bayes-svm:
         - ['Remove the mail from the data', 'The next rare word brings the problem back.']
         - ['Set the probability to 0.5', 'That ignores all the other words.']
       why: This is smoothing. One unseen word must not wipe out all other evidence.
-    - ask: With k = 1, your neighbour model is perfect on training data and weak on new data. What do you try?
-      pick: A larger k
+    - ask: Features are perfectly standardised, yet 5-NN gets worse every time you add another feature. What is the likely cause?
+      pick: The new features carry no signal, so distance becomes mostly noise
       not:
-        - ['More features per point', 'In more dimensions, neighbours become less meaningful.']
-        - ["Distances without scaling the features", "Unscaled features usually make the neighbours worse."]
-      why: Averaging over more neighbours smooths out noise. Choose k by validation.
+        - ['Standardisation was fitted on training data only', 'That is correct practice; it prevents leakage and is not the problem.']
+        - ['k is odd, so votes cannot tie', 'Odd k avoids ties in two classes; it does not degrade with dimension.']
+      why: Irrelevant dimensions concentrate distances and outvote the signal. Select features or learn a metric; more scaling cannot help.
   build:
     title: Naive Bayes for text
-    task: 'Learn from documents (lists of words) with labels. Use the class share, and (count of word in class + 1) ÷ (words in class + vocabulary size) for each word. Ignore words that are not in the vocabulary (all training words). Return { label, probability } of the best class for the new document. Work with logs and normalise at the end.'
+    task: 'Learn from documents (lists of words) with labels, smoothing every word count so unseen words do not zero out a class. Ignore words that are not in the vocabulary (all training words). Return { label, probability } of the best class for the new document. Work with logs and normalise at the end.'
     fn: naiveBayes(documents, labels, words)
     example: [[[[a, a], [b]], [x, y], [a]], { label: x, probability: 0.6923 }]
     more: [[[[win, money], [hello, friend], [win, now]], [spam, ham, spam], [win, friend, zzz]]]

@@ -194,3 +194,132 @@ function validateProbability(value, label) {
 function odds(probability) {
   return probability / (1 - probability);
 }
+
+// --- Audit plate: where "nearest" stops meaning near (seeded, known truth) ---
+
+function seededRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seededGaussian(rng) {
+  let u = 0; let v = 0;
+  while (!u) u = rng();
+  while (!v) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+// Distances from the origin to n standard-Gaussian points in d dimensions.
+// In high d every point sits on a thin shell: nearest and farthest converge.
+export function distanceContrast(dimension, n = 200, seed = 7) {
+  if (!Number.isInteger(dimension) || dimension < 1) throw new RangeError('dimension must be a positive integer.');
+  const rng = seededRng(seed);
+  const distances = [];
+  for (let i = 0; i < n; i += 1) {
+    let sum = 0;
+    for (let j = 0; j < dimension; j += 1) { const x = seededGaussian(rng); sum += x * x; }
+    distances.push(Math.sqrt(sum));
+  }
+  distances.sort((a, b) => a - b);
+  const nearest = distances[0];
+  const farthest = distances[n - 1];
+  return { dimension, nearest, farthest, ratio: farthest / nearest, relativeSpread: (farthest - nearest) / nearest };
+}
+
+function gaussianDataset(rng, n, noiseDims) {
+  const points = [];
+  for (let i = 0; i < n; i += 1) {
+    const label = i % 2 ? 1 : -1;
+    const x = [label + seededGaussian(rng), seededGaussian(rng)];
+    for (let j = 0; j < noiseDims; j += 1) x.push(seededGaussian(rng));
+    points.push({ x, label });
+  }
+  return points;
+}
+
+function sortedNeighborLabels(train, query) {
+  return train
+    .map((point) => {
+      let sum = 0;
+      for (let j = 0; j < query.x.length; j += 1) sum += (point.x[j] - query.x[j]) ** 2;
+      return [sum, point.label];
+    })
+    .sort((a, b) => a[0] - b[0])
+    .map((entry) => entry[1]);
+}
+
+// Truth: class means (-1,0) and (1,0), unit variance, equal priors.
+// Bayes error is Phi(-1). Extra dimensions are pure noise, already scaled.
+export const KNN_BAYES_ERROR = 0.15865525393145707;
+
+export function noiseDimensionSweep(noiseDimsList = [0, 2, 8, 32, 128], seeds = 3) {
+  return noiseDimsList.map((noiseDims) => {
+    let error = 0;
+    for (let s = 0; s < seeds; s += 1) {
+      const rng = seededRng(100 + s);
+      const train = gaussianDataset(rng, 300, noiseDims);
+      const test = gaussianDataset(rng, 300, noiseDims);
+      let wrong = 0;
+      for (const query of test) {
+        const labels = sortedNeighborLabels(train, query);
+        const vote = labels.slice(0, 5).reduce((sum, label) => sum + label, 0);
+        if ((vote > 0 ? 1 : -1) !== query.label) wrong += 1;
+      }
+      error += wrong / test.length;
+    }
+    return { noiseDims, error: error / seeds };
+  });
+}
+
+export function kSweep(kList = [1, 3, 5, 11, 21, 51, 101, 201], seeds = 3) {
+  const errors = Object.fromEntries(kList.map((k) => [k, 0]));
+  for (let s = 0; s < seeds; s += 1) {
+    const rng = seededRng(200 + s);
+    const train = gaussianDataset(rng, 300, 0);
+    const test = gaussianDataset(rng, 300, 0);
+    for (const query of test) {
+      const labels = sortedNeighborLabels(train, query);
+      let vote = 0;
+      let index = 0;
+      for (const k of kList) {
+        while (index < k) { vote += labels[index]; index += 1; }
+        if ((vote > 0 ? 1 : -1) !== query.label) errors[k] += 1 / (test.length * seeds);
+      }
+    }
+  }
+  return kList.map((k) => ({ k, error: errors[k] }));
+}
+
+// Hubness: how often each point appears among the 10 nearest neighbours of
+// others. In high d a few hubs serve everyone and many points serve no one.
+export function hubness(dimension, n = 250, neighbors = 10, seed = 42) {
+  if (!Number.isInteger(dimension) || dimension < 1) throw new RangeError('dimension must be a positive integer.');
+  const rng = seededRng(seed);
+  const points = Array.from({ length: n }, () => Array.from({ length: dimension }, () => seededGaussian(rng)));
+  const occurrences = new Array(n).fill(0);
+  for (let i = 0; i < n; i += 1) {
+    const ranked = points
+      .map((point, j) => {
+        let sum = 0;
+        for (let t = 0; t < dimension; t += 1) sum += (point[t] - points[i][t]) ** 2;
+        return [sum, j];
+      })
+      .filter((entry) => entry[1] !== i)
+      .sort((a, b) => a[0] - b[0]);
+    for (let t = 0; t < neighbors; t += 1) occurrences[ranked[t][1]] += 1;
+  }
+  const meanOccurrence = neighbors;
+  const sd = Math.sqrt(occurrences.reduce((sum, v) => sum + (v - meanOccurrence) ** 2, 0) / n);
+  const skewness = occurrences.reduce((sum, v) => sum + ((v - meanOccurrence) / sd) ** 3, 0) / n;
+  return {
+    dimension,
+    maxOccurrences: Math.max(...occurrences),
+    neverChosen: occurrences.filter((v) => v === 0).length,
+    skewness,
+  };
+}

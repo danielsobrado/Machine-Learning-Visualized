@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { RotateCcw, SlidersHorizontal, Target } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import KnnScalingLab from './KnnScalingLab.jsx';
+import KnnGeometryLab from './KnnGeometryLab.jsx';
 import NaiveBayesDependenceLab from './NaiveBayesDependenceLab';
 import SvmMarginLab from './SvmMarginLab.jsx';
 import {
@@ -226,6 +227,7 @@ export default function KnnNaiveBayesSvmAnimation() {
       </div>
 
       <KnnScalingLab />
+      <KnnGeometryLab />
       <NaiveBayesDependenceLab />
       <SvmMarginLab c={svmC} fit={svmFit} onCChange={setSvmC} />
 

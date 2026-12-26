@@ -322,7 +322,7 @@ export const categories = [
       { id: 'calibration', name: 'Calibration', icon: BarChart3, description: 'Reliability diagrams, Brier score, and probability quality' },
       { id: 'bias-variance-tradeoff', name: 'Bias-Variance: Exact, With Limits', icon: Activity, description: 'Squared-error identity over resampled datasets, optimal complexity shifting with n and noise, ensemble correlation floor, and why classification does not decompose' },
       { id: 'regularization', name: 'Regularization: Shrinkage by Direction', icon: ShieldCheck, description: 'Ridge filters weak singular directions, lasso selects, elastic net groups: effective dof, lambda scaling with n, early stopping and exact augmentation equivalence' },
-      { id: 'knn-naive-bayes-svm', name: 'kNN, Naive Bayes, and SVM', icon: Target, description: 'Neighbor voting, probabilistic assumptions, and margin classifiers' },
+      { id: 'knn-naive-bayes-svm', name: 'kNN, Naive Bayes, SVM: Geometry Is the Model', icon: Target, description: 'Neighbor voting, distance concentration and hubness, probabilistic assumptions, and margin classifiers' },
       { id: 'tree-ensembles', name: 'Tree Ensembles: Greedy, Biased, Flat', icon: GitBranch, description: 'Greedy XOR failure, split-search and importance bias, pruning, instability, leaf calibration and flat extrapolation' },
       { id: 'time-series-forecasting-track', name: 'Time Series & Forecasting', icon: LineChart, description: 'Rolling splits, lag features, autocorrelation, seasonality, leakage, metrics, and backtesting' },
       { id: 'data-engineering-for-ml-track', name: 'Data Engineering for ML', icon: Database, description: 'Point-in-time joins, watermarks, idempotent backfills, schema contracts, freshness, and train/serve skew measured on a seeded event stream' },
@@ -928,10 +928,10 @@ const CURRICULUM_OVERRIDES = {
     prerequisites: ['feature-scaling-preprocessing', 'classification-metrics'],
     learningObjectives: [
       'Compare kNN neighbor voting, Gaussian Naive Bayes likelihoods, and SVM margin decisions',
-      'Explain which model assumptions make each classifier strong or fragile',
-      'Predict how moving a query point changes each classifier decision',
+      'Explain which model assumptions make each classifier strong or fragile, including distance concentration, hubness and irrelevant dimensions in kNN',
+      'Predict how moving a query point, changing k, or adding noise dimensions changes each classifier decision',
     ],
-    commonMisconception: 'Classical classifiers are not interchangeable; scale, independence assumptions, and margin geometry change their behavior.',
+    commonMisconception: 'Standardising features does not rescue kNN in high dimensions: distances concentrate, noise dimensions outvote signal, and hubs become the neighbour of everyone, while Naive Bayes independence and SVM margin geometry fail in their own ways.',
   },
   'tree-ensembles': {
     difficulty: 'intermediate',

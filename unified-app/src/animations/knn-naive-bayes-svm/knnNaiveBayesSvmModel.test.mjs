@@ -139,3 +139,31 @@ test('projection keeps lesson points inside the displayed plot bounds', () => {
     assert.ok(cy >= 36 && cy <= 276, `${point.id} y should be inside chart`);
   }
 });
+
+import { distanceContrast, hubness, kSweep, noiseDimensionSweep, KNN_BAYES_ERROR } from './knnNaiveBayesSvmModel.js';
+
+test('audit: distance contrast collapses with dimension', () => {
+  assert.ok(distanceContrast(2).ratio > 10);
+  assert.ok(distanceContrast(512).ratio < 1.3);
+  assert.ok(distanceContrast(512).relativeSpread < distanceContrast(32).relativeSpread);
+});
+
+test('audit: noise dimensions hurt 5-NN despite unit scaling', () => {
+  const rows = noiseDimensionSweep([0, 128]);
+  assert.ok(rows[1].error > rows[0].error + 0.08, JSON.stringify(rows));
+  assert.ok(rows[0].error > KNN_BAYES_ERROR);
+});
+
+test('audit: k is a bias-variance dial above the Bayes floor', () => {
+  const rows = kSweep([1, 21, 201]);
+  assert.ok(rows[1].error < rows[0].error);
+  assert.ok(rows.every((row) => row.error > KNN_BAYES_ERROR - 0.02));
+});
+
+test('audit: hubness grows with dimension', () => {
+  const low = hubness(2);
+  const high = hubness(200);
+  assert.ok(high.maxOccurrences > low.maxOccurrences * 2);
+  assert.ok(high.neverChosen > low.neverChosen);
+  assert.ok(high.skewness > 1.5 && low.skewness < 0);
+});
