@@ -103,3 +103,63 @@ test('invalid batch, running-state, update, and dropout inputs are rejected', ()
   assert.throws(() => inferenceBatchNorm(1, { mean: 0, variance: -1 }), RangeError);
   assert.throws(() => invertedDropout(1, 0.9, true), RangeError);
 });
+
+import {
+  batchEstimatorNoise,
+  dropoutActivationMoments,
+  dropoutBatchNormOrder,
+  frameworkRunningUpdate,
+  momentumLag,
+  simulateDropoutBeforeBatchNorm,
+  unbiasedBatchVariance,
+} from './dropoutBatchNormModel.js';
+
+test('unbiased variance corrects the biased estimate; singleton is undefined', () => {
+  close(unbiasedBatchVariance(ORDINARY), 1.25 * 4 / 3);
+  assert.equal(unbiasedBatchVariance([3]), null);
+  const next = frameworkRunningUpdate(RUNNING, ORDINARY, 0.1);
+  close(next.variance, 0.9 * 1 + 0.1 * (1.25 * 4 / 3));
+  assert.equal(frameworkRunningUpdate(RUNNING, [3], 0.1), null);
+});
+
+test('small-batch estimator noise and coupling correlation', () => {
+  const noise = batchEstimatorNoise(4);
+  close(noise.biasedVarianceFactor, 0.75);
+  close(noise.meanSdInSigma, 0.5);
+  close(noise.varianceRelativeSd, Math.sqrt(6) / 4);
+  close(noise.normalizedPairCorrelation, -1 / 3);
+  close(noise.evalScaleIfBiasedRunning, Math.sqrt(4 / 3));
+  assert.equal(batchEstimatorNoise(1).normalizedPairCorrelation, null);
+});
+
+test('momentum half-life and drift lag; conventions invert', () => {
+  close(momentumLag(0.1).lagSteps, 9);
+  close(momentumLag(0.1).halfLifeSteps, Math.log(0.5) / Math.log(0.9));
+  close(momentumLag(0.01).lagSteps, 99);
+  assert.equal(momentumLag(0).halfLifeSteps, Infinity);
+});
+
+test('inverted dropout preserves mean, inflates variance by p/(1-p) E[x^2]', () => {
+  const moments = dropoutActivationMoments({ mean: 2, variance: 1, dropoutRate: 0.5 });
+  close(moments.trainMean, 2);
+  close(moments.trainVariance, 6);
+  close(moments.evalVariance, 1);
+});
+
+test('dropout before BatchNorm shrinks eval variance; after does not', () => {
+  const zeroMean = dropoutBatchNormOrder({ mean: 0, variance: 1, dropoutRate: 0.5 });
+  close(zeroMean.before.evalOutputVariance, 0.5);
+  close(zeroMean.after.evalOutputVariance, 1);
+  close(zeroMean.after.trainOutputVariance, 2);
+  const shifted = dropoutBatchNormOrder({ mean: 2, variance: 1, dropoutRate: 0.5 });
+  close(shifted.before.evalOutputVariance, 1 / 6);
+});
+
+test('seeded simulation reproduces the variance shift end to end', () => {
+  const dropped = simulateDropoutBeforeBatchNorm({ dropoutRate: 0.5 });
+  assert.ok(Math.abs(dropped.evalVariance - 0.5) < 0.08, `${dropped.evalVariance}`);
+  const clean = simulateDropoutBeforeBatchNorm({ dropoutRate: 0 });
+  assert.ok(Math.abs(clean.evalVariance - 1) < 0.12, `${clean.evalVariance}`);
+  const again = simulateDropoutBeforeBatchNorm({ dropoutRate: 0.5 });
+  close(again.evalVariance, dropped.evalVariance, 0);
+});

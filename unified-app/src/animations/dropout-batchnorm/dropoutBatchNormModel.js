@@ -229,3 +229,111 @@ export function summarizePasses(passes) {
     droppedCount: passes.filter((pass) => !pass.kept).length,
   };
 }
+
+// --- Audit additions: estimator conventions, momentum lag, variance shift ---
+
+export function unbiasedBatchVariance(values) {
+  assertVector(values);
+  if (values.length < 2) return null; // undefined, not zero
+  const { variance } = batchStats(values);
+  return (variance * values.length) / (values.length - 1);
+}
+
+// Frameworks (e.g. PyTorch) store the unbiased variance in running state,
+// while the forward pass normalizes with the biased one. Feeding the biased
+// estimate into the EMA understates running variance by (m-1)/m in expectation.
+export function frameworkRunningUpdate(runningState, values, momentum) {
+  assertVector(values);
+  assertUpdateWeight(momentum); // PyTorch convention: weight on the new batch
+  const stats = batchStats(values);
+  const unbiased = unbiasedBatchVariance(values);
+  if (unbiased === null) return null;
+  return updateRunningState(runningState, { mean: stats.mean, variance: unbiased }, momentum);
+}
+
+export function batchEstimatorNoise(batchSize) {
+  if (!Number.isInteger(batchSize) || batchSize < 1) throw new RangeError('batchSize must be a positive integer');
+  const m = batchSize;
+  return {
+    batchSize: m,
+    biasedVarianceFactor: (m - 1) / m, // E[biased] / sigma^2
+    meanSdInSigma: 1 / Math.sqrt(m),
+    // Gaussian: Var(biased variance) = 2(m-1)/m^2 * sigma^4
+    varianceRelativeSd: Math.sqrt(2 * (m - 1)) / m,
+    // Normalized train outputs sum to zero, so pairs correlate at -1/(m-1).
+    normalizedPairCorrelation: m > 1 ? -1 / (m - 1) : null,
+    evalScaleIfBiasedRunning: m > 1 ? Math.sqrt(m / (m - 1)) : null,
+  };
+}
+
+export function momentumLag(alpha) {
+  assertUpdateWeight(alpha);
+  if (alpha === 0) return { halfLifeSteps: Infinity, lagSteps: Infinity };
+  return {
+    // EMA weight on new batch = alpha (PyTorch). Keras "momentum" is 1-alpha.
+    halfLifeSteps: Math.log(0.5) / Math.log(1 - alpha),
+    lagSteps: (1 - alpha) / alpha, // steady lag behind a linearly drifting mean, in steps of drift
+  };
+}
+
+// Inverted dropout on a random activation: mean preserved, variance is not.
+export function dropoutActivationMoments({ mean, variance, dropoutRate }) {
+  assertFinite(mean, 'mean');
+  assertVariance(variance);
+  assertDropoutRate(dropoutRate);
+  const secondMoment = variance + mean ** 2;
+  return {
+    trainMean: mean,
+    trainVariance: variance + (dropoutRate / (1 - dropoutRate)) * secondMoment,
+    evalVariance: variance,
+  };
+}
+
+// Order matters because BatchNorm's running state remembers whichever
+// distribution it saw in training. gamma=1, beta=0, epsilon neglected.
+export function dropoutBatchNormOrder({ mean, variance, dropoutRate }) {
+  const moments = dropoutActivationMoments({ mean, variance, dropoutRate });
+  const beforeTrainInputVariance = moments.trainVariance;
+  return {
+    before: {
+      trainInputVariance: beforeTrainInputVariance,
+      // Eval: dropout off, but running variance was accumulated on dropped activations.
+      evalOutputVariance: variance / beforeTrainInputVariance,
+    },
+    after: {
+      // BN sees clean activations; dropout inflates only the train output.
+      trainOutputVariance: 1 / (1 - dropoutRate),
+      evalOutputVariance: 1,
+    },
+  };
+}
+
+function seededGaussian(seed, index) {
+  const u1 = Math.max(seededUniform(seed, index * 2), 1e-12);
+  const u2 = seededUniform(seed, index * 2 + 1);
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+// Seeded end-to-end check: train running stats with dropout before BN,
+// then measure eval output variance with dropout off. mu=0, sigma=1.
+export function simulateDropoutBeforeBatchNorm({ dropoutRate, batches = 400, batchSize = 32, momentum = 0.1, seed = 7 }) {
+  assertDropoutRate(dropoutRate);
+  let running = { mean: 0, variance: 1 };
+  let counter = 0;
+  for (let b = 0; b < batches; b += 1) {
+    const values = Array.from({ length: batchSize }, () => {
+      const x = seededGaussian(seed, counter);
+      counter += 1;
+      const kept = seededUniform(seed + 100000, counter) >= dropoutRate;
+      return kept ? x / (1 - dropoutRate) : 0;
+    });
+    running = frameworkRunningUpdate(running, values, momentum);
+  }
+  const evalOutputs = Array.from({ length: 4000 }, () => {
+    const x = seededGaussian(seed + 200000, counter);
+    counter += 1;
+    return (x - running.mean) / Math.sqrt(running.variance);
+  });
+  const stats = batchStats(evalOutputs);
+  return { running, evalMean: stats.mean, evalVariance: stats.variance };
+}

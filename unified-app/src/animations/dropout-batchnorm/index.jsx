@@ -6,6 +6,7 @@ import DropoutExperiment from './DropoutExperiment.jsx';
 import EvaluationModeContractLab from './EvaluationModeContractLab.jsx';
 import ModeFailureLab from './ModeFailureLab.jsx';
 import TrainEvalPipelineLab from './TrainEvalPipelineLab.jsx';
+import VarianceShiftLab from './VarianceShiftLab.jsx';
 
 export default function DropoutBatchNormAnimation() {
   return (
@@ -22,6 +23,7 @@ export default function DropoutBatchNormAnimation() {
       <ModeFailureLab />
       <DropoutExperiment />
       <TrainEvalPipelineLab />
+      <VarianceShiftLab />
       <EvaluationModeContractLab />
 
       <section className="grid gap-4 md:grid-cols-3">

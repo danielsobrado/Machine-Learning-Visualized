@@ -577,10 +577,10 @@ export const LEARNING_CARD_OVERRIDES = {
   'dropout-batchnorm': cardSet(
     'Dropout and BatchNorm solve different training problems: over-reliance on units and unstable activation scale.',
     'BatchNorm recenters and rescales a batch; dropout randomly removes units during training so paths cannot co-adapt too easily.',
-    'The math normalizes with batch mean and variance, then learns gamma and beta to scale and shift the result.',
-    'Manipulate batch statistics, gamma, beta, dropout rate, and training mode to compare stabilization with regularization.',
-    'Mistake to avoid: dropout is not used the same way at inference, and BatchNorm is not just another dropout mask.',
-    'Check understanding by predicting what changes when switching from training mode to inference mode.',
+    'The math normalizes with biased batch variance, stores unbiased variance in running state, and inverted dropout inflates variance by p/(1-p) E[x^2].',
+    'Manipulate batch statistics, dropout rate, activation mean, batch size, and layer order to measure the train/eval variance shift.',
+    'Mistake to avoid: mean preservation is not distribution preservation; dropout before BatchNorm contaminates running variance.',
+    'Check understanding by predicting eval variance for p=0.5 dropout before BatchNorm.',
   ),
   'gradient-problems': cardSet(
     'Gradient problem diagnostics solve the problem of explaining why early layers learn too slowly or update unstably.',

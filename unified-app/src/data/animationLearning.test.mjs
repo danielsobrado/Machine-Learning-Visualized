@@ -862,7 +862,7 @@ test('dropout and batchnorm are promoted after optimizer basics in the neural-ne
   assert.ok(isAnimationAvailable('dropout-batchnorm'));
   assert.deepEqual(animation.prerequisites, ['initialization', 'optimizers']);
   assert.match(animation.learningObjectives.join(' '), /BatchNorm|dropout|inference/i);
-  assert.match(animation.commonMisconception, /not interchangeable|masks units/i);
+  assert.match(animation.commonMisconception, /variance does not match|running state remembers/i);
 
   assert.ok(
     neuralTrack.animationIds.indexOf('optimizers') < neuralTrack.animationIds.indexOf('dropout-batchnorm'),
