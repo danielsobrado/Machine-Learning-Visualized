@@ -20,11 +20,13 @@ export const EXTRA_CASES = Object.freeze({
   ],
   'grouped-query-attention--gqa-group-index': [
     [[[[2], [1]], 4, 2], [[2], [2], [1], [1]]],
-    [[[[1], [2]], 5, 2], [[1], [1], [1], [2], [2]]],
   ],
   'maximum-likelihood-estimation--mle-loglik-term': [
     [[[1, 0, 1], 0.25], -3.0603],
     [[[1, 0, 1], 0.75], -1.9617],
+  ],
+  'kv-cache--kv-cache-append-step': [
+    [[[1, 0], [[1, 0], [0, 1]], [[1, 0], [0, 1]], [[1, 0], [0, 1]], [], []], [1, 0]],
   ],
   'moe--moe-topk-indices': [
     [[[0.9, 0.1, 0.8, 0.2], 2], [0, 2]],

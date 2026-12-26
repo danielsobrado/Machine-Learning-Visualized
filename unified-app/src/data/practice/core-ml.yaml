@@ -221,34 +221,35 @@ linear-regression:
     - ["How do you model a curve with linear regression?", "Add columns such as x² or log x. \"Linear\" refers to the weights."]
     - ["Can you read causes from the coefficients?", "No. A missing common cause can create or flip an effect."]
   path:
-    - ask: 'A model says price = 50 + 3 × area. What does the 3 mean?'
-      pick: One more unit of area adds 3 to the price
-      not:
-        - ['A house without any area at all costs 3', 'That would be the 50.']
-        - ['The model is 3% accurate', 'It says nothing about accuracy.']
-      why: A slope is the change per unit, with everything else fixed.
-    - ask: 'The model is y = {a} + {b}x. For x = {x} the real value is {y}. What is the squared error?'
-      with: { a: [1, 5], b: [2, 3], x: [4], y: [10, 20] }
-      answer: (a + b * x - y) ^ 2
-      traps: { abs(a + b * x - y): 'That is the error. Square it.' }
-      steps: ['Prediction: {a} + {b} × {x} = {= a+b*x}.', 'Error: {= a+b*x-y}.', 'Squared: {= (a+b*x-y)^2}.']
-    - ask: The errors of the model add up to {e} when squared. Always guessing the mean gives {t}. What is R²?
-      with: { e: [20, 50], t: [100, 200] }
-      answer: 1 - e / t
-      traps: { e / t: 'That is the part that is not explained.' }
-      steps: ['Not explained: {e} ÷ {t} = {= e/t}.', 'R² = 1 − {= e/t}.', '{= 1-e/t}.']
+    - ask: Two predictors correlate at {r}. Compared with orthogonal predictors, by what factor is a coefficient standard error multiplied?
+      with: { r: [0.99, 0.8, 0.6] }
+      answer: 1 / sqrt(1 - r ^ 2)
+      digits: 2
+      traps: { 1 / (1 - r ^ 2): 'That is the variance inflation. Standard errors take its square root.', sqrt(1 - r ^ 2): 'That is the independent variation left, so errors grow by its reciprocal.' }
+      steps: ['Variance inflation: 1 ÷ (1 − {r}²) = {= 1/(1-r^2)}.', 'Standard error factor: its square root, {= 1/sqrt(1-r^2)}.', 'Predictions along the data can stay stable while coefficients wobble.']
+    - ask: True slope is {b}, but measurement error gives the observed predictor reliability {lam}. Means are x-bar {xm} and y-bar {ym}. What intercept does the fitted line have?
+      with: { b: [2, 4], lam: [0.5, 0.25], xm: [3, 2], ym: [10, 11] }
+      answer: ym - lam * b * xm
+      traps: { ym - b * xm: 'That uses the true slope. Measurement error attenuates the fitted slope.', ym - (b / lam) * xm: 'Dividing by reliability corrects attenuation; it is not the observed fit.' }
+      steps: ['Fitted slope: {lam} × {b} = {= lam*b}.', 'The line passes through the means ({xm}, {ym}).', 'Intercept: {ym} − {= lam*b} × {xm} = {= ym-lam*b*xm}.']
+    - ask: An intercept and {p} pure-noise predictors are fitted to {n} observations of pure noise. What training R-squared is expected?
+      with: { p: [30, 10], n: [71, 51] }
+      answer: p / (n - 1)
+      digits: 3
+      traps: { 0: 'Noise predictors still fit sample variation in the training data.', sqrt(p / (n - 1)): 'R-squared is already a squared quantity.' }
+      steps: ['Noise directions fitted: {p}.', 'Centred variation has {n} − 1 degrees of freedom.', 'Expected share explained: {p} ÷ ({n} − 1) = {= p/(n-1)}.', 'Training R-squared rewards useless predictors.']
     - ask: The leftovers form a clear U when plotted against x. What does that tell you?
       pick: The relation is curved
       not:
         - ['The data is too noisy for a line', 'Noise has no shape.']
         - ['The slope has the wrong sign', 'That would give a tilt, and least squares removes tilts.']
       why: Add a squared term or transform x.
-    - ask: One data entry error (a price of 9,000,000) tilts the whole line. What do you do?
-      pick: Correct it, or use a loss that forgives outliers
+    - ask: Error variance grows strongly with x, but errors still average zero. What is true of ordinary least squares?
+      pick: It stays unbiased; its usual errors can mislead
       not:
-        - ['Keep it, because all data is valuable to the model', 'A typing error is not information.']
-        - ['Delete every high price', 'Real expensive houses would go too.']
-      why: Squaring makes one huge miss outweigh hundreds of normal ones.
+        - ['It becomes biased toward the noisy points', 'Zero-mean errors alone do not bias the fit.']
+        - ['It must be weighted before it can be unbiased', 'Weighting buys efficiency and better inference, not unbiasedness here.']
+      why: The damage is to standard errors and efficiency. Weighted least squares downweights noisy points; robust errors are the other fix.
   build:
     title: Regression with several features
     task: 'Return { weights, r2 }. Fit y with an intercept (weights[0]) and one weight per column of X by solving the normal equations ZᵀZ·w = Zᵀy, where Z is X with a first column of ones. r2 = 1 − Σ(error²) ÷ Σ((y − mean)²).'
@@ -288,18 +289,20 @@ linear-regression:
         task: "Return what a fitted line predicts for x. The parameters are the intercept and the slope, in this order."
         hint: "What should it return for x = 0?"
     steps:
-      - title: "Better than the mean?"
-        task: "Return R²: 1 minus the squared misses of the predictions divided by the squared misses of always guessing the mean of y."
-        fn: "rSquared(y, predictions)"
-        example: [[[1,2,3],[1,2,3]], 1]
-        more: [[[1,2,3],[2,2,2]],[[1,2,3],[3,2,1]]]
+      - title: "Downweight the noisy points"
+        task: "Return [intercept, slope] for weighted least squares. Each weight is the inverse of that point's error variance."
+        fn: "weightedLine(x, y, weights)"
+        example: [[[0,1,2],[0,1,3],[1,1,0.25]], [-0.1111, 1.3333]]
+        more: [[[0,1,2],[1,2,2],[4,1,1]],[[0,1],[2,4],[1,1]]]
         solution: |
-          const mean = y.reduce((sum, value) => sum + value, 0) / y.length;
-          const missed = y.reduce((sum, value, i) => sum + (value - predictions[i]) ** 2, 0);
-          const spread = y.reduce((sum, value) => sum + (value - mean) ** 2, 0);
-          return 1 - missed / spread;
-        hint: "You need two sums of squares, one for the model and one for the mean."
-        learned: "A negative value is possible. The model is then worse than a constant guess."
+          const sw = weights.reduce((sum, w) => sum + w, 0);
+          const mx = x.reduce((sum, value, i) => sum + weights[i] * value, 0) / sw;
+          const my = y.reduce((sum, value, i) => sum + weights[i] * value, 0) / sw;
+          const slope = x.reduce((sum, value, i) => sum + weights[i] * (value - mx) * (y[i] - my), 0) /
+            x.reduce((sum, value, i) => sum + weights[i] * (value - mx) ** 2, 0);
+          return [my - slope * mx, slope];
+        hint: "Four times the variance means one quarter of the influence."
+        learned: "Under unequal noise, weighting improves efficiency without changing the target line."
       - title: "Every prediction is shifted"
         task: "weights[0] is the intercept, and weights[1], weights[2], … belong to the columns of X. predict pairs the weights with the wrong columns."
         fn: "predict(X, weights)"
@@ -929,34 +932,35 @@ logistic-regression:
     - ["What if 99% of the data is one class?", "Look at precision and recall, and adjust the threshold or the class weights."]
     - ["Why is it still used so much?", "It is fast, easy to explain, and often has good probabilities. It is a strong first model."]
   path:
-    - ask: What does logistic regression output?
-      pick: A probability between 0 and 1
+    - ask: A calibrated model is sharpened by dividing its scores by a temperature below 1. What happens to accuracy and calibration?
+      pick: Accuracy unchanged; calibration gets worse
       not:
-        - ['A class name', 'You choose the class with a threshold afterwards.']
-        - ['Any real number', 'That is the score before the sigmoid.']
-      why: The sigmoid squeezes the score.
+        - ['Accuracy improves; calibration gets worse', 'Sharpening never changes which side of one half a probability is on.']
+        - ['Accuracy unchanged; calibration unchanged', 'Calibration judges the confidence values, not only their order.']
+      why: Temperature moves confidence without moving decisions. In the lesson test, error in calibration rose while accuracy stayed fixed.
     - ask: 'The score is {b} + {w} × {x}. What probability does the sigmoid give?'
       with: { b: [-1, 0], w: [1, 0.5], x: [2, 4] }
       answer: 1 / (1 + exp(-(b + w * x)))
       traps: { b + w * x: 'That is the score. Now apply the sigmoid.', 1 / (1 + exp(b + w * x)): 'Check the sign in the exponent.' }
       steps: ['Score: {= b+w*x}.', 'e^−({= b+w*x}) = {= exp(-(b+w*x))}.', '1 ÷ (1 + {= exp(-(b+w*x))}) = {= 1/(1+exp(-(b+w*x)))}.']
-    - ask: A weight is {w}. By what factor do the odds grow when the feature goes up by 1?
-      with: { w: [0.5, 1, 2, -1] }
-      answer: exp(w)
-      traps: { w: 'The weight adds to the log of the odds.', 1 + w: 'It multiplies the odds by e^w.' }
-      steps: ['Log-odds go up by {w}.', 'So the odds are multiplied by e^{w}.', '{= exp(w)}.']
+    - ask: An event has probability {p}. A feature change doubles its odds. What is the new probability?
+      with: { p: [0.2, 0.8, 0.5] }
+      answer: 2 * p / (1 + p)
+      digits: 3
+      traps: { 'min(1, 2 * p)': 'That doubles the probability, not the odds.', 2 * p / (1 - p): 'That is the doubled odds. Convert back to a probability.' }
+      steps: ['Odds now: {p} ÷ (1 − {p}) = {= p/(1-p)}.', 'Doubled odds: {= 2*p/(1-p)}.', 'Probability: odds ÷ (1 + odds) = {= 2*p/(1+p)}.', 'Near certainty, doubling odds barely moves probability.']
     - ask: Your classes are perfectly separable, and the weights keep growing for ever. What do you add?
       pick: A penalty on large weights
       not:
         - ['More training steps', 'They would grow further.']
         - ['A higher threshold', 'It does not affect the weights.']
       why: Larger weights always make the fit a bit surer, so nothing stops them.
-    - ask: Missing a disease costs 20 times more than a false alarm. Which threshold do you use?
-      pick: Far below 0.5
-      not:
-        - ['0.5, the standard value', 'It treats both mistakes as equal.']
-        - ['Far above 0.5, to be sure', 'That would miss even more patients.']
-      why: Alarm when p × 20 > (1 − p) × 1, so from about 5% on.
+    - ask: A model trained on balanced classes has intercept {b}. Deployment prevalence is {q} and only the prior changes. What intercept should be used?
+      with: { b: [0.2, -0.5], q: [0.05, 0.2] }
+      answer: b + ln(q / (1 - q))
+      digits: 3
+      traps: { b + ln(q / 0.5): 'Use the ratio of odds, not the ratio of probabilities.', b - ln(q / (1 - q)): 'A rarer positive class should lower the intercept.' }
+      steps: ['Training odds were 1, contributing nothing.', 'Deployment odds: {q} ÷ (1 − {q}) = {= q/(1-q)}.', 'New intercept: {b} + ln({= q/(1-q)}) = {= b+ln(q/(1-q))}.']
   build:
     title: Train a classifier and set its threshold
     task: 'Start with weights and bias at 0 and take `steps` full-batch steps on the mean cross-entropy. Then return { weights, bias, labels }, where labels use the threshold falseAlarmCost ÷ (falseAlarmCost + missCost): 1 if the probability is at least that.'
@@ -1009,15 +1013,15 @@ logistic-regression:
         task: "Return the mean cross-entropy (natural log) over all rows of X with labels y."
         fn: "meanLoss(X, y, weights, bias)"
         example: [[[[0],[2]],[0,1],[1],-1], 0.3133]
-        more: [[[[1,1]],[1],[0,0],0],[[[3],[-3]],[1,0],[2],0]]
+        more: [[[[1,1]],[1],[0,0],0],[[[3],[-3]],[1,0],[2],0],[[[-1000]],[1],[1],0]]
         solution: |
           return X.reduce((sum, row, i) => {
             const score = weights.reduce((total, weight, j) => total + weight * row[j], bias);
-            const p = 1 / (1 + Math.exp(-score));
-            return sum - Math.log(y[i] ? p : 1 - p);
+            const signed = y[i] ? score : -score;
+            return sum + Math.max(0, -signed) + Math.log1p(Math.exp(-Math.abs(signed)));
           }, 0) / X.length;
-        hint: "For each row take the probability of what really happened."
-        learned: "Watch this number and not the accuracy. It moves long before a label flips."
+        hint: "A confidently wrong score near -1000 has loss near 1000, not infinity. Work with the score, not the rounded probability."
+        learned: "Saturation does not stall this loss: its gradient stays near 1 when confidently wrong."
 classification-metrics:
   recall:
     - ["What does precision answer?", "Of all alarms, how many were right?"]

@@ -9,41 +9,40 @@ relu:
     - ["What shape does a ReLU network draw?", "Many flat pieces joined at edges. More neurons give more pieces."]
     - ["What do modern language models use?", "Smooth relatives such as GELU or SwiGLU. They usually work a little better."]
   path:
-    - ask: What does ReLU do with a negative number?
-      pick: It returns 0
-      not:
-        - ['It removes the minus sign', 'That is the absolute value.']
-        - ['It returns a small negative number', 'That is leaky ReLU.']
-      why: ReLU is max(0, x). Positive numbers pass unchanged.
+    - ask: '{n} ReLU neurons read a 2-D input, their boundary lines in general position. At most how many linear regions can they cut the plane into?'
+      with: { n: [16, 8, 4] }
+      answer: 1 + n + n * (n - 1) / 2
+      traps: { 2 ^ n: 'That counts sign patterns. Geometry forbids most of them in 2-D.', n * (n - 1) / 2: 'That counts line crossings only. Regions also grow with each line itself.' }
+      steps: ['Each new line is cut by the earlier lines into one more piece than the last.', 'Total: 1 + {n} + {n} × {= n-1} ÷ 2 = {= 1+n+n*(n-1)/2}.', 'A trained layer usually realises fewer.']
     - ask: A neuron has weights {w} and −1, bias {b} and inputs {x} and 4. What does it output after ReLU?
       with: { w: [2, 3], b: [1, -1], x: [1, 3, 5] }
       answer: max(0, w * x - 4 + b)
       traps: { w * x + 4 + b: 'The second weight is −1, so subtract 4.' }
       steps: ['{w} × {x} − 4 + {b} = {= w*x-4+b}.', 'max(0, {= w*x-4+b}).', 'Output: {= max(0,w*x-4+b)}.']
-    - ask: The gradient arriving at a ReLU is {g} and its input was {z}. What gradient continues backwards?
-      with: { g: [2, -3], z: [5, -1, 0.5] }
-      answer: g * max(0, min(1, ceil(z)))
-      traps: { g * z: 'The slope of ReLU is 1 or 0. It is not the input.' }
-      steps: ['The slope is 1 for positive inputs and 0 for negative ones.', 'Here the input is {z}.', 'So {= g*max(0,min(1,ceil(z)))} continues.']
+    - ask: Pre-activations have variance 1. A layer has fan-in {n} and weight variance 0.02. By what factor does activation variance change across the ReLU layer?
+      with: { n: [100, 200, 400] }
+      answer: n / 100
+      traps: { n / 50: 'Half the units are off: the second moment halves before the weights act.', 0.5: 'That forgets the weight gain from {n} inputs.' }
+      steps: ['ReLU keeps half the second moment: 0.5.', 'Weights and fan-in multiply by {n} × 0.02 = {= n/50}.', 'Combined: {= n/100}. At fan-in 100 this is the He fixed point.']
     - ask: After one step with a huge learning rate, 40% of the neurons output 0 for every example, for good. Why do they not recover?
       pick: Their gradient is 0
       not:
         - ['Their weights became too large to store', 'The weights are normal numbers. The input to ReLU is always negative.']
         - ['The optimizer skips layers that output 0', 'It does not skip anything. It receives zeros.']
       why: A dead ReLU gets no signal. Use a smaller step, or leaky ReLU.
-    - ask: Could you stack ten linear layers without any ReLU and gain power?
-      pick: 'No, they collapse into one linear layer'
+    - ask: SiLU dips to about -0.28 near x = -1.28, then returns toward 0. Why can it go negative when ReLU cannot?
+      pick: It passes a shrinking fraction of a negative input
       not:
-        - ['Yes, every layer adds new features', 'Without a bend, each feature is still a straight-line mix of the inputs.']
-        - ['Yes, but only with very wide layers', 'Width does not change this.']
-      why: A product of matrices is just another matrix.
+        - ['It is ReLU shifted down by a constant', 'A shift would stay negative far to the left. The dip is local.']
+        - ['Its gate is negative for negative inputs', 'The gate stays between 0 and 1. The input supplies the sign.']
+      why: The smooth gate lets some negative signal through, which also lowers the output mean compared with ReLU.
   build:
     title: A two-layer ReLU network
     task: 'Return the output of a network with one hidden ReLU layer. Every row of W1 holds the weights of one hidden neuron, with bias b1[i]. The output is v · hidden + c.'
     fn: network(x, W1, b1, v, c)
     example: [[[1, 2], [[1, 1], [-1, 0]], [0, 0.5], [2, 5], 1], 7]
     more: [[[-1, 0.5], [[2, 0], [0, 4], [1, 1]], [3, -1, 0], [1, -2, 0.5], 0]]
-    hints: ['First compute one number for each hidden neuron.', 'Use Math.max(0, value).', Then take a dot product with v.]
+    hints: ['First compute one number for each hidden neuron.', 'Negative values become zero; positive values pass unchanged.', Then take a dot product with v.]
     solution: |
       const dot = (a, b) => a.reduce((sum, value, index) => sum + value * b[index], 0);
       const hidden = W1.map((weights, index) => Math.max(0, dot(weights, x) + b1[index]));
@@ -103,30 +102,29 @@ leaky-relu:
         - ['Outputs that grow too large', 'It leaves positive outputs untouched, like ReLU.']
         - ['Slow multiplication on a GPU', 'It costs about the same.']
       why: A small slope on the negative side keeps a gradient flowing.
-    - ask: With a slope of {a} on the negative side, what is the output for x = {x}?
-      with: { a: [0.01, 0.1, 0.2], x: [-5, -20, 3] }
-      answer: max(x, 0) + a * min(x, 0)
-      digits: 3
-      traps: { 0: 'That is plain ReLU.' }
-      steps: ['Positive inputs pass unchanged. Negative ones are multiplied by {a}.', 'Here x = {x}.', 'Output: {= max(x,0)+a*min(x,0)}.']
+    - ask: A dead neuron's bias must rise by 1.1 before it fires. Upstream gradient is -1, learning rate 0.1, negative slope {a}. About how many steps to revive?
+      with: { a: [0.01, 0.1, 0.3] }
+      answer: ceil(1.1 / (0.1 * a))
+      traps: { 11: 'That ignores the slope, as if the gradient passed whole.', ceil(1.1 / (0.1 * a ^ 2)): 'The slope applies once in the backward pass, not twice.' }
+      steps: ['Each step moves the bias by 0.1 × {a} = {= 0.1*a}.', 'Steps: 1.1 ÷ {= 0.1*a}, rounded up: {= ceil(1.1/(0.1*a))}.', 'Revival time scales like one over the slope.']
     - ask: A gradient passes {n} layers whose inputs are all negative, with slope {a}. By what factor is it multiplied?
       with: { n: [2, 3], a: [0.1, 0.2, 0.5] }
       answer: a ^ n
       digits: 4
       traps: { a * n: 'Each layer multiplies, so use a power.' }
       steps: ['Each layer multiplies by {a}.', '{n} layers: {a}^{n}.', '{= a^n}. Small, but not 0.']
-    - ask: You set the negative slope to 1 by mistake. The network trains but does no better than linear regression. Why?
-      pick: The function is now a straight line
+    - ask: Inputs are standard normal and the negative slope is {a}. What weight gain keeps activation variance fixed across the layer?
+      with: { a: [0.1, 0.3, 0.5] }
+      answer: sqrt(2 / (1 + a ^ 2))
+      digits: 3
+      traps: { sqrt(2): 'That is the ReLU gain. The leak adds back some second moment.', sqrt(2 / (1 + a)): 'The slope enters squared, because variance squares the output.' }
+      steps: ['Second moment out: (1 + {a}²) ÷ 2 = {= (1+a^2)/2}.', 'Gain must undo it: √2 ÷ √(1 + {a}²) = {= sqrt(2/(1+a^2))}.', 'The mean is still positive, not zero.']
+    - ask: Training samples a random negative slope each step. Evaluation uses one fixed average slope. Which activation is this?
+      pick: Randomised leaky ReLU, averaged at evaluation
       not:
-        - ['The gradient is now always 0', 'It is always 1.']
-        - ['The negative outputs overflow', 'They equal the inputs.']
-      why: With equal slopes on both sides there is no bend left.
-    - ask: Your ReLU network trains well and has almost no dead neurons. Should you switch?
-      pick: Only if a test on validation data shows a gain
-      not:
-        - ['Yes, leaky ReLU is always better', 'Differences are often tiny when nothing is dying.']
-        - ['No, leaky ReLU needs far more memory', 'It does not.']
-      why: It is a fix for a problem you may not have.
+        - ['Parametric ReLU, learned by gradient', 'Its slope is trained, not sampled, and nothing bounds it.']
+        - ['ELU, saturating below zero', 'ELU flattens toward a floor, so far-negative units go quiet again.']
+      why: The randomness regularises during training. Evaluation replaces it with its expected slope.
   build:
     title: Leaky ReLU, forwards and backwards
     task: 'Return { output, gradient } for a list of inputs, where `incoming` holds the gradient of the loss for each output and gradient holds it for each input. At x = 0 use the negative slope.'
@@ -163,15 +161,15 @@ leaky-relu:
         hint: "What is the slope of the function on the negative side?"
         learned: "The whole benefit of leaky ReLU lies in the backward pass."
       - title: "Let the network choose the slope"
-        task: "In PReLU the slope is learned. For negative inputs the output is slope × input, so the slope collects gradient × input from them. Return the slope after one step."
+        task: "In PReLU the slope is learned. Return the slope after one gradient step; only some inputs depend on it."
         fn: "slopeStep(inputs, gradients, slope, rate)"
         example: [[[-2,3],[1,1],0.25,0.1], 0.45]
-        more: [[[-1,-1],[2,-2],0.1,1],[[5],[9],0.3,0.1]]
+        more: [[[-1,-1],[2,-2],0.1,1],[[5],[9],0.3,0.1],[[-10],[1],0.25,0.1]]
         solution: |
           const gradient = inputs.reduce((sum, input, i) => (input < 0 ? sum + gradients[i] * input : sum), 0);
           return slope - rate * gradient;
         hint: "Only negative inputs depend on the slope."
-        learned: "Anything in the formula that has a slope can be learned."
+        learned: "Nothing constrains the learned slope to [0, 1]. Past 1, the bend flips sign."
 softmax:
   recall:
     - ["What does softmax do?", "It turns scores into positive numbers that add up to 1."]
@@ -183,28 +181,29 @@ softmax:
     - ["Is the result a trustworthy probability?", "Not by itself. It adds up to 1, but it may be far too sure."]
     - ["Why does raising one score lower all other outputs?", "They share one denominator."]
   path:
-    - ask: What does softmax turn a list of scores into?
-      pick: Positive numbers that add up to 1
-      not:
-        - ['A single 1 for the best score and 0 elsewhere', 'That is argmax. Softmax is softer.']
-        - ['The same scores, but in sorted order', 'The order of the list does not change.']
-      why: Each score is exponentiated and divided by the total.
+    - ask: Scores are {a}, 0 and 0, where the last two entries are duplicates of one underlying class. What total probability does that duplicated class receive?
+      with: { a: [0, 1, 2] }
+      answer: 2 / (exp(a) + 2)
+      digits: 3
+      traps: { 1 / (exp(a) + 1): 'That was its share before duplication. The copy also enters the denominator.', exp(a) / (exp(a) + 2): 'That is the non-duplicated first class.' }
+      steps: ['Each duplicate contributes e^0 = 1.', 'Together they contribute 2 to the numerator.', 'Denominator: e^{a} + 2, giving {= 2/(exp(a)+2)}.', 'Duplication steals mass from every other class.']
     - ask: The scores are {a}, 0 and 0. What is the first probability?
       with: { a: [1, 2, 3] }
       answer: exp(a) / (exp(a) + 2)
       traps: { exp(a) / (exp(a) + 1): 'There are two other scores, and each adds e^0 = 1.' }
       steps: ['e^{a} = {= exp(a)}.', 'Total: {= exp(a)} + 1 + 1 = {= exp(a)+2}.', '{= exp(a)/(exp(a)+2)}.']
-    - ask: 'Three scores give {p}, 0.3 and the rest. You add {c} to every score. What is the first probability now?'
-      with: { p: [0.5, 0.6], c: [1, 10] }
-      answer: p
-      traps: { 'min(1, p + c)': 'Adding to all scores does not add to probabilities.' }
-      steps: ['Every e^score is multiplied by e^{c}.', 'So is the total, and the factor cancels.', 'It stays {p}. Only differences between scores matter.']
-    - ask: Your softmax returns NaN for the scores [1000, 1001]. What is the fix?
-      pick: Subtract the largest score first
-      not:
-        - ['Divide all scores by 1000', 'That changes the probabilities.']
-        - ['Replace NaN by 0', 'Then the result no longer adds up to 1.']
-      why: e^1000 overflows. Shifting all scores leaves the result unchanged.
+    - ask: Softmax probabilities include p = {p} for class i and q = {q} for a different class j. What is the derivative of p with respect to the score of class j?
+      with: { p: [0.6, 0.5], q: [0.3, 0.2] }
+      answer: -p * q
+      digits: 3
+      traps: { p * (1 - p): 'That is the derivative with respect to its own score.', p * q: 'Raising another score lowers p, so the sign is negative.' }
+      steps: ['Raising the other score grows the shared denominator.', 'The cross-effect has size p × q = {= p*q}.', 'With its sign: {= -p*q}.']
+    - ask: Sparsemax is applied to scores {a}, {b} and 0. What is the first output?
+      with: { a: [1.2, 1.4], b: [0.8, 0.6] }
+      answer: (a - b + 1) / 2
+      digits: 3
+      traps: { exp(a) / (exp(a) + exp(b) + 1): 'That is softmax, which never gives exact zeros.', a - b: 'Outputs must also sum to 1 after thresholding.' }
+      steps: ['Only the first two scores stay in the support; the third becomes exactly 0.', 'Threshold: ({a} + {b} − 1) ÷ 2 = {= (a+b-1)/2}.', 'First output: {a} − {= (a+b-1)/2} = {= (a-b+1)/2}.']
     - ask: A photo can show a dog and a cat at once. Should the last layer be a softmax over the labels?
       pick: 'No, use a separate sigmoid per label'
       not:
@@ -234,17 +233,16 @@ softmax:
         task: "Write a class as a list of probabilities that is completely sure of it."
         hint: "For class 2 of 4 the list is 0, 0, 1, 0."
     steps:
-      - title: "Scores to probabilities"
-        task: "Return the softmax of a list of moderate scores."
-        fn: "softmax(scores)"
-        example: [[[1,0,0]], [0.5761,0.2119,0.2119]]
-        more: [[[2,2]],[[0,1,2]]]
+      - title: "The loss without overflow"
+        task: "Return the log of the sum of exponentials of the scores, accurately for very large or very small scores."
+        fn: "logSumExp(scores)"
+        example: [[[1000,1001]], 1001.3133]
+        more: [[[-1000,-1000]],[[0,0]]]
         solution: |
-          const raised = scores.map((score) => Math.exp(score));
-          const total = raised.reduce((sum, value) => sum + value, 0);
-          return raised.map((value) => value / total);
-        hint: "Exponentials first, then divide by their sum."
-        learned: "Adding the same number to every score changes nothing. Try it."
+          const top = Math.max(...scores);
+          return top + Math.log(scores.reduce((sum, score) => sum + Math.exp(score - top), 0));
+        hint: "A common shift changes this value by exactly that shift."
+        learned: "Cross-entropy is this value minus the target score, with no overflowing exponential."
       - title: "NaN for large scores"
         task: "For [1000, 1001] this softmax returns NaN. Change it so that it works for scores of any size, with the same result for small ones."
         fn: "stableSoftmax(scores)"
@@ -396,22 +394,24 @@ layer-normalization:
         - ['The same feature across the batch', 'That is batch norm.']
         - ['All weights that belong to the layer', 'It normalises activations, not weights.']
       why: It never looks at other examples, so batch size does not matter.
-    - ask: A token has the values {a}, {b} and {c}. What is the first value after subtracting the mean?
-      with: { a: [2, 6], b: [4, 1], c: [9, 5] }
-      answer: a - (a + b + c) / 3
-      traps: { a - (b + c) / 2: 'The mean includes the first value too.' }
-      steps: ['Sum: {= a+b+c}.', 'Mean: {= (a+b+c)/3}.', '{a} − {= (a+b+c)/3} = {= a-(a+b+c)/3}.']
-    - ask: Two values, {a} and {b}, are normalised (mean 0, standard deviation 1, dividing by 2). What does the larger one become?
-      with: { a: [1, 10, -4], b: [5, 30, 8] }
-      answer: 1
-      traps: { b - (a + b) / 2: 'Now divide by the standard deviation.' }
-      steps: ['Mean: {= (a+b)/2}. Distance: {= (b-a)/2}.', 'The standard deviation is also {= (b-a)/2}.', 'So the result is 1, whatever the numbers were.']
-    - ask: A language model uses batch norm. It works in training and fails when it serves one request at a time. Why?
-      pick: Statistics of a full batch are missing
+    - ask: Layer norm of [1, 3] starts at -1. Add {c} to both values and use RMSNorm instead, which does not subtract the mean. What is the first value?
+      with: { c: [5, 1, 3] }
+      answer: (1 + c) / sqrt(((1 + c) ^ 2 + (3 + c) ^ 2) / 2)
+      digits: 3
+      traps: { -1: 'Shift invariance belongs to layer norm. RMSNorm keeps the constant part.', 1 / sqrt(5): 'That is RMSNorm before the shift, not after it.' }
+      steps: ['Shifted values: {= 1+c} and {= 3+c}.', 'Root mean square: {= sqrt(((1+c)^2+(3+c)^2)/2)}.', 'First value: {= 1+c} ÷ that = {= (1+c)/sqrt(((1+c)^2+(3+c)^2)/2)}.', 'Layer norm would still give -1.']
+    - ask: A token has {d} values, all zero except one large value. After layer norm with gain 1 and bias 0, what does the large value become?
+      with: { d: [5, 10, 65] }
+      answer: sqrt(d - 1)
+      digits: 3
+      traps: { sqrt(d): 'Centring pulls the outlier toward the mean first.', d - 1: 'That is the variance ratio before the square root.' }
+      steps: ['The mean is the large value divided by {d}.', 'Its centred distance is {= d-1}/{d} of itself.', 'Dividing by the standard deviation leaves √({d} − 1) = {= sqrt(d-1)}, the largest any entry can reach.']
+    - ask: Layer norm, gain 1, standard deviation 2, normalised token [-1, -1, 1, 1]. The upstream gradient is [2, 0, 0, 0]. What gradient reaches the first input?
+      pick: '0.5'
       not:
-        - ['One request has too many tokens', 'The length is not the problem.']
-        - ['Batch norm has no trainable numbers', 'It has a scale and a shift.']
-      why: Layer norm uses only the token itself, so it behaves the same everywhere.
+        - ['1', 'That is just upstream divided by the standard deviation, with no projection.']
+        - ['0.75', 'That removes the constant part but forgets the normalised-token part.']
+      why: The backward pass deletes the constant and rescaling directions from the gradient, then divides by the standard deviation. Both deletions bite here.
     - ask: A deep transformer diverges early in training. Where should the norm go for stability?
       pick: Before attention and before the MLP
       not:
@@ -1301,12 +1301,12 @@ dropout-batchnorm:
     - ["When does batch norm fail?", "With tiny batches, or when live data differs from training data."]
     - ["Why do large language models hardly use dropout?", "They see most of their data only once, so there is little to memorise."]
   path:
-    - ask: What does dropout do during training?
-      pick: It switches off random neurons
-      not:
-        - ['It deletes unimportant weights for good', 'That is pruning.']
-        - ['It leaves out some training examples', 'All examples are used.']
-      why: No neuron can rely on one particular partner, so knowledge spreads out.
+    - ask: Activations have mean {mu} and variance 1. Inverted dropout with p = 0.5 feeds batch norm, whose running variance settles at the training variance. At evaluation, dropout off, what variance leaves batch norm?
+      with: { mu: [2, 4, 1] }
+      answer: 0.5 / (1 + 0.5 * mu ^ 2)
+      digits: 3
+      traps: { 0.5: 'Dropout variance also grows with the squared mean, not only the variance.', 1: 'Preserving the mean does not preserve the variance.', 2 + mu ^ 2: 'That is close to the training variance, which is what gets divided by.' }
+      steps: ['Training variance after dropout: (1 + 0.5 × {mu}²) ÷ 0.5 = {= 2+mu^2}.', 'Running variance settles there.', 'Evaluation variance: 1 ÷ {= 2+mu^2} = {= 0.5/(1+0.5*mu^2)}.', 'Order matters: dropout before batch norm shrinks evaluation activations.']
     - ask: Neurons are dropped with probability {p}, and the rest are scaled up to keep the average. A neuron that outputs {a} survives. What value is passed on?
       with: { p: [0.5, 0.2, 0.25], a: [3, 6] }
       answer: a / (1 - p)
@@ -1318,12 +1318,12 @@ dropout-batchnorm:
       digits: 3
       traps: { 0.1 * n * b: 'Each step covers 10% of the gap that is left, and the gap shrinks.', b: 'It gets there only after many batches.' }
       steps: ['The gap to {b} shrinks to 90% with each batch.', 'After {n} batches: {b} × 0.9^{n} = {= b*0.9^n} is missing.', '{b} − {= b*0.9^n} = {= b*(1-0.9^n)}. This is why evaluation right after the start looks bad.']
-    - ask: The same input gives a different prediction every time in production. What was forgotten?
-      pick: Turning dropout off
+    - ask: One library calls 0.1 the momentum, meaning weight on the new batch. Another calls 0.99 the momentum, meaning weight on the old state. Roughly how many times longer is the second library's half-life?
+      pick: About ten times longer
       not:
-        - ['Loading the right weights', 'Wrong weights would be wrong in the same way each time.']
-        - ['Normalising the input', 'That would also give a steady result.']
-      why: In evaluation mode all neurons work and nothing is random.
+        - ['About the same, since both are momentum', 'The same name means opposite things in the two libraries.']
+        - ['About ten times shorter', 'Weight 0.99 on the old state forgets very slowly.']
+      why: Half-lives are about 6.6 batches against 69 batches. Porting the number without the convention inverts the timescale.
     - ask: Memory limits you to 2 images per batch, and batch norm makes training unstable. What do you try?
       pick: Group norm or layer norm
       not:
@@ -1332,9 +1332,9 @@ dropout-batchnorm:
       why: They normalise inside each image and do not depend on the batch.
   build:
     title: Batch norm in both modes
-    task: 'Return { output, mean, variance } for a batch of numbers (one feature). In training, normalise with the batch mean and variance (divide by n) and return the new running values, 0.9 × old + 0.1 × batch. In evaluation, normalise with the running values and return them unchanged. Add eps to the variance before the root.'
+    task: 'Return { output, mean, variance } for a batch of numbers (one feature). In training, normalise with the batch mean and variance (divide by n) and return running values moved 10% toward the batch, storing the unbiased variance estimate. In evaluation, normalise with the running values and return them unchanged. Add eps to the variance before the root.'
     fn: batchNorm(batch, running, training, eps)
-    example: [[[1, 3], { mean: 0, variance: 1 }, true, 0], { output: [-1, 1], mean: 0.2, variance: 1 }]
+    example: [[[1, 3], { mean: 0, variance: 1 }, true, 0], { output: [-1, 1], mean: 0.2, variance: 1.1 }]
     more: [[[1, 3], { mean: 2, variance: 4 }, false, 0], [[5, 5, 5], { mean: 1, variance: 2 }, true, 0.001]]
     hints: [Decide first which mean and variance are used., Running values change only in training., A batch of equal numbers shows why eps is needed.]
     solution: |
@@ -1345,7 +1345,7 @@ dropout-batchnorm:
       return {
         output: batch.map((value) => (value - used.mean) / Math.sqrt(used.variance + eps)),
         mean: follow(running.mean, batchMean),
-        variance: follow(running.variance, batchVariance),
+        variance: follow(running.variance, batch.length > 1 ? batchVariance * batch.length / (batch.length - 1) : running.variance),
       };
   drills:
     warmups:
@@ -1377,18 +1377,18 @@ dropout-batchnorm:
           return values.map((value) => (value - stored.mean) / Math.sqrt(stored.variance + 1e-5));
         hint: "What does the parameter `stored` contain?"
         learned: "This is what model.eval() switches. Without it a prediction changes with its neighbours in the batch."
-      - title: "Keep a running average"
-        task: "Start with mean 0. For each batch update stored = (1 − momentum) × stored + momentum × batch mean. Return the stored mean after all batches."
-        fn: "runningMean(batches, momentum)"
-        example: [[[[10,10],[10,10]],0.1], 1.9]
-        more: [[[[1,3]],1],[[[4],[8]],0.5]]
+      - title: "Store the unbiased variance"
+        task: "Update a stored running variance from one batch. Normalisation divides by n, but the stored estimate must correct for the batch mean being estimated from the same batch. momentum is the weight on the new batch."
+        fn: "runningVariance(batch, stored, momentum)"
+        example: [[[1,3],1,0.1], 1.1]
+        more: [[[5,5,5],2,0.5],[[0,2,4],0,0.25]]
         solution: |
-          return batches.reduce((stored, batch) => {
-            const mean = batch.reduce((sum, value) => sum + value, 0) / batch.length;
-            return (1 - momentum) * stored + momentum * mean;
-          }, 0);
-        hint: "Carry the stored value from batch to batch."
-        learned: "After two batches the stored mean is only 1.9 and not 10. Very short training leaves these numbers unusable."
+          const mean = batch.reduce((sum, value) => sum + value, 0) / batch.length;
+          const biased = batch.reduce((sum, value) => sum + (value - mean) ** 2, 0) / batch.length;
+          const unbiased = biased * batch.length / (batch.length - 1);
+          return (1 - momentum) * stored + momentum * unbiased;
+        hint: "A batch of two underestimates variance by a factor of two before correction."
+        learned: "Normalise with the biased variance, store the unbiased one. The correction explodes for tiny batches."
 gradient-problems:
   recall:
     - ["What is a vanishing gradient?", "It shrinks from layer to layer, until the first layers no longer learn."]
