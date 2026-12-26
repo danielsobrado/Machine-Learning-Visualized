@@ -607,12 +607,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by predicting whether gain 1 or gain sqrt(2) preserves E[x^2] through twenty ReLU layers.',
   ),
   'leaky-relu': cardSet(
-    'Leaky ReLU solves the dead-zone problem by giving negative pre-activations a small nonzero slope.',
-    'Positive values pass through normally; negative values keep their sign but are scaled down.',
-    'The math is f(z)=max(alpha z,z), with derivative alpha below zero and 1 at or above zero.',
-    'Manipulate alpha, bias shift, and upstream gradient to see how forward outputs and backprop signals differ from ReLU.',
-    'Mistake to avoid: Leaky ReLU does not turn negative evidence positive; it only avoids a fully flat negative branch.',
-    'Check understanding by predicting the backward gradient for a negative z before changing alpha.',
+    'Leaky ReLU rents a slow exit from the dead zone: negative slope alpha revives units in roughly 1/alpha steps.',
+    'Positive values pass through; negative values keep sign scaled by alpha, so depth multiplies alpha^L and alpha=1 collapses to a linear unit.',
+    'The math is f(z)=max(alpha z,z): mean (1-alpha)/sqrt(2*pi), E[f(z)^2]=(1+alpha^2)/2, init gain sqrt(2/(1+alpha^2)).',
+    'Manipulate alpha to watch revival steps, output mean, init gain and the eight-layer negative path move together.',
+    'Mistake to avoid: nonzero slope is not fast revival or healthy depth; alpha=0.01 took 121 steps here and retains 1e-16 over eight negative layers.',
+    'Check understanding by predicting revival order for alpha 0.01, 0.1 and 0.3 before reading the table.',
   ),
   lstm: cardSet(
     'LSTMs solve the problem of carrying useful sequence context across many time steps without rewriting memory at every step.',

@@ -247,7 +247,7 @@ export const categories = [
     color: 'from-green-500 to-emerald-500',
     items: [
       { id: 'relu', name: 'ReLU: Regions, Dying, He Init', icon: Zap, description: 'Piecewise-linear regions, dataset-dead condition, He variance fixed point, mean shift vs GELU/SiLU' },
-      { id: 'leaky-relu', name: 'Leaky ReLU', icon: Activity, description: 'ReLU with small negative slope' },
+      { id: 'leaky-relu', name: 'Leaky ReLU: Slow Revival', icon: Activity, description: 'Negative slope, revival speed and init gain' },
       { id: 'softmax', name: 'Softmax', icon: BarChart3, description: 'Probability distribution output' },
       { id: 'optimizers', name: 'Optimizers', icon: Settings, description: 'SGD, momentum, Adam, and mini-batch training dynamics' },
       { id: 'layer-normalization', name: 'Layer Normalization: Gradient Projection', icon: Layers, description: 'LayerNorm vs RMSNorm invariance, exact backward projection, epsilon and outlier bounds, affine parameters' },
@@ -1823,8 +1823,10 @@ const CURRICULUM_OVERRIDES = {
   },
   'leaky-relu': {
     difficulty: 'beginner',
-    estimatedMinutes: 10,
+    estimatedMinutes: 12,
     prerequisites: ['relu'],
+    learningObjectives: ['Measure dead-unit revival time against alpha','Derive mean, second moment and init gain sqrt(2/(1+alpha^2))','Compare PReLU, RReLU and ELU negative branches','Explain alpha=1 linear collapse and alpha^L negative paths'],
+    commonMisconception: 'A nonzero negative slope does not quickly revive dead units or prevent vanishing: revival time scales like 1/alpha and depth multiplies alpha^L.',
   },
   'gradient-problems': {
     difficulty: 'intermediate',

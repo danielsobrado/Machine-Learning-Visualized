@@ -52,3 +52,8 @@ test('invalid configurations fail explicitly', () => {
   assert.throws(() => negativeDepthPropagation({ input: -1, upstreamGradient: 1, alpha: 0.1, depth: 0 }), RangeError);
   assert.throws(() => depthForRetention({ alpha: 0.1, minimumRetention: 1 }), RangeError);
 });
+
+import {eluStats,leakyMoments,linearCollapse,preluAlphaGradient,revivalTraining,rreluStats} from './leakyReluModel.js';
+test('moments and init gain exact',()=>{const m=leakyMoments(0.1);close(m.mean,0.9/Math.sqrt(2*Math.PI));close(m.secondMoment,0.505);close(m.initGain,Math.sqrt(2/1.01));close(leakyMoments(1).mean,0);close(leakyMoments(1).initGain,1)});
+test('seeded dead unit revival scales with alpha',()=>{assert.equal(revivalTraining({alpha:0}).revivedAt,null);assert.equal(revivalTraining({alpha:0.01}).revivedAt,121);assert.equal(revivalTraining({alpha:0.1}).revivedAt,11);assert.equal(revivalTraining({alpha:0.3}).revivedAt,3);assert.ok(revivalTraining({alpha:0.1}).finalLoss<1e-20)});
+test('variants',()=>{close(preluAlphaGradient([{z:-2,upstream:3},{z:1,upstream:5}]),-6);close(rreluStats(1/8,1/3).evalAlpha,0.2291666667,1e-9);close(eluStats(1).mean,0.1605,1e-3);assert.equal(linearCollapse(1).isLinear,true);assert.equal(linearCollapse(0.1).isLinear,false)});

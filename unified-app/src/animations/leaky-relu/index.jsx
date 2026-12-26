@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Activity, Gauge, LineChart, SlidersHorizontal, Zap } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import LeakyReluDepthLab from './LeakyReluDepthLab.jsx';
+import LeakyReluVariantsLab from './LeakyReluVariantsLab.jsx';
 import { leakyRelu, leakyReluDerivative } from './leakyReluModel.js';
 
 const EXAMPLES = [
@@ -95,6 +96,7 @@ export default function LeakyReluAnimation() {
         </section>
 
         <LeakyReluDepthLab />
+        <LeakyReluVariantsLab />
 
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950">
           <strong>Mistake to avoid:</strong> saying Leaky ReLU “solves vanishing gradients.” It removes ReLU's exact zero derivative on the negative branch, but repeated small derivatives can still attenuate the signal exponentially.
