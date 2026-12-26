@@ -187,3 +187,124 @@ export function transformerNormStep(values, {
   const normalization = layerNormalize(residualInput, { gamma, beta, epsilon });
   return { normalization, branchInput, branchOutput, residualInput, output: normalization.output };
 }
+
+function dot(left, right) {
+  return left.reduce((sum, value, index) => sum + value * right[index], 0);
+}
+
+function normOf(values) {
+  return Math.sqrt(dot(values, values));
+}
+
+function maxAbsDiff(left, right) {
+  return Math.max(...left.map((value, index) => Math.abs(value - right[index])));
+}
+
+/**
+ * Exact backward pass for one normalized vector.
+ * LayerNorm projects the affine-scaled upstream gradient off both the
+ * constant direction and the standardized vector. RMSNorm projects off
+ * only the normalized vector, because it never removed the mean.
+ */
+export function normBackward(values, upstream, {
+  kind = 'layernorm',
+  gamma = Array(values.length).fill(1),
+  epsilon = DEFAULT_EPSILON,
+} = {}) {
+  requireVector(values, 'values');
+  requireSameLength(upstream, values, 'upstream');
+  requireSameLength(gamma, values, 'gamma');
+  requireEpsilon(epsilon);
+  if (kind !== 'layernorm' && kind !== 'rmsnorm') {
+    throw new RangeError(`Unknown normalization kind: ${kind}`);
+  }
+
+  const forward = kind === 'layernorm'
+    ? layerNormalize(values, { gamma, epsilon })
+    : rmsNormalize(values, { gamma, epsilon });
+  const n = values.length;
+  const scaledUpstream = upstream.map((value, index) => value * gamma[index]);
+  const meanScaled = mean(scaledUpstream);
+  const meanScaledTimesNormalized = dot(scaledUpstream, forward.normalized) / n;
+  const inputGradient = scaledUpstream.map((value, index) => {
+    const projection = kind === 'layernorm'
+      ? meanScaled + forward.normalized[index] * meanScaledTimesNormalized
+      : forward.normalized[index] * meanScaledTimesNormalized;
+    return (value - projection) / forward.denominator;
+  });
+
+  return {
+    kind,
+    forward,
+    inputGradient,
+    gammaGradient: upstream.map((value, index) => value * forward.normalized[index]),
+    betaGradient: kind === 'layernorm' ? [...upstream] : null,
+    inputGradientNorm: normOf(inputGradient),
+    upstreamNorm: normOf(upstream),
+    gradientSum: inputGradient.reduce((sum, value) => sum + value, 0),
+    gradientDotNormalized: dot(inputGradient, forward.normalized),
+    gradientDotInput: dot(inputGradient, values),
+  };
+}
+
+export function invarianceAudit(values, {
+  shift = 5,
+  scale = 3,
+  epsilon = DEFAULT_EPSILON,
+} = {}) {
+  requireVector(values, 'values');
+  if (!Number.isFinite(shift) || !Number.isFinite(scale) || scale === 0) {
+    throw new RangeError('shift must be finite and scale finite and non-zero');
+  }
+  requireEpsilon(epsilon);
+  const shifted = values.map((value) => value + shift);
+  const scaled = values.map((value) => value * scale);
+  const negated = values.map((value) => -value);
+  const layer = layerNormalize(values, { epsilon }).normalized;
+  const rms = rmsNormalize(values, { epsilon }).normalized;
+  return {
+    layerShiftDiff: maxAbsDiff(layer, layerNormalize(shifted, { epsilon }).normalized),
+    layerScaleDiff: maxAbsDiff(layer, layerNormalize(scaled, { epsilon }).normalized),
+    layerNegationSum: maxAbsDiff(layer, layerNormalize(negated, { epsilon }).normalized.map((v) => -v)),
+    rmsShiftDiff: maxAbsDiff(rms, rmsNormalize(shifted, { epsilon }).normalized),
+    rmsScaleDiff: maxAbsDiff(rms, rmsNormalize(scaled, { epsilon }).normalized),
+    rmsNegationSum: maxAbsDiff(rms, rmsNormalize(negated, { epsilon }).normalized.map((v) => -v)),
+  };
+}
+
+export function epsilonAudit(values, epsilon = DEFAULT_EPSILON) {
+  requireVector(values, 'values');
+  requireEpsilon(epsilon);
+  const result = layerNormalize(values, { epsilon });
+  const variance = result.inputStats.variance;
+  return {
+    variance,
+    epsilon,
+    normalizedVariance: result.normalizedStats.variance,
+    expectedNormalizedVariance: variance / (variance + epsilon),
+    denominator: result.denominator,
+    localGradientScale: 1 / result.denominator,
+  };
+}
+
+/** One planted outlier among otherwise-zero features. */
+export function outlierAudit({ dimension = 64, magnitude = 100, epsilon = DEFAULT_EPSILON } = {}) {
+  if (!Number.isInteger(dimension) || dimension < 2) throw new RangeError('dimension must be an integer >= 2');
+  if (!Number.isFinite(magnitude) || magnitude === 0) throw new RangeError('magnitude must be finite and non-zero');
+  requireEpsilon(epsilon);
+  const values = Array(dimension).fill(0);
+  values[0] = magnitude;
+  const layer = layerNormalize(values, { epsilon });
+  const rms = rmsNormalize(values, { epsilon });
+  return {
+    dimension,
+    magnitude,
+    layerOutlier: layer.normalized[0],
+    layerOrdinary: layer.normalized[1],
+    layerBound: Math.sqrt(dimension - 1),
+    rmsOutlier: rms.normalized[0],
+    rmsBound: Math.sqrt(dimension),
+    layerDenominator: layer.denominator,
+    gradientScale: 1 / layer.denominator,
+  };
+}

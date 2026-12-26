@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   batchNormalizeColumns,
+  epsilonAudit,
+  invarianceAudit,
+  normBackward,
+  outlierAudit,
+  rmsNormalize,
   layerNormalize,
   layerNormalizeRows,
   transformerNormStep,
@@ -95,4 +100,62 @@ test('vector statistics use population variance across normalized dimensions', (
 test('invalid epsilon and affine shapes are rejected', () => {
   assert.throws(() => layerNormalize(TOKEN, { ...IDENTITY, epsilon: 0 }), /epsilon/);
   assert.throws(() => layerNormalize(TOKEN, { gamma: [1], beta: [0] }), /feature dimension/);
+});
+
+test('analytic LayerNorm and RMSNorm gradients match finite differences', () => {
+  const upstream = [1, -0.5, 0.25, 2, -1, 0.75];
+  const gamma = [2, 0.5, 1.8, 0.4, 1.6, 0.7];
+  for (const kind of ['layernorm', 'rmsnorm']) {
+    const analytic = normBackward(TOKEN, upstream, { kind, gamma }).inputGradient;
+    const finite = TOKEN.map((_, index) => {
+      const h = 1e-6;
+      const plus = [...TOKEN]; plus[index] += h;
+      const minus = [...TOKEN]; minus[index] -= h;
+      const objective = (values) => (kind === 'layernorm'
+        ? layerNormalize(values, { gamma })
+        : rmsNormalize(values, { gamma })).output
+        .reduce((sum, value, i) => sum + value * upstream[i], 0);
+      return (objective(plus) - objective(minus)) / (2 * h);
+    });
+    closeVector(analytic, finite, 1e-8);
+  }
+});
+
+test('backward projection deletes constant direction only for LayerNorm', () => {
+  const upstream = [1, -0.5, 0.25, 2, -1, 0.75];
+  const layer = normBackward(TOKEN, upstream);
+  const rms = normBackward(TOKEN, upstream, { kind: 'rmsnorm' });
+  close(layer.gradientSum, 0, 1e-12);
+  assert.ok(Math.abs(rms.gradientSum) > 0.8);
+  close(layer.gradientDotNormalized, 0, 1e-5);
+  close(rms.gradientDotNormalized, 0, 1e-5);
+  assert.deepEqual(layer.betaGradient, upstream);
+  assert.equal(rms.betaGradient, null);
+});
+
+test('invariance: shift exact for LayerNorm, scale exact only without epsilon', () => {
+  const audit = invarianceAudit(TOKEN);
+  close(audit.layerShiftDiff, 0, 1e-12);
+  assert.ok(audit.layerScaleDiff > 0 && audit.layerScaleDiff < 2e-6);
+  assert.ok(audit.rmsShiftDiff > 1);
+  close(audit.layerNegationSum, 0, 1e-12);
+  close(audit.rmsNegationSum, 0, 1e-12);
+  const tiny = invarianceAudit(TOKEN, { epsilon: 1e-12 });
+  assert.ok(tiny.layerScaleDiff < audit.layerScaleDiff / 1000);
+});
+
+test('epsilon caps near-constant signal and backward amplification', () => {
+  const audit = epsilonAudit([2, 2.001, 1.999, 2.0005, 1.9995, 2]);
+  close(audit.normalizedVariance, 0.04, 1e-12);
+  close(audit.normalizedVariance, audit.expectedNormalizedVariance, 1e-15);
+  assert.ok(audit.localGradientScale > 300 && audit.localGradientScale < 316.3);
+});
+
+test('one outlier spends the unit-variance budget at the dimension bound', () => {
+  const audit = outlierAudit({ dimension: 64, magnitude: 100 });
+  close(audit.layerOutlier, Math.sqrt(63), 1e-5);
+  close(audit.layerOrdinary, -1 / Math.sqrt(63), 1e-5);
+  close(audit.rmsOutlier, 8, 1e-5);
+  const bigger = outlierAudit({ dimension: 64, magnitude: 10000 });
+  assert.ok(bigger.gradientScale < audit.gradientScale / 50);
 });

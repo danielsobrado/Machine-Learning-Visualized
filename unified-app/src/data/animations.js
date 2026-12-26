@@ -250,7 +250,7 @@ export const categories = [
       { id: 'leaky-relu', name: 'Leaky ReLU', icon: Activity, description: 'ReLU with small negative slope' },
       { id: 'softmax', name: 'Softmax', icon: BarChart3, description: 'Probability distribution output' },
       { id: 'optimizers', name: 'Optimizers', icon: Settings, description: 'SGD, momentum, Adam, and mini-batch training dynamics' },
-      { id: 'layer-normalization', name: 'Layer Normalization', icon: Layers, description: 'Normalizing layer activations' },
+      { id: 'layer-normalization', name: 'Layer Normalization: Gradient Projection', icon: Layers, description: 'LayerNorm vs RMSNorm invariance, exact backward projection, epsilon and outlier bounds, affine parameters' },
       { id: 'lstm', name: 'LSTM', icon: GitBranch, description: 'Long short-term memory networks' },
       { id: 'conv2d', name: 'Conv2D', icon: Grid3X3, description: '2D convolutional layers' },
       { id: 'max-pooling', name: 'Max Pooling', icon: Maximize, description: 'Downsampling in convolutional networks' },
@@ -1834,6 +1834,13 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'intermediate',
     estimatedMinutes: 16,
     prerequisites: ['neural-network', 'gradient-problems'],
+    learningObjectives: [
+      'Distinguish LayerNorm shift invariance from RMSNorm scale-only invariance, including the epsilon caveat',
+      'Derive which gradient directions each normalization projects out',
+      'Bound one outlier feature and explain how it compresses ordinary features',
+      'State what gamma and beta can and cannot restore after standardization',
+    ],
+    commonMisconception: 'LayerNorm output is not automatically zero-mean unit-variance: that describes the standardized vector before featurewise gamma and beta, and epsilon keeps even that variance below one.',
   },
   conv2d: {
     difficulty: 'intermediate',
