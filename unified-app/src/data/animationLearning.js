@@ -751,12 +751,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by tracing how one selected token becomes part of the KV cache for the following step.',
   ),
   'kv-cache': cardSet(
-    'KV cache solves the problem of making one-token-at-a-time generation avoid recomputing old key and value vectors.',
-    'Previous tokens keep the same keys and values, so each new token only needs fresh projections for the current step.',
-    'The math appends new K and V vectors to the cache, then the current query attends over the visible cached positions.',
-    'Manipulate decode step, context length, heads, and window size to compare projection work and cache memory.',
-    'Mistake to avoid: the cache does not skip attention; it skips repeated K/V projection for previous tokens.',
-    'Check understanding by explaining why projection work can stay flat while cache reads still grow with context.',
+    'KV cache solves one-token-at-a-time generation reprojecting every old token at every step: cached decoding is exactly the same computation, not an approximation.',
+    'Causal attention means an old token\'s K/V never change as new tokens arrive, so each step appends one K/V pair per layer and re-reads the whole cache; batching amortises weight reads, nothing amortises cache reads.',
+    'The math: bytes = batch x tokens x layers x 2(K,V) x KV heads x head dim x dtype bytes, re-read in full each decode step, so intensity falls as context grows.',
+    'Manipulate decode step, KV heads, window and dtype, then check the measured plates: exact equivalence, prefix invalidation, bandwidth crossover, eviction and int8 damage.',
+    'Mistake to avoid: the cache does not skip attention or make decode constant-cost; and prefix reuse is exact only for an identical prefix — one edited token invalidates deeper-layer entries downstream.',
+    'Check understanding by explaining why a position-reset bug changes logits while correct caching changes nothing, and why eviction error tracks dropped attention mass.',
   ),
   'grouped-query-attention': cardSet(
     'Grouped-query attention solves the problem of shrinking long-context KV cache without collapsing all heads into one shared cache.',

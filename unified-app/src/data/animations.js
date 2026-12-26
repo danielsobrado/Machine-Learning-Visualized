@@ -80,7 +80,7 @@ export const categories = [
       { id: 'sampling-strategies', name: 'Sampling Strategies', icon: Dice1, description: 'Greedy, beam, temperature, top-k, and top-p decoding tradeoffs' },
       { id: 'coconut-latent-reasoning', name: 'Coconut: Chain of Continuous Thought', icon: Brain, description: 'Reasoning in hidden-state space instead of language tokens' },
       { id: 'grouped-query-attention', name: 'Grouped-Query Attention', icon: Users, description: 'Efficient attention with grouped queries' },
-      { id: 'kv-cache', name: 'KV Cache', icon: Database, description: 'Caching keys and values for fast inference' },
+      { id: 'kv-cache', name: 'KV Cache: Exact, Memory-Bound', icon: Database, description: 'Cached decoding is exact; the cost is storing and re-reading K/V for every token, layer and sequence' },
       { id: 'flash-attention', name: 'FlashAttention: Exact, IO-Aware', icon: Zap, description: 'Tiled online softmax: same dense attention, less HBM traffic, linear stored state' },
       {
         id: 'spec-sparse-attention',
@@ -1708,6 +1708,13 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'advanced',
     estimatedMinutes: 18,
     prerequisites: ['self-attention', 'gpt2-comprehensive'],
+    learningObjectives: [
+      'Show cached incremental decoding gives identical logits to full-prefix recompute, and name the bookkeeping bug that breaks it',
+      'Compute cache bytes and per-step cache read traffic from layers, KV heads, head dimension, context, batch and dtype',
+      'Explain why prefix reuse is exact only for an identical prefix and how one edited token invalidates deeper layers downstream',
+      'Predict eviction and quantization damage from dropped attention mass and outlier channels rather than bytes saved',
+    ],
+    commonMisconception: 'The KV cache is not an approximation and does not make decode cheap: it removes repeated K/V projection exactly, in exchange for storing and re-reading a cache that grows with context and batch.',
   },
   'grouped-query-attention': {
     difficulty: 'advanced',

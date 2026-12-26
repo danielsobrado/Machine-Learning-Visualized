@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, BarChart3, Calculator, Database, RotateCcw, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import { BarTrack, Plate, Readouts } from '../_shared/notebook';
 import {
   KV_CACHE_DEFAULTS,
   KV_CACHE_DTYPES,
@@ -10,6 +11,7 @@ import {
 import {
   formatBytes,
   kvCacheMetrics,
+  planKvCache,
   validKvHeadOptions,
 } from './kvCacheModel.js';
 
@@ -51,6 +53,7 @@ function CacheRow({ token, index, active, evicted, future }) {
 }
 
 export default function KVCacheAnimation() {
+  const plan = useMemo(() => planKvCache(), []);
   const [contextLength, setContextLength] = useState(KV_CACHE_DEFAULTS.contextLength);
   const [decodeStep, setDecodeStep] = useState(KV_CACHE_DEFAULTS.decodeStep);
   const [queryHeads, setQueryHeads] = useState(KV_CACHE_DEFAULTS.queryHeads);
@@ -240,6 +243,87 @@ export default function KVCacheAnimation() {
         </div>
         <p className="mt-4 text-sm text-slate-600">Projection-work reduction at this step: <strong>{Math.round(metrics.projectionSavings * 100)}%</strong>. This bar counts K/V head-vectors across layers; it is not a claim that total decode latency falls by the same percentage.</p>
       </section>
+
+      <Plate
+        label="Exactness, measured"
+        title="Cached decoding is the same computation, not an approximation"
+        note="A seeded, untrained 2-layer causal transformer with RoPE (width 16, 14 tokens) stands in for a trained model. Full recompute runs a fresh forward over the whole prefix at every position; cached decoding appends each token's K/V once and reuses them. The logits agree exactly. The one way to break it is bookkeeping: restarting RoPE positions at the prefill boundary, as a cache that forgets its own length would, moves logits immediately. Generating T tokens without a cache reprojects about T(T+1)/2 token-layer K/V pairs against T with one — at T=4096 that is roughly 2048× the projection work, while attention reads still grow with the prefix either way."
+      >
+        <Readouts items={[
+          {
+            label: 'Cached vs full recompute',
+            value: `max logit diff ${plan.equivalence.cachedMaxDiff}`,
+            detail: `prefill ${plan.equivalence.prefill} tokens, then ${plan.equivalence.length - plan.equivalence.prefill} cached decode steps`,
+          },
+          {
+            label: 'Position-reset bug',
+            value: `max logit diff ${plan.equivalence.positionBugMaxDiff.toFixed(3)}`,
+            detail: 'new tokens fed RoPE positions from 0 instead of continuing the prefix',
+          },
+          {
+            label: 'Prefix reuse invalidation',
+            value: `layer 1: ${plan.invalidation.changedKeys[0].length} entry, layer 2: ${plan.invalidation.changedKeys[1].length} entries`,
+            detail: `editing token ${plan.invalidation.editIndex} of ${plan.invalidation.length} changes only its own layer-1 K, but every layer-2 K from there on — shared-prefix reuse is exact only for an identical prefix`,
+          },
+        ]} />
+      </Plate>
+
+      <Plate
+        label="Decode bandwidth"
+        title="The cache turns decode into a memory-read problem"
+        note="Stated shape: 8B parameters in bf16 (16 GB of weights), 32 layers, 8 KV heads, head dim 128, so each token adds 128 KiB of cache per sequence. Every decode step re-reads all weights once for the batch and each sequence's whole cache. Batching amortises the weights; nothing amortises the cache. Arithmetic intensity is 2·params·batch FLOPs over bytes read, ignoring attention FLOPs and activations."
+      >
+        {plan.bandwidth.rows.map((row) => (
+          <BarTrack
+            key={row.context}
+            label={`Context ${row.context.toLocaleString()} — intensity at batch 1 / 8 / 32`}
+            value={`${row.rows.map((cell) => cell.intensity.toFixed(2)).join(' / ')} FLOP/B`}
+            width={Math.min(100, row.rows[2].intensity * 5)}
+            tone="accent"
+          />
+        ))}
+        <Readouts items={[
+          {
+            label: 'Cache read equals weight read',
+            value: `context ≈ ${Math.round(plan.bandwidth.crossoverContext).toLocaleString()} at batch 1`,
+            detail: 'past this, one sequence\'s cache traffic exceeds re-reading the whole model',
+          },
+          {
+            label: 'Batch 32, context 131072',
+            value: `${formatBytes(plan.bandwidth.rows[2].rows[2].cacheBytes)} of cache`,
+            detail: `intensity ${plan.bandwidth.rows[2].rows[2].intensity.toFixed(2)} FLOP/B — batching stops helping once cache reads dominate`,
+          },
+          {
+            label: 'Per-token cache, this shape',
+            value: formatBytes(plan.bandwidth.cacheBytesPerToken),
+            detail: 'GQA with 8 KV heads; MHA with 32 would store and read 4× this',
+          },
+        ]} />
+      </Plate>
+
+      <Plate
+        label="Eviction and quantization"
+        title="Shrinking the cache is where exactness ends"
+        note="Eviction: 64 cached positions, a planted needle at position 2 holding 42.5% of the attention mass, budget 16 positions. Keeping only the last 16 deletes the needle; keeping 4 sink positions plus the last 12 keeps it but still drops the middle. Quantization: 256 keys with one 20× outlier channel, int8, 200 seeded queries; what must survive is the score q·k, not the vector."
+      >
+        <Readouts items={[
+          {
+            label: 'Window-only eviction',
+            value: `${Math.round(plan.eviction.windowError * 100)}% output error`,
+            detail: `needle mass ${(plan.eviction.needleMass * 100).toFixed(1)}% deleted, softmax renormalises over what remains`,
+          },
+          {
+            label: 'Sink + window eviction',
+            value: `${Math.round(plan.eviction.sinkWindowError * 100)}% output error`,
+            detail: 'needle survives, dropped middle positions still cost — eviction error tracks dropped mass, not dropped count',
+          },
+          {
+            label: 'Int8 keys, per-token vs per-channel scale',
+            value: `${(plan.quantization.perToken.flipRate * 100).toFixed(1)}% vs ${(plan.quantization.perChannel.flipRate * 100).toFixed(1)}% argmax flips`,
+            detail: `score RMSE ${plan.quantization.perToken.scoreRmse.toFixed(3)} vs ${plan.quantization.perChannel.scoreRmse.toFixed(3)} — the outlier channel sets a per-token scale and crushes the rest`,
+          },
+        ]} />
+      </Plate>
 
       <AssessmentPanel lessonId="kv-cache" />
     </div>

@@ -5,6 +5,7 @@ import {
   formatBytes,
   kvCacheBytes,
   kvCacheMetrics,
+  planKvCache,
   validKvHeadOptions,
 } from './kvCacheModel.js';
 
@@ -122,4 +123,48 @@ test('invalid grouped-query geometry fails explicitly', () => {
     windowSize: 4,
     useCache: true,
   }), RangeError);
+});
+
+test('cached incremental decoding exactly matches full-prefix recompute', () => {
+  const plan = planKvCache();
+  assert.equal(plan.equivalence.cachedMaxDiff, 0);
+  assert.ok(plan.equivalence.positionBugMaxDiff > 0.05,
+    'restarting RoPE positions at the prefill boundary must move logits');
+});
+
+test('editing one prefix token invalidates downstream deeper-layer cache entries', () => {
+  const plan = planKvCache();
+  assert.deepEqual(plan.invalidation.changedKeys[0], [plan.invalidation.editIndex]);
+  assert.deepEqual(
+    plan.invalidation.changedKeys[1],
+    Array.from({ length: plan.invalidation.length - plan.invalidation.editIndex },
+      (_, i) => plan.invalidation.editIndex + i),
+  );
+});
+
+test('decode intensity falls with context and batching stops amortising cache reads', () => {
+  const plan = planKvCache();
+  assert.equal(plan.bandwidth.cacheBytesPerToken, 131072);
+  const [short, , long] = plan.bandwidth.rows;
+  assert.ok(long.rows[0].intensity < short.rows[0].intensity);
+  assert.ok(short.rows[2].intensity > 10 * short.rows[0].intensity,
+    'batching amortises weights at short context');
+  assert.ok(long.rows[2].intensity < 2 * long.rows[0].intensity,
+    'at long context cache reads dominate and batching barely helps');
+  close(plan.bandwidth.crossoverContext, plan.bandwidth.weightBytes / plan.bandwidth.cacheBytesPerToken, 1e-6);
+});
+
+test('eviction error tracks dropped attention mass, sink keeps the needle', () => {
+  const plan = planKvCache();
+  assert.ok(plan.eviction.needleMass > 0.4);
+  assert.ok(plan.eviction.windowError > 1);
+  assert.ok(plan.eviction.sinkWindowError < plan.eviction.windowError);
+  assert.ok(plan.eviction.sinkWindowError > 0.5,
+    'keeping the needle does not make dropping the middle free');
+});
+
+test('per-channel int8 scales preserve scores better than per-token under an outlier channel', () => {
+  const plan = planKvCache();
+  assert.ok(plan.quantization.perChannel.scoreRmse < plan.quantization.perToken.scoreRmse / 5);
+  assert.ok(plan.quantization.perChannel.flipRate < plan.quantization.perToken.flipRate);
 });
