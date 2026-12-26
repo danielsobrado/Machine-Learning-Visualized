@@ -249,7 +249,7 @@ export const categories = [
       { id: 'relu', name: 'ReLU: Regions, Dying, He Init', icon: Zap, description: 'Piecewise-linear regions, dataset-dead condition, He variance fixed point, mean shift vs GELU/SiLU' },
       { id: 'leaky-relu', name: 'Leaky ReLU: Slow Revival', icon: Activity, description: 'Negative slope, revival speed and init gain' },
       { id: 'softmax', name: 'Softmax: Shift, Scale, Duplicates', icon: BarChart3, description: 'Shift invariance, scale sharpening, Jacobian coupling, duplicate-class mass theft, sparsemax exact zeros' },
-      { id: 'optimizers', name: 'Optimizers', icon: Settings, description: 'SGD, momentum, Adam, and mini-batch training dynamics' },
+      { id: 'optimizers', name: "Optimizers: Adam's Hidden Scales", icon: Settings, description: 'Bias correction, beta memory, epsilon scale, sparse-gradient drift, tuned vs shared learning rate, AdamW decay' },
       { id: 'layer-normalization', name: 'Layer Normalization: Gradient Projection', icon: Layers, description: 'LayerNorm vs RMSNorm invariance, exact backward projection, epsilon and outlier bounds, affine parameters' },
       { id: 'lstm', name: 'LSTM', icon: GitBranch, description: 'Long short-term memory networks' },
       { id: 'conv2d', name: 'Conv2D', icon: Grid3X3, description: '2D convolutional layers' },

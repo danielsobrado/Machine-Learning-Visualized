@@ -119,3 +119,32 @@ test('invalid optimizer settings fail explicitly', () => {
   assert.throws(() => gradientNoiseScale(0), RangeError);
   assert.throws(() => adamStep({ gradient: [1], learningRate: 0.1, beta1: 0.9, beta2: 0.999, epsilon: 1e-8, step: 1 }), TypeError);
 });
+
+test('beta is a memory horizon: beta2 0.999 remembers about 1000 steps', async () => {
+  const { betaMemory } = await import('./optimizerModel.js');
+  close(betaMemory(0.9).horizon, 10);
+  close(betaMemory(0.9).halfLife, 6.5788, 1e-3);
+  close(betaMemory(0.999).horizon, 1000, 1e-6);
+  close(betaMemory(0.999).halfLife, 692.8, 0.1);
+  assert.equal(betaMemory(0).halfLife, 0);
+});
+
+test('epsilon sets the gradient scale where the sign-like step halves', async () => {
+  const { epsilonStepFraction } = await import('./optimizerModel.js');
+  close(epsilonStepFraction(1e-8, 1e-8), 0.5);
+  close(epsilonStepFraction(100e-8, 1e-8), 100 / 101);
+  close(epsilonStepFraction(0.01e-8, 1e-8), 0.01 / 1.01);
+  close(epsilonStepFraction(0, 1e-8), 0);
+});
+
+test('a rare sparse gradient drifts far more than one dense step under dense Adam', async () => {
+  const { sparseAdamDisplacement } = await import('./optimizerModel.js');
+  close(sparseAdamDisplacement({ gap: 1 }).perHitInAlpha, 1, 1e-6);
+  close(sparseAdamDisplacement({ gap: 10 }).perHitInAlpha, 3.18, 0.01);
+  close(sparseAdamDisplacement({ gap: 100 }).perHitInAlpha, 9.80, 0.01);
+  const rare = sparseAdamDisplacement({ gap: 1000 });
+  close(rare.perHitInAlpha, 25.26, 0.01);
+  close(rare.hitStepInAlpha, 2.51, 0.01);
+  assert.ok(rare.perHitInAlpha > 10 * rare.hitStepInAlpha / 2.6);
+  assert.throws(() => sparseAdamDisplacement({ gap: 0 }), RangeError);
+});

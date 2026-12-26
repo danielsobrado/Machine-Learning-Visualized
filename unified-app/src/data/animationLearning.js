@@ -555,8 +555,8 @@ export const LEARNING_CARD_OVERRIDES = {
     'SGD follows the current mini-batch, momentum carries velocity through stable directions, and Adam rescales updates per parameter.',
     'The math starts with theta_next = theta - eta * update, where update can be a raw gradient, velocity, or bias-corrected adaptive step.',
     'Manipulate update rule, learning rate, momentum, batch size, and steps to compare path smoothness and final loss.',
-    'Mistake to avoid: Adam is not a substitute for tuning; a bad learning rate or noisy batch can still produce unstable training.',
-    'Check understanding by predicting how a larger mini-batch changes the visible path before moving the slider.',
+    'Mistake to avoid: epsilon is not just divide-by-zero protection, and a rare sparse gradient under dense Adam drifts far more than one learning-rate step.',
+    'Check understanding by predicting the total movement from one gradient every 1,000 steps before reading the sparse table.',
   ),
   initialization: cardSet(
     'Initialization solves the problem of starting a deep network with signal scales that can survive many layers.',

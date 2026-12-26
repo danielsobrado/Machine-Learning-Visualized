@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import AdamMechanicsLab from './AdamMechanicsLab.jsx';
+import AdamScalesLab from './AdamScalesLab.jsx';
 import OptimizerControls from './OptimizerControls.jsx';
 import OptimizerFairnessLab from './OptimizerFairnessLab.jsx';
 import OptimizerLandscape3D from './OptimizerLandscape3D.jsx';
@@ -89,6 +90,7 @@ export default function OptimizersAnimation() {
       />
 
       <AdamMechanicsLab />
+      <AdamScalesLab />
       <WeightDecayLab />
 
       <section className="grid gap-4 lg:grid-cols-3">

@@ -283,12 +283,12 @@ optimizers:
     - ["What is warm-up for?", "Early gradients are unreliable. Small first steps avoid damage."]
     - ["What is a good default?", "AdamW with warm-up and a slow decay. For images, SGD with momentum is a strong rival."]
   path:
-    - ask: What does momentum add to gradient descent?
-      pick: Memory of earlier steps
-      not:
-        - ['A different learning rate per weight', 'That is what Adam and RMSProp add.']
-        - ['A guarantee to find the lowest point', 'No optimizer gives that for a neural network.']
-      why: Steps in a steady direction build up, and zigzags cancel out.
+    - ask: On Adam's first step the gradient magnitude is {k} times epsilon. The step size is what multiple of the learning rate?
+      with: { k: [1, 0.01, 100, 0.1, 10, 3] }
+      answer: k / (k + 1)
+      digits: 3
+      traps: { 1: 'That is the sign-like limit, reached only when the gradient dwarfs epsilon.', k: 'Epsilon sits in the denominator beside the root-mean-square gradient, so it caps the fraction below 1.' }
+      steps: ['Bias correction makes the averages equal the gradient and its square.', 'The step is rate × |g| / (|g| + eps).', 'With |g| = {k} × eps that is {= k/(k+1)} of the learning rate.']
     - ask: Momentum keeps 90% of its velocity and adds the gradient. It starts at rest, and the gradient is {g} in two steps in a row. With a learning rate of 0.1, how far does the weight move in total?
       with: { g: [2, 5, 10] }
       answer: 0.29 * g
@@ -299,12 +299,12 @@ optimizers:
       answer: g / (1 - b)
       traps: { g: 'Old gradients keep adding up.' }
       steps: ['At rest, v = {b} × v + {g}.', 'So v × (1 − {b}) = {g}.', 'v = {= g/(1-b)}, which is {= 1/(1-b)} times a plain step.']
-    - ask: You leave out bias correction in Adam. What goes wrong in the first steps?
-      pick: The averages start far too close to 0
-      not:
-        - ['The weights are not updated at all', 'They are, but with badly scaled steps.']
-        - ['The learning rate becomes negative', 'It does not change sign.']
-      why: Both averages start at 0 and need time to warm up. The correction makes up for it.
+    - ask: You leave out bias correction in Adam with beta1 = 0.9 and beta2 = {b}. On the first step, the step size is what multiple of the corrected step (epsilon negligible)?
+      with: { b: [0.999, 0.99, 0.9, 0.95, 0.9999, 0.8] }
+      answer: 0.1 / sqrt(1 - b)
+      digits: 3
+      traps: { 1: 'Both averages start at 0, so the uncorrected ratio is not the corrected one.', 0.1: 'That counts only the first moment shrinking; the second moment shrinks too, and its root partly cancels.' }
+      steps: ['Uncorrected first averages: 0.1 × g and (1 − {b}) × g².', 'Their ratio is 0.1 / √(1 − {b}) = {= 0.1/sqrt(1-b)}.', 'With beta2 near 1 the uncorrected first step overshoots, it does not crawl.']
     - ask: Adam trains your image model fast, but SGD with momentum ends with better test accuracy. What do you ship?
       pick: The one with the better validation result
       not:
@@ -313,11 +313,11 @@ optimizers:
       why: Choose by held-out results. Fast early progress is not the goal.
   build:
     title: Adam from scratch
-    task: 'Run Adam from `start` over the list of gradients (one per step) and return the final weight. Use m = b1·m + (1 − b1)·g and s = b2·s + (1 − b2)·g², correct both by 1 − b^t with t starting at 1, and subtract rate × m̂ / (√ŝ + eps).'
+    task: 'Run Adam from `start` over the list of gradients, one per step, and return the final weight. Both moment averages start at 0 and are bias-corrected on every step, counting t from 1; eps is added after the square root.'
     fn: adam(start, gradients, rate, b1, b2, eps)
     example: [[1, [5], 0.1, 0.9, 0.999, 0.00000001], 0.9]
     more: [[0, [1, 1, -2, 0.5], 0.01, 0.9, 0.999, 0.00000001], [3, [], 0.1, 0.9, 0.99, 0.0001]]
-    hints: ['m and s live outside the loop and start at 0.', Correct copies of m and s and keep the originals., The first step always has a size of about the learning rate.]
+    hints: ['Both averages live outside the loop and start at 0.', Correct copies of the averages and keep the originals for the next step., An empty gradient list returns the start unchanged.]
     solution: |
       let weight = start;
       let m = 0;

@@ -263,3 +263,63 @@ export function lossColor(value) {
   if (value < 1.4) return '#fef3c7';
   return '#fee2e2';
 }
+
+export function betaMemory(beta) {
+  requireProbability(beta, 'beta');
+  return {
+    horizon: 1 / (1 - beta),
+    halfLife: beta === 0 ? 0 : Math.log(0.5) / Math.log(beta),
+  };
+}
+
+export function epsilonStepFraction(gradientMagnitude, epsilon) {
+  requireFinite(gradientMagnitude, 'gradientMagnitude');
+  requirePositive(epsilon, 'epsilon');
+  const magnitude = Math.abs(gradientMagnitude);
+  return magnitude / (magnitude + epsilon);
+}
+
+export function sparseAdamDisplacement({
+  gap,
+  beta1 = 0.9,
+  beta2 = 0.999,
+  epsilon = 1e-8,
+  learningRate = 0.001,
+  gradient = 1,
+  hits = 40,
+} = {}) {
+  if (!Number.isInteger(gap) || gap <= 0) throw new RangeError('gap must be a positive integer');
+  if (!Number.isInteger(hits) || hits < 4) throw new RangeError('hits must be an integer >= 4');
+  requireProbability(beta1, 'beta1');
+  requireProbability(beta2, 'beta2');
+  requirePositive(epsilon, 'epsilon');
+  requirePositive(learningRate, 'learningRate');
+  requireFinite(gradient, 'gradient');
+
+  let firstMoment = 0;
+  let secondMoment = 0;
+  let displacement = 0;
+  let measuredDisplacement = 0;
+  let hitStep = 0;
+  const totalSteps = gap * hits;
+  const measureFrom = totalSteps / 2;
+  for (let step = 1; step <= totalSteps; step += 1) {
+    const observed = step % gap === 0 ? gradient : 0;
+    firstMoment = beta1 * firstMoment + (1 - beta1) * observed;
+    secondMoment = beta2 * secondMoment + (1 - beta2) * observed * observed;
+    const correctedFirst = firstMoment / (1 - beta1 ** step);
+    const correctedSecond = secondMoment / (1 - beta2 ** step);
+    const update = -learningRate * correctedFirst / (Math.sqrt(correctedSecond) + epsilon);
+    displacement += update;
+    if (step > measureFrom) measuredDisplacement += update;
+    if (step % gap === 0) hitStep = update;
+  }
+  const measuredHits = hits / 2;
+  return {
+    gap,
+    totalSteps,
+    displacement,
+    perHitInAlpha: Math.abs(measuredDisplacement) / measuredHits / learningRate,
+    hitStepInAlpha: Math.abs(hitStep) / learningRate,
+  };
+}
