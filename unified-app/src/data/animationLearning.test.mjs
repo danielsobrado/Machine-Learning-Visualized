@@ -1794,7 +1794,7 @@ test('createLearningModel uses curriculum metadata for one-click navigation cont
     /useful background/,
   );
   assert.equal(model.chips.difficulty, 'intermediate');
-  assert.equal(model.chips.prereq, 'Matrix Multiplication, Softmax');
+  assert.equal(model.chips.prereq, 'Matrix Multiplication, Softmax: Shift, Scale, Duplicates');
 });
 
 test('softmax adds formal theorem and marginalia learning card flavours', () => {

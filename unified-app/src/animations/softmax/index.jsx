@@ -4,6 +4,7 @@ import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import { classifySoftmaxSharpness, computeSoftmax, softmaxMetrics } from '../../data/softmaxModel';
 import SoftmaxConfidenceLab from './SoftmaxConfidenceLab.jsx';
 import SoftmaxJacobianLab from './SoftmaxJacobianLab.jsx';
+import SoftmaxDuplicatesLab from './SoftmaxDuplicatesLab.jsx';
 
 const SoftmaxAnimationPanel = lazy(() => import('./SoftmaxAnimationPanel'));
 const SoftmaxGraphPanel = lazy(() => import('./SoftmaxGraphPanel'));
@@ -15,6 +16,7 @@ const tabs = [
   { id: 'practice', label: '3. Practice Lab', icon: FlaskConical },
   { id: 'failure', label: '4. Confidence Trap', icon: AlertTriangle },
   { id: 'jacobian', label: '5. Coupled Gradients', icon: GitBranch },
+  { id: 'duplicates', label: '6. Duplicates & Zeros', icon: GitBranch },
 ];
 
 function LoadingPanel() {
@@ -72,6 +74,8 @@ export default function SoftmaxAnimation() {
         return <SoftmaxConfidenceLab />;
       case 'jacobian':
         return <SoftmaxJacobianLab />;
+      case 'duplicates':
+        return <SoftmaxDuplicatesLab />;
       default:
         return <Suspense fallback={<LoadingPanel />}><SoftmaxAnimationPanel /></Suspense>;
     }
