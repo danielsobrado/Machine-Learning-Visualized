@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  augmentationEquivalentLambda,
   bestLambda,
+  earlyStoppingFilters,
+  labelSmoothingOptimum,
+  lambdaConvention,
+  ridgeDirectionProfile,
   correlatedFeatureStability,
   createRegularizationSnapshot,
   linePath,
@@ -90,4 +95,36 @@ test('regularization helpers reject invalid inputs', () => {
   assert.throws(() => correlatedFeatureStability('l1', Number.NaN), RangeError);
   assert.throws(() => unitScalePenalty({ scale: 0, penaltyId: 'l2' }), RangeError);
   assert.throws(() => unitScalePenalty({ scale: 2, penaltyId: 'elastic' }), RangeError);
+});
+
+test('ridge keeps strong directions and nearly deletes weak ones', () => {
+  const profile = ridgeDirectionProfile(0.25);
+  const kept = profile.directions.map((d) => d.kept);
+  assert.ok(Math.abs(kept[0] - 4 / 4.25) < 1e-12);
+  assert.ok(Math.abs(kept[3] - 0.01 / 0.26) < 1e-12);
+  assert.ok(kept[0] > 0.94 && kept[3] < 0.04);
+  assert.ok(Math.abs(profile.effectiveDof - 2.2796380090497737) < 1e-12);
+  assert.equal(ridgeDirectionProfile(0).effectiveDof, 4);
+});
+
+test('sum-form lambda scales with n for the same fit', () => {
+  assert.ok(Math.abs(lambdaConvention(0.15, 48).lambdaSum - 7.2) < 1e-12);
+  assert.equal(lambdaConvention(0.15, 480).lambdaSum, 72);
+  assert.throws(() => lambdaConvention(0.15, 0), RangeError);
+});
+
+test('early stopping matches ridge near one eigenvalue only', () => {
+  const rows = earlyStoppingFilters({ step: 0.2, steps: 7, lambda: 0.25 });
+  assert.ok(Math.abs(rows[1].earlyKept - rows[1].ridgeKept) < 0.01);
+  assert.ok(rows[0].earlyKept > 0.999 && rows[0].ridgeKept < 0.95);
+  assert.ok(rows[2].earlyKept < rows[2].ridgeKept - 0.15);
+  assert.equal(earlyStoppingFilters({ steps: 0 })[0].earlyKept, 0);
+});
+
+test('label smoothing optimum is finite and jitter equals ridge', () => {
+  const smoothing = labelSmoothingOptimum(10, 0.1);
+  assert.ok(Math.abs(smoothing.trueTarget - 0.91) < 1e-12);
+  assert.ok(Math.abs(smoothing.logitGap - Math.log(91)) < 1e-12);
+  assert.equal(augmentationEquivalentLambda(0.5), 0.25);
+  assert.throws(() => labelSmoothingOptimum(10, 0), RangeError);
 });

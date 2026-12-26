@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import RegularizationFailureLab from './RegularizationFailureLab';
+import RegularizationGeometryLab from './RegularizationGeometryLab';
 import { REGULARIZATION_EXPERIMENT } from './regularizationConstants';
 import {
   PENALTIES,
@@ -268,6 +269,8 @@ export default function RegularizationAnimation() {
         <Stat label="Active coefficients" value={`${summary.activeCount}/${snapshot.weights.length}`} detail={`${summary.noisyActive} nuisance coefficients remain above the display threshold.`} />
         <Stat label="Diagnosis" value={penaltyId === 'none' ? 'Baseline' : Math.abs(selectedLambda - best.lambda) <= 0.05 ? 'Near optimum' : selectedLambda > best.lambda ? 'Stronger' : 'Weaker'} detail={diagnosis} />
       </section>
+
+      <RegularizationGeometryLab />
 
       <RegularizationFailureLab />
 

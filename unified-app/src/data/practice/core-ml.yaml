@@ -1438,17 +1438,16 @@ regularization:
     - ["Name three forms without a penalty term.", "Early stopping, dropout, and data augmentation."]
     - ["What does a penalty mean in terms of belief?", "You assume before seeing data that weights are small. L2 matches a normal prior and L1 a Laplace prior."]
   path:
-    - ask: What does an L1 penalty do that L2 does not?
-      pick: It sets some weights to exactly 0
-      not:
-        - ['It makes all of the weights equal', 'Neither does that.']
-        - ['It makes the weights larger', 'Both shrink them.']
-      why: L1 pulls with the same force however small a weight is. L2 pulls less and less.
-    - ask: The data loss is {d} and the weights are {a} and {b}. With an L2 penalty of {l} × (sum of squares), what is the total?
-      with: { d: [2, 5], a: [1, 3], b: [-2, 4], l: [0.1, 0.5] }
-      answer: d + l * (a ^ 2 + b ^ 2)
-      traps: { d + l * (abs(a) + abs(b)): 'That is L1. L2 uses squares.' }
-      steps: ['Squares: {= a^2} + {= b^2} = {= a^2+b^2}.', '× {l} = {= l*(a^2+b^2)}.', '+ {d} = {= d+l*(a^2+b^2)}.']
+    - ask: 'A direction has eigenvalue a = {a} and ridge uses λ = {l} in mean form. What fraction of its unregularized coefficient survives?'
+      with: { a: [0.01, 0.04, 4], l: [0.25, 0.16] }
+      answer: a / (a + l)
+      traps: { l / (a + l): 'That is the fraction removed, not kept.', '1 - l': 'Shrinkage depends on the direction strength a, not on λ alone.' }
+      steps: ['Compare a with λ: {a} against {l}.', 'Kept fraction = {a} ÷ ({a} + {l}).', '= {= a/(a+l)}. Weak directions are cut first.']
+    - ask: 'A mean-form objective uses λ = {l} on n = {n} rows. A library uses sum form, half the squared error plus half of Λ times the squared norm. What Λ gives the same fit?'
+      with: { l: [0.15, 0.02], n: [480, 2000] }
+      answer: l * n
+      traps: { l / n: 'That divides twice. Sum form needs a larger penalty number, not smaller.', 'l': 'Copying λ across conventions rescales the penalty by n.' }
+      steps: ['Mean form divides the data term by n; sum form does not.', 'To keep the balance, multiply the penalty by n.', 'Λ = {l} × {n} = {= l*n}.']
     - ask: 'Without a penalty the best weight is {w}. The loss is ½(w − {w})² + ½ × {l} × w². What is the best weight now?'
       with: { w: [4, 10], l: [1, 0.25, 3] }
       answer: w / (1 + l)
@@ -1468,11 +1467,11 @@ regularization:
       why: L1 selects a short list you can check.
   build:
     title: Ridge and lasso on one path
-    task: 'The columns of X are at right angles and have length 1, so each weight can be solved alone. With z = column · y, ridge gives z ÷ (1 + λ) and lasso gives sign(z) × max(0, |z| − λ). For each λ return { lambda, ridge, lasso, zeros }, where zeros counts the lasso weights that are 0.'
+    task: 'The columns of X are at right angles and have length 1, so each weight can be solved alone from z = column · y. Ridge shrinks each z by a factor; lasso shifts each z toward 0 and clips at 0. For each λ return { lambda, ridge, lasso, zeros }, where zeros counts the lasso weights that are 0.'
     fn: penaltyPath(X, y, lambdas)
     example: [[[[1, 0], [0, 1]], [3, -1], [1]], [{ lambda: 1, ridge: [1.5, -0.5], lasso: [2, 0], zeros: 1 }]]
     more: [[[[0.6, 0.8], [0.8, -0.6]], [5, 5], [0, 0.5, 2, 10]]]
-    hints: [Compute the z values once., Math.sign handles both signs of the lasso., 'Watch out for −0. Adding 0 turns it into 0.']
+    hints: [Compute the z values once and reuse them for every λ., 'Ridge scales; lasso shifts and clips. They differ most near 0.', 'Watch out for −0. Adding 0 turns it into 0.']
     solution: |
       const z = X[0].map((_, j) => X.reduce((sum, row, i) => sum + row[j] * y[i], 0));
       return lambdas.map((lambda) => {
@@ -1486,7 +1485,7 @@ regularization:
         hint: "A weight of 10 should cost 100 times as much as a weight of 1."
     steps:
       - title: "The price of large weights"
-        task: "Return the data loss plus l1 × (sum of the sizes) plus l2 × (sum of the squares) of the weights."
+        task: "Return the data loss plus the elastic-net penalty: l1 prices the sizes of the weights, l2 prices their squares."
         fn: "penalisedLoss(loss, weights, l1, l2)"
         example: [[2,[1,-3],0.1,0], 2.4]
         more: [[2,[1,-3],0,0.1],[0,[0,2],0.5,0.5]]

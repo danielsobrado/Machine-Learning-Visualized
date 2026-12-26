@@ -178,3 +178,62 @@ export function unitScalePenalty({
 export function percent(value, digits = 0) {
   return `${(value * 100).toFixed(digits)}%`;
 }
+
+// --- Geometry plate: exact filters, no fitting -----------------------------
+// Convention matches the solver above: objective (1/2n)||y-Xw||^2 + (lambda/2)||w||^2,
+// so a direction with eigenvalue a of X^T X / n is kept by factor a/(a+lambda).
+export const DIRECTION_EIGENVALUES = Object.freeze([4, 1, 0.25, 0.01]);
+
+export function ridgeDirectionProfile(lambda = 0.25, eigenvalues = DIRECTION_EIGENVALUES) {
+  validateLambda(lambda);
+  const directions = eigenvalues.map((eigenvalue) => {
+    if (!Number.isFinite(eigenvalue) || eigenvalue < 0) throw new RangeError('eigenvalues must be finite and non-negative');
+    return Object.freeze({ eigenvalue, kept: eigenvalue / (eigenvalue + lambda) });
+  });
+  return Object.freeze({
+    lambda,
+    directions: Object.freeze(directions),
+    effectiveDof: directions.reduce((sum, d) => sum + d.kept, 0),
+    nominalDof: directions.length,
+  });
+}
+
+// Sum-form objective (1/2)||y-Xw||^2 + (Lambda/2)||w||^2 needs Lambda = n*lambda
+// for the same fit. Duplicating the data leaves the mean-form lambda unchanged
+// but doubles the sum-form Lambda; a fixed Lambda quietly halves the penalty.
+export function lambdaConvention(lambdaMean, sampleCount) {
+  validateLambda(lambdaMean);
+  if (!Number.isInteger(sampleCount) || sampleCount < 1) throw new RangeError('sampleCount must be a positive integer');
+  return Object.freeze({ lambdaMean, sampleCount, lambdaSum: lambdaMean * sampleCount });
+}
+
+// Gradient descent from w=0 on the same quadratic keeps 1-(1-eta*a)^t of each
+// direction. It can match ridge at one eigenvalue, never across the spectrum.
+export function earlyStoppingFilters({ step = 0.2, steps = 7, lambda = 0.25, eigenvalues = DIRECTION_EIGENVALUES } = {}) {
+  validateLambda(lambda);
+  if (!Number.isFinite(step) || step <= 0) throw new RangeError('step must be positive');
+  if (!Number.isInteger(steps) || steps < 0) throw new RangeError('steps must be a non-negative integer');
+  return Object.freeze(eigenvalues.map((eigenvalue) => Object.freeze({
+    eigenvalue,
+    ridgeKept: eigenvalue / (eigenvalue + lambda),
+    earlyKept: 1 - (1 - step * eigenvalue) ** steps,
+  })));
+}
+
+// Label smoothing q = (1-eps)*onehot + eps/K has a finite optimum: the true
+// class logit sits ln(q_true/q_other) above the rest instead of running to infinity.
+export function labelSmoothingOptimum(classes = 10, epsilon = 0.1) {
+  if (!Number.isInteger(classes) || classes < 2) throw new RangeError('classes must be an integer of at least 2');
+  if (!Number.isFinite(epsilon) || epsilon <= 0 || epsilon >= 1) throw new RangeError('epsilon must lie in (0, 1)');
+  const trueTarget = (1 - epsilon) + epsilon / classes;
+  const otherTarget = epsilon / classes;
+  return Object.freeze({ classes, epsilon, trueTarget, otherTarget, logitGap: Math.log(trueTarget / otherTarget) });
+}
+
+// Input jitter x+delta, delta ~ N(0, sigma^2 I) independent: the expected
+// half-MSE gains exactly (sigma^2/2)||w||^2, i.e. ridge with lambda = sigma^2
+// in this page's convention. Augmentation can be a penalty in disguise.
+export function augmentationEquivalentLambda(jitterStd) {
+  if (!Number.isFinite(jitterStd) || jitterStd < 0) throw new RangeError('jitterStd must be finite and non-negative');
+  return jitterStd ** 2;
+}

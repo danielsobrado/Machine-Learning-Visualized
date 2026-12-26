@@ -504,11 +504,11 @@ export const LEARNING_CARD_OVERRIDES = {
   ),
   regularization: cardSet(
     'Regularization solves the problem of models spending too much complexity on weak evidence.',
-    'It is a budget: a parameter can be large only if it earns enough predictive value.',
-    'The math adds a penalty term to the data loss, controlled by lambda.',
-    'Manipulate lambda and watch coefficients shrink while total loss changes.',
-    'Mistake to avoid: stronger regularization is not always better; too much penalty underfits.',
-    'Check understanding by explaining why validation data should choose lambda.',
+    'Ridge is a spectral filter: direction a survives by a/(a+lambda), so weak directions are cut first.',
+    'Effective degrees of freedom is the sum of surviving fractions, and lambda only means something relative to the objective convention and n.',
+    'Manipulate lambda and watch weak directions vanish while strong ones pass, then compare early stopping as a different filter shape.',
+    'Mistake to avoid: copying a lambda between mean-form and sum-form objectives silently rescales the penalty by n.',
+    'Check understanding by computing what fraction of an a = 0.01 direction survives at lambda = 0.25.',
   ),
   'knn-naive-bayes-svm': cardSet(
     'kNN, Naive Bayes, and SVM solve classification with three different assumptions about the same feature space.',
