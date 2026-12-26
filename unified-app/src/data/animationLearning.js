@@ -599,12 +599,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by predicting whether a shifted token keeps its large mean after normalization.',
   ),
   relu: cardSet(
-    'ReLU solves the activation problem by giving networks a simple nonlinearity that keeps positive signal easy to pass.',
-    'Positive inputs go through unchanged; negative inputs are shut off.',
-    'The math is f(x)=max(0,x), with slope 1 on the active side and 0 on the blocked side.',
-    'Manipulate the input across zero and watch both output and local slope switch.',
-    'Mistake to avoid: a blocked ReLU has zero local gradient for that example.',
-    'Check understanding by identifying whether a negative pre-activation can send gradient backward.',
+    'ReLU solves the activation problem by cutting space into flat linear regions while passing positive signal unchanged.',
+    'Positive inputs go through unchanged; negative inputs are shut off, so one layer of n units carves at most 1+n+n(n-1)/2 regions in 2-D.',
+    'The math is f(x)=max(0,x): slope 1 active, 0 blocked, output mean 1/sqrt(2*pi) for standard normal input, and E[ReLU(z)^2]=Var(z)/2.',
+    'Manipulate units, bias and gain: count grid patterns against the region bound, kill units by shifting bias, and watch gain sqrt(2) hold signal power steady.',
+    'Mistake to avoid: inactive on most examples is not dead; dead means max z <= 0 over the whole dataset, and shifting the data can revive it.',
+    'Check understanding by predicting whether gain 1 or gain sqrt(2) preserves E[x^2] through twenty ReLU layers.',
   ),
   'leaky-relu': cardSet(
     'Leaky ReLU solves the dead-zone problem by giving negative pre-activations a small nonzero slope.',

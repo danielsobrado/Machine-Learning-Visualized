@@ -246,7 +246,7 @@ export const categories = [
     icon: Network,
     color: 'from-green-500 to-emerald-500',
     items: [
-      { id: 'relu', name: 'ReLU Activation', icon: Zap, description: 'Rectified linear unit function' },
+      { id: 'relu', name: 'ReLU: Regions, Dying, He Init', icon: Zap, description: 'Piecewise-linear regions, dataset-dead condition, He variance fixed point, mean shift vs GELU/SiLU' },
       { id: 'leaky-relu', name: 'Leaky ReLU', icon: Activity, description: 'ReLU with small negative slope' },
       { id: 'softmax', name: 'Softmax', icon: BarChart3, description: 'Probability distribution output' },
       { id: 'optimizers', name: 'Optimizers', icon: Settings, description: 'SGD, momentum, Adam, and mini-batch training dynamics' },

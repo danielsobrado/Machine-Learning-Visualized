@@ -49,3 +49,54 @@ test('invalid inputs fail explicitly', () => {
   assert.throws(() => reluTrainingStep({ input: 1, target: 0, weight: 1, bias: 0, learningRate: 0 }), RangeError);
   assert.throws(() => simulateReluTraining({ input: 1, target: 0, weight: 1, bias: 0, learningRate: 0.1, steps: 0 }), RangeError);
 });
+
+import {
+  deadFraction,
+  deadOnDataset,
+  gaussianMoments,
+  gridPatternCount,
+  negativeDip,
+  regionBound,
+  signalPropagation,
+} from './reluModel.js';
+
+test('region bound is n+1 in 1-D and 1+n+n(n-1)/2 in 2-D; seeded grid realises fewer', () => {
+  assert.equal(regionBound(16, 1), 17);
+  assert.equal(regionBound(16, 2), 137);
+  const grid = gridPatternCount({ units: 16 });
+  assert.equal(grid.bound, 137);
+  assert.ok(grid.patterns < grid.bound && grid.patterns > 50, `patterns ${grid.patterns}`);
+  assert.equal(gridPatternCount({ units: 16 }).patterns, grid.patterns);
+});
+
+test('dead means max z <= 0 over the dataset; shifting data revives without gradient', () => {
+  const dataset = [[1, 0], [0, 1], [-1, 2]];
+  const dead = deadOnDataset({ weights: [1, 1], bias: -3, dataset });
+  assert.equal(dead.dead, true);
+  assert.equal(dead.activeCount, 0);
+  const shifted = dataset.map(([x, y]) => [x + 3, y]);
+  assert.equal(deadOnDataset({ weights: [1, 1], bias: -3, dataset: shifted }).dead, false);
+  assert.equal(deadFraction({ bias: 0 }).fraction, 0);
+  assert.ok(deadFraction({ bias: -3 }).fraction > 0.25);
+});
+
+test('He gain holds E[x^2] roughly steady; gain 1 halves it per layer', () => {
+  const he = signalPropagation({ gain: Math.SQRT2 });
+  close(he.predictedPerLayer, 1, 1e-12);
+  assert.ok(he.secondMoments[20] > 0.5 && he.secondMoments[20] < 2.5, `he ${he.secondMoments[20]}`);
+  const unit = signalPropagation({ gain: 1 });
+  close(unit.predictedPerLayer, 0.5, 1e-12);
+  assert.ok(unit.secondMoments[10] < 0.01, `unit ${unit.secondMoments[10]}`);
+});
+
+test('Gaussian moments: ReLU mean shift is exact; GELU/SiLU dip below zero', () => {
+  const relu = gaussianMoments('relu');
+  close(relu.mean, 1 / Math.sqrt(2 * Math.PI), 1e-6);
+  close(relu.variance, 0.5 - 1 / (2 * Math.PI), 1e-6);
+  close(relu.secondMoment, 0.5, 1e-6);
+  assert.ok(gaussianMoments('gelu').mean < relu.mean);
+  assert.ok(gaussianMoments('silu').mean < gaussianMoments('gelu').mean);
+  close(negativeDip('gelu').min, -0.17, 0.01);
+  close(negativeDip('silu').min, -0.278, 0.01);
+  assert.equal(negativeDip('relu').min, 0);
+});

@@ -7,6 +7,7 @@ const ReluGraphPanel = lazy(() => import('./ReluGraphPanel'));
 const PracticePanel = lazy(() => import('./PracticePanel'));
 const ReluFailureLab = lazy(() => import('./ReluFailureLab'));
 const ActivationComparisonLab = lazy(() => import('./ActivationComparisonLab'));
+const ReluRegionsLab = lazy(() => import('./ReluRegionsLab'));
 
 const TABS = [
   { id: 'animation', label: 'Animation', icon: Play },
@@ -14,6 +15,7 @@ const TABS = [
   { id: 'compare', label: 'Compare activations', icon: Activity },
   { id: 'practice', label: 'Practice', icon: FlaskConical },
   { id: 'failure', label: 'Dying ReLU', icon: AlertTriangle },
+  { id: 'regions', label: 'Regions & init', icon: Activity },
   { id: 'assessment', label: 'Assessment', icon: GraduationCap },
 ];
 
@@ -53,6 +55,7 @@ export default function ReluAnimation() {
       case 'compare': return <ActivationComparisonLab />;
       case 'practice': return <PracticePanel />;
       case 'failure': return <ReluFailureLab />;
+      case 'regions': return <ReluRegionsLab />;
       case 'assessment': return <div className="mx-auto max-w-6xl p-4 md:p-6"><AssessmentPanel lessonId="relu" title="Activation functions check" /></div>;
       case 'animation':
       default: return <AnimationPanel />;
