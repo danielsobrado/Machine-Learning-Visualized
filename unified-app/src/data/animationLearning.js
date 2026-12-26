@@ -695,12 +695,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by predicting which centroid moves when one point changes cluster.',
   ),
   'attention-mechanism': cardSet(
-    'Attention solves the problem of selecting useful context instead of compressing everything equally.',
-    'A query asks questions of keys; the answers become weights over values.',
-    'The math scores query-key matches, applies softmax, then forms a weighted sum of values.',
-    'Manipulate a query or key and predict which value receives the largest weight.',
-    'Mistake to avoid: attention weights are contextual mixtures, not permanent word importance scores.',
-    'Check understanding by tracing one high score through softmax into the output vector.',
+    'Multi-head attention solves the problem of retrieving several relations at once, which one convex mix cannot do.',
+    'Heads split the width; they do not multiply it. Each head mixes in its own slice, then concat and the output projection recombine them.',
+    'The math keeps parameters at 4d² for any head count at fixed width, while head dim d/h caps each score matrix rank.',
+    'Sweep the planted score gap and watch two heads reach [1, 1] where one head is stuck at [0.5, 0.5]; ablate duplicate and unique heads.',
+    'Mistake to avoid: similar attention patterns do not make a head free to prune — ablation moves the output by its full contribution.',
+    'Check understanding by predicting parameter count when heads double at fixed width, and what compensation makes duplicate removal exact.',
   ),
   'self-attention': cardSet(
     'Self-attention solves the problem of letting every token build context from the same sequence.',

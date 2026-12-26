@@ -68,7 +68,7 @@ export const categories = [
     icon: Brain,
     color: 'from-purple-500 to-pink-500',
     items: [
-      { id: 'attention-mechanism', name: 'Attention Mechanism', icon: Target, description: 'The foundation of modern NLP' },
+      { id: 'attention-mechanism', name: 'Multi-Head Attention: Split, Don\'t Multiply', icon: Target, description: 'Heads split fixed width: concat and output projection, two-relation retrieval, redundancy and pruning by ablation, head-dim rank tradeoff' },
       { id: 'self-attention', name: 'Self-Attention: Content Addressing', icon: CircleDot, description: 'QKV roles, planted retrieval and softmax dilution, permutation equivariance, rank and convex-hull limits, multi-head accounting' },
       { id: 'attention-masks', name: 'Attention Masks: Visibility, Not Sparsity', icon: ShieldCheck, description: 'Finite-bias leakage, padding side, packed-document masks, sliding receptive fields, and why a dense mask saves no compute' },
       { id: 'positional-encoding', name: 'Positional Encoding', icon: Workflow, description: 'Adding position information' },
@@ -1186,6 +1186,13 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'intermediate',
     estimatedMinutes: 18,
     prerequisites: ['embeddings', 'softmax'],
+    learningObjectives: [
+      'Account for multi-head parameters and compute at fixed model width',
+      'Explain concat plus output projection as a sum over head blocks',
+      'Use alignment and ablation, not labels or pattern similarity, as specialization and pruning evidence',
+      'State the head-dimension rank tradeoff as heads multiply',
+    ],
+    commonMisconception: 'More heads at fixed width do not add parameters or width: each head gets a thinner slice, and a duplicate-looking head still moves the output by its full contribution when ablated.',
   },
   'self-attention': {
     difficulty: 'intermediate',

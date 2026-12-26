@@ -2,7 +2,7 @@ import { FRONTIER_CASE_STUDY_METADATA } from './frontierCaseStudyMetadata.js';
 
 export const LESSON_METADATA_OVERRIDES = {
   'attention-mechanism': {
-    description: 'Core learned routing for language, vision, audio, and multimodal transformer models',
+    description: 'Multi-head attention at fixed width: head splitting, concat/output projection, planted two-relation retrieval, ablation-based pruning and head-dim rank limits',
   },
   relu: {
     name: 'Activation Functions & ReLU',

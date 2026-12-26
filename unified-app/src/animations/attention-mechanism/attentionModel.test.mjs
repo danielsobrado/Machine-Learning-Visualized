@@ -5,7 +5,10 @@ import { ATTENTION_INTUITION_SCENARIOS } from './attentionIntuitionScenarios.js'
 import {
   attentionInterpretationTrap,
   dotProduct,
+  headPruningExperiment,
+  headSplitAccounting,
   multiHeadExperiment,
+  multiRelationExperiment,
   qkvExperiment,
   scaledDotProductAttention,
   scalingExperiment,
@@ -98,4 +101,41 @@ test('attention helpers reject malformed shapes', () => {
   assert.throws(() => dotProduct([1], [1, 2]), RangeError);
   assert.throws(() => scaledDotProductAttention({ query: [1], keys: [[1]], values: [[1], [2]] }), RangeError);
   assert.throws(() => scalingExperiment(0), RangeError);
+});
+
+test('head splitting at fixed width keeps params and MACs, shrinks head dim', () => {
+  const rows = headSplitAccounting();
+  rows.forEach((row) => {
+    assert.equal(row.projectionParams, 16384);
+    assert.equal(row.attentionMacsPerQuery, 16384);
+    assert.equal(row.kvBytesPerToken, 256);
+    assert.equal(row.heads * row.headDim, 64);
+  });
+  assert.equal(rows[0].softmaxElementsPerQuery, 128);
+  assert.equal(rows.at(-1).softmaxElementsPerQuery, 4096);
+  close(rows.find((r) => r.heads === 8).identityPatternRankError, Math.SQRT1_2);
+  close(rows.find((r) => r.heads === 16).identityPatternRankError, Math.sqrt(0.75));
+  assert.equal(rows.find((r) => r.heads === 8).fixedHeadDimParams, 1048576);
+  assert.throws(() => headSplitAccounting({ headCounts: [3] }), RangeError);
+});
+
+test('two planted heads retrieve two relations; one head cannot', () => {
+  const result = multiRelationExperiment(6);
+  close(result.alignment[0][0], 0.9926186332070158);
+  close(result.alignment[0][1], result.alignment[1][0]);
+  assert.ok(result.twoHeadError < 0.011);
+  close(result.singleHeadBestError, Math.SQRT1_2);
+  assert.ok(multiRelationExperiment(2).twoHeadError > result.twoHeadError);
+  close(result.permutationDiff, 0);
+  assert.throws(() => multiRelationExperiment(-1), RangeError);
+});
+
+test('duplicate heads still cost full ablation delta; compensation is exact', () => {
+  const result = headPruningExperiment();
+  close(result.heads[0].patternCosineToFirst, 1);
+  close(result.heads[1].ablationDelta, 0.6);
+  close(result.heads[2].ablationDelta, 0.8);
+  assert.ok(result.heads[3].ablationDelta < 0.02);
+  close(result.duplicateCompensationError, 0);
+  close(result.uniqueRemovalError, 0.8);
 });
