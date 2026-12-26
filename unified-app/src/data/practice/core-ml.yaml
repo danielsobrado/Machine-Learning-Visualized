@@ -9,12 +9,12 @@ gradient-descent:
     - ["Does gradient descent find the best solution?", "Only for bowl-shaped losses. In deep learning it finds one that is good enough."]
     - ["How would you pick a learning rate?", "Raise it on a short run until the loss gets unstable, then take a value well below that."]
   path:
-    - ask: The slope of the loss at your weight is positive. Where should the weight go?
-      pick: Down
-      not:
-        - ['Up, along the slope', 'That climbs the loss.']
-        - ['Nowhere until the slope is 0', 'You only reach slope 0 by moving.']
-      why: A positive slope means a larger weight gives a larger loss.
+    - ask: 'The loss is ½({mu}x² + {L}y²). Above which learning rate does descent diverge?'
+      with: { mu: [1, 2, 5], L: [50, 200, 1000] }
+      answer: 2 / L
+      digits: 3
+      traps: { 1 / L: 'That is where the steep direction stops overshooting, not where it diverges. Oscillation can still converge.', 2 / mu: 'The flat direction would allow that step. The steep one explodes long before.', 2 / (mu + L): 'That is the optimal fixed step, safely inside the stable range.' }
+      steps: ['In y, one step multiplies the error by 1 − {L}α.', 'It shrinks only while |1 − {L}α| < 1.', 'So α must stay below 2/{L} = {= 2/L}. The steepest direction sets the limit.']
     - ask: The weight is {w}, the gradient is {g} and the learning rate is {r}. What is the new weight?
       with: { w: [2, 5], g: [4, -6], r: [0.1, 0.5] }
       answer: w - r * g
@@ -26,12 +26,13 @@ gradient-descent:
       digits: 3
       traps: { 1 - 2 * r * n: 'The gradient shrinks as w shrinks. Recompute it at each step.' }
       steps: ['One step: w − {r} × 2w = {= 1-2*r} × w.', 'Repeat {n} times.', '{= 1-2*r}^{n} = {= (1-2*r)^n}.']
-    - ask: 'The loss reads 4, 9, 25, 80. What do you change?'
-      pick: Lower the learning rate
+    - ask: 'SGD loss has plateaued, bouncing around the same level for thousands of steps. You halve the learning rate. What happens?'
+      pick: The bounce level drops by about half, but reaching it takes about twice as long
       not:
-        - ['Train for longer', 'Each step makes it worse.']
-        - ['Use more data', 'The steps would still jump over the valley.']
-      why: Growing loss means that every step overshoots further than the last.
+        - ['It now converges exactly to the minimum', 'Constant-step SGD orbits at a noise floor. Only a decaying schedule removes it.']
+        - ['Nothing changes, the plateau is a local minimum', 'A noise floor looks like a plateau. The bounce itself is the tell.']
+        - ['The bounce doubles because steps are smaller', 'Smaller steps mean each noisy gradient moves you less.']
+      why: The stationary excess loss is roughly proportional to the step size, and the approach time is roughly inversely proportional to it.
     - ask: The gradient is almost 0 but the loss is still high. What could be true?
       pick: You are on a plateau or a saddle
       not:
@@ -44,7 +45,7 @@ gradient-descent:
     fn: fit(x, y, rate, steps)
     example: [[[1, 2], [2, 4], 0.1, 1], { w: 1, b: 0.6, losses: [10] }]
     more: [[[0, 1, 2, 3], [1, 3, 5, 7], 0.05, 200], [[-1, 1], [2, 2], 0.3, 4]]
-    hints: ['The gradient for w is the mean of 2 × error × x.', 'The gradient for b is the mean of 2 × error.', Compute both gradients before you change w or b.]
+    hints: ['Each example contributes its error, weighted by x for w and unweighted for b.', 'Average the contributions over the batch.', Compute both gradients before you change w or b.]
     solution: |
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
       let w = 0;
@@ -63,7 +64,7 @@ gradient-descent:
     warmups:
       derivative-square:
         task: "Return the slope of f(x) = x² at the point x."
-        hint: "The curve is flat at 0 and has a slope of 6 at x = 3."
+        hint: "The slope grows in proportion to x, and flips sign with it."
       derivative-squared-error:
         task: "The loss is the squared error. Return its slope with respect to the prediction."
         hint: "Which sign should it have when the prediction is too high?"

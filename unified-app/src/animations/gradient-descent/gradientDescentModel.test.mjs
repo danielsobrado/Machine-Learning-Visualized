@@ -10,6 +10,14 @@ import {
   nextWeight,
   simulateQuadraticDescent,
   updateMultiplier,
+  gdContraction,
+  momentumContraction,
+  stepsToReduce,
+  stabilityLimit,
+  sgdExcessLoss,
+  simulateSgdFloor,
+  saddleEscapeSteps,
+  exactLineSearchStep,
 } from './gradientDescentModel.js';
 
 test('gradient descent model follows the displayed quadratic update', () => {
@@ -87,4 +95,33 @@ test('simulation validates invalid inputs', () => {
   assert.throws(() => simulateQuadraticDescent({ learningRate: 0.1, startWeight: Number.NaN }), TypeError);
   assert.throws(() => simulateQuadraticDescent({ learningRate: 0.1, steps: 0 }), RangeError);
   assert.throws(() => simulateQuadraticDescent({ learningRate: 0.1, steps: 1.5 }), RangeError);
+});
+
+test('conditioning: GD steps grow like kappa, momentum like sqrt(kappa)', () => {
+  assert.equal(stepsToReduce(gdContraction(100)), 691);
+  assert.equal(stepsToReduce(momentumContraction(100)), 69);
+  assert.equal(stepsToReduce(gdContraction(1000)), 6908);
+  assert.equal(stepsToReduce(momentumContraction(1000)), 219);
+  assert.equal(stabilityLimit(100), 0.02);
+  assert.equal(gdContraction(1), 0);
+});
+
+test('SGD stationary floor matches seeded simulation and halves with alpha', () => {
+  const exact = sgdExcessLoss(0.1, 2);
+  assert.ok(Math.abs(exact - 0.1 / 3.6) < 1e-12);
+  const sim = simulateSgdFloor({ alpha: 0.1 });
+  assert.ok(Math.abs(sim - exact) / exact < 0.1, `${sim} vs ${exact}`);
+  assert.ok(sgdExcessLoss(0.05, 2) < exact / 1.9);
+});
+
+test('saddle escape is logarithmic in the offset and impossible at exactly zero', () => {
+  assert.ok(Math.abs(saddleEscapeSteps(0.1, 1e-6) - 75.78) < 0.01);
+  assert.equal(saddleEscapeSteps(0.1, 0), Infinity);
+});
+
+test('exact line search lands inside (1/L, 1/mu) and nearly solves the steep coordinate', () => {
+  const { alpha, nextX, nextY } = exactLineSearchStep(1, 100, 1, 0.1);
+  assert.ok(alpha > 0.01 && alpha < 1);
+  assert.ok(Math.abs(nextY) < 0.001);
+  assert.ok(nextX > 0.98);
 });

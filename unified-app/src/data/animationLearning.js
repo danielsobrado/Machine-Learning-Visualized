@@ -527,12 +527,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why a forest can generalize better even when each tree is noisy.',
   ),
   'gradient-descent': cardSet(
-    'Gradient descent solves the problem of improving parameters when the loss surface gives only local slope information.',
-    'Each step feels the uphill direction and walks a scaled distance downhill.',
-    'The math updates parameters with theta_next = theta - learning_rate * gradient.',
-    'Manipulate the learning rate and compare crawling, converging, and overshooting traces.',
-    'Mistake to avoid: the gradient is local, so one step does not guarantee the global minimum.',
-    'Check understanding by predicting the next step direction from the slope sign.',
+    'Gradient descent improves parameters using only local slope information.',
+    'The steepest direction caps the step at 2/L; the flattest sets how many steps you need.',
+    'Condition number kappa: GD contracts by (kappa-1)/(kappa+1) per step, momentum by (sqrt(kappa)-1)/(sqrt(kappa)+1).',
+    'Sweep kappa and compare GD and momentum step counts; then check the SGD noise floor.',
+    'Mistake to avoid: constant-step SGD does not converge to a point, it orbits at a noise floor.',
+    'Check understanding by predicting steps to 1e-6 at kappa=100, with and without momentum.',
   ),
   optimization: cardSet(
     'Optimization landscapes solve the problem of seeing why the same gradient signal can produce very different training paths.',

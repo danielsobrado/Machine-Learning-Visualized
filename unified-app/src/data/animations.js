@@ -299,7 +299,7 @@ export const categories = [
       { id: 'eigenvalue', name: 'Eigenvalues', icon: Sigma, description: 'Matrix eigendecomposition' },
       { id: 'svd', name: 'SVD', icon: ArrowRightLeft, description: 'Singular value decomposition' },
       { id: 'qr-decomposition', name: 'QR Decomposition', icon: Boxes, description: 'Orthogonal matrix factorization' },
-      { id: 'gradient-descent', name: 'Gradient Descent', icon: TrendingUp, description: 'Optimization algorithm' },
+      { id: 'gradient-descent', name: 'Gradient Descent: Conditioning Sets the Budget', icon: TrendingUp, description: 'Stability limit 2/L, condition number, momentum square root, SGD noise floor' },
       { id: 'optimization', name: 'Optimization Landscape', icon: Target, description: 'Exploring loss surfaces and minima' },
       { id: 'linear-regression', name: 'Linear Regression: BLUE, With Conditions', icon: LineChart, description: 'OLS assumptions, influence, heteroscedasticity, attenuation and collinearity' },
     ],
@@ -736,6 +736,12 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'beginner',
     estimatedMinutes: 18,
     prerequisites: ['linear-regression'],
+    learningObjectives: [
+      'State the stability limit alpha < 2/L and why the steepest direction sets it',
+      'Predict step counts from the condition number, with and without momentum',
+      'Explain the SGD noise floor and why only a decaying schedule removes it',
+    ],
+    commonMisconception: 'A smaller learning rate is not always safer overall: it slows the flat directions and, under SGD noise, trades a lower floor for a longer wait.',
   },
   optimizers: {
     difficulty: 'intermediate',

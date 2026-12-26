@@ -6,13 +6,15 @@ const GradientDescentPanel = lazy(() => import('./GradientDescentPanel'));
 const LossHistoryPanel = lazy(() => import('./LossHistoryPanel'));
 const PracticePanel = lazy(() => import('./PracticePanel'));
 const GradientDescentStabilityLab = lazy(() => import('./GradientDescentStabilityLab'));
+const ConditioningLab = lazy(() => import('./ConditioningLab'));
 
 const TABS = Object.freeze([
     { id: 'descent', label: '1. Gradient Descent', icon: Play, color: 'from-blue-500 to-cyan-500' },
     { id: 'history', label: '2. Loss History', icon: LineChart, color: 'from-green-500 to-emerald-500' },
     { id: 'practice', label: '3. Practice Lab', icon: FlaskConical, color: 'from-rose-500 to-red-500' },
     { id: 'stability', label: '4. Stability Lab', icon: Gauge, color: 'from-amber-500 to-orange-500' },
-    { id: 'assessment', label: '5. Knowledge Check', icon: HelpCircle, color: 'from-violet-500 to-purple-500' },
+    { id: 'conditioning', label: '5. Conditioning & Noise', icon: Gauge, color: 'from-cyan-500 to-blue-500' },
+    { id: 'assessment', label: '6. Knowledge Check', icon: HelpCircle, color: 'from-violet-500 to-purple-500' },
 ]);
 
 function LoadingPanel() {
@@ -68,6 +70,7 @@ export default function GradientDescentAnimation() {
                     />
                 )}
                 {activeTab === 'stability' && <GradientDescentStabilityLab />}
+                    {activeTab === 'conditioning' && <ConditioningLab />}
             </Suspense>
         );
     };
