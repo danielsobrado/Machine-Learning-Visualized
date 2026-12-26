@@ -3,6 +3,9 @@ import test from 'node:test';
 import {
   POINTS,
   buildRandomForest,
+  extrapolationReport,
+  importanceBiasReport,
+  leafProbabilityReport,
   effectiveIndependentTreeCount,
   ensembleVarianceRatio,
   fitDecisionTree,
@@ -14,6 +17,10 @@ import {
   outOfBagReport,
   predictBoosting,
   predictTree,
+  pruningReport,
+  rootInstabilityReport,
+  spuriousSplitReport,
+  xorGreedyReport,
   toScreen,
   treeAccuracy,
   treeSplitSegments,
@@ -132,4 +139,50 @@ test('toScreen projects normalized points into the split-map chart bounds', () =
     assert.ok(x >= 32 && x <= 328);
     assert.ok(y >= 32 && y <= 328);
   }
+});
+
+test('greedy splitting sees zero gain on XOR while forced depth two is exact', () => {
+  const report = xorGreedyReport();
+  assert.equal(report.rootGain, 0);
+  assert.equal(report.greedyAccuracy, 0.5);
+  assert.equal(report.forcedAccuracy, 1);
+});
+
+test('noise with many split choices outscores a true weak binary feature', () => {
+  const report = spuriousSplitReport();
+  assert.ok(report.noiseContinuousGain > report.trueWeakGain, `${report.noiseContinuousGain} vs ${report.trueWeakGain}`);
+  assert.ok(report.noiseContinuousGain > 2 * report.noiseBinaryGain);
+  closeTo(report.trueWeakGain, 0.02);
+});
+
+test('root split feature is near a coin flip under symmetric truth', () => {
+  const report = rootInstabilityReport();
+  assert.ok(report.rootXShare > 0.35 && report.rootXShare < 0.65);
+});
+
+test('validation-chosen pruning beats the full tree on held-out truth', () => {
+  const report = pruningReport();
+  assert.ok(report.prunedError < report.fullError - 0.05);
+  assert.ok(report.prunedLeaves < report.fullLeaves / 4);
+  assert.ok(report.prunedError > report.bayesError);
+});
+
+test('impurity importance gives most credit to a noise continuous feature', () => {
+  const report = importanceBiasReport();
+  assert.ok(report.noiseContinuousShare > 0.5);
+  assert.ok(report.noiseContinuousShare > 2 * report.trueBinaryShare);
+});
+
+test('pure leaf raw fraction has infinite expected log loss, smoothing does not', () => {
+  const report = leafProbabilityReport();
+  assert.equal(report.raw, 1);
+  assert.equal(report.rawExpectedLogLoss, Infinity);
+  closeTo(report.smoothed, 6 / 7);
+  assert.ok(report.smoothedExpectedLogLoss < report.truthExpectedLogLoss + 0.02);
+});
+
+test('regression tree prediction is flat beyond the training range', () => {
+  const report = extrapolationReport();
+  assert.equal(report.flat, true);
+  assert.ok(report.beyond < 1 && report.truthBeyond === 2);
 });

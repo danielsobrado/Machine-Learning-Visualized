@@ -1622,12 +1622,12 @@ tree-ensembles:
     - ["Can trees predict values beyond the training range?", "No. A leaf returns an average of values that it has seen."]
     - ["Why are boosted trees hard to beat on tables?", "They handle mixed units, gaps and thresholds without preparation."]
   path:
-    - ask: Random forests and boosting both use many trees. What is the difference?
-      pick: Boosting trees fix the errors of earlier ones
-      not:
-        - ['Forest trees fix the errors that earlier trees made', 'They are built independently.']
-        - ['Only boosting can predict numbers', 'Both can.']
-      why: A forest averages independent trees, and boosting adds them up one by one.
+    - ask: 'A leaf holds {k} examples, all positive. With Laplace smoothing (one imaginary example of each class added), what probability do you report for the positive class?'
+      with: { k: [5, 9, 3] }
+      answer: (k + 1) / (k + 2)
+      digits: 3
+      traps: { 1: 'The raw fraction is 1, but the first negative then costs infinite log loss.', 'k / (k + 2)': 'The imaginary positive example counts in the numerator too.', 'k / (k + 1)': 'Two imaginary examples are added, one of each class.' }
+      steps: ['Add one imaginary positive and one imaginary negative.', 'Positives become {k} + 1 out of {k} + 2 total.', 'Report {= (k + 1) / (k + 2)}: close to 1, never equal to it.']
     - ask: A node holds {a} cats and {b} dogs. You pick an animal, put it back and pick again. How likely are the two of different kinds? (This is the Gini impurity.)
       with: { a: [3, 8], b: [2, 7] }
       answer: 2 * a * b / (a + b) ^ 2
@@ -1644,19 +1644,19 @@ tree-ensembles:
         - ['Boosting forgets the earlier trees', 'It keeps all of them.']
         - ['The forest stops adding trees after a while', 'It adds them, and they are averaged.']
       why: Stop boosting early with a validation set.
-    - ask: You have a table with 50,000 rows and mixed columns. What is a strong first model?
-      pick: Gradient boosted trees
+    - ask: Impurity importance ranks a noise column with thousands of distinct values above a true weak binary feature. What is the best explanation?
+      pick: Many split choices let noise win spurious gain
       not:
-        - ['A large language model', 'It is slow and usually weaker on tables.']
-        - ['A single deep tree', 'It overfits.']
-      why: They handle mixed scales, missing values and interactions with little preparation.
+        - ['The noise column must secretly carry the signal', 'Seeded pure noise does this too; the bias is in the measure.']
+        - ['Binary features cannot be used by trees', 'They can; they just offer one possible split.']
+      why: Mean-decrease-impurity is biased toward features with many split points and is measured on training data. Confirm with permutation importance on held-out rows.
   build:
     title: Gradient boosting with stumps
     task: 'Predict y from one feature x. Start with the mean of y. In each round, find the threshold t (from the x values, except the largest) that splits x ≤ t and x > t with the least squared error on the leftovers, and add rate × the mean leftover of each side. The first threshold in ascending order wins ties. Return the predictions for the training rows.'
     fn: boost(x, y, rounds, rate)
     example: [[[1, 2, 3], [0, 0, 6], 1, 0.5], [1, 1, 4]]
     more: [[[1, 2, 3, 4], [1, 3, 2, 8], 3, 0.3], [[1, 2], [4, 6], 0, 0.1]]
-    hints: ['Leftover = y − current prediction.', 'For each threshold compute both means and the total squared error.', Update all predictions only after the best threshold is found.]
+    hints: ['Each round works on what the current predictions still miss.', 'For each threshold compute both side means and the total squared error.', Update all predictions only after the best threshold is found.]
     solution: |
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
       let predictions = y.map(() => mean(y));
@@ -1676,7 +1676,7 @@ tree-ensembles:
   drills:
     steps:
       - title: "How mixed is a node?"
-        task: "counts holds the number of examples per class. Return the Gini impurity: 1 minus the sum of the squared shares."
+        task: "counts holds the number of examples per class. Return the Gini impurity: the chance that two examples drawn with replacement from the node have different classes."
         fn: "gini(counts)"
         example: [[[5,5]], 0.5]
         more: [[[8,2]],[[4,0,0]]]
@@ -1720,7 +1720,7 @@ tree-ensembles:
             if (cost < best.cost - 1e-12) best = { t, cost };
           }
           return best.t;
-        hint: "For two classes the Gini impurity is 2 × share × (1 − share)."
+        hint: "For two classes, work out the chance of drawing one of each in either order."
         learned: "A tree is this search, repeated for each column and then again in each part."
 time-series-forecasting-track:
   recall:
