@@ -3,6 +3,7 @@ import {
   Crosshair,
   MousePointer2,
   Ruler,
+  Scale,
   ScanSearch,
   TrendingUp,
 } from 'lucide-react';
@@ -13,6 +14,7 @@ const DiagnosticsPanel = lazy(() => import('./DiagnosticsPanel.jsx'));
 const InfluenceLab = lazy(() => import('./InfluenceLab.jsx'));
 const InteractivePanel = lazy(() => import('./InteractivePanel.jsx'));
 const CostPanel = lazy(() => import('./CostPanel.jsx'));
+const AssumptionsLab = lazy(() => import('./AssumptionsLab.jsx'));
 
 const TABS = Object.freeze([
   { id: 'residuals', label: '1. Residuals', icon: Ruler, className: 'from-indigo-500 to-violet-500' },
@@ -20,6 +22,7 @@ const TABS = Object.freeze([
   { id: 'influence', label: '3. Influence Lab', icon: Crosshair, className: 'from-cyan-500 to-blue-500' },
   { id: 'interactive', label: '4. Interactive Fitter', icon: MousePointer2, className: 'from-blue-500 to-cyan-500' },
   { id: 'cost', label: '5. Cost Landscape', icon: TrendingUp, className: 'from-green-500 to-emerald-500' },
+  { id: 'assumptions', label: '6. Assumptions Lab', icon: Scale, className: 'from-amber-500 to-orange-500' },
 ]);
 
 function LoadingPanel() {
@@ -35,6 +38,7 @@ function panelFor(tabId) {
   if (tabId === 'influence') return <InfluenceLab />;
   if (tabId === 'interactive') return <InteractivePanel />;
   if (tabId === 'cost') return <CostPanel />;
+  if (tabId === 'assumptions') return <AssumptionsLab />;
   return <ResidualsPanel />;
 }
 

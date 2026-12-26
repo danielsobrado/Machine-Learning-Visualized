@@ -92,3 +92,48 @@ test('high-leverage off-trend point becomes strongly influential', () => {
   assert.ok(special.cooksDistance > thresholds.cooksDistance);
   assert.ok(Math.abs(special.slopeShift) > 0.5);
 });
+
+import {
+  attenuationFactor,
+  noiseRegressorR2,
+  predictionStandardError,
+  simulateAssumptionViolation,
+  simulateErrorsInVariables,
+  varianceInflationFactor,
+} from './linearRegressionModel.js';
+
+test('Gauss-Markov: homoscedastic OLS beats endpoints estimator and SE matches spread', () => {
+  const sim = simulateAssumptionViolation({ fan: 0 });
+  closeTo(sim.olsMean, 2, 0.02);
+  assert.ok(sim.endpointsVarianceExact > 7 * sim.olsVarianceExact);
+  closeTo(sim.classicalSe, sim.olsSd, 0.01);
+  closeTo(sim.wlsSd, sim.olsSd, 1e-9);
+});
+
+test('heteroscedasticity keeps OLS unbiased but classical SE understates and WLS wins', () => {
+  const sim = simulateAssumptionViolation({ fan: 1 });
+  closeTo(sim.olsMean, 2, 0.02);
+  assert.ok(sim.classicalSe < sim.olsSd);
+  assert.ok(sim.wlsSd < 0.75 * sim.olsSd);
+});
+
+test('errors in variables attenuate slope by reliability ratio', () => {
+  closeTo(attenuationFactor(1, 1), 0.5);
+  const eiv = simulateErrorsInVariables({ noiseSd: 1 });
+  closeTo(eiv.meanSlope, 1, 0.05);
+  closeTo(simulateErrorsInVariables({ noiseSd: 0 }).meanSlope, 2, 0.05);
+});
+
+test('collinearity VIF and extrapolation SE grow as stated', () => {
+  closeTo(varianceInflationFactor(0), 1);
+  assert.ok(varianceInflationFactor(0.99) > 50);
+  assert.ok(predictionStandardError(10).meanSe > 6 * predictionStandardError(2).meanSe);
+  assert.ok(predictionStandardError(2).predictionSe > predictionStandardError(2).meanSe);
+});
+
+test('noise regressors inflate in-sample R2 while adjusted R2 stays near zero', () => {
+  const rows = noiseRegressorR2();
+  for (let i = 1; i < rows.length; i += 1) assert.ok(rows[i].r2 >= rows[i - 1].r2);
+  assert.ok(rows[19].r2 > 0.4);
+  assert.ok(rows[19].adjustedR2 < 0.05);
+});

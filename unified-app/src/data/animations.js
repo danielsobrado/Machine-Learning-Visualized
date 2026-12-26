@@ -301,7 +301,7 @@ export const categories = [
       { id: 'qr-decomposition', name: 'QR Decomposition', icon: Boxes, description: 'Orthogonal matrix factorization' },
       { id: 'gradient-descent', name: 'Gradient Descent', icon: TrendingUp, description: 'Optimization algorithm' },
       { id: 'optimization', name: 'Optimization Landscape', icon: Target, description: 'Exploring loss surfaces and minima' },
-      { id: 'linear-regression', name: 'Linear Regression', icon: LineChart, description: 'Fitting linear models' },
+      { id: 'linear-regression', name: 'Linear Regression: BLUE, With Conditions', icon: LineChart, description: 'OLS assumptions, influence, heteroscedasticity, attenuation and collinearity' },
     ],
   },
   {

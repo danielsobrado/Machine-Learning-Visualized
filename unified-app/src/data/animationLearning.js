@@ -195,7 +195,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'The line is a compromise: it moves to reduce all residuals, not to pass through every point.',
     'The math compares predictions with targets through residuals, then chooses parameters that reduce squared error.',
     'Manipulate slope and intercept, then watch which residuals shrink and which grow.',
-    'Mistake to avoid: a lower training error alone does not prove the line will generalize.',
+    'Mistake to avoid: heteroscedasticity breaks classical standard errors and efficiency, not unbiasedness; noise in x attenuates the slope.',
     'Check understanding by predicting whether a slope change raises or lowers total residual error.',
   ),
   'train-validation-test-split': cardSet(
