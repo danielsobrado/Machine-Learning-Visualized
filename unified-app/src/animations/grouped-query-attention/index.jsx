@@ -6,7 +6,10 @@ import {
   QUERY_OPTIONS,
 } from './groupedQueryAttentionConstants.js';
 import {
+  alignedBottleneckError,
+  attentionAccounting,
   buildGroupedQueryStats,
+  conversionPooling,
   validKvHeadOptions,
 } from './groupedQueryAttentionModel.js';
 
@@ -62,6 +65,17 @@ export default function GroupedQueryAttentionAnimation() {
     sequenceLength,
     headDim,
   }), [headDim, queryHeads, safeKvHeads, sequenceLength]);
+
+  const accounting = useMemo(() => attentionAccounting({
+    queryHeads,
+    kvHeads: safeKvHeads,
+    sequenceLength,
+    headDim,
+  }), [headDim, queryHeads, safeKvHeads, sequenceLength]);
+  const pooling = useMemo(
+    () => [0, 0.5, 0.9, 0.99, 1].map((similarity) => conversionPooling({ groupSize: stats.groupSize, similarity })),
+    [stats.groupSize],
+  );
 
   useEffect(() => {
     if (safeKvHeads !== kvHeads) setKvHeads(safeKvHeads);
@@ -222,6 +236,60 @@ export default function GroupedQueryAttentionAnimation() {
                   </div>
                 ))}
               </div>
+            </section>
+
+
+            <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+              <h2 className="text-lg font-bold text-slate-950">Sharing shrinks the cache, not the attention</h2>
+              <p className="mt-2 text-sm text-slate-700">
+                Exact accounting at d_model = {formatNumber(accounting.dModel)} (query heads x head dim, biases excluded).
+                Projection parameters fall to {(accounting.paramRatio * 100).toFixed(1)}% of MHA
+                ({formatNumber(accounting.params.total)} vs {formatNumber(accounting.params.mhaTotal)} per layer), because
+                only W_K and W_V shrink. But every query head still scores every cached position:
+                decode attention stays {formatNumber(accounting.decodeAttentionMacs)} MACs and{' '}
+                {formatNumber(accounting.softmaxElements)} softmax elements per layer per step, exactly as in MHA.
+                What falls is storage and unique K/V read traffic: {formatNumber(accounting.cacheBytesPerTokenPerLayer)} bytes
+                cached per token per layer vs {formatNumber(accounting.mhaCacheBytesPerTokenPerLayer)} for MHA.
+              </p>
+              <p className="mt-2 text-sm text-slate-700">
+                Implementation trap: expanding shared heads with repeat_interleave and materialising the result
+                stores {formatBytes(accounting.expandedCacheBytesPerLayer)} per layer — the full MHA payload — and
+                negates the saving. The grouped and expanded computations are identical (verified exactly in the
+                model tests); the saving exists only if the kernel broadcasts one KV head to its group instead of
+                copying it. Plain repeat instead of repeat_interleave also pairs query heads with the wrong KV head.
+              </p>
+            </section>
+
+            <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+              <h2 className="text-lg font-bold text-slate-950">What sharing costs: conversion pooling, measured</h2>
+              <p className="mt-2 text-sm text-slate-700">
+                Converting a trained MHA model to GQA by mean-pooling the KV heads in each group (the published
+                recipe, followed by brief uptraining) is exact only when the pooled heads already agree. Planted
+                seeded heads with within-group correlation rho, group size {stats.groupSize}, same queries at every rho:
+              </p>
+              <div className="mt-3 grid gap-2 md:grid-cols-5">
+                {pooling.map((row) => (
+                  <div key={row.similarity} className="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700">
+                    <div className="font-semibold text-slate-950">rho = {row.similarity}</div>
+                    <div>output error {(row.relativeOutputError * 100).toFixed(1)}%</div>
+                    <div>mass shift {(row.meanMassShift * 100).toFixed(1)}%</div>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-sm text-slate-700">
+                Worst case for expressivity: if every query head in a group attends the same single token, the group
+                output is the output projection applied to copies of one shared vector, so its rank is at most the
+                head dimension. Against what independent value heads can realise, the best possible relative error
+                at group size {stats.groupSize} is {(alignedBottleneckError(stats.groupSize) * 100).toFixed(1)}%.
+                Distinct queries can still attend different positions — the loss bites when heads need different
+                features of the same token, which is why trained GQA models learn around it rather than hitting it.
+              </p>
+              <p className="mt-2 text-sm text-slate-700">
+                Cluster: <a className="font-bold underline" href="/animation/attention-mechanism">Multi-head attention</a> ·{' '}
+                <a className="font-bold underline" href="/animation/kv-cache">KV cache</a> ·{' '}
+                <a className="font-bold underline" href="/animation/multi-head-latent-attention">Multi-head latent attention</a> ·{' '}
+                <a className="font-bold underline" href="/animation/efficient-llm-serving">Efficient LLM serving</a>
+              </p>
             </section>
 
             <section className="grid gap-4 md:grid-cols-3">

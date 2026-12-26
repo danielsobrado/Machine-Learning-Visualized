@@ -79,7 +79,7 @@ export const categories = [
       { id: 'transformer-token-generation', name: 'Token Generation Loop', icon: MessageSquare, description: 'Logits, sampling, token append, and KV cache reuse' },
       { id: 'sampling-strategies', name: 'Sampling Strategies', icon: Dice1, description: 'Greedy, beam, temperature, top-k, and top-p decoding tradeoffs' },
       { id: 'coconut-latent-reasoning', name: 'Coconut: Chain of Continuous Thought', icon: Brain, description: 'Reasoning in hidden-state space instead of language tokens' },
-      { id: 'grouped-query-attention', name: 'Grouped-Query Attention', icon: Users, description: 'Efficient attention with grouped queries' },
+      { id: 'grouped-query-attention', name: 'Grouped-Query Attention: Share KV, Keep Queries', icon: Users, description: 'MHA/GQA/MQA sharing: exact params, cache and bandwidth, attention MACs unchanged, conversion pooling and the aligned-token bottleneck' },
       { id: 'kv-cache', name: 'KV Cache: Exact, Memory-Bound', icon: Database, description: 'Cached decoding is exact; the cost is storing and re-reading K/V for every token, layer and sequence' },
       { id: 'flash-attention', name: 'FlashAttention: Exact, IO-Aware', icon: Zap, description: 'Tiled online softmax: same dense attention, less HBM traffic, linear stored state' },
       {
@@ -1728,6 +1728,13 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'advanced',
     estimatedMinutes: 18,
     prerequisites: ['self-attention', 'kv-cache'],
+    learningObjectives: [
+      'Account for MHA, GQA and MQA projection parameters, cache bytes and unique KV read traffic at fixed query heads',
+      'Explain why sharing KV heads leaves attention MACs and softmax size unchanged',
+      'Show repeat_interleave expansion equals the grouped computation, and why materialising it negates the saving',
+      'Predict conversion-pooling damage from within-group head similarity and state the aligned-token rank bottleneck',
+    ],
+    commonMisconception: 'GQA does not make attention cheaper per query head or shrink the whole layer proportionally: cache falls with KV heads, parameters fall less, and attention MACs do not fall at all.',
   },
   'rag-chunking-context': {
     difficulty: 'intermediate',

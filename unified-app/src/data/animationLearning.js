@@ -759,12 +759,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why a position-reset bug changes logits while correct caching changes nothing, and why eviction error tracks dropped attention mass.',
   ),
   'grouped-query-attention': cardSet(
-    'Grouped-query attention solves the problem of shrinking long-context KV cache without collapsing all heads into one shared cache.',
-    'Several query heads share each key/value head, so the model keeps many query views while storing fewer K/V vectors.',
-    'The math maps each query head to a smaller set of KV heads; MHA has equal counts, MQA has one KV head, and GQA sits between them.',
-    'Manipulate query heads, KV heads, context length, and head dimension to compare cache memory, bandwidth, and sharing ratio.',
-    'Mistake to avoid: GQA does not reduce the number of query heads; it reduces how many K/V heads are stored and read.',
-    'Check understanding by identifying when a configuration is MHA, MQA, or GQA and explaining the tradeoff.',
+    'Grouped-query attention solves KV cache storage and read bandwidth growing with every query head, without collapsing to one shared KV head as in MQA.',
+    'Query heads stay distinct and numerous; groups of them share one key/value head, so only W_K, W_V and the cache shrink.',
+    'The math: cache bytes scale with KV heads, projection parameters fall from 4d^2 toward 2d^2, but decode attention MACs and softmax elements are unchanged because every query head still scores every position.',
+    'Manipulate query heads, KV heads, context and head dim, then check measured conversion pooling: exact when grouped heads agree, costly when they diverge.',
+    'Mistake to avoid: materialising repeat_interleave expansion restores the full MHA cache payload; the saving needs a kernel that broadcasts the shared head.',
+    'Check understanding by predicting cache, parameter and MAC ratios when KV heads quarter, and why plain repeat pairs heads wrongly.',
   ),
   'flash-attention': cardSet(
     'FlashAttention solves exact attention being memory-bound: the unfused kernel writes and re-reads an N x N score matrix in HBM, at arithmetic intensity far below the hardware ridge.',
