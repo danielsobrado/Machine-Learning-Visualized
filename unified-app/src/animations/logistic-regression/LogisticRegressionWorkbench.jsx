@@ -3,6 +3,7 @@ import { AlertTriangle, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import DecisionSurface from './DecisionSurface.jsx';
 import DeploymentPolicyLab from './DeploymentPolicyLab.jsx';
 import SeparationRegularizationLab from './SeparationRegularizationLab.jsx';
+import CalibrationOddsLab from './CalibrationOddsLab.jsx';
 import {
   PRESETS,
   THRESHOLD_RANGE,
@@ -214,6 +215,7 @@ export default function LogisticRegressionWorkbench() {
 
       <DeploymentPolicyLab scored={validationScores} threshold={threshold} onThresholdChange={setThreshold} />
       <SeparationRegularizationLab />
+      <CalibrationOddsLab />
     </>
   );
 }

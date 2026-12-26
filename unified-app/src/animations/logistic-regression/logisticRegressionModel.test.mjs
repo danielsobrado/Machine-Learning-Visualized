@@ -5,6 +5,7 @@ import {
   POINTS,
   VALIDATION_POINTS,
   binaryLogLoss,
+  calibrationExperiment,
   boundaryLine,
   brierScore,
   calibratedCostThreshold,
@@ -15,15 +16,20 @@ import {
   fitLogisticRegression,
   fitPresetModel,
   logit,
+  logitGradients,
   metricPercent,
   modelLogit,
   modelProbability,
+  oddsRatio,
+  priorShiftIntercept,
+  probabilityAfterOddsFactor,
   normalizeFeature,
   safeRatio,
   scorePoint,
   scorePoints,
   separationExperiment,
   sigmoid,
+  sigmoidDerivative,
   summarize,
   thresholdSweep,
 } from './logisticRegressionModel.js';
@@ -175,4 +181,33 @@ test('invalid fitting, threshold, and scoring inputs fail explicitly', () => {
   assert.throws(() => scorePoint({ risk: Number.NaN, engagement: 2, y: 0 }, 1, 1, 0), TypeError);
   assert.equal(safeRatio(3, 0), 0);
   assert.equal(metricPercent(0.625), '63%');
+});
+
+test('sigmoid saturation stalls squared error, not log loss', () => {
+  closeTo(sigmoidDerivative(0), 0.25, 1e-12);
+  assert.ok(sigmoidDerivative(5) < 0.007);
+  const wrong = logitGradients(5, 0);
+  assert.ok(wrong.logLoss > 0.99);
+  assert.ok(wrong.squaredError < 0.007);
+});
+
+test('coefficients multiply odds; probability change depends on the base', () => {
+  closeTo(oddsRatio(Math.log(2)), 2, 1e-12);
+  closeTo(probabilityAfterOddsFactor(0.1, 2), 0.1818, 1e-3);
+  closeTo(probabilityAfterOddsFactor(0.5, 2), 2 / 3, 1e-12);
+  closeTo(probabilityAfterOddsFactor(0.9, 2), 0.9474, 1e-3);
+  closeTo(priorShiftIntercept(0.5, 0.05), -2.944, 1e-3);
+});
+
+test('temperature breaks calibration while accuracy is untouched', () => {
+  const calibrated = calibrationExperiment(1);
+  for (const temperature of [0.5, 2, 3]) {
+    const result = calibrationExperiment(temperature);
+    assert.equal(result.accuracy, calibrated.accuracy);
+    assert.ok(result.ece > calibrated.ece + 0.05, `T=${temperature} ece ${result.ece}`);
+    assert.ok(result.logLoss > calibrated.logLoss);
+    assert.ok(result.brier > calibrated.brier);
+  }
+  assert.ok(calibrated.ece < 0.02);
+  assert.deepEqual(calibrationExperiment(2), calibrationExperiment(2));
 });

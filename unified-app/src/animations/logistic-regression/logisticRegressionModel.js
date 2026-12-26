@@ -502,3 +502,92 @@ function solveLinearSystem(matrix, vector) {
 
   return augmented.map((row) => row[size]);
 }
+
+// --- Audit additions: saturation, odds, calibration ---
+export function sigmoidDerivative(z) {
+  const p = sigmoid(z);
+  return p * (1 - p);
+}
+
+// Gradient of Bernoulli log loss wrt the logit: p - y. It does NOT vanish
+// when the model is confidently wrong, unlike squared error on p, whose
+// gradient carries the extra sigmoid-derivative factor.
+export function logitGradients(z, y) {
+  const p = sigmoid(z);
+  return { logLoss: p - y, squaredError: (p - y) * p * (1 - p) };
+}
+
+export function oddsRatio(weight) {
+  return Math.exp(weight);
+}
+
+// Multiplying odds by a factor moves probability by an amount that depends
+// on the starting probability; a coefficient is not a probability change.
+export function probabilityAfterOddsFactor(probability, factor) {
+  if (!(probability > 0 && probability < 1)) throw new RangeError('probability must be strictly between 0 and 1');
+  if (!(factor > 0)) throw new RangeError('factor must be positive');
+  const odds = (probability / (1 - probability)) * factor;
+  return odds / (1 + odds);
+}
+
+// Intercept correction when only the class prevalence changes between
+// training and deployment (prior-probability shift).
+export function priorShiftIntercept(trainPrevalence, deployPrevalence) {
+  for (const value of [trainPrevalence, deployPrevalence]) {
+    if (!(value > 0 && value < 1)) throw new RangeError('prevalence must be strictly between 0 and 1');
+  }
+  return Math.log(deployPrevalence / (1 - deployPrevalence))
+    - Math.log(trainPrevalence / (1 - trainPrevalence));
+}
+
+function mulberry32(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Seeded ground truth: labels are drawn from sigmoid(z), so temperature 1 is
+// calibrated by construction. Reporting sigmoid(z / T) keeps every ranking
+// and every 0.5-threshold decision identical while calibration degrades.
+export function calibrationExperiment(temperature, { seed = 12345, count = 4000, spread = 1.6 } = {}) {
+  if (!(temperature > 0)) throw new RangeError('temperature must be positive');
+  const random = mulberry32(seed);
+  const gaussian = () => Math.sqrt(-2 * Math.log(Math.max(random(), 1e-12))) * Math.cos(2 * Math.PI * random());
+  const bins = Array.from({ length: 10 }, () => ({ count: 0, predicted: 0, observed: 0 }));
+  let logLoss = 0;
+  let brier = 0;
+  let correct = 0;
+  for (let i = 0; i < count; i += 1) {
+    const z = spread * gaussian();
+    const y = random() < sigmoid(z) ? 1 : 0;
+    const p = sigmoid(z / temperature);
+    logLoss += -(y * Math.log(p) + (1 - y) * Math.log(1 - p));
+    brier += (p - y) ** 2;
+    if ((p >= 0.5) === (y === 1)) correct += 1;
+    const bin = bins[Math.min(9, Math.floor(p * 10))];
+    bin.count += 1;
+    bin.predicted += p;
+    bin.observed += y;
+  }
+  const ece = bins.reduce(
+    (sum, bin) => sum + (bin.count ? (bin.count / count) * Math.abs(bin.predicted / bin.count - bin.observed / bin.count) : 0),
+    0,
+  );
+  return {
+    temperature,
+    logLoss: logLoss / count,
+    brier: brier / count,
+    accuracy: correct / count,
+    ece,
+    bins: bins.map((bin) => ({
+      count: bin.count,
+      meanPredicted: bin.count ? bin.predicted / bin.count : null,
+      observedRate: bin.count ? bin.observed / bin.count : null,
+    })),
+  };
+}
