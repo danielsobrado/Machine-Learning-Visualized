@@ -6,7 +6,7 @@ import {
   CROSS_ENTROPY_DEFAULTS,
   CROSS_ENTROPY_SCENARIOS,
 } from './crossEntropyConfig';
-import { buildBatchReductionLab, buildCrossEntropyLab } from './crossEntropyModel';
+import { buildBatchReductionLab, buildCrossEntropyLab, buildOptimumLab } from './crossEntropyModel';
 
 const CLASS_NAMES = ['cat', 'dog', 'fox'];
 
@@ -35,6 +35,13 @@ export default function CrossEntropyAnimation() {
   const scenario = CROSS_ENTROPY_SCENARIOS.find((item) => item.id === scenarioId);
   const lab = useMemo(() => buildCrossEntropyLab({ scenario, logitScale, labelSmoothing }), [scenario, logitScale, labelSmoothing]);
   const batchLab = useMemo(() => buildBatchReductionLab(CROSS_ENTROPY_BATCH_EXAMPLES), []);
+  const [flipRate, setFlipRate] = useState(0.2);
+  const [positiveWeight, setPositiveWeight] = useState(10);
+  const [focalGamma, setFocalGamma] = useState(2);
+  const optimum = useMemo(
+    () => buildOptimumLab({ flipRate, positiveWeight, focalGamma }),
+    [flipRate, positiveWeight, focalGamma],
+  );
 
   const correctCautious = scenarioLab('correct-cautious');
   const correctConfident = scenarioLab('correct-confident');
@@ -195,6 +202,90 @@ export default function CrossEntropyAnimation() {
           <AlertTriangle className="mr-2 inline" size={16} /> The raw exp(1000) path overflows, but stable log-sum-exp keeps the cross-entropy finite.
         </div>
       )}
+
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><Gauge size={16} /> What the optimum actually is</h3>
+        <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-700">
+          Cross-entropy is a <strong>proper scoring rule</strong>: expected loss is minimised by reporting the distribution the labels are
+          actually drawn from, and any other report pays exactly KL(truth ‖ report) extra. That is also the trap — change the label
+          distribution or the loss, and the optimum moves away from the clean truth.
+        </p>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {optimum.reports.map((row) => (
+            <Stat
+              key={row.label}
+              label={row.label}
+              value={row.expectedLoss.toFixed(3)}
+              detail={`expected nats · excess over H(truth) ${row.excess.toFixed(3)}`}
+            />
+          ))}
+        </div>
+        <p className="mt-3 text-sm leading-6 text-slate-700">
+          Truth is [0.7, 0.2, 0.1], H = {optimum.truthEntropy.toFixed(3)}. Sharpening it to 0.91 on the top class feels more decisive
+          and costs {(optimum.reports[1].expectedLoss - optimum.reports[0].expectedLoss).toFixed(3)} nats in expectation. Honesty is the optimum — for this loss, against these labels.
+        </p>
+
+        <div className="mt-5 grid gap-4 md:grid-cols-3">
+          <label className="grid gap-2 text-sm font-bold text-slate-700">
+            Label flip rate: {(flipRate * 100).toFixed(0)}%
+            <input type="range" min="0" max="0.5" step="0.01" value={flipRate} onChange={(event) => setFlipRate(Number(event.target.value))} />
+          </label>
+          <label className="grid gap-2 text-sm font-bold text-slate-700">
+            Positive class weight: {positiveWeight}×
+            <input type="range" min="1" max="99" step="1" value={positiveWeight} onChange={(event) => setPositiveWeight(Number(event.target.value))} />
+          </label>
+          <label className="grid gap-2 text-sm font-bold text-slate-700">
+            Focal γ: {focalGamma.toFixed(1)}
+            <input type="range" min="0" max="5" step="0.5" value={focalGamma} onChange={(event) => setFocalGamma(Number(event.target.value))} />
+          </label>
+        </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+            <strong className="block text-xs uppercase tracking-wide text-amber-700">Label noise moves the target</strong>
+            Clean P(y=1) = 0.90, but with {(flipRate * 100).toFixed(0)}% of labels flipped the loss-minimising report is{' '}
+            <strong>{optimum.labelNoise.optimum.toFixed(3)}</strong>. Reporting the clean truth scores{' '}
+            {optimum.labelNoise.lossAtTruth.toFixed(3)} against the noisy labels; reporting the noisy optimum scores{' '}
+            {optimum.labelNoise.lossAtOptimum.toFixed(3)}. The model is not miscalibrated by accident — it is calibrated to the labels it was given.
+          </div>
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+            <strong className="block text-xs uppercase tracking-wide text-amber-700">Class weights move it too</strong>
+            At 1% prevalence with positive weight {positiveWeight}×, the optimum report is{' '}
+            <strong>{(optimum.classWeight.optimum * 100).toFixed(1)}%</strong>, not 1%: q* ∝ w·p. Thresholding that report at 0.5 is
+            really thresholding the true probability at {(optimum.classWeight.impliedThreshold * 100).toFixed(1)}%. Weighted training
+            buys recall with calibration — recalibrate before quoting probabilities.
+          </div>
+          <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-950">
+            <strong className="block text-xs uppercase tracking-wide text-rose-700">Focal loss is not proper</strong>
+            Focal loss (1−p<sub>true</sub>)<sup>γ</sup>·CE down-weights easy examples: at γ = {focalGamma.toFixed(1)} an easy p = 0.9 example
+            contributes {optimum.focal.easyLoss.toFixed(4)} instead of {optimum.focal.easyCrossEntropy.toFixed(3)}. But its optimum for a
+            true probability of 0.90 is reporting <strong>{optimum.focal.optimum.toFixed(3)}</strong> — deliberately under-confident.
+            At γ = 0 it is cross-entropy again and the optimum returns to 0.90.
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-4 text-sm leading-6 text-cyan-950">
+            <strong className="block text-xs uppercase tracking-wide text-cyan-700">Perplexity is exp(loss)</strong>
+            Mean loss {optimum.perplexityRows.map((row) => row.loss.toFixed(2)).join(' / ')} nats is perplexity{' '}
+            {optimum.perplexityRows.map((row) => row.perplexity.toFixed(1)).join(' / ')} — the effective number of equally likely choices
+            per token. Uniform over K classes gives loss ln K and perplexity exactly K, which is the baseline any loss value needs.
+          </div>
+          <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-4 text-sm leading-6 text-cyan-950">
+            <strong className="block text-xs uppercase tracking-wide text-cyan-700">Token-mean ≠ sequence-mean</strong>
+            One 2-token sequence at mean loss 0.10 and one 10-token sequence at 1.00: averaging over tokens gives{' '}
+            <strong>{optimum.reduction.tokenMean.toFixed(2)}</strong>, averaging over sequences gives{' '}
+            <strong>{optimum.reduction.sequenceMean.toFixed(2)}</strong>. Same losses, different objective — long sequences dominate a
+            token-mean. Ignored positions and padding change the denominator too, so the reduction is part of the reported number.
+          </div>
+        </div>
+
+        <p className="mt-4 rounded-lg border border-violet-200 bg-violet-50 p-4 text-sm leading-6 text-violet-950">
+          <strong>Check:</strong> a model trained with 20% flipped labels reports 0.74 where the clean rate is 0.90. Is it under-confident?
+          No — 0.74 is the exact optimum against the labels it saw. Fix the labels, smooth them, or recalibrate; more training on the
+          same labels only reaches 0.74 more precisely.
+        </p>
+      </section>
 
       <AssessmentPanel lessonId="cross-entropy" title="Cross-Entropy check" />
     </div>

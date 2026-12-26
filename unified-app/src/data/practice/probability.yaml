@@ -886,12 +886,12 @@ cross-entropy:
     - ["What does label smoothing do?", "It aims for 0.9 instead of 1, so the model does not become too sure."]
     - ["What do you compare a loss value with?", "With guessing, which gives ln(number of classes)."]
   path:
-    - ask: When is the cross-entropy loss of a prediction large?
-      pick: When the model is sure and wrong
-      not:
-        - ['When the model is unsure about all classes', 'Being unsure costs a moderate amount.']
-        - ['When there are many classes to choose from', 'Only the probability of the right class counts.']
-      why: −ln(p) grows without limit as p goes to 0.
+    - ask: 'The clean rate of the positive class is 0.90, but {eta} of the training labels are flipped at random. A model trained to minimise cross-entropy on these labels will converge to reporting what probability?'
+      with: { eta: [0.2, 0.1, 0.3] }
+      answer: 0.9 * (1 - eta) + 0.1 * eta
+      digits: 3
+      traps: { 0.9: 'That is the clean truth, but the loss only sees the flipped labels.', '0.9 - eta': 'Flips also turn negatives into positives, which adds some back.', '0.9 * (1 - eta)': 'You removed flipped positives but forgot negatives flipped into positives.' }
+      steps: ['Observed positive rate: 0.9 × (1 − {eta}) + 0.1 × {eta}.', 'Expected cross-entropy is minimised by reporting the distribution the labels are drawn from.', 'So the optimum is {= 0.9 * (1 - eta) + 0.1 * eta}, calibrated to the noisy labels, not the truth.']
     - ask: The model gives the right class a probability of {a} in one example and {b} in another. What is the average loss (natural log)?
       with: { a: [0.9, 0.8], b: [0.1, 0.01] }
       answer: 0 - (ln(a) + ln(b)) / 2
@@ -909,19 +909,19 @@ cross-entropy:
         - ['Exactly 1 for the right class', 'That gives a loss of 0.']
         - ['The same value for all classes', 'That gives ln(number of classes).']
       why: Compute the loss from the scores, or keep probabilities away from 0.
-    - ask: Some of your labels are wrong. Which change makes the training less sensitive?
-      pick: Aim for 0.9 instead of 1 for the label
-      not:
-        - ['Train until the loss is 0', 'Then the wrong labels are learned by heart.']
-        - ['Square the cross-entropy of every single label', 'That punishes the wrong labels even more.']
-      why: Label smoothing stops the model from becoming completely sure.
+    - ask: 'Positives are 1% of the data and you weight the positive class {w} times in the loss. For an input whose true positive probability is exactly the 1% base rate, what probability does the loss-minimising model report?'
+      with: { w: [10, 5, 20] }
+      answer: w * 0.01 / (w * 0.01 + 0.99)
+      digits: 3
+      traps: { 0.01: 'Weighting moves the optimum away from the true probability.', 'w * 0.01': 'The weighted shares still have to be renormalised to sum to 1.', 0.5: 'That needs a weight of 99 at 1% prevalence.' }
+      steps: ['The optimum report is proportional to weight × probability for each class.', 'Positive share: {w} × 0.01 = {= w * 0.01}; negative share: 1 × 0.99.', 'Renormalise: {= w * 0.01} ÷ ({= w * 0.01} + 0.99) = {= w * 0.01 / (w * 0.01 + 0.99)}. Recalibrate before quoting it as a probability.']
   build:
     title: Cross-entropy that never breaks
-    task: 'Given raw scores per example and the target class, return the mean loss with label smoothing: the target gets 1 − s, and s is shared equally among all classes (target included). Compute log-probabilities as score − max − ln Σ e^(score − max), so that scores like 1000 work.'
+    task: 'Given raw scores per example and the target class, return the mean loss with label smoothing: the target gets 1 − s, and s is shared equally among all classes (target included). Scores like 1000 must not overflow.'
     fn: smoothedLoss(scores, targets, s)
     example: [[[[0, 0]], [0], 0], 0.6931]
     more: [[[[1000, 0, -1000]], [0], 0], [[[2, 1, 0], [0, 3, 1]], [0, 2], 0.1]]
-    hints: ['The weight of class c is (1 − s if c is the target, else 0) + s ÷ number of classes.', 'Loss = −Σ weight × log-probability.', Average over the examples at the end.]
+    hints: ['Work with log-probabilities, and shift the scores before exponentiating anything.', 'Every class contributes now, not only the target, because smoothing gives each a share.', Average over the examples at the end.]
     solution: |
       const losses = scores.map((row, example) => {
         const top = Math.max(...row);

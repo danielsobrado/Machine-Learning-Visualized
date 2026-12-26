@@ -373,7 +373,7 @@ export const categories = [
       { id: 'loss-functions-likelihoods', name: 'Loss Functions as Likelihoods', icon: Sigma, description: 'Connect squared error and cross-entropy to negative log-likelihood' },
       { id: 'expected-value-variance', name: 'Expected Value & Variance', icon: Calculator, description: 'Statistical moments' },
       { id: 'entropy', name: 'Entropy', icon: Activity, description: 'Information entropy measure' },
-      { id: 'cross-entropy', name: 'Cross-Entropy', icon: Shuffle, description: 'Loss function for classification' },
+      { id: 'cross-entropy', name: 'Cross-Entropy: Honesty Is the Optimum', icon: Shuffle, description: 'Proper scoring, label-noise and class-weight optima, focal loss, perplexity and reduction conventions' },
       { id: 'cosine-similarity', name: 'Cosine Similarity', icon: Target, description: 'Vector similarity measure' },
       { id: 'spearman-correlation', name: 'Spearman Correlation', icon: TrendingUp, description: 'Rank-based correlation' },
     ],
@@ -731,6 +731,12 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'intermediate',
     estimatedMinutes: 15,
     prerequisites: ['softmax', 'entropy'],
+    learningObjectives: [
+      'Explain proper scoring: expected cross-entropy is minimised by reporting the label distribution, excess is KL',
+      'Predict how label noise and class weights move the optimum away from the clean truth, and why focal loss is not proper',
+      'Convert mean loss to perplexity and state which reduction (sum, token-mean, sequence-mean) a reported number used',
+    ],
+    commonMisconception: 'A model reporting 0.74 where the clean rate is 0.90 is not under-confident if 20% of its training labels were flipped: 0.74 is the exact optimum against those labels.',
   },
   'gradient-descent': {
     difficulty: 'beginner',

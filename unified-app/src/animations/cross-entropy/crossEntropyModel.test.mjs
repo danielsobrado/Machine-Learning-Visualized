@@ -3,6 +3,13 @@ import test from 'node:test';
 import {
   batchCrossEntropy,
   binaryCrossEntropy,
+  buildOptimumLab,
+  expectedCrossEntropy,
+  focalLoss,
+  focalOptimum,
+  noisyLabelOptimum,
+  perplexity,
+  weightedOptimum,
   buildBatchReductionLab,
   buildCrossEntropyLab,
   categoricalCrossEntropy,
@@ -110,4 +117,51 @@ test('invalid reductions and malformed weights fail explicitly', () => {
   assert.throws(() => batchCrossEntropy(CROSS_ENTROPY_BATCH_EXAMPLES, 'median'), RangeError);
   assert.throws(() => batchCrossEntropy(CROSS_ENTROPY_BATCH_EXAMPLES, 'mean', [1, -1, 1]), RangeError);
   assert.throws(() => batchCrossEntropy(CROSS_ENTROPY_BATCH_EXAMPLES, 'mean', [0, 0, 0]), RangeError);
+});
+
+test('proper scoring: reporting the truth minimises expected cross-entropy, excess is KL', () => {
+  const lab = buildOptimumLab();
+  assert.ok(Math.abs(lab.reports[0].expectedLoss - lab.truthEntropy) < 1e-12);
+  assert.ok(Math.abs(lab.reports[0].excess) < 1e-12);
+  // Sharpening 0.7 to 0.907 costs about 0.186 nats in expectation.
+  assert.ok(Math.abs(lab.reports[1].excess - 0.1856) < 1e-3);
+  assert.ok(Math.abs(lab.reports[2].expectedLoss - Math.log(3)) < 1e-12);
+  const truth = [0.7, 0.2, 0.1];
+  assert.ok(expectedCrossEntropy(truth, truth) < expectedCrossEntropy(truth, [0.34, 0.33, 0.33]));
+});
+
+test('label noise moves the optimum to the noisy label distribution', () => {
+  assert.ok(Math.abs(noisyLabelOptimum(0.9, 0.2) - 0.74) < 1e-12);
+  assert.equal(noisyLabelOptimum(0.9, 0), 0.9);
+  assert.ok(Math.abs(noisyLabelOptimum(0.9, 0.5) - 0.5) < 1e-12);
+  const lab = buildOptimumLab();
+  assert.ok(lab.labelNoise.lossAtOptimum < lab.labelNoise.lossAtTruth);
+  assert.throws(() => noisyLabelOptimum(0.9, 0.6), RangeError);
+});
+
+test('class weighting shifts the optimum to q proportional to w times p', () => {
+  const [positive] = weightedOptimum([0.01, 0.99], [10, 1]);
+  assert.ok(Math.abs(positive - 0.1 / 1.09) < 1e-12);
+  const lab = buildOptimumLab();
+  assert.ok(Math.abs(lab.classWeight.impliedThreshold - 1 / 11) < 1e-12);
+  // Weight 99 at 1% prevalence makes the optimum report exactly 0.5.
+  assert.ok(Math.abs(weightedOptimum([0.01, 0.99], [99, 1])[0] - 0.5) < 1e-12);
+  assert.throws(() => weightedOptimum([0.01, 0.99], [0, 1]), RangeError);
+});
+
+test('focal loss is not proper: gamma 2 optimum under-reports a 0.9 truth', () => {
+  assert.ok(Math.abs(focalOptimum(0.9, 0) - 0.9) < 1e-6);
+  const optimum = focalOptimum(0.9, 2);
+  assert.ok(Math.abs(optimum - 0.6942) < 1e-3);
+  assert.ok(focalOptimum(0.9, 5) < optimum);
+  assert.ok(Math.abs(focalLoss(0.9, 2) - 0.01 * -Math.log(0.9)) < 1e-12);
+  assert.throws(() => focalLoss(0, 2), RangeError);
+});
+
+test('perplexity is exp(mean loss) and token-mean differs from sequence-mean', () => {
+  assert.ok(Math.abs(perplexity(Math.log(10)) - 10) < 1e-9);
+  assert.equal(perplexity(0), 1);
+  const lab = buildOptimumLab();
+  assert.ok(Math.abs(lab.reduction.tokenMean - 0.85) < 1e-12);
+  assert.ok(Math.abs(lab.reduction.sequenceMean - 0.55) < 1e-12);
 });

@@ -202,3 +202,142 @@ export function buildCrossEntropyLab({ scenario, logitScale, labelSmoothing }) {
     trueClassProbability: prediction[scenario.targetIndex],
   };
 }
+
+// --- Audit additions: what the optimum actually is -------------------------
+// Expected cross-entropy is minimised by reporting the distribution the
+// labels are actually drawn from (proper scoring). Anything that changes
+// that distribution -- label noise, class weights -- moves the optimum,
+// and focal loss is not proper at all: its optimum is not the truth.
+
+export function expectedCrossEntropy(trueDistribution, reported) {
+  return categoricalCrossEntropy(trueDistribution, reported);
+}
+
+export function noisyLabelOptimum(trueProbability, flipRate) {
+  if (!Number.isFinite(trueProbability) || trueProbability < 0 || trueProbability > 1) {
+    throw new RangeError('trueProbability must be in [0, 1]');
+  }
+  if (!Number.isFinite(flipRate) || flipRate < 0 || flipRate > 0.5) {
+    throw new RangeError('flipRate must be in [0, 0.5]');
+  }
+  // Symmetric flips: observed P(y=1) = p(1-eta) + (1-p)eta. Expected
+  // cross-entropy against the noisy labels is minimised by reporting
+  // exactly this, not the clean truth.
+  return trueProbability * (1 - flipRate) + (1 - trueProbability) * flipRate;
+}
+
+export function weightedOptimum(probabilities, classWeights) {
+  validateDistribution(probabilities, 'probabilities');
+  if (!Array.isArray(classWeights) || classWeights.length !== probabilities.length
+    || classWeights.some((value) => !Number.isFinite(value) || value <= 0)) {
+    throw new RangeError('classWeights must be positive finite values matching probabilities');
+  }
+  // Minimising sum_c w_c p_c (-ln q_c) over the simplex gives q*_c ~ w_c p_c.
+  const scaled = probabilities.map((value, index) => value * classWeights[index]);
+  const total = scaled.reduce((sum, value) => sum + value, 0);
+  return scaled.map((value) => value / total);
+}
+
+export function focalLoss(trueClassProbability, gamma) {
+  if (!Number.isFinite(trueClassProbability) || trueClassProbability <= 0 || trueClassProbability > 1) {
+    throw new RangeError('trueClassProbability must be in (0, 1]');
+  }
+  if (!Number.isFinite(gamma) || gamma < 0) throw new RangeError('gamma must be non-negative');
+  return ((1 - trueClassProbability) ** gamma) * -Math.log(trueClassProbability);
+}
+
+export function focalOptimum(trueProbability, gamma) {
+  if (!Number.isFinite(trueProbability) || trueProbability <= 0 || trueProbability >= 1) {
+    throw new RangeError('trueProbability must be in (0, 1)');
+  }
+  if (!Number.isFinite(gamma) || gamma < 0) throw new RangeError('gamma must be non-negative');
+  // Expected focal loss for reporting q when the truth is p. Minimised by
+  // ternary search; at gamma = 0 this is cross-entropy and q* = p.
+  const expected = (q) => trueProbability * focalLoss(q, gamma)
+    + (1 - trueProbability) * focalLoss(1 - q, gamma);
+  let low = 1e-12;
+  let high = 1 - 1e-12;
+  for (let iteration = 0; iteration < 200; iteration += 1) {
+    const first = low + (high - low) / 3;
+    const second = high - (high - low) / 3;
+    if (expected(first) < expected(second)) high = second;
+    else low = first;
+  }
+  return (low + high) / 2;
+}
+
+export function perplexity(meanCrossEntropyNats) {
+  if (!Number.isFinite(meanCrossEntropyNats) || meanCrossEntropyNats < 0) {
+    throw new RangeError('meanCrossEntropyNats must be non-negative');
+  }
+  return Math.exp(meanCrossEntropyNats);
+}
+
+export function buildOptimumLab({ flipRate = 0.2, positiveWeight = 10, focalGamma = 2 } = {}) {
+  const truth = [0.7, 0.2, 0.1];
+  const sharpenedRaw = truth.map((value) => value * value);
+  const sharpenedTotal = sharpenedRaw.reduce((sum, value) => sum + value, 0);
+  const reports = [
+    { label: 'Report the truth', reported: truth },
+    { label: 'Sharpen it (square, renormalise)', reported: sharpenedRaw.map((value) => value / sharpenedTotal) },
+    { label: 'Report uniform', reported: truth.map(() => 1 / truth.length) },
+  ].map((row) => ({
+    ...row,
+    expectedLoss: expectedCrossEntropy(truth, row.reported),
+    excess: klDivergence(truth, row.reported),
+  }));
+
+  const cleanProbability = 0.9;
+  const noisyOptimum = noisyLabelOptimum(cleanProbability, flipRate);
+  const binaryExpected = (observed, reported) => -(
+    observed * Math.log(reported) + (1 - observed) * Math.log(1 - reported)
+  );
+
+  const prevalence = 0.01;
+  const weighted = weightedOptimum([prevalence, 1 - prevalence], [positiveWeight, 1]);
+
+  const focalTruth = 0.9;
+
+  // Same per-token losses, two reductions: token-mean weights long
+  // sequences more; sequence-mean weights every sequence equally.
+  const sequences = [
+    { tokens: 2, meanLoss: 0.1 },
+    { tokens: 10, meanLoss: 1.0 },
+  ];
+  const tokenMean = sequences.reduce((sum, seq) => sum + seq.tokens * seq.meanLoss, 0)
+    / sequences.reduce((sum, seq) => sum + seq.tokens, 0);
+  const sequenceMean = sequences.reduce((sum, seq) => sum + seq.meanLoss, 0) / sequences.length;
+
+  return {
+    truth,
+    truthEntropy: entropy(truth),
+    reports,
+    labelNoise: {
+      cleanProbability,
+      flipRate,
+      optimum: noisyOptimum,
+      lossAtOptimum: binaryExpected(noisyOptimum, noisyOptimum),
+      lossAtTruth: binaryExpected(noisyOptimum, cleanProbability),
+    },
+    classWeight: {
+      prevalence,
+      positiveWeight,
+      optimum: weighted[0],
+      impliedThreshold: 1 / (1 + positiveWeight),
+    },
+    focal: {
+      trueProbability: focalTruth,
+      gamma: focalGamma,
+      optimum: focalOptimum(focalTruth, focalGamma),
+      easyLoss: focalLoss(0.9, focalGamma),
+      hardLoss: focalLoss(0.1, focalGamma),
+      easyCrossEntropy: -Math.log(0.9),
+      hardCrossEntropy: -Math.log(0.1),
+    },
+    reduction: { sequences, tokenMean, sequenceMean },
+    perplexityRows: [0, Math.log(2), 1, Math.log(10)].map((loss) => ({
+      loss,
+      perplexity: perplexity(loss),
+    })),
+  };
+}
