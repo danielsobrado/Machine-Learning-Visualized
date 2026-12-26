@@ -544,11 +544,11 @@ export const LEARNING_CARD_OVERRIDES = {
   ),
   'neural-network': cardSet(
     'A neural network solves the problem of composing many learned transformations into a flexible predictor.',
-    'Each layer computes weighted sums, adds bias, and applies a nonlinear activation before passing values onward.',
-    'The core layer equation is h_l = sigma(W_l h_{l-1} + b_l), with gradients flowing backward by the chain rule.',
-    'Step through one XOR input to connect forward activations, loss, backward gradients, and the weight update.',
-    'Mistake to avoid: stacking linear layers without activations is still just one linear map.',
-    'Check understanding by naming where nonlinearity enters and where the first loss gradient appears.',
+    'Each layer computes weighted sums, adds bias, and applies a nonlinear activation; identical hidden units receive identical gradients and never split, so random initialisation is what makes units different functions.',
+    'The core layer equation is h_l = sigma(W_l h_{l-1} + b_l); one hidden ReLU layer with w units has at most w + 1 linear pieces in 1-D, while composing the tent map L times gives 2^L pieces.',
+    'Train XOR from identical and from seeded random initialisation, then sweep width past the interpolation threshold where test error peaks.',
+    'Mistake to avoid: universal approximation promises a representing network exists on a compact set, not that training finds it or that it extrapolates.',
+    'Check understanding by explaining why more epochs cannot fix identical initialisation.',
   ),
   optimizers: cardSet(
     'Optimizers solve the problem of turning noisy training gradients into useful parameter updates over many steps.',

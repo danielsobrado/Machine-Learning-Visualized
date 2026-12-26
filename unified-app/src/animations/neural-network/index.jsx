@@ -360,6 +360,12 @@ function App() {
   }, []);
 
   const initializeWeights = () => {
+    // Seeded so the walkthrough is reproducible; identical units would never split.
+    let seedState = 7;
+    const seeded = () => {
+      seedState = (seedState * 1664525 + 1013904223) >>> 0;
+      return seedState / 4294967296;
+    };
     const newWeights = [];
     for (let l = 0; l < NETWORK.layers.length - 1; l++) {
       const fromSize = NETWORK.layers[l].neurons;
@@ -368,7 +374,7 @@ function App() {
       for (let i = 0; i < fromSize; i++) {
         const row = [];
         for (let j = 0; j < toSize; j++) {
-          row.push((Math.random() - 0.5) * 2);
+          row.push((seeded() - 0.5) * 2);
         }
         layerWeights.push(row);
       }
@@ -943,12 +949,12 @@ function App() {
                   <div className="text-gray-800">XOR Accuracy</div>
                 </div>
                 <div className="text-center p-4 bg-gray-800/50 rounded-lg">
-                  <div className="text-3xl font-bold text-blue-600">84.3%</div>
-                  <div className="text-gray-800">Titanic Accuracy</div>
+                  <div className="text-3xl font-bold text-blue-600">2–4–4–1</div>
+                  <div className="text-gray-800">Walkthrough Shape</div>
                 </div>
                 <div className="text-center p-4 bg-gray-800/50 rounded-lg">
-                  <div className="text-3xl font-bold text-purple-600">993</div>
-                  <div className="text-gray-800">Parameters</div>
+                  <div className="text-3xl font-bold text-purple-600">37</div>
+                  <div className="text-gray-800">Weights + Biases</div>
                 </div>
                 <div className="text-center p-4 bg-gray-800/50 rounded-lg">
                   <div className="text-3xl font-bold text-yellow-400">0</div>
@@ -1038,7 +1044,7 @@ function App() {
           Built with React + GSAP | Rust implementation:{' '}
           <a href="https://github.com/danielsobrado/Machine-Learning-Visualized/tree/main/mini-nn"
             className="text-blue-600 hover:text-blue-300">mini-nn</a>
-          {' '}| 84.3% Titanic accuracy, 100% XOR accuracy
+          
         </div>
       </div>
     </div>

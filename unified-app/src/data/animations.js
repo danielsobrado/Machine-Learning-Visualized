@@ -255,7 +255,7 @@ export const categories = [
       { id: 'conv2d', name: 'Conv2D', icon: Grid3X3, description: '2D convolutional layers' },
       { id: 'max-pooling', name: 'Max Pooling', icon: Maximize, description: 'Downsampling in convolutional networks' },
       { id: 'conv-relu', name: 'Conv + ReLU', icon: Box, description: 'Convolution with activation' },
-      { id: 'neural-network', name: 'Neural Network Overview', icon: Network, description: 'How artificial neural networks function' },
+      { id: 'neural-network', name: 'Neural Network: Symmetry, Width, Depth', icon: Network, description: 'Identical units never split, depth buys linear pieces exponentially, and test error peaks at the interpolation threshold' },
       { id: 'computation-graph-backprop', name: 'Computation Graph & Backpropagation', icon: Workflow, description: 'Forward values, local derivatives, reverse accumulation, and updates' },
       { id: 'initialization', name: 'Initialization', icon: Sparkles, description: 'Xavier, He, and signal scale through deep networks' },
       { id: 'training-loop-dynamics', name: 'Training Loop Dynamics', icon: Activity, description: 'Mini-batch noise, optimizer steps, loss curves, and validation behavior' },

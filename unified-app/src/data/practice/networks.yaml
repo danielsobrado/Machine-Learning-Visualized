@@ -901,12 +901,12 @@ neural-network:
     - ["What is an epoch?", "One pass over all training data."]
     - ["When is a network the wrong tool?", "With little data in a table, or when you must explain each decision."]
   path:
-    - ask: What does one neuron compute?
-      pick: 'A weighted sum plus a bias, then a bend'
+    - ask: Every hidden unit starts with exactly the same weights, bias and output weight. Training runs for many epochs. What happens?
+      pick: 'The units stay identical and act as one'
       not:
-        - ['The largest of its inputs', 'That is max pooling.']
-        - ['A stored answer for each input', 'It stores weights, not answers.']
-      why: Everything a network does is built from this step.
+        - ['They slowly specialise into different roles', 'Identical units receive identical gradients at every step, so nothing ever makes them differ.']
+        - ['The loss falls to zero given enough epochs', 'One effective hidden unit cannot represent XOR, however long it trains.']
+      why: Random initialisation exists to break this symmetry, not for stability.
     - ask: A network has layers of {a}, {b} and {c} neurons, fully connected, with biases. How many weights does it have in total?
       with: { a: [2, 10, 784], b: [4, 32], c: [1, 10] }
       answer: (a + 1) * b + (b + 1) * c
@@ -917,25 +917,24 @@ neural-network:
       answer: 2 * (h * w - t) * h
       traps: { 2 * (h * w - t): 'Multiply by the input of this weight, too.', (h * w - t) * h: 'The square brings a factor of 2.' }
       steps: ['Output: {h} × {w} = {= h*w}. Error: {= h*w-t}.', 'Slope of the square: 2 × {= h*w-t} = {= 2*(h*w-t)}.', 'Times the input {h}: {= 2*(h*w-t)*h}.']
-    - ask: Training loss is near 0 and validation loss keeps rising. What is happening?
-      pick: The network memorises the training data
+    - ask: A model has about as many parameters as training examples and just reaches zero training error, yet test error spikes. Widening it further makes test error fall again. What is this?
+      pick: 'The interpolation peak at parameters ≈ examples'
       not:
-        - ['The network is too small', 'Then even the training loss would stay high.']
-        - ['The learning rate is too low', 'The training loss shows that it learns quickly.']
-      why: Stop earlier, get more data or add regularisation.
-    - ask: You predict house prices from 8 columns with 500 rows. Is a network with a million weights a good start?
-      pick: 'No, begin with a simple model'
-      not:
-        - ['Yes, more weights are always safer', 'It can memorise 500 rows with ease.']
-        - ['Yes, as long as every layer uses ReLU', 'The activation does not add data.']
-      why: A linear model or a small tree ensemble gives a baseline that is hard to beat here.
+        - ['Proof that bigger models always generalise worse', 'Past the peak, test error fell again in the same sweep.']
+        - ['A learning rate that is suddenly too high', 'The spike sits at the interpolation threshold, not at a step-size change.']
+      why: Near p = n the fit must use huge cancelling weights to interpolate noise; well past it, minimum-norm solutions spread the fit out.
+    - ask: 'A deep construction folds the input into {pieces} linear pieces. One hidden ReLU layer has at most one more piece than it has units. How many units does the shallow version need at least?'
+      with: { pieces: [64, 256, 1024] }
+      answer: pieces - 1
+      traps: { pieces: 'w units give at most w + 1 pieces, so one unit fewer already suffices.', pieces / 2: 'Each shallow unit adds at most one breakpoint, not two pieces.' }
+      steps: ['Pieces needed: {pieces}.', 'Units w give at most w + 1 pieces.', 'So w = {pieces} − 1 = {= pieces-1}.']
   build:
     title: Train a network on XOR
     task: 'The network has two inputs, two tanh hidden neurons and one linear output. Do one step of gradient descent on the mean of (output − target)² over all examples and return { loss, params }, where loss is the value before the step. params is { W, b, v, c } with hidden i = tanh(W[i]·x + b[i]) and output = v·hidden + c.'
     fn: trainStep(params, examples, rate)
     example: [[{ W: [[0, 0], [0, 0]], b: [0, 0], v: [1, 1], c: 0 }, [{ x: [1, 0], y: 1 }], 0.1], { loss: 1, params: { W: [[0.2, 0], [0.2, 0]], b: [0.2, 0.2], v: [1, 1], c: 0.2 } }]
     more: [[{ W: [[1, -1], [0.5, 1]], b: [0, 0.1], v: [1, -1], c: 0.2 }, [{ x: [0, 0], y: 0 }, { x: [0, 1], y: 1 }, { x: [1, 0], y: 1 }, { x: [1, 1], y: 0 }], 0.05]]
-    hints: ['The slope of tanh is 1 − tanh².', 'With error e, the gradient for v[i] is 2e·hidden[i]. For b[i] it is 2e·v[i]·(1 − hidden[i]²).', Add up all gradients before changing any weight.]
+    hints: ['Work out each hidden value and the output error before touching any parameter.', 'Each parameter gradient is the error signal arriving at it times what it multiplied.', Add up all gradients before changing any weight.]
     solution: |
       const { W, b, v, c } = params;
       const passes = examples.map(({ x, y }) => {
@@ -993,7 +992,7 @@ neural-network:
             const sums = W.map((weights, i) => weights.reduce((sum, weight, j) => sum + weight * values[j], b[i]));
             return index === layers.length - 1 ? sums : sums.map((value) => Math.max(0, value));
           }, x);
-        hint: "The output of one layer is the input of the next. reduce fits well."
+        hint: "The output of one layer is the input of the next; only the last layer skips the bend."
         learned: "A deep network is a loop. The last layer stays linear so that it can output any number."
 computation-graph-backprop:
   recall:
