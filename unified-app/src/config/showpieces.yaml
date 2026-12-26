@@ -55,7 +55,7 @@ neural-network:
 
 self-attention:
   title: Attention is a mix, and the mix always adds up to one
-  caption: Each word at the bottom fills its bar with information from the words at the top. Ribbon width is the attention weight. Pick a word to isolate its mix.
+  caption: Each word at the bottom fills its bar with information from the words at the top. Ribbon width is the attention weight for this hand-set toy sentence (embeddings and projections chosen, not trained), with temperature starting at 0.2 so the mix is sharper than the standard temperature 1. Pick a word to isolate its mix.
   controls:
     - { id: query, type: choice, label: Word, value: tired, options: [{ id: all, label: All }, { id: The, label: The }, { id: animal, label: animal }, { id: crossed, label: crossed }, { id: street, label: street }, { id: tired, label: tired }] }
     - { id: temperature, type: range, label: Temperature, min: 0.05, max: 2, step: 0.05, value: 0.2, digits: 2 }

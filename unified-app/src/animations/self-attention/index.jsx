@@ -9,11 +9,13 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import { BarTrack, Plate, Readouts } from '../_shared/notebook';
 import {
   attentionMatrix,
   attentionRow,
   buildTokenProjections,
   entropy,
+  planSelfAttention,
   scalingSimulation,
 } from './selfAttentionModel.js';
 
@@ -87,6 +89,7 @@ function WeightBars({ title, weights, detail }) {
 
 export default function SelfAttentionAnimation() {
   const projections = useMemo(() => buildTokenProjections(), []);
+  const plan = useMemo(() => planSelfAttention(), []);
   const [queryIndex, setQueryIndex] = useState(4);
   const [temperature, setTemperature] = useState(1);
   const [causalMask, setCausalMask] = useState(false);
@@ -135,7 +138,7 @@ export default function SelfAttentionAnimation() {
             <p className="text-xs font-black uppercase tracking-wide text-cyan-300">Transformer foundation · real Q/K/V math</p>
             <h1 className="mt-2 text-2xl font-black md:text-3xl">Self-Attention: trace one token from embedding to context</h1>
             <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-300">
-              Every vector on this page is computed. Token embeddings are projected into Q, K, and V, scaled dot products become softmax weights, masks are applied before softmax, and the final context vector is a weighted sum of values.
+              Every vector on this page is computed, but the five embeddings and the three projection matrices are hand-set for this toy sentence, not trained — the weights show the mechanism, not what a trained model would attend to. Token embeddings are projected into Q, K, and V, scaled dot products become softmax weights, masks are applied before softmax, and the final context vector is a weighted sum of values.
             </p>
           </div>
           <button type="button" onClick={reset} className="inline-flex items-center gap-2 rounded-lg border border-slate-600 bg-slate-900 px-4 py-2 text-sm font-bold text-white">
@@ -333,6 +336,93 @@ export default function SelfAttentionAnimation() {
           The scaled row stays a distribution the model can still move with gradients.
         </p>
       </section>
+
+
+      <Plate
+        label="Content addressing"
+        title="A query finds content, not a position — and softmax dilutes it"
+        note="Planted associative recall, seeded: keys are Gaussian vectors, the query is one stored key exactly, values are unit vectors. Argmax usually finds the planted item even at 512 keys, but the softmax mass on it collapses, so the mixed value is mostly other items. Retrieval by content works; sharp retrieval needs a score gap that grows like ln N, or a larger head dimension. The same keys and queries are reused at every length, so the sweep is paired."
+      >
+        {plan.retrieval16.map((row) => (
+          <BarTrack
+            key={row.n}
+            label={`${row.n} keys, dₖ=16 — argmax correct ${(row.argmaxAccuracy * 100).toFixed(0)}%, value error ${(row.relativeValueError * 100).toFixed(0)}%`}
+            value={`${(row.targetMass * 100).toFixed(1)}% mass`}
+            width={row.targetMass * 100}
+            tone="accent"
+          />
+        ))}
+        <Readouts items={[
+          {
+            label: 'Same task, dₖ=4, 512 keys',
+            value: `${(plan.retrieval4[3].argmaxAccuracy * 100).toFixed(0)}% argmax`,
+            detail: `target mass ${(plan.retrieval4[3].targetMass * 100).toFixed(1)}% — a small head cannot keep many keys apart`,
+          },
+          {
+            label: 'Gap for half the mass',
+            value: `ln(N−1) = ${plan.dilution8192.gapForHalf.toFixed(1)} at N=8192`,
+            detail: `a fixed gap of 2 keeps ${(plan.dilution128.targetWeight * 100).toFixed(1)}% at N=128 and ${(plan.dilution8192.targetWeight * 100).toFixed(2)}% at N=8192`,
+          },
+          {
+            label: 'Identical keys',
+            value: `${(plan.duplicates.perCopy * 100).toFixed(1)}% each`,
+            detail: `four copies of one key split ${(plan.duplicates.total * 100).toFixed(0)}% of the mass exactly; if their values differ, no query can separate them`,
+          },
+        ]} />
+      </Plate>
+
+      <Plate
+        label="Limits"
+        title="No order, low-rank scores, outputs inside the value hull"
+        note="Nothing in softmax(QKᵀ/√dₖ)V mentions position: permuting the tokens permutes the outputs identically, which is why positional encoding exists as its own lesson. The score matrix has rank at most dₖ, so score patterns of higher rank are unreachable however the projections are trained. And each output is a convex combination of values — positive weights summing to one — so it lies inside their hull and cannot amplify or subtract."
+      >
+        <Readouts items={[
+          {
+            label: 'Permute tokens, outputs follow',
+            value: `max diff ${plan.permutation.plainMaxDiff.toExponential(0)}`,
+            detail: `adding position vectors first breaks it: max diff ${plan.permutation.positionedMaxDiff.toFixed(3)}`,
+          },
+          {
+            label: `Score rank at dₖ=${plan.rankHull.dimension}, N=${plan.rankHull.n}`,
+            value: `${plan.rankHull.scoreRank}`,
+            detail: `best rank-${plan.rankHull.dimension} approximation to a permutation score pattern still has ${(plan.rankHull.permutationBestRelativeError * 100).toFixed(0)}% relative error`,
+          },
+          {
+            label: 'Output norm vs largest value norm',
+            value: `${plan.rankHull.maxOutputNorm.toFixed(2)} ≤ ${plan.rankHull.maxValueNorm.toFixed(2)}`,
+            detail: 'on the toy sentence above; a convex mix cannot exceed its largest ingredient',
+          },
+          {
+            label: 'Attention is not symmetric',
+            value: `max |W − Wᵀ| = ${plan.roles.matrixAsymmetry.toFixed(3)}`,
+            detail: 'queries ask, keys advertise: swapping Wq and Wk changes the weights, while changing Wv leaves them exactly unchanged',
+          },
+        ]} />
+      </Plate>
+
+      <Plate
+        label="Multi-head"
+        title="Heads split the width; they do not multiply the cost"
+        note="At fixed width d, splitting into h heads keeps projection parameters (4d² including the output matrix) and attention arithmetic (2N²d MACs) exactly constant. What changes is the number of separate row-stochastic mixes, each of dimension d/h, concatenated and mixed by the output projection. One head makes one convex mix; two heads can copy from two sources at once."
+      >
+        <Readouts items={[
+          ...plan.multiHead.rows.map((row) => ({
+            label: `${row.heads} head${row.heads > 1 ? 's' : ''}, d=${plan.multiHead.d}`,
+            value: `dₖ=${row.headDim}`,
+            detail: `${row.projectionParams.toLocaleString()} projection params, ${(row.attentionMacs / 1e6).toFixed(2)}M attention MACs at N=${plan.multiHead.n}`,
+          })),
+          {
+            label: 'Copy from two sources',
+            value: `1 head error ${plan.multiHead.singleHeadError.toFixed(2)}, 2 heads 0`,
+            detail: 'target [1,1] from values [1,0] and [0,1]: one convex mix cannot reach it, two heads plus the output projection can',
+          },
+          {
+            label: 'Scaling the query',
+            value: 'exactly a temperature',
+            detail: 'multiplying every query by 2 gives identical weights to temperature 0.5 — which is why the √dₖ divisor matters and why learned query norms set sharpness',
+          },
+        ]} />
+      </Plate>
 
       <AssessmentPanel lessonId="self-attention" title="Self-attention check" />
     </div>

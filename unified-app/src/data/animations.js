@@ -69,7 +69,7 @@ export const categories = [
     color: 'from-purple-500 to-pink-500',
     items: [
       { id: 'attention-mechanism', name: 'Attention Mechanism', icon: Target, description: 'The foundation of modern NLP' },
-      { id: 'self-attention', name: 'Self-Attention', icon: CircleDot, description: 'Relating positions in a sequence' },
+      { id: 'self-attention', name: 'Self-Attention: Content Addressing', icon: CircleDot, description: 'QKV roles, planted retrieval and softmax dilution, permutation equivariance, rank and convex-hull limits, multi-head accounting' },
       { id: 'attention-masks', name: 'Attention Masks', icon: ShieldCheck, description: 'Causal, padding, bidirectional, and cross-attention visibility rules' },
       { id: 'positional-encoding', name: 'Positional Encoding', icon: Workflow, description: 'Adding position information' },
       { id: 'rope', name: 'RoPE (Rotary Embeddings)', icon: RotateCcw, description: 'Modern position encoding via rotation' },
@@ -1193,10 +1193,11 @@ const CURRICULUM_OVERRIDES = {
     prerequisites: ['matrix-multiplication', 'softmax'],
     learningObjectives: [
       'Compute scaled attention scores from query and key vectors',
-      'Explain why softmax turns scores into attention weights',
-      'Describe how value vectors are mixed into a context-aware output',
+      'Explain content addressing and why softmax mass dilutes as sequence length grows',
+      'State the permutation, rank and convex-hull limits of one attention head',
+      'Account for multi-head cost at fixed width',
     ],
-    commonMisconception: 'Self-attention is not a lookup table; it recomputes weighted mixtures for each token from the current sequence.',
+    commonMisconception: 'Attention weights are not explanations, and a sharp argmax does not mean sharp retrieval: softmax mass on the right key can collapse while argmax stays correct.',
   },
   'attention-masks': {
     difficulty: 'intermediate',
