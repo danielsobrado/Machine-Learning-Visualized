@@ -143,3 +143,69 @@ test('model is deterministic across calls', () => {
   assert.deepEqual(buildMaskMatrix({ mode: 'sliding', windowSize: 3 }), buildMaskMatrix({ mode: 'sliding', windowSize: 3 }));
   assert.deepEqual(fullyMaskedRowExperiment(), fullyMaskedRowExperiment());
 });
+
+import {
+  denseMaskCompute,
+  documentMaskExperiment,
+  finiteBiasLeakage,
+  paddingSideExperiment,
+  slidingReceptiveField,
+} from './attentionMaskModel.js';
+
+test('finite bias leaks sigmoid(gap+bias); only underflow blocks exactly', () => {
+  const result = finiteBiasLeakage();
+  const byBias = Object.fromEntries(result.rows.map((r) => [r.bias, r.blockedWeight]));
+  close(byBias[-5], 0.5); // bias cancels the +5 gap exactly
+  close(byBias[-10], 1 / (1 + Math.exp(5)));
+  assert.ok(byBias[-10] > 0.006 && byBias[-15] > 0);
+  assert.equal(byBias[-1e9], 0);
+  // Threshold identity: at biasFor1e6 leakage is 1e-6.
+  const atThreshold = finiteBiasLeakage({ biases: [result.biasFor1e6] });
+  close(atThreshold.rows[0].blockedWeight, 1e-6, 1e-12);
+  // Leakage grows with the score gap at fixed bias.
+  const biggerGap = finiteBiasLeakage({ blockedScore: 10, biases: [-10] });
+  close(biggerGap.rows[0].blockedWeight, 0.5);
+});
+
+test('padding side: right+causal leaks exactly 0, left+causal leaks without padding mask', () => {
+  const result = paddingSideExperiment();
+  assert.equal(result.right.causalNoPaddingMask.mean, 0);
+  assert.equal(result.right.causalNoPaddingMask.max, 0);
+  assert.ok(result.left.causalNoPaddingMask.mean > 0.3);
+  assert.equal(result.left.causalWithPaddingMask.mean, 0);
+  assert.ok(result.right.bidirectionalNoPaddingMask.mean > 0.3);
+  assert.equal(result.left.lastPositionIsReal, true);
+  assert.equal(result.right.lastPositionIsReal, false);
+  assert.deepEqual(paddingSideExperiment(), result); // seeded, paired
+});
+
+test('packed documents: causal alone crosses the boundary, block mask is exact', () => {
+  const result = documentMaskExperiment();
+  assert.equal(result.causalPairs, 36);
+  assert.equal(result.blockPairs, 20);
+  assert.equal(result.crossPairs, 16);
+  assert.equal(result.causalPairs, result.blockPairs + result.crossPairs);
+  assert.ok(result.meanCrossMassCausalOnly > 0.4);
+  assert.equal(result.meanCrossMassBlockMask, 0);
+  const three = documentMaskExperiment({ docLengths: [2, 3, 1] });
+  assert.equal(three.blockPairs, 3 + 6 + 1);
+});
+
+test('sliding receptive field is exactly min(N, L(W-1)+1) by boolean DP', () => {
+  for (const [w, l, n] of [[1, 5, 64], [4, 3, 64], [8, 8, 64], [16, 12, 64], [4, 1, 10]]) {
+    const result = slidingReceptiveField({ windowSize: w, layers: l, sequenceLength: n });
+    assert.equal(result.measuredReach, Math.min(n, l * (w - 1) + 1), `W=${w} L=${l}`);
+    assert.equal(result.measuredReach, result.formulaReach);
+  }
+  assert.equal(slidingReceptiveField({ windowSize: 4096, layers: 32, sequenceLength: 131072 }).measuredReach, 131041);
+  assert.throws(() => slidingReceptiveField({ windowSize: 0 }), RangeError);
+});
+
+test('dense mask compute: masking changes allowed share, not dense FLOPs or bytes', () => {
+  const result = denseMaskCompute({ sequenceLength: 4096, headDim: 128 });
+  assert.equal(result.densePairs, 4096 * 4096);
+  close(result.causalShare, (4096 + 1) / (2 * 4096));
+  assert.equal(result.denseMacsQkAv, 2 * 4096 * 4096 * 128);
+  assert.ok(result.causalOnlyMacsQkAv < result.denseMacsQkAv / 1.9);
+  assert.equal(result.scoreMatrixBytes, 32 * 1048576);
+});

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { EyeOff, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import MaskOrderLab from './MaskOrderLab.jsx';
+import MaskAuditLab from './MaskAuditLab.jsx';
 import {
   ATTENTION_MASK_MODES,
   DECODER_TOKENS,
@@ -61,7 +62,7 @@ export default function AttentionMasksAnimation() {
             <p className="text-xs font-black uppercase tracking-wide text-orange-700">Transformer visibility rules</p>
             <h2 className="mt-1 text-2xl font-black text-slate-950">Attention Masks</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
-              Every query row owns its own softmax distribution. Masks remove forbidden logits before that row is normalized.
+              Every query row owns its own softmax distribution. Masks remove forbidden logits before that row is normalized. Scores here are a hand-set toy pattern, not a trained model — the visibility identities are exact.
             </p>
           </div>
           <button type="button" onClick={reset} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800">
@@ -188,6 +189,8 @@ export default function AttentionMasksAnimation() {
       </section>
 
       <MaskOrderLab />
+
+      <MaskAuditLab />
 
       <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm leading-6 text-slate-700">
         <strong className="text-slate-950">Different mask, different contract:</strong> causal masks prevent answer leakage, padding masks remove fake keys, and cross-attention masks apply to encoder memory. Input corruption for masked-language modeling is a separate mechanism.

@@ -70,7 +70,7 @@ export const categories = [
     items: [
       { id: 'attention-mechanism', name: 'Attention Mechanism', icon: Target, description: 'The foundation of modern NLP' },
       { id: 'self-attention', name: 'Self-Attention: Content Addressing', icon: CircleDot, description: 'QKV roles, planted retrieval and softmax dilution, permutation equivariance, rank and convex-hull limits, multi-head accounting' },
-      { id: 'attention-masks', name: 'Attention Masks', icon: ShieldCheck, description: 'Causal, padding, bidirectional, and cross-attention visibility rules' },
+      { id: 'attention-masks', name: 'Attention Masks: Visibility, Not Sparsity', icon: ShieldCheck, description: 'Finite-bias leakage, padding side, packed-document masks, sliding receptive fields, and why a dense mask saves no compute' },
       { id: 'positional-encoding', name: 'Positional Encoding', icon: Workflow, description: 'Adding position information' },
       { id: 'rope', name: 'RoPE (Rotary Embeddings)', icon: RotateCcw, description: 'Modern position encoding via rotation' },
       { id: 'transformer', name: 'Transformer: Residual Stream', icon: Cpu, description: 'Residual stream, pre/post-norm propagation, MLP parameter share, original base/big accounting and cross-attention' },
@@ -1205,10 +1205,11 @@ const CURRICULUM_OVERRIDES = {
     prerequisites: ['self-attention', 'tokenization'],
     learningObjectives: [
       'Explain how attention masks remove illegal query-key connections before softmax',
-      'Compare causal, padding, bidirectional, and cross-attention visibility rules',
-      'Predict which tokens a selected query can read under each mask type',
+      'Quantify finite-bias leakage and why boolean-mask conventions invert between APIs',
+      'Predict pad leakage from padding side, cross-document leakage in packed rows, and sliding-window reach L(W-1)+1',
+      'Explain why masking saves no compute in a dense kernel',
     ],
-    commonMisconception: 'Attention masks are not the same as masked-language-model input corruption; masks change which attention scores can be read.',
+    commonMisconception: 'A mask is a visibility rule, not sparsity: a dense kernel computes every masked score anyway, and a finite bias only softens — it blocks nothing completely.',
   },
   'positional-encoding': {
     difficulty: 'intermediate',
