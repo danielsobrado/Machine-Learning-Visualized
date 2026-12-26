@@ -112,3 +112,48 @@ test('invalid configurations fail explicitly', () => {
   assert.throws(() => classifyScale(-1), RangeError);
   assert.throws(() => symmetryStep({ input: 1, target: 1, hiddenWeight: 0, outputWeight: 0.5, learningRate: 0 }), RangeError);
 });
+
+import {
+  activationGain,
+  correlationAfterDepth,
+  depthNormSpread,
+  reluCorrelation,
+  residualVariance,
+} from './initializationModel.js';
+
+test('activation gains restore the second moment at unit input', () => {
+  close(activationGain('relu').multiplier, Math.SQRT2, 1e-12);
+  close(activationGain('leaky01').multiplier, Math.sqrt(2 / 1.01), 1e-12);
+  close(activationGain('linear').multiplier, 1, 1e-9);
+  const gelu = activationGain('gelu');
+  assert.ok(gelu.multiplier > 1.45 && gelu.multiplier < 1.62);
+  const sigmoid = activationGain('sigmoid');
+  close(sigmoid.mean, 0.5, 1e-9);
+  assert.ok(sigmoid.derivativeSecondMoment < 0.06);
+});
+
+test('residual stream variance adds branch variance with depth', () => {
+  close(residualVariance({ blocks: 24, mode: 'unscaled' }).variance, 49, 1e-12);
+  close(residualVariance({ blocks: 24, mode: 'depthScaled' }).variance, 2, 1e-12);
+  close(residualVariance({ blocks: 96, mode: 'depthScaled' }).variance, 2, 1e-12);
+  close(residualVariance({ blocks: 24, mode: 'zeroBranch' }).variance, 1, 1e-12);
+  assert.throws(() => residualVariance({ blocks: 4, mode: 'magic' }), RangeError);
+});
+
+test('ReLU correlation map has fixed point 1 and erases distinctness', () => {
+  close(reluCorrelation(1), 1, 1e-12);
+  close(reluCorrelation(0), 1 / Math.PI, 1e-12);
+  const series = correlationAfterDepth(0, 50);
+  assert.ok(series[10] > 0.85 && series[10] < 0.9);
+  assert.ok(series[50] > 0.98);
+  assert.throws(() => reluCorrelation(2), RangeError);
+});
+
+test('orthogonal depth preserves norm exactly while Gaussian depth spreads', () => {
+  const spread = depthNormSpread({ width: 64, depth: 50, trials: 24, seed: 7 });
+  assert.ok(spread.orthogonalNorms.every((norm) => Math.abs(norm - 1) < 1e-9));
+  assert.ok(spread.gaussianMin < 0.5);
+  assert.ok(spread.gaussianMax > 1.3);
+  const again = depthNormSpread({ width: 64, depth: 50, trials: 24, seed: 7 });
+  assert.deepEqual(again.gaussianNorms, spread.gaussianNorms);
+});

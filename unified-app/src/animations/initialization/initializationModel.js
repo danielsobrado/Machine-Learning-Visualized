@@ -225,3 +225,149 @@ export function scaleToPercent(scale) {
   const logScale = Math.log10(scale);
   return Math.min(100, Math.max(4, 50 + logScale * 24));
 }
+
+// --- Depth, residual and correlation additions (audit) ---
+
+function erfApprox(x) {
+  const sign = x < 0 ? -1 : 1;
+  const ax = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * ax);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
+  return sign * y;
+}
+
+const GAIN_ACTIVATIONS = {
+  linear: { fn: (z) => z, derivative: () => 1 },
+  relu: { fn: (z) => Math.max(0, z), derivative: (z) => (z > 0 ? 1 : 0) },
+  leaky01: { fn: (z) => (z > 0 ? z : 0.1 * z), derivative: (z) => (z > 0 ? 1 : 0.1) },
+  gelu: {
+    fn: (z) => z * 0.5 * (1 + erfApprox(z / Math.SQRT2)),
+    derivative: (z) => 0.5 * (1 + erfApprox(z / Math.SQRT2)) + z * Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI),
+  },
+  silu: {
+    fn: (z) => z / (1 + Math.exp(-z)),
+    derivative: (z) => { const s = 1 / (1 + Math.exp(-z)); return s + z * s * (1 - s); },
+  },
+  tanh: { fn: (z) => Math.tanh(z), derivative: (z) => 1 - Math.tanh(z) ** 2 },
+  sigmoid: {
+    fn: (z) => 1 / (1 + Math.exp(-z)),
+    derivative: (z) => { const s = 1 / (1 + Math.exp(-z)); return s * (1 - s); },
+  },
+};
+
+// Moments of f(z), z ~ N(0,1), by the same Gaussian quadrature as tanh above.
+// `multiplier` is the local std multiplier restoring the second moment at
+// this operating point; for mean-shifted activations it does not remove the mean.
+export function activationGain(name) {
+  requireKnownKey(GAIN_ACTIVATIONS, name, 'gain activation');
+  const { fn, derivative } = GAIN_ACTIVATIONS[name];
+  if (name === 'relu' || name === 'leaky01') {
+    const a = name === 'relu' ? 0 : 0.1;
+    const secondMoment = (1 + a * a) / 2;
+    return {
+      name, mean: (1 - a) / Math.sqrt(2 * Math.PI), secondMoment,
+      variance: secondMoment - ((1 - a) / Math.sqrt(2 * Math.PI)) ** 2,
+      derivativeSecondMoment: secondMoment, multiplier: 1 / Math.sqrt(secondMoment),
+    };
+  }
+  const mean = gaussianExpectation(fn);
+  const secondMoment = gaussianExpectation((z) => fn(z) ** 2);
+  const derivativeSecondMoment = gaussianExpectation((z) => derivative(z) ** 2);
+  return {
+    name,
+    mean,
+    secondMoment,
+    variance: secondMoment - mean * mean,
+    derivativeSecondMoment,
+    multiplier: 1 / Math.sqrt(secondMoment),
+  };
+}
+
+export function activationGainTable() {
+  return Object.keys(GAIN_ACTIVATIONS).map(activationGain);
+}
+
+// Residual stream x <- x + scale * F(x), branch output second moment 1 and
+// uncorrelated with the stream: variance adds, it does not multiply.
+export function residualVariance({ blocks, addsPerBlock = 2, mode = 'unscaled' }) {
+  requirePositiveInteger(blocks, 'blocks');
+  requirePositiveInteger(addsPerBlock, 'addsPerBlock');
+  const scale = mode === 'unscaled' ? 1
+    : mode === 'depthScaled' ? 1 / Math.sqrt(addsPerBlock * blocks)
+      : mode === 'zeroBranch' ? 0
+        : (() => { throw new RangeError(`Unknown residual mode: ${mode}`); })();
+  return { blocks, addsPerBlock, mode, scale, variance: 1 + addsPerBlock * blocks * scale * scale };
+}
+
+// Arc-cosine map: correlation of ReLU outputs for unit-variance Gaussian
+// pre-activations with input correlation c. Fixed point c = 1.
+export function reluCorrelation(c) {
+  requireFinite(c, 'c');
+  if (c < -1 || c > 1) throw new RangeError('c must lie in [-1, 1]');
+  const theta = Math.acos(Math.min(1, Math.max(-1, c)));
+  return (Math.sin(theta) + (Math.PI - theta) * Math.cos(theta)) / Math.PI;
+}
+
+export function correlationAfterDepth(c0, depth) {
+  requirePositiveInteger(depth, 'depth');
+  let c = c0;
+  const series = [c];
+  for (let i = 0; i < depth; i += 1) { c = reluCorrelation(c); series.push(c); }
+  return series;
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Seeded depth propagation of a unit vector through linear layers.
+// Gaussian weights Var = 1/width preserve E||x||^2 but not ||x||;
+// Householder-orthogonal layers preserve the norm exactly.
+export function depthNormSpread({ width = 64, depth = 50, trials = 24, seed = 7 } = {}) {
+  requirePositiveInteger(width, 'width');
+  requirePositiveInteger(depth, 'depth');
+  requirePositiveInteger(trials, 'trials');
+  const random = mulberry32(seed);
+  const gaussian = () => {
+    const u = Math.max(random(), 1e-12);
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * random());
+  };
+  const gaussianNorms = [];
+  const orthogonalNorms = [];
+  for (let trial = 0; trial < trials; trial += 1) {
+    let x = Array.from({ length: width }, gaussian);
+    const xNorm = Math.hypot(...x);
+    x = x.map((v) => v / xNorm);
+    let y = [...x];
+    for (let layer = 0; layer < depth; layer += 1) {
+      const next = new Array(width).fill(0);
+      for (let i = 0; i < width; i += 1) {
+        let sum = 0;
+        for (let j = 0; j < width; j += 1) sum += gaussian() * x[j];
+        next[i] = sum / Math.sqrt(width);
+      }
+      x = next;
+      const v = Array.from({ length: width }, gaussian);
+      const vNorm = Math.hypot(...v);
+      const unit = v.map((value) => value / vNorm);
+      const dot = unit.reduce((sum, value, i) => sum + value * y[i], 0);
+      y = y.map((value, i) => value - 2 * dot * unit[i]);
+    }
+    gaussianNorms.push(Math.hypot(...x));
+    orthogonalNorms.push(Math.hypot(...y));
+  }
+  const logSd = Math.sqrt(depth / (2 * width));
+  return {
+    width, depth, trials, gaussianNorms, orthogonalNorms,
+    gaussianMin: Math.min(...gaussianNorms),
+    gaussianMax: Math.max(...gaussianNorms),
+    logNormSdApprox: logSd,
+  };
+}

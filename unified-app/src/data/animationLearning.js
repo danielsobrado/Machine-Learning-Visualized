@@ -563,8 +563,8 @@ export const LEARNING_CARD_OVERRIDES = {
     'Xavier and He choose random weight variance from fan-in and fan-out instead of using arbitrary small numbers.',
     'The math sets standard deviation so activation and gradient variance stay near a useful range.',
     'Manipulate fan-in, fan-out, activation, and depth to see when signal vanishes, stays stable, or explodes.',
-    'Mistake to avoid: random initialization is not automatically safe; the variance matters as much as randomness.',
-    'Check understanding by deciding why ReLU networks usually prefer He initialization over Xavier.',
+    'Mistake to avoid: preserved expected variance still lets finite-width norms spread, inputs correlate toward 1, and residual streams accumulate branch variance.',
+    'Check understanding by computing the stream variance of 24 unscaled residual blocks and the scale that caps it.',
   ),
   'training-loop-dynamics': cardSet(
     'Training loop dynamics solve the problem of connecting optimizer math to real learning curves and validation behavior.',

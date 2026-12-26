@@ -1108,12 +1108,12 @@ initialization:
     - ["How do residual networks help?", "They start close to doing nothing, so the signal passes."]
     - ["What if you use a pretrained model?", "Only the new layers need a fresh start, usually with small values."]
   path:
-    - ask: Why not start all weights at 0?
-      pick: All neurons of a layer would stay identical
-      not:
-        - ['The loss would start at infinity', 'It starts at an ordinary value.']
-        - ['Zero cannot be stored exactly', 'It can.']
-      why: Equal weights get equal gradients, so they never become different.
+    - ask: A residual network has {b} blocks, two residual adds per block, each branch output with variance 1 and no scaling. The stream starts with variance 1. What is its variance at the end?
+      with: { b: [12, 24, 48] }
+      answer: 1 + 2 * b
+      digits: 3
+      traps: { 2 * b: 'The starting stream variance is still there; adds accumulate on top of it.', b + 1: 'Each block adds twice, not once.', '2 ^ b': 'Residual adds add variance; they do not multiply it like a plain stack.' }
+      steps: ['Each add contributes branch variance 1.', '{b} blocks × 2 adds = {= 2*b} added.', 'Plus the starting 1: {= 1 + 2*b}. Depth-scaling branches by 1/√(2·blocks) caps this at 2.']
     - ask: He initialisation uses a variance of 2 ÷ inputs. A layer has {n} inputs. What standard deviation should its weights have?
       with: { n: [50, 200, 512, 800] }
       answer: sqrt(2 / n)
@@ -1126,12 +1126,12 @@ initialization:
       digits: 4
       traps: { f * n: 'The factor is applied again in each layer.' }
       steps: ['Layer after layer: × {f}.', '{f}^{n}.', '{= f^n}. Good initialisation keeps the factor near 1.']
-    - ask: Activations are fine in layer 1 and nearly 0 in layer 30, before any training. What do you check?
-      pick: The scale of the random weights
+    - ask: Gaussian and orthogonal weights have the same variance and both preserve expected signal size. Through 50 linear layers at width 64, what differs?
+      pick: Orthogonal layers keep every norm exactly; Gaussian norms spread widely
       not:
-        - ['The learning rate', 'No step has been taken yet.']
-        - ['The number of epochs', 'Training has not started.']
-      why: Weights that are too small shrink the signal at every layer.
+        - ['Nothing; equal variance means equal behaviour', 'Variance is a mean over directions. Gaussian singular values spread, orthogonal ones are all equal.']
+        - ['Orthogonal weights make activations larger on average', 'The expected size is the same; only the spread around it differs.']
+      why: Finite width makes each Gaussian layer a random multiplier. Orthogonal init removes that spread, not just the drift.
     - ask: You swap tanh for ReLU. What should happen to the initial weights?
       pick: Their variance should double
       not:
@@ -1144,7 +1144,7 @@ initialization:
     fn: signalSizes(x, layers)
     example: [[[3, 4], [[[1, 0], [0, 1]], [[1, 1], [-1, -1]]]], [3.5355, 4.9497]]
     more: [[[1, -1, 2], [[[0.5, 0.5, 0.5]], [[2], [0]]]]]
-    hints: ['Root mean square = √(average of the squares).', The outputs of one layer are the inputs of the next., Record the size after ReLU.]
+    hints: ['The size of a vector here is a root-mean-square, not a sum.', The outputs of one layer are the inputs of the next., Record the size after ReLU.]
     solution: |
       let signal = x;
       return layers.map((matrix) => {
@@ -1154,15 +1154,15 @@ initialization:
       });
   drills:
     steps:
-      - title: "The right spread"
-        task: "Return the standard deviation for weights that lead into ReLU neurons with the given number of inputs. The variance is 2 ÷ inputs."
-        fn: "heDeviation(inputs)"
-        example: [[50], 0.2]
-        more: [[2],[800]]
+      - title: "Scale the residual branch"
+        task: "Return the scale for residual-branch weights in a network with the given number of blocks and two residual adds per block, so the stream variance ends at 2 instead of growing with depth."
+        fn: "residualScale(blocks)"
+        example: [[24], 0.1443]
+        more: [[2],[96]]
         solution: |
-          return Math.sqrt(2 / inputs);
-        hint: "The deviation is the root of the variance."
-        learned: "More inputs add up to a larger sum, so each weight has to be smaller."
+          return 1 / Math.sqrt(2 * blocks);
+        hint: "Added variance is scale² times the number of adds. You want the total added to be 1."
+        learned: "Residual variance adds, so the branch scale must shrink with depth: 1/√(2·blocks) caps the stream at twice its starting variance."
       - title: "The signal fades in deep networks"
         task: "draws are random numbers with standard deviation 1. initialise should scale them so that their variance becomes 2 ÷ inputs. The weights are too small."
         fn: "initialise(draws, inputs)"

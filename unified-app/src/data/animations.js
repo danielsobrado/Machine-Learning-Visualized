@@ -257,7 +257,7 @@ export const categories = [
       { id: 'conv-relu', name: 'Conv + ReLU', icon: Box, description: 'Convolution with activation' },
       { id: 'neural-network', name: 'Neural Network: Symmetry, Width, Depth', icon: Network, description: 'Identical units never split, depth buys linear pieces exponentially, and test error peaks at the interpolation threshold' },
       { id: 'computation-graph-backprop', name: 'Computation Graph & Backpropagation', icon: Workflow, description: 'Forward values, local derivatives, reverse accumulation, and updates' },
-      { id: 'initialization', name: 'Initialization', icon: Sparkles, description: 'Xavier, He, and signal scale through deep networks' },
+      { id: 'initialization', name: 'Initialization: Variance Is a Mean', icon: Sparkles, description: 'Xavier and He gains, residual-stream accumulation, correlation and finite-width spread through depth' },
       { id: 'training-loop-dynamics', name: 'Training Loop Dynamics', icon: Activity, description: 'Mini-batch noise, optimizer steps, loss curves, and validation behavior' },
       { id: 'dropout-batchnorm', name: 'Dropout & BatchNorm: Variance Shift', icon: Layers, description: 'Inverted dropout preserves the mean, not the variance; order and estimator conventions decide the eval shift' },
       { id: 'gradient-problems', name: 'Gradient Problems', icon: TrendingDown, description: 'Vanishing and exploding gradients' },
@@ -1819,9 +1819,10 @@ const CURRICULUM_OVERRIDES = {
     learningObjectives: [
       'Compare Xavier and He initialization from fan-in and fan-out',
       'Explain how weight scale affects activation and gradient variance through depth',
-      'Diagnose vanishing or exploding signal before optimizer updates begin',
+      'Compute activation gains and residual-stream variance growth with depth',
+      'Explain correlation propagation and finite-width norm spread versus orthogonal init',
     ],
-    commonMisconception: 'Initialization is not just random noise; its variance controls whether signal and gradients survive through layers.',
+    commonMisconception: 'Preserving expected variance does not preserve each signal: finite width spreads norms, ReLU correlates distinct inputs toward 1, and residual streams add branch variance with depth.',
   },
   relu: {
     difficulty: 'beginner',
