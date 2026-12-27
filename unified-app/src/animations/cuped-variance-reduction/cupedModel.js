@@ -117,3 +117,71 @@ export function buildCupedLab(scenario, seed = BASE_SEED) {
     sampleRows: adjustedRows.slice(0, 6),
   };
 }
+
+// --- Audit plate: exact population quantities, no sampling noise. ---
+// Standardized units (Var X = Var Y = 1) unless stated otherwise.
+
+export const AUDIT_DEFAULTS = Object.freeze({
+  rho: 0.7, // correlation in the experiment window
+  staleTheta: 0.8, // theta estimated in an earlier, stronger pre-period
+  postShift: 0.9, // treatment effect on the post-treatment covariate
+  effect: 0.25,
+  historyShare: 0.3, // share of users with any pre-period history
+  interaction: 0.9, // treatment x baseline interaction gamma
+});
+
+export function buildCupedAuditLab(scenario = AUDIT_DEFAULTS) {
+  const { rho, staleTheta, postShift, effect, historyShare, interaction } = scenario;
+
+  // Theta estimated in a stale pre-period: residual variance factor is
+  // 1 - 2*theta*rho + theta^2, which exceeds 1 (worse than raw) once
+  // rho falls below theta / 2.
+  const staleFactor = 1 - 2 * staleTheta * rho + staleTheta ** 2;
+  const optimalFactor = 1 - rho ** 2;
+
+  // Post-treatment covariate in the lesson DGP units: Y = beta*X + tau*T + eps,
+  // Xpost = X + delta*T + 0.15 noise, T balanced. Pooled theta is itself
+  // contaminated by tau, and the adjusted estimand is tau - theta*delta.
+  const beta = rho / Math.sqrt(Math.max(EPSILON, 1 - rho ** 2));
+  const postVariance = 1 + postShift ** 2 / 4 + 0.15 ** 2;
+  const postTheta = (beta + (postShift * effect) / 4) / postVariance;
+  const postEstimand = effect - postTheta * postShift;
+
+  // Missing pre-period, mean-filled: only the share with history contributes,
+  // so the variance reduction is f * rho^2, not rho^2.
+  const missingReduction = historyShare * rho ** 2;
+
+  // Ratio metric: 80% light users (1 session, 20% conversion), 20% heavy
+  // (10 sessions, 5%). Treatment lifts light +2pp, heavy +0.5pp.
+  const sessionsPerUser = 0.8 * 1 + 0.2 * 10;
+  const aggregateRate = (0.8 * 0.2 + 0.2 * 10 * 0.05) / sessionsPerUser;
+  const meanOfRatios = 0.8 * 0.2 + 0.2 * 0.05;
+  const aggregateEffect = (0.8 * 0.02 + 0.2 * 10 * 0.005) / sessionsPerUser;
+  const meanOfRatiosEffect = 0.8 * 0.02 + 0.2 * 0.005;
+
+  // Heterogeneity: one pooled theta leaves (gamma/2)^2 residual variance in
+  // each arm; arm-specific theta (Lin-style interaction) removes it.
+  const pooledResidual = 1 + (interaction / 2) ** 2;
+  const armSpecificResidual = 1;
+
+  return {
+    stale: {
+      factor: staleFactor,
+      optimalFactor,
+      breakEvenRho: staleTheta / 2,
+      worseThanRaw: staleFactor > 1,
+    },
+    post: { theta: postTheta, estimand: postEstimand, bias: postEstimand - effect },
+    missing: {
+      reduction: missingReduction,
+      fullReduction: rho ** 2,
+      sampleMultiplier: 1 / (1 - missingReduction),
+    },
+    ratio: { aggregateRate, meanOfRatios, aggregateEffect, meanOfRatiosEffect },
+    heterogeneity: {
+      pooledResidual,
+      armSpecificResidual,
+      seRatio: Math.sqrt(pooledResidual / armSpecificResidual),
+    },
+  };
+}

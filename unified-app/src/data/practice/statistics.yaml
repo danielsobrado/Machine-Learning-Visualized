@@ -859,12 +859,11 @@ cuped-variance-reduction:
     - ["What is θ?", "The slope of the line between before and during."]
     - ["What do you gain in practice?", "Shorter tests or smaller detectable effects with the same traffic."]
   path:
-    - ask: CUPED uses what users did before the test. What for?
-      pick: To remove differences that were already there
-      not:
-        - ['To choose which of the users get to see version B', 'Assignment stays random.']
-        - ['To make the effect larger', 'The effect stays the same, the noise shrinks.']
-      why: A heavy buyer stays a heavy buyer. That is not news.
+    - ask: 'θ = {t} was estimated last quarter. In this test window the before/during correlation has drifted to {r}, with both variables standardized. What share of the raw variance is left after adjusting with the stale θ?'
+      with: { t: [0.8, 0.6], r: [0.3, 0.5] }
+      answer: 1 - 2 * t * r + t ^ 2
+      traps: { 1 - r ^ 2: 'That is what a freshly estimated θ would leave.', 1 - t ^ 2: 'That assumes the old correlation still holds.' }
+      steps: ['Residual share = 1 − 2θρ + θ².', '1 − 2 × {t} × {r} + {t}² = {= 1-2*t*r+t^2}.', 'Above 1 means the stale θ made things worse than no adjustment.']
     - ask: The correlation between before and during is {r}. By how many percent does the variance fall?
       with: { r: [0.5, 0.7, 0.9] }
       answer: 100 * r ^ 2
@@ -933,7 +932,7 @@ cuped-variance-reduction:
         hint: "What should happen to a user with an average past?"
         learned: "With the centred version you can still report the numbers in euros."
       - title: "What does it buy you?"
-        task: "Return { variance, users }: the share of the variance that is left for a correlation r between before and during (1 − r²), and the users you need instead of n, rounded to a whole number."
+        task: "Return { variance, users }: the share of the variance that is left for a correlation r between before and during, and the users you need instead of n, rounded to a whole number."
         fn: "savedUsers(r, n)"
         example: [[0.7,10000], {"variance":0.51,"users":5100}]
         more: [[0,500],[0.9,1000]]

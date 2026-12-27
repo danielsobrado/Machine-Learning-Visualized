@@ -42,3 +42,45 @@ test('adjusting for a treatment-affected covariate can bias away the treatment e
   const invalid = buildCupedLab({ ...DEFAULT_SCENARIO, samplePerArm: 1800, covariateMode: 'post', postTreatmentShift: 1.2 });
   assert.ok(Math.abs(invalid.metrics.biasFromTruthAdjusted) > Math.abs(valid.metrics.biasFromTruthAdjusted) + 0.08);
 });
+
+import { AUDIT_DEFAULTS, buildCupedAuditLab } from './cupedModel.js';
+
+test('audit: stale theta can be worse than no adjustment', () => {
+  const drifted = buildCupedAuditLab({ ...AUDIT_DEFAULTS, rho: 0.3, staleTheta: 0.8 });
+  assert.ok(Math.abs(drifted.stale.factor - 1.16) < 1e-12);
+  assert.equal(drifted.stale.worseThanRaw, true);
+  assert.ok(Math.abs(drifted.stale.breakEvenRho - 0.4) < 1e-12);
+  const fresh = buildCupedAuditLab({ ...AUDIT_DEFAULTS, rho: 0.8, staleTheta: 0.8 });
+  assert.ok(Math.abs(fresh.stale.factor - fresh.stale.optimalFactor) < 1e-12);
+});
+
+test('audit: post-treatment adjustment flips the sign exactly', () => {
+  const lab = buildCupedAuditLab({ ...AUDIT_DEFAULTS, rho: 0.7, postShift: 0.9, effect: 0.25 });
+  assert.ok(Math.abs(lab.post.theta - 0.846) < 0.001);
+  assert.ok(Math.abs(lab.post.estimand - -0.511) < 0.001);
+  const safe = buildCupedAuditLab({ ...AUDIT_DEFAULTS, postShift: 0 });
+  assert.ok(Math.abs(safe.post.estimand - 0.25) < 1e-12);
+});
+
+test('audit: missing history dilutes the gain linearly', () => {
+  const lab = buildCupedAuditLab({ ...AUDIT_DEFAULTS, rho: 0.8, historyShare: 0.5 });
+  assert.ok(Math.abs(lab.missing.reduction - 0.32) < 1e-12);
+  const none = buildCupedAuditLab({ ...AUDIT_DEFAULTS, historyShare: 0 });
+  assert.equal(none.missing.reduction, 0);
+  assert.equal(none.missing.sampleMultiplier, 1);
+});
+
+test('audit: mean of ratios is a different estimand from the aggregate ratio', () => {
+  const { ratio } = buildCupedAuditLab();
+  assert.ok(Math.abs(ratio.aggregateRate - 0.26 / 2.8) < 1e-12);
+  assert.ok(Math.abs(ratio.meanOfRatios - 0.17) < 1e-12);
+  assert.ok(ratio.meanOfRatiosEffect > 1.8 * ratio.aggregateEffect);
+});
+
+test('audit: pooled theta leaves interaction variance arm-specific theta removes', () => {
+  const lab = buildCupedAuditLab({ ...AUDIT_DEFAULTS, interaction: 0.9 });
+  assert.ok(Math.abs(lab.heterogeneity.pooledResidual - 1.2025) < 1e-12);
+  assert.equal(lab.heterogeneity.armSpecificResidual, 1);
+  const homogeneous = buildCupedAuditLab({ ...AUDIT_DEFAULTS, interaction: 0 });
+  assert.equal(homogeneous.heterogeneity.seRatio, 1);
+});

@@ -321,7 +321,7 @@ export const LEARNING_CARD_OVERRIDES = {
   'cuped-variance-reduction': cardSet(
     'CUPED solves the problem of noisy experiment metrics by subtracting predictable pre-treatment variation.',
     'Users who were high or low before treatment often stay partly high or low after treatment.',
-    'The math adjusts outcomes with a pre-period covariate, reducing variance by roughly 1 minus rho squared.',
+    'The math adjusts outcomes with a pre-period covariate; variance falls by rho squared only with a fresh theta and full history.',
     'Manipulate pre/post correlation and raw standard error to see confidence intervals narrow.',
     'Mistake to avoid: using post-treatment variables for adjustment can bias the causal estimate.',
     'Check understanding by naming why the covariate must be measured before assignment.',
