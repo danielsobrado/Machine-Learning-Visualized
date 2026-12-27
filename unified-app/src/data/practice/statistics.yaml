@@ -1057,12 +1057,12 @@ causal-graphs-dags:
     - ["How do you estimate an effect?", "Block all backdoor paths and leave the real ones open."]
     - ["Where does the graph come from?", "From knowledge of the subject. Data alone rarely fixes it."]
   path:
-    - ask: What does an arrow from A to B mean in a causal graph?
-      pick: Changing A can change B
-      not:
-        - ['A and B are correlated in the data', 'Correlation has no direction.']
-        - ["A happens before B", "Order in time alone does not make a cause."]
-      why: Missing arrows are claims too. They say that there is no direct effect.
+    - ask: 'An instrument moves treatment by {pi} per unit and moves the outcome by {rf} per unit, only through treatment. What is the treatment effect?'
+      with: { pi: [0.5, 0.25, 0.2], rf: [0.4, 0.3] }
+      answer: rf / pi
+      traps: { rf * pi: 'The outcome movement is spread over a smaller treatment movement, so divide.', 'rf - pi': 'Both are slopes; the effect is their ratio.' }
+      steps: ['One unit of instrument moves treatment by {pi}.', 'It moves the outcome by {rf}, all through treatment.', 'Per unit of treatment: {rf} / {pi} = {= rf/pi}.']
+      why: A weak first stage divides by a small number, so it also amplifies any direct effect of the instrument.
     - ask: Exercise changes stress by {a}, and one unit of stress changes sleep by {b}. There is no other path. What is the effect of exercise on sleep?
       with: { a: [-2, 3], b: [-0.5, 0.4] }
       answer: a * b

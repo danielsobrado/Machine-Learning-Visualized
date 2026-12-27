@@ -10,6 +10,7 @@ import {
   M_BIAS_NODES,
 } from './causalGraphConstants.js';
 import { analyzeFrontDoor, analyzeMBias, analyzePreset } from './causalGraphModel.js';
+import CausalAuditLab from './CausalAuditLab.jsx';
 
 const NODE_POSITIONS = {
   C: { x: 80, y: 70 },
@@ -281,6 +282,8 @@ export default function CausalGraphsDagsAnimation() {
           </div>
         </div>
       </section>
+
+      <CausalAuditLab />
 
       <AssessmentPanel lessonId="causal-graphs-dags" title="Causal DAG check" />
     </div>

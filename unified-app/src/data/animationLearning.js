@@ -339,7 +339,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'Confounders open backdoor paths, colliders can open biasing paths, and mediators carry effects.',
     'The math is graphical: block non-causal paths without blocking or distorting the causal path of interest.',
     'Manipulate confounding, adjustment, and collider conditioning to see bias risk move.',
-    'Mistake to avoid: adding every variable is not always safer because colliders and mediators can change the question.',
+    'Mistake to avoid: adding every variable is not always safer; colliders and their descendants open biasing paths, mediators change the estimand, and Markov-equivalent graphs fit the same data.',
     'Check understanding by choosing whether a variable is a confounder, collider, or mediator.',
   ),
   'treatment-effects': cardSet(

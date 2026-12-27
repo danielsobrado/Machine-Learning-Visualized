@@ -7,6 +7,11 @@ import {
   analyzeMBias,
   analyzePreset,
   isPathActive,
+  adjustmentBias,
+  cancellationAudit,
+  frontDoorNumeric,
+  instrumentAudit,
+  markovEquivalence,
 } from './causalGraphModel.js';
 
 test('unadjusted confounding backdoor stays open', () => {
@@ -68,4 +73,44 @@ test('invalid adjustment nodes and front-door scenarios fail explicitly', () => 
   assert.throws(() => analyzePreset('magic'), RangeError);
   assert.throws(() => analyzeFrontDoor('magic'), RangeError);
   assert.throws(() => isPathActive(['T'], []), TypeError);
+});
+
+test('exact SEM: only adjusting C recovers the total effect', () => {
+  const { estimates, trueEffect } = adjustmentBias({ gamma: 0.7 });
+  const by = Object.fromEntries(estimates.map((e) => [e.label, e.estimate]));
+  assert.ok(Math.abs(by['adjust C'] - trueEffect) < 1e-9);
+  assert.ok(Math.abs(by['adjust C + M'] - 0.3) < 1e-9); // direct effect only
+  assert.ok(Math.abs(by['adjust C + S'] - 0.28) < 1e-9); // collider bias -0.5
+  assert.ok(by['adjust nothing'] > 1.1);
+});
+
+test('collider descendant partially opens the path, monotone in its noise', () => {
+  const est = (tau) => adjustmentBias({ descendantNoise: tau }).estimates.at(-1).estimate;
+  assert.ok(Math.abs(est(0.1) - 0.2825) < 1e-3);
+  assert.ok(est(0.1) < est(1) && est(1) < est(3) && est(3) < 0.78);
+});
+
+test('25 DAGs on three nodes collapse to 11 Markov equivalence classes', () => {
+  const r = markovEquivalence();
+  assert.equal(r.dagCount, 25);
+  assert.equal(r.classCount, 11);
+  assert.equal(r.largestClass, 6);
+});
+
+test('weak instrument amplifies exclusion violation as delta/pi', () => {
+  assert.ok(Math.abs(instrumentAudit({ firstStage: 0.1 }).wald - 2) < 1e-9);
+  assert.ok(Math.abs(instrumentAudit({ firstStage: 1 }).violationBias - 0.1) < 1e-9);
+  assert.ok(instrumentAudit({ firstStage: 0.1 }).naiveOls > 1.99);
+});
+
+test('front-door product recovers the effect naive mediator regression misses', () => {
+  const r = frontDoorNumeric();
+  assert.ok(Math.abs(r.frontDoor - r.trueEffect) < 1e-9);
+  assert.ok(r.naiveMediator > 0.95);
+});
+
+test('cancelling paths give exact independence despite d-connection', () => {
+  const r = cancellationAudit();
+  assert.equal(r.totalCovariance, 0);
+  assert.equal(r.dConnected, true);
 });
