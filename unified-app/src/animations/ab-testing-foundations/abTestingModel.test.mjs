@@ -62,3 +62,52 @@ test('p-values and simulation inputs are validated', () => {
   assert.throws(() => simulateOptionalStopping({ looks: 5, simulations: 50, seed: 1 }), RangeError);
   assert.throws(() => simulateOptionalStopping({ looks: 5, simulations: 1000, seed: 1, alpha: 1 }), RangeError);
 });
+
+import {
+  cupedVariance,
+  interference,
+  ratioMetricDelta,
+  segmentFishing,
+  transientEffect,
+} from './abTestingModel.js';
+
+test('interference: the contrast hides spillover and rollout can flip sign', () => {
+  const cannibal = interference({ spill: -4 });
+  assert.equal(cannibal.difference, 2);
+  assert.equal(cannibal.rolloutEffect, -2);
+  const network = interference({ spill: 4 });
+  assert.equal(network.difference, 2);
+  assert.equal(network.rolloutEffect, 6);
+  assert.equal(interference({ spill: 0 }).bias, 0);
+  assert.throws(() => interference({ spill: 1, treatedShare: 1 }), RangeError);
+});
+
+test('novelty inflates week one and primacy can bury a steady gain', () => {
+  const week = transientEffect({ amplitude: 5, days: 7 });
+  const month = transientEffect({ amplitude: 5, days: 28 });
+  assert.ok(Math.abs(week.averageEffect - 2.935) < 0.001);
+  assert.ok(Math.abs(month.averageEffect - 1.536) < 0.001);
+  assert.ok(transientEffect({ amplitude: -5, days: 7 }).averageEffect < 0);
+  assert.equal(transientEffect({ amplitude: 0, days: 7 }).averageEffect, 1);
+});
+
+test('ratio delta SE crosses the naive SE as correlation grows', () => {
+  assert.ok(ratioMetricDelta({ correlation: 0 }).seRatio > 1.06);
+  assert.ok(Math.abs(ratioMetricDelta({ correlation: 0.8 }).seRatio - 0.735) < 0.001);
+  assert.equal(ratioMetricDelta({ correlation: 0.5 }).ratio, 0.1);
+  assert.throws(() => ratioMetricDelta({ correlation: 2 }), RangeError);
+});
+
+test('segment fishing: multiplicity and the non-interaction', () => {
+  const fishing = segmentFishing({ segments: 20 });
+  assert.ok(Math.abs(fishing.familyWiseError - 0.642) < 0.001);
+  assert.equal(fishing.expectedFalsePositives, 1);
+  assert.ok(fishing.pA < 0.05 && fishing.pB > 0.05);
+  assert.ok(fishing.interactionP > 0.25);
+});
+
+test('CUPED variance factor is 1 - rho squared', () => {
+  assert.ok(Math.abs(cupedVariance({ correlation: 0.7 }).varianceFactor - 0.51) < 1e-12);
+  assert.ok(Math.abs(cupedVariance({ correlation: 0.9 }).sampleEquivalent - 5.263) < 0.001);
+  assert.equal(cupedVariance({ correlation: 0 }).sampleEquivalent, 1);
+});

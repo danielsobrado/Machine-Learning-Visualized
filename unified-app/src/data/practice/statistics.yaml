@@ -590,12 +590,13 @@ ab-testing-foundations:
     - ["What do you do if users affect each other?", "Randomise whole groups, such as cities."]
     - ["When is an A/B test not possible?", "With few users, for ethical reasons, or if the effect takes years."]
   path:
-    - ask: Why are users assigned to A or B at random?
-      pick: So that the groups differ only in the change
-      not:
-        - ['So that both groups have exactly the same size', 'Alternating would do that as well.']
-        - ["So that the result becomes significant sooner", "Random assignment makes it fair, not faster."]
-      why: Then a difference in results can be blamed on the change.
+    - ask: A marketplace test at 50/50 reads a direct effect of {d} points, but each treated user also takes {s} points of demand from the rest of the market at full rollout. What does rolling out to everyone deliver, in points?
+      with: { d: [2, 3], s: [4, 1] }
+      answer: d - s
+      unit: ' points'
+      digits: 0
+      traps: { d: 'That is the experiment contrast. It counts demand taken from control as demand created.', d + s: 'The spillover here is cannibalisation, so it subtracts at rollout.' }
+      steps: ['The 50/50 contrast sees only the direct effect: {d} points.', 'Rollout collects the spillover too: {d} − {s}.', '{= d-s} points. Interference changes the estimand, not just the noise.']
     - ask: A has {a} buyers among 1,000 visitors and B has {b} among 1,000. What is the relative lift of B, in percent?
       with: { a: [50, 40], b: [55, 60, 46] }
       answer: 100 * (b - a) / a
@@ -622,7 +623,7 @@ ab-testing-foundations:
       why: Fix the main metric and the guard metrics before the test starts.
   build:
     title: Analyse an A/B test
-    task: 'Given { users, buyers } for a and b, return { lift, low, high, decision }. lift = rateB − rateA. The interval is lift ± 1.96 × √(rA(1−rA)/nA + rB(1−rB)/nB). decision is "ship" if low > 0, "stop" if high < 0, otherwise "unclear".'
+    task: 'Given { users, buyers } for a and b, return { lift, low, high, decision }: the difference of buying rates, its 95% interval using the standard error of a difference of two rates, and "ship" if the whole interval is above 0, "stop" if below 0, otherwise "unclear".'
     fn: analyse(a, b)
     example: [[{ users: 1000, buyers: 100 }, { users: 1000, buyers: 150 }], { lift: 0.05, low: 0.0211, high: 0.0789, decision: ship }]
     more: [[{ users: 100, buyers: 10 }, { users: 100, buyers: 12 }], [{ users: 5000, buyers: 900 }, { users: 5000, buyers: 700 }]]
@@ -650,7 +651,7 @@ ab-testing-foundations:
         hint: "Work with rates, since the groups can differ in size."
         learned: "\"+20%\" and \"+1 point\" describe the same result. Always say which one you mean."
       - title: "Too sure of the result"
-        task: "The standard error of a difference of two rates is √(pA(1 − pA) ÷ nA + pB(1 − pB) ÷ nB). The code forgets one of the groups."
+        task: "Return the standard error of the difference of the two buying rates. The code forgets that one of the groups is also a sample."
         fn: "differenceError(a, b)"
         example: [[{"users":1000,"buyers":100},{"users":1000,"buyers":120}], 0.014]
         more: [[{"users":100,"buyers":50},{"users":10000,"buyers":5000}]]
@@ -663,13 +664,13 @@ ab-testing-foundations:
         hint: "Both groups are samples, so both are uncertain."
         learned: "The smaller group decides how much you can know. A 99/1 split wastes most of the traffic."
       - title: "Was the split fair?"
-        task: "You planned 50/50. Return true if the split is suspicious: |usersA − usersB| ÷ √(usersA + usersB) is above 3."
+        task: "You planned 50/50. Return true if the split deviates from plan by more than 3 randomization standard errors."
         fn: "suspiciousSplit(usersA, usersB)"
         example: [[10000,9200], true]
         more: [[5000,5100],[50,30]]
         solution: |
           return Math.abs(usersA - usersB) / Math.sqrt(usersA + usersB) > 3;
-        hint: "Type in the rule and test it with small and large numbers."
+        hint: "Under a fair split the count difference has a standard deviation that grows with the square root of the total."
         learned: "800 missing users in 19,200 are almost certainly a bug. 20 missing in 80 can be chance."
 power-sample-size:
   recall:

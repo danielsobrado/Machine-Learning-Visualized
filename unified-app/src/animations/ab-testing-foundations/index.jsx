@@ -10,6 +10,7 @@ import {
   LessonStage,
   LessonStat,
 } from '../../components/animation-shell/LessonUi';
+import ExperimentAuditLab from './ExperimentAuditLab.jsx';
 import OptionalStoppingLab from './OptionalStoppingLab.jsx';
 import SampleRatioMismatchLab from './SampleRatioMismatchLab.jsx';
 import {
@@ -219,6 +220,7 @@ export default function AbTestingFoundationsAnimation() {
 
       <SampleRatioMismatchLab />
       <OptionalStoppingLab />
+      <ExperimentAuditLab />
 
       <AssessmentPanel lessonId="ab-testing-foundations" />
     </LessonStage>

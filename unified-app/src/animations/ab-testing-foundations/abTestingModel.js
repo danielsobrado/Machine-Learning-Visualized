@@ -213,3 +213,76 @@ function normalSampler(random) {
     return radius * Math.cos(angle);
   };
 }
+
+// --- Experiment audit plate: exact quantities the planning calculator omits ---
+
+// Interference (SUTVA failure): every user's outcome also moves with the
+// treated share, e.g. marketplace congestion or network benefit. The
+// experiment contrast then estimates the direct effect only, while full
+// rollout also collects the spillover term.
+export function interference({ base = 10, direct = 2, spill, treatedShare = 0.5 }) {
+  if (!Number.isFinite(spill)) throw new RangeError('spill must be finite');
+  if (!(treatedShare > 0 && treatedShare < 1)) throw new RangeError('treatedShare must be in (0, 1)');
+  const control = base + spill * treatedShare;
+  const treatment = base + direct + spill * treatedShare;
+  const difference = treatment - control;
+  const rolloutEffect = direct + spill;
+  return { control, treatment, difference, rolloutEffect, bias: difference - rolloutEffect };
+}
+
+// Novelty / primacy: a transient term decaying with time constant tauDays on
+// top of the steady effect. Positive amplitude is novelty, negative is
+// primacy (change aversion). Averages are exact integrals over the window.
+export function transientEffect({ steady = 1, amplitude, tauDays = 3, days }) {
+  if (!Number.isFinite(amplitude)) throw new RangeError('amplitude must be finite');
+  if (!(tauDays > 0) || !(days > 0)) throw new RangeError('tauDays and days must be positive');
+  const transientAverage = amplitude * (tauDays / days) * (1 - Math.exp(-days / tauDays));
+  return { steady, transientAverage, averageEffect: steady + transientAverage };
+}
+
+// Ratio metric R = sum(Y) / sum(X) over users (clicks per session, revenue
+// per visitor). The delta method prices the denominator's randomness and
+// its correlation with the numerator through the residual Y - R*X; the
+// naive standard error treats the denominator as fixed.
+export function ratioMetricDelta({ users = 10000, meanX = 4, sdX = 3, meanY = 0.4, sdY = 0.8, correlation }) {
+  if (!(users > 0) || !(meanX > 0) || !(sdX >= 0) || !(sdY >= 0)) throw new RangeError('invalid ratio inputs');
+  if (!(correlation >= -1 && correlation <= 1)) throw new RangeError('correlation must be in [-1, 1]');
+  const ratio = meanY / meanX;
+  const residualVariance = sdY ** 2 + ratio ** 2 * sdX ** 2 - 2 * ratio * correlation * sdX * sdY;
+  const deltaSe = Math.sqrt(Math.max(0, residualVariance) / (users * meanX ** 2));
+  const naiveSe = sdY / (Math.sqrt(users) * meanX);
+  return { ratio, residualVariance, deltaSe, naiveSe, seRatio: naiveSe === 0 ? 0 : deltaSe / naiveSe };
+}
+
+// Segment fishing: scanning m null segments at 5% each, plus the classic
+// non-interaction — one segment significant, the other not, yet their
+// difference nowhere near significant.
+export function segmentFishing({ segments, alpha = SIGNIFICANCE_ALPHA }) {
+  if (!Number.isInteger(segments) || segments < 1) throw new RangeError('segments must be a positive integer');
+  const effectA = 2.0;
+  const effectB = 0.5;
+  const seEach = 1.0;
+  const interactionZ = (effectA - effectB) / Math.sqrt(2 * seEach ** 2);
+  return {
+    familyWiseError: 1 - (1 - alpha) ** segments,
+    expectedFalsePositives: segments * alpha,
+    effectA,
+    effectB,
+    pA: twoSidedPValue(effectA / seEach),
+    pB: twoSidedPValue(effectB / seEach),
+    interactionZ,
+    interactionP: twoSidedPValue(interactionZ),
+  };
+}
+
+// CUPED variance factor for a pre-treatment covariate correlated rho with
+// the outcome (the cuped-variance-reduction lesson owns the full method).
+export function cupedVariance({ correlation }) {
+  if (!(correlation >= -1 && correlation <= 1)) throw new RangeError('correlation must be in [-1, 1]');
+  const varianceFactor = 1 - correlation ** 2;
+  return {
+    varianceFactor,
+    seFactor: Math.sqrt(varianceFactor),
+    sampleEquivalent: varianceFactor === 0 ? Infinity : 1 / varianceFactor,
+  };
+}

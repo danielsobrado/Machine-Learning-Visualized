@@ -348,7 +348,7 @@ export const categories = [
     icon: GitBranch,
     color: 'from-emerald-600 to-teal-600',
     items: [
-      { id: 'ab-testing-foundations', name: 'A/B Testing Foundations', icon: GitBranch, description: 'Randomization, treatment/control groups, metrics, guardrails, and practical significance' },
+      { id: 'ab-testing-foundations', name: 'A/B Testing: The Difference Is Not the Rollout', icon: GitBranch, description: 'Randomization, guardrails and practical significance, plus interference, novelty, ratio metrics and segment fishing' },
       { id: 'power-sample-size', name: 'Power & Sample Size', icon: Scale, description: 'Minimum detectable effect, variance, sample size, and false positive/negative tradeoffs' },
       { id: 'sequential-testing-peeking', name: 'Sequential Testing & Peeking', icon: Activity, description: 'Planned interim looks, alpha spending, stopping rules, and peeking risk' },
       { id: 'cuped-variance-reduction', name: 'CUPED / Variance Reduction', icon: Scissors, description: 'Use pre-treatment covariates to reduce experiment noise' },

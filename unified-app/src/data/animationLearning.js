@@ -299,7 +299,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'Random assignment creates comparable treatment and control groups before the change has a chance to act.',
     'The math estimates treatment minus control, then divides by standard error to judge statistical signal.',
     'Manipulate allocation, sample size, lift, MDE, and guardrail impact to decide whether the variant should ship.',
-    'Mistake to avoid: a statistically significant metric lift can still be too small or too harmful to act on.',
+    'Mistake to avoid: interference, novelty, ratio denominators and segment fishing can make a clean difference estimate the wrong rollout effect.',
     'Check understanding by explaining why a guardrail breach blocks an otherwise positive treatment result.',
   ),
   'power-sample-size': cardSet(
