@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, RotateCcw, ScatterChart, SlidersHorizontal } from 'lucide-react';
 import PcaFailureLab from './PcaFailureLab.jsx';
+import PcaEigenLab from './PcaEigenLab.jsx';
 import { PCA_COLORS, PCA_DEFAULTS } from './pcaConstants.js';
 import {
   covariance,
@@ -180,6 +181,7 @@ export default function PCAAnimation() {
       </div>
 
       <PcaFailureLab />
+      <PcaEigenLab />
     </div>
   );
 }

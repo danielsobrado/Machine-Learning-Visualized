@@ -295,7 +295,7 @@ export const categories = [
       { id: 'determinant-volume', name: 'Determinant as Volume', icon: Box, description: 'Area and volume scaling by matrices' },
       { id: 'projection-matrices', name: 'Projection Matrices', icon: Target, description: 'Idempotent maps onto subspaces' },
       { id: 'low-rank-approximation', name: 'Low-Rank Approximation', icon: Layers, description: 'Truncated SVD and reconstruction error' },
-      { id: 'pca', name: 'PCA', icon: ScatterChart, description: 'Principal directions, variance, and low-dimensional projection' },
+      { id: 'pca', name: 'PCA: Variance, With Conventions', icon: ScatterChart, description: 'Centering, scaling, eigenvalue spread, whitening and reconstruction vs downstream' },
       { id: 'eigenvalue', name: 'Eigenvalues', icon: Sigma, description: 'Matrix eigendecomposition' },
       { id: 'svd', name: 'SVD', icon: ArrowRightLeft, description: 'Singular value decomposition' },
       { id: 'qr-decomposition', name: 'QR Decomposition', icon: Boxes, description: 'Orthogonal matrix factorization' },

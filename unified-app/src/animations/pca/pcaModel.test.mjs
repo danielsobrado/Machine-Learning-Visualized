@@ -5,11 +5,16 @@ import {
   TASK_SIGNAL_POINTS,
 } from './pcaConstants.js';
 import {
+  bestThresholdAccuracy,
   classMeanGapOnComponent,
   covariance,
   explainedVarianceRatio,
   principalLoadings,
+  sampleEigenSpread,
   standardize,
+  uncenteredTrap,
+  varianceAlongIsotropic,
+  whiteningScales,
 } from './pcaModel.js';
 
 function closeTo(actual, expected, tolerance = 1e-10) {
@@ -52,4 +57,35 @@ test('high explained variance can erase task-relevant class separation', () => {
   assert.ok(explainedVarianceRatio(pca) > 0.98);
   closeTo(pc1Gap, 0);
   assert.ok(pc2Gap >= 0.5 - 1e-10);
+});
+
+test('uncentered PCA chases the mean past the flip point', () => {
+  const small = uncenteredTrap(1);
+  assert.equal(small.horizontal, false);
+  closeTo(small.trueVarianceShare, 0.8);
+  const large = uncenteredTrap(6);
+  assert.equal(large.horizontal, true);
+  closeTo(large.claimedShare, 37 / 41);
+  closeTo(large.trueVarianceShare, 0.2);
+  closeTo(large.flipAt, Math.sqrt(3));
+});
+
+test('isotropic covariance makes every direction a valid PC1', () => {
+  for (const angle of [0, 0.3, 1.1, 2.9]) closeTo(varianceAlongIsotropic(angle), 1);
+});
+
+test('sample eigenvalues spread around identity truth within Marchenko-Pastur', () => {
+  const spread = sampleEigenSpread(40, 80);
+  assert.ok(spread.top > 2.4 && spread.top < spread.mpTop + 0.15, `top ${spread.top}`);
+  assert.ok(spread.bottom < 0.25 && spread.bottom > 0);
+  closeTo(spread.mpTop, (1 + Math.sqrt(0.5)) ** 2);
+  const more = sampleEigenSpread(40, 400);
+  assert.ok(more.top < spread.top, 'more rows, less spread');
+});
+
+test('whitening scales invert the spectrum and reconstruction is not downstream', () => {
+  assert.deepEqual(whiteningScales([4, 1, 0.25, 0.01]), [0.5, 1, 2, 10]);
+  const pca = covariance(TASK_SIGNAL_POINTS.map((item) => item.point));
+  closeTo(bestThresholdAccuracy(TASK_SIGNAL_POINTS, pca.angle), 0.5);
+  closeTo(bestThresholdAccuracy(TASK_SIGNAL_POINTS, pca.angle + Math.PI / 2), 1);
 });
