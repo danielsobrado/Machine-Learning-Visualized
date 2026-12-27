@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Calculator, Grid3X3, MoveRight, ScanLine, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import ConvConventionLab from './ConvConventionLab.jsx';
+import ConvEquivarianceLab from './ConvEquivarianceLab.jsx';
 import ConvLayerGeometryLab from './ConvLayerGeometryLab.jsx';
 import { crossCorrelate2d, extractPatch, padInput } from './conv2dModel.js';
 
@@ -134,6 +135,7 @@ export default function Conv2dAnimation() {
         </section>
 
         <ConvLayerGeometryLab />
+        <ConvEquivarianceLab />
         <ConvConventionLab />
         <AssessmentPanel lessonId="conv2d" />
       </div>

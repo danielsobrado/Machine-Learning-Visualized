@@ -574,12 +574,12 @@ conv2d:
     - ["Why several 3 × 3 filters instead of one large one?", "They see the same area with fewer weights and more bends in between."]
     - ["What happens if you shift the image?", "The output shifts along. That is why a cat is found anywhere."]
   path:
-    - ask: Why does a convolution need so few weights?
-      pick: The same small filter is used everywhere
+    - ask: A detector fires at one cell of a stride-2 layer. The image shifts 2 pixels right. What happens to the response?
+      pick: It moves one cell right, unchanged
       not:
-        - ['It ignores most of the image', 'The filter visits every position.']
-        - ['It works on a compressed image', 'It uses the image as it is.']
-      why: An edge in one corner looks like an edge in any other corner.
+        - ['It stays in the same cell, unchanged', 'That would be invariance. Convolution moves responses with the input.']
+        - ['It moves two cells right, unchanged', 'Output cells are 2 input pixels apart, so 2 input pixels are one output step.']
+      why: Equivariance holds for shifts that are multiples of the stride. A one-pixel shift at stride 2 samples different pixels and changes the value instead.
     - ask: An image is {n} pixels wide. The filter is {k} wide, with padding {p} on each side and stride {s}. How wide is the output?
       with: { n: [32, 28], k: [3, 5], p: [0, 1, 2], s: [1, 2] }
       answer: floor((n + 2 * p - k) / s) + 1
@@ -596,19 +596,18 @@ conv2d:
         - ['A stride of 2', 'That shrinks the output even faster.']
         - ['More channels', 'Channels do not change width or height.']
       why: A border of 1 pixel makes up for the 3 × 3 filter.
-    - ask: You need a wide view but few weights. What do you choose?
-      pick: Several 3 × 3 layers in a row
-      not:
-        - ['One 11 × 11 layer', 'It has 121 weights per channel pair. Five 3 × 3 layers see the same area with 45.']
-        - ['One 1 × 1 layer', 'It sees a single pixel.']
-      why: Each 3 × 3 layer widens the view by 2 pixels and adds a bend in between.
+    - ask: A 3 × 3 layer maps {c} channels to {c}. Roughly what fraction of its weights does the depthwise-separable version keep?
+      with: { c: [32, 64, 128] }
+      answer: 1 / c + 1 / 9
+      traps: { 1 / 9: 'That forgets the pointwise mixing, which is most of the remaining cost at small channel counts.', 1 / c: 'That forgets the depthwise spatial filters themselves.' }
+      steps: ['Depthwise part: one 3 × 3 filter per input channel.', 'Pointwise part: a 1 × 1 mix from {c} channels to {c}.', 'Together they keep about {= 1/c + 1/9} of the standard weight count.']
   build:
     title: Convolution with padding and stride
     task: 'Slide the kernel over the image after adding `padding` zeros on every side, moving `stride` at a time. Return the matrix of sums of products. Do not flip the kernel.'
     fn: conv2d(image, kernel, padding, stride)
     example: [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]], [[1, 0], [0, 1]], 0, 1], [[6, 8], [12, 14]]]
     more: [[[[1, 2], [3, 4]], [[1, 1, 1], [1, 1, 1], [1, 1, 1]], 1, 1], [[[1, 2, 3, 4], [5, 6, 7, 8], [9, 1, 2, 3], [4, 5, 6, 7]], [[1, -1], [2, 0]], 0, 2]]
-    hints: ['Treat pixels outside the image as 0 instead of building a bigger image.', 'image[row]?.[column] ?? 0 does that.', Compute the output size first.]
+    hints: ['Treat pixels outside the image as 0 instead of building a bigger image.', 'Work out where each window starts in the original image coordinates.', Compute the output size first.]
     solution: |
       const size = (length, window) => Math.floor((length + 2 * padding - window) / stride) + 1;
       const pixel = (row, column) => image[row]?.[column] ?? 0;
@@ -630,7 +629,7 @@ conv2d:
           return kernel.reduce((sum, weights, i) => (
             sum + weights.reduce((total, weight, j) => total + weight * image[row + i][col + j], 0)
           ), 0);
-        hint: "The kernel position (i, j) lies on the image position (row + i, col + j)."
+        hint: "Each kernel entry sits on one image entry of the patch; pair them up in order."
         learned: "A convolution is this one step, repeated at each position with the same weights."
       - title: "The last row is missing"
         task: "convolve should slide the kernel over every position where it fits completely. For a 3 × 3 image and a 2 × 2 kernel the result must be 2 × 2."

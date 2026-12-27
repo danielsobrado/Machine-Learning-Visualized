@@ -252,7 +252,7 @@ export const categories = [
       { id: 'optimizers', name: "Optimizers: Adam's Hidden Scales", icon: Settings, description: 'Bias correction, beta memory, epsilon scale, sparse-gradient drift, tuned vs shared learning rate, AdamW decay' },
       { id: 'layer-normalization', name: 'Layer Normalization: Gradient Projection', icon: Layers, description: 'LayerNorm vs RMSNorm invariance, exact backward projection, epsilon and outlier bounds, affine parameters' },
       { id: 'lstm', name: 'LSTM', icon: GitBranch, description: 'Long short-term memory networks' },
-      { id: 'conv2d', name: 'Conv2D', icon: Grid3X3, description: '2D convolutional layers' },
+      { id: 'conv2d', name: 'Conv2D: Equivariant, Until Stride', icon: Grid3X3, description: 'Cross-correlation, layer geometry and receptive fields, plus where equivariance breaks: stride aliasing, padding borders, dilation gridding and depthwise-separable cost' },
       { id: 'max-pooling', name: 'Max Pooling', icon: Maximize, description: 'Downsampling in convolutional networks' },
       { id: 'conv-relu', name: 'Conv + ReLU', icon: Box, description: 'Convolution with activation' },
       { id: 'neural-network', name: 'Neural Network: Symmetry, Width, Depth', icon: Network, description: 'Identical units never split, depth buys linear pieces exponentially, and test error peaks at the interpolation threshold' },
@@ -1864,6 +1864,13 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'intermediate',
     estimatedMinutes: 18,
     prerequisites: ['matrix-multiplication', 'neural-network'],
+    learningObjectives: [
+      'Compute output shape, parameter count and receptive field from kernel, stride, padding and dilation',
+      'Distinguish cross-correlation from mathematical convolution and shift-equivariance from shift-invariance',
+      'Predict how stride aliasing, zero-padding borders and dilation gridding break clean shift behaviour',
+      'Price a depthwise-separable layer against a standard one and state the constraint it imposes',
+    ],
+    commonMisconception: 'Convolution is shift-equivariant, not shift-invariant, and only for shifts that are multiples of the stride: a one-pixel shift at stride 2 changes responses instead of moving them, and zero padding makes the border visible in the output.',
   },
   vae: {
     difficulty: 'advanced',

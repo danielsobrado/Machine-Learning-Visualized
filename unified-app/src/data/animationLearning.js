@@ -627,7 +627,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'Slide the same kernel across the input; each stop asks whether the local patch matches the learned pattern.',
     'The math sums input-window values times aligned kernel weights for each output location.',
     'Manipulate stride, padding, and kernel type to see how shape and local responses change.',
-    'Mistake to avoid: convolution reuses one kernel across locations; it is not a different dense matrix for every patch.',
+    'Mistake to avoid: convolution is shift-equivariant, not invariant, and stride or zero padding break even that — a one-pixel shift at stride 2 changes responses instead of moving them.',
     'Check understanding by computing one output cell from its highlighted 3x3 input window.',
   ),
   'conv-relu': cardSet(

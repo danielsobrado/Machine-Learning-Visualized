@@ -2,17 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  borderResponse,
   conventionExperiment,
   conv2dLayerSummary,
   conv2dParameterCount,
   convOutputSize,
   crossCorrelate2d,
+  depthwiseSeparableCost,
+  dilationCoverage,
   effectiveKernelSize,
+  effectiveReceptiveField,
   flipKernel180,
   mathematicalConvolve2d,
   outputShape,
   padInput,
+  shiftEquivariance,
   stackedReceptiveField,
+  strideAliasing,
 } from './conv2dModel.js';
 
 const patch = [
@@ -110,4 +116,50 @@ test('invalid convolution configurations fail explicitly', () => {
   assert.throws(() => convOutputSize({ inputSize: 3, kernelSize: 5 }), RangeError);
   assert.throws(() => conv2dParameterCount({ inputChannels: 3, outputChannels: 2, kernelHeight: 3, kernelWidth: 3, useBias: 'yes' }), TypeError);
   assert.throws(() => stackedReceptiveField([]), TypeError);
+});
+
+test('shift equivariance is exact only for shifts that are multiples of the stride', () => {
+  const shift = shiftEquivariance();
+  assert.equal(shift.stride1Shift1Error, 0);
+  assert.equal(shift.stride2Shift2Error, 0);
+  assert.ok(shift.stride2Shift1Error > 0);
+});
+
+test('stride sampling aliases a checkerboard and pair-averaging removes it', () => {
+  const alias = strideAliasing();
+  assert.ok(alias.sampledPhase0.every((value) => value === 1));
+  assert.ok(alias.sampledPhase1.every((value) => value === -1));
+  assert.ok(alias.blurredPhase0.every((value) => value === 0));
+  assert.ok(alias.blurredPhase1.every((value) => value === 0));
+});
+
+test('zero padding attenuates borders of a constant image, replicate does not', () => {
+  const border = borderResponse();
+  assert.ok(Math.abs(border.zeroCorner - 4 / 9) < 1e-12);
+  assert.ok(Math.abs(border.zeroEdge - 6 / 9) < 1e-12);
+  assert.ok(Math.abs(border.zeroInterior - 1) < 1e-12);
+  assert.ok(Math.abs(border.replicateCorner - 1) < 1e-12);
+});
+
+test('repeated dilation grids, mixed dilation covers its footprint', () => {
+  const gridded = dilationCoverage([2, 2]);
+  assert.equal(gridded.width, 9);
+  assert.equal(gridded.reachable, 25);
+  assert.equal(gridded.footprint, 81);
+  assert.equal(dilationCoverage([1, 2]).coverage, 1);
+  assert.equal(dilationCoverage([1, 2, 4]).coverage, 1);
+});
+
+test('depthwise-separable cost ratio follows 1/Cout + 1/K^2', () => {
+  const cost = depthwiseSeparableCost({ inputChannels: 64, outputChannels: 64, kernelSize: 3 });
+  assert.equal(cost.standard, 36864);
+  assert.equal(cost.separable, 4672);
+  assert.ok(Math.abs(cost.ratio - (1 / 64 + 1 / 9)) < 1e-12);
+});
+
+test('effective receptive field concentrates while the theoretical one grows linearly', () => {
+  const field = effectiveReceptiveField(10);
+  assert.equal(field.theoreticalWidth, 21);
+  assert.ok(Math.abs(field.standardDeviation - Math.sqrt(20 / 3)) < 1e-12);
+  assert.ok(field.centralMass > 0.6 && field.centralMass < 0.7);
 });

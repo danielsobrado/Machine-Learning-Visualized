@@ -185,3 +185,138 @@ export function conventionExperiment({ input, kernel }) {
     identical: correlation.every((row, rowIndex) => row.every((value, colIndex) => value === convolution[rowIndex][colIndex])),
   };
 }
+
+// --- Audit additions: where equivariance stops ---
+
+const AUDIT_KERNEL = [[1, 2, 0], [0, -1, 1], [2, 0, -1]];
+
+function auditPattern(size = 14) {
+  return Array.from({ length: size }, (_, i) => (
+    Array.from({ length: size }, (_, j) => ((i * 7 + j * 13 + i * j) % 5) - 2)
+  ));
+}
+
+function shiftRight(input, shift) {
+  return input.map((row) => row.map((_, j) => (j >= shift ? row[j - shift] : 0)));
+}
+
+function maxShiftError(baseOut, shiftedOut, outShift) {
+  let worst = 0;
+  for (let i = 1; i < baseOut.length - 1; i += 1) {
+    for (let j = outShift + 1; j < baseOut[0].length - 1; j += 1) {
+      worst = Math.max(worst, Math.abs(shiftedOut[i][j] - baseOut[i][j - outShift]));
+    }
+  }
+  return worst;
+}
+
+export function shiftEquivariance() {
+  const input = auditPattern();
+  const stride1 = crossCorrelate2d(input, AUDIT_KERNEL, 1);
+  const stride1Shifted = crossCorrelate2d(shiftRight(input, 1), AUDIT_KERNEL, 1);
+  const stride2 = crossCorrelate2d(input, AUDIT_KERNEL, 2);
+  const stride2Shift1 = crossCorrelate2d(shiftRight(input, 1), AUDIT_KERNEL, 2);
+  const stride2Shift2 = crossCorrelate2d(shiftRight(input, 2), AUDIT_KERNEL, 2);
+  return {
+    stride1Shift1Error: maxShiftError(stride1, stride1Shifted, 1),
+    stride2Shift2Error: maxShiftError(stride2, stride2Shift2, 1),
+    // A one-pixel shift has no integer output shift at stride 2; compare
+    // against the unshifted output, the best a reader could hope for.
+    stride2Shift1Error: maxShiftError(stride2, stride2Shift1, 0),
+  };
+}
+
+export function strideAliasing() {
+  const checker = [Array.from({ length: 16 }, (_, j) => (j % 2 === 0 ? 1 : -1))];
+  const shifted = [checker[0].map((_, j) => (j === 0 ? 0 : checker[0][j - 1]))];
+  const sample = (row) => crossCorrelate2d(row, [[1]], 2)[0];
+  const blur = (row) => crossCorrelate2d(row, [[0.5, 0.5]], 2)[0];
+  return {
+    sampledPhase0: sample(checker),
+    sampledPhase1: sample(shifted).slice(1),
+    blurredPhase0: blur(checker),
+    blurredPhase1: blur(shifted).slice(1),
+  };
+}
+
+export function padInputReplicate(input, padding) {
+  requireMatrix(input, 'input');
+  requireNonNegativeInteger(padding, 'padding');
+  const clamp = (value, max) => Math.min(Math.max(value, 0), max);
+  return Array.from({ length: input.length + padding * 2 }, (_, i) => (
+    Array.from({ length: input[0].length + padding * 2 }, (_, j) => (
+      input[clamp(i - padding, input.length - 1)][clamp(j - padding, input[0].length - 1)]
+    ))
+  ));
+}
+
+export function borderResponse() {
+  const constant = Array.from({ length: 8 }, () => Array(8).fill(1));
+  const meanKernel = Array.from({ length: 3 }, () => Array(3).fill(1 / 9));
+  const zero = crossCorrelate2d(padInput(constant, 1), meanKernel, 1);
+  const replicate = crossCorrelate2d(padInputReplicate(constant, 1), meanKernel, 1);
+  return {
+    zeroCorner: zero[0][0],
+    zeroEdge: zero[0][4],
+    zeroInterior: zero[4][4],
+    replicateCorner: replicate[0][0],
+    replicateEdge: replicate[0][4],
+  };
+}
+
+export function dilationCoverage(dilations) {
+  if (!Array.isArray(dilations) || dilations.length === 0) throw new TypeError('dilations must be a non-empty array');
+  let offsets = new Set([0]);
+  dilations.forEach((dilation) => {
+    requirePositiveInteger(dilation, 'dilation');
+    const next = new Set();
+    offsets.forEach((offset) => {
+      [-dilation, 0, dilation].forEach((tap) => next.add(offset + tap));
+    });
+    offsets = next;
+  });
+  const sorted = [...offsets].sort((a, b) => a - b);
+  const width = sorted[sorted.length - 1] - sorted[0] + 1;
+  return {
+    offsets: sorted,
+    width,
+    reachable: offsets.size * offsets.size,
+    footprint: width * width,
+    coverage: (offsets.size * offsets.size) / (width * width),
+  };
+}
+
+export function depthwiseSeparableCost({ inputChannels, outputChannels, kernelSize }) {
+  [inputChannels, outputChannels, kernelSize].forEach((value, index) => {
+    requirePositiveInteger(value, ['inputChannels', 'outputChannels', 'kernelSize'][index]);
+  });
+  const standard = outputChannels * inputChannels * kernelSize * kernelSize;
+  const separable = inputChannels * kernelSize * kernelSize + inputChannels * outputChannels;
+  return { standard, separable, ratio: separable / standard, saving: standard / separable };
+}
+
+export function effectiveReceptiveField(layers) {
+  requirePositiveInteger(layers, 'layers');
+  // Equal-weight 3-tap stack: exact influence distribution of one output
+  // over input offsets in one dimension.
+  let distribution = [1];
+  for (let layer = 0; layer < layers; layer += 1) {
+    const next = Array(distribution.length + 2).fill(0);
+    distribution.forEach((mass, index) => {
+      [-1, 0, 1].forEach((tap) => { next[index + tap + 1] += mass / 3; });
+    });
+    distribution = next;
+  }
+  const centre = layers;
+  const variance = distribution.reduce((sum, mass, index) => sum + mass * (index - centre) ** 2, 0);
+  const centralMass = distribution.reduce(
+    (sum, mass, index) => (Math.abs(index - centre) <= 2 ? sum + mass : sum),
+    0,
+  );
+  return {
+    theoreticalWidth: 2 * layers + 1,
+    standardDeviation: Math.sqrt(variance),
+    centralMass,
+    centreMass: distribution[centre],
+  };
+}
