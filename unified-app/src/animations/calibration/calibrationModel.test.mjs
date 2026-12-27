@@ -5,6 +5,10 @@ import { REFERENCE_BINS, SHIFT_SCENARIOS } from './calibrationConstants.js';
 import { CALIBRATION_SLICE_EXAMPLE } from './calibrationSliceConstants.js';
 import {
   aggregateCalibrationSlices,
+  calibratedButUseless,
+  eceBiasPerfect,
+  priorShiftExact,
+  recalibratorOverfit,
   baseRate,
   brierDecomposition,
   brierScore,
@@ -156,4 +160,45 @@ test('degenerate AUC and malformed calibration inputs fail honestly', () => {
   assert.throws(() => calibrationBinsFromRows([{ probability: 1.2, label: 1 }], 4), RangeError);
   assert.throws(() => thresholdStats(REFERENCE_BINS, 1.1), RangeError);
   assert.throws(() => expectedCalibrationError([{ confidence: 0.5, observed: 1.2, count: 10 }]), RangeError);
+});
+
+
+test('ECE has a finite-sample floor even for a perfectly calibrated model', () => {
+  const small = eceBiasPerfect(100, 10, 100);
+  const large = eceBiasPerfect(10000, 10, 30);
+  assert.ok(small > 0.08 && small < 0.13, `n=100 ECE floor ${small}`);
+  assert.ok(large > 0.005 && large < 0.02, `n=10000 ECE floor ${large}`);
+  // More bins, higher floor at the same n.
+  assert.ok(eceBiasPerfect(1000, 20, 100) > eceBiasPerfect(1000, 5, 100));
+});
+
+test('a constant forecast is exactly calibrated and separates nothing', () => {
+  const { constant, sharp } = calibratedButUseless();
+  closeTo(constant.ece, 0);
+  closeTo(sharp.ece, 0);
+  closeTo(constant.auc, 0.5);
+  closeTo(constant.resolution, 0);
+  closeTo(constant.brier, 0.21);
+  closeTo(sharp.brier, 0.17);
+  assert.ok(sharp.auc > 0.7);
+});
+
+test('isotonic recalibration overfits small calibration sets, temperature does not', () => {
+  const small = recalibratorOverfit(50, 60);
+  assert.ok(small.isotonic > small.raw + 0.15, `isotonic ${small.isotonic} vs raw ${small.raw}`);
+  assert.ok(small.isotonicInSample < small.oracle, 'in-sample log loss beats the oracle: pure overfit');
+  assert.ok(small.temperature < small.platt && small.platt < small.raw);
+  const large = recalibratorOverfit(1000, 60);
+  assert.ok(large.isotonic < large.raw);
+  assert.ok(large.temperature <= large.isotonic);
+  assert.ok(large.temperature - large.oracle < 0.002);
+});
+
+test('prior shift is exactly an intercept correction', () => {
+  const shift = priorShiftExact(0.5, 0.1);
+  closeTo(shift.interceptShift, Math.log(1 / 9), 1e-12);
+  closeTo(shift.meanTrueRate, 0.1, 1e-12);
+  closeTo(shift.groups[0].trueRate, 1 / 37, 1e-12);
+  closeTo(shift.groups[1].trueRate, 4 / 13, 1e-12);
+  closeTo(shift.rawEce, 0.256, 1e-12);
 });

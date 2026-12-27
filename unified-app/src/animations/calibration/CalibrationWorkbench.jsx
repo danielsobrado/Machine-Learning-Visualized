@@ -3,6 +3,7 @@ import { RotateCcw } from 'lucide-react';
 import CalibrationBinningLab from './CalibrationBinningLab.jsx';
 import CalibrationControls from './CalibrationControls.jsx';
 import CalibrationDecisionImpact from './CalibrationDecisionImpact.jsx';
+import CalibrationEstimatorAudit from './CalibrationEstimatorAudit.jsx';
 import CalibrationDiagnostics from './CalibrationDiagnostics.jsx';
 import CalibrationSliceAudit from './CalibrationSliceAudit.jsx';
 import ReliabilityDiagram from './ReliabilityDiagram.jsx';
@@ -82,6 +83,7 @@ export default function CalibrationWorkbench() {
 
       <CalibrationBinningLab />
       <CalibrationSliceAudit />
+      <CalibrationEstimatorAudit />
       <CalibrationDecisionImpact
         rawBins={scenario.evaluationBins}
         calibratedBins={evaluation.calibratedBins}

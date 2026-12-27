@@ -276,3 +276,183 @@ function validateCalibrationRows(rows) {
     }
   });
 }
+
+// --- Estimator audit: exact/seeded checks the binned scenarios cannot show ---
+
+function seededRng(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const sigmoidValue = (x) => 1 / (1 + Math.exp(-x));
+const logitValue = (p) => Math.log(clampProbability(p) / (1 - clampProbability(p)));
+
+// A perfectly calibrated forecaster (p uniform, y ~ Bernoulli(p)) still reports
+// ECE > 0: each bin's observed rate wobbles around its mean prediction, and the
+// absolute value keeps the wobble. ECE therefore has a finite-sample floor that
+// grows with bin count and shrinks like 1/sqrt(n). Seeded simulation.
+export function eceBiasPerfect(n, binCount = 10, reps = 100) {
+  let total = 0;
+  for (let rep = 0; rep < reps; rep += 1) {
+    const rand = seededRng(1000 + rep);
+    const bins = Array.from({ length: binCount }, () => ({ count: 0, scoreSum: 0, positives: 0 }));
+    for (let i = 0; i < n; i += 1) {
+      const p = rand();
+      const bin = bins[Math.min(binCount - 1, Math.floor(p * binCount))];
+      bin.count += 1;
+      bin.scoreSum += p;
+      bin.positives += rand() < p ? 1 : 0;
+    }
+    total += bins.reduce((sum, bin) => (bin.count === 0
+      ? sum
+      : sum + (bin.count / n) * Math.abs(bin.positives / bin.count - bin.scoreSum / bin.count)), 0);
+  }
+  return total / reps;
+}
+
+// Calibration without sharpness: both forecasters are exactly calibrated
+// (ECE 0), but the constant base-rate forecast separates nothing.
+export function calibratedButUseless() {
+  const constant = [{ confidence: 0.3, observed: 0.3, count: 100 }];
+  const sharp = [
+    { confidence: 0.1, observed: 0.1, count: 50 },
+    { confidence: 0.5, observed: 0.5, count: 50 },
+  ];
+  const describe = (bins) => ({
+    ece: expectedCalibrationError(bins),
+    brier: brierScore(bins),
+    auc: groupedAuc(bins),
+    resolution: brierDecomposition(bins).resolution,
+  });
+  return { constant: describe(constant), sharp: describe(sharp) };
+}
+
+// Recalibrator overfit against known truth. Scores s ~ U(0.02, 0.98); the true
+// rate is sigmoid(0.5 * logit(s)), so the model is overconfident and the true
+// map is a temperature of 2 (disclosed: the one-parameter family is correctly
+// specified here). Each method is fitted on n seeded calibration rows and scored
+// by exact expected log loss over the score distribution, so the comparison has
+// no evaluation noise. Isotonic uses 10 bins, as on this page.
+export function recalibratorOverfit(n, reps = 60) {
+  const trueRate = (s) => sigmoidValue(0.5 * logitValue(s));
+  const expectedLogLoss = (map) => {
+    let total = 0;
+    const grid = 400;
+    for (let i = 0; i < grid; i += 1) {
+      const s = 0.02 + (0.96 * (i + 0.5)) / grid;
+      const q = trueRate(s);
+      const p = clampProbability(map(s));
+      total += -q * Math.log(p) - (1 - q) * Math.log(1 - p);
+    }
+    return total / grid;
+  };
+
+  const sums = { temperature: 0, platt: 0, isotonic: 0, isotonicInSample: 0 };
+  for (let rep = 0; rep < reps; rep += 1) {
+    const rand = seededRng(7000 + rep * 13 + n);
+    const rows = Array.from({ length: n }, () => {
+      const s = 0.02 + 0.96 * rand();
+      return { s, y: rand() < trueRate(s) ? 1 : 0 };
+    });
+
+    // Temperature: golden-section search on calibration log loss.
+    const tempLoss = (temperature) => rows.reduce((sum, row) => {
+      const p = sigmoidValue(logitValue(row.s) / temperature);
+      return sum - Math.log(row.y ? p : 1 - p);
+    }, 0);
+    let lo = 0.3;
+    let hi = 4;
+    for (let i = 0; i < 40; i += 1) {
+      const m1 = lo + 0.382 * (hi - lo);
+      const m2 = lo + 0.618 * (hi - lo);
+      if (tempLoss(m1) < tempLoss(m2)) hi = m2; else lo = m1;
+    }
+    const temperature = (lo + hi) / 2;
+    sums.temperature += expectedLogLoss((s) => sigmoidValue(logitValue(s) / temperature));
+
+    // Platt: Newton steps for logistic regression on logit(s).
+    let slope = 1;
+    let intercept = 0;
+    for (let iter = 0; iter < 25; iter += 1) {
+      let g0 = 0; let g1 = 0; let h00 = 1e-6; let h01 = 0; let h11 = 1e-6;
+      rows.forEach((row) => {
+        const x = logitValue(row.s);
+        const p = sigmoidValue(slope * x + intercept);
+        const d = p - row.y;
+        const w = p * (1 - p);
+        g1 += d * x; g0 += d;
+        h11 += w * x * x; h01 += w * x; h00 += w;
+      });
+      const det = h00 * h11 - h01 * h01;
+      slope -= (h00 * g1 - h01 * g0) / det;
+      intercept -= (h11 * g0 - h01 * g1) / det;
+    }
+    sums.platt += expectedLogLoss((s) => sigmoidValue(slope * logitValue(s) + intercept));
+
+    // Isotonic on 10 equal-width bins (pool-adjacent-violators).
+    const binCount = 10;
+    const rawBins = Array.from({ length: binCount }, () => ({ count: 0, positives: 0 }));
+    rows.forEach((row) => {
+      const bin = rawBins[Math.min(binCount - 1, Math.floor(row.s * binCount))];
+      bin.count += 1;
+      bin.positives += row.y;
+    });
+    const blocks = [];
+    rawBins.forEach((bin, index) => {
+      if (bin.count === 0) return;
+      blocks.push({ upper: (index + 1) / binCount, weight: bin.count, value: bin.positives / bin.count });
+      while (blocks.length >= 2 && blocks.at(-2).value > blocks.at(-1).value) {
+        const right = blocks.pop();
+        const left = blocks.pop();
+        blocks.push({
+          upper: right.upper,
+          weight: left.weight + right.weight,
+          value: (left.value * left.weight + right.value * right.weight) / (left.weight + right.weight),
+        });
+      }
+    });
+    const isoMap = (s) => (blocks.find((block) => s <= block.upper) ?? blocks.at(-1)).value;
+    sums.isotonic += expectedLogLoss(isoMap);
+    sums.isotonicInSample += rows.reduce((sum, row) => {
+      const p = clampProbability(isoMap(row.s));
+      return sum - Math.log(row.y ? p : 1 - p);
+    }, 0) / n;
+  }
+
+  return {
+    raw: expectedLogLoss((s) => s),
+    oracle: expectedLogLoss(trueRate),
+    temperature: sums.temperature / reps,
+    platt: sums.platt / reps,
+    isotonic: sums.isotonic / reps,
+    isotonicInSample: sums.isotonicInSample / reps,
+  };
+}
+
+// Exact prior shift. Two score groups (0.2 and 0.8, equally common) are
+// calibrated at prevalence 0.5. Prevalence falls to 0.1 with class-conditional
+// score distributions unchanged: each posterior's odds scale by the prior-odds
+// ratio, group masses reweight, and a single intercept shift in logit space
+// restores exact calibration. Returns raw ECE under the new population.
+export function priorShiftExact(oldPrevalence = 0.5, newPrevalence = 0.1) {
+  const oddsRatio = (newPrevalence / (1 - newPrevalence)) / (oldPrevalence / (1 - oldPrevalence));
+  const groups = [0.2, 0.8].map((p) => {
+    const q = sigmoidValue(logitValue(p) + Math.log(oddsRatio));
+    // New group mass: P'(s)/P(s) = (pi'/pi) * (p/q).
+    const weight = 0.5 * (newPrevalence / oldPrevalence) * (p / q);
+    return { score: p, trueRate: q, weight };
+  });
+  const totalWeight = groups.reduce((sum, group) => sum + group.weight, 0);
+  groups.forEach((group) => { group.weight /= totalWeight; });
+  return {
+    interceptShift: Math.log(oddsRatio),
+    groups,
+    meanTrueRate: groups.reduce((sum, group) => sum + group.weight * group.trueRate, 0),
+    rawEce: groups.reduce((sum, group) => sum + group.weight * Math.abs(group.score - group.trueRate), 0),
+  };
+}

@@ -1253,12 +1253,12 @@ calibration:
     - ["On which data do you calibrate?", "On data that was not used for training."]
     - ["When does it matter most?", "When someone acts on the number: medicine, insurance, or adding up expected costs."]
   path:
-    - ask: What does it mean that a model is well calibrated?
-      pick: Of the cases it calls 70%, about 70% happen
+    - ask: A perfectly calibrated model is audited on 100 cases in 10 bins and reports ECE about 0.10. What is going on?
+      pick: That is the estimator floor at this sample size, not miscalibration
       not:
-        - ['Of all its predictions, about 70% turn out to be right', 'Calibration compares promises with results.']
-        - ['It is never more than 70% sure', 'It may be very sure when it deserves to be.']
-      why: Its probabilities can be taken at face value.
+        - ['The model is miscalibrated by about ten points', 'Its true ECE is exactly zero. Each bin holds about 10 cases, so observed rates wobble and the absolute gap keeps the wobble.']
+        - ['Ten bins are too few to measure calibration at all', 'More bins raise the floor further at the same n. The cure is more audit data, and the same model reads about 0.01 at n=10000.']
+      why: ECE compares estimated bin rates with predictions, so sampling noise alone gives it a positive floor that shrinks like 1 over sqrt(n).
     - ask: In one bin the model says {p}% on average, and {k} of {n} cases happen. How large is the gap in points?
       with: { p: [80, 90], k: [60, 30], n: [100, 50] }
       answer: abs(p - 100 * k / n)
@@ -1287,7 +1287,7 @@ calibration:
     fn: calibrationError(probabilities, labels, bins)
     example: [[[0.9, 0.8, 0.1], [1, 0, 0], 2], 0.2667]
     more: [[[1, 0, 0.5], [1, 0, 1], 4], [[0.3, 0.35, 0.31], [0, 0, 1], 10]]
-    hints: ['Bin number = Math.min(bins − 1, Math.floor(p × bins)).', Collect the sum of probabilities and the sum of labels per bin., '|sum p − sum y| ÷ n already has the right weight.']
+    hints: ['Work out which bin each probability falls in, and mind the probability that sits exactly on the top edge.', Collect the sum of probabilities and the sum of labels per bin., 'Weighting by bin size means the per-bin gaps can share one denominator.']
     solution: |
       const gaps = new Array(bins).fill(0);
       probabilities.forEach((probability, index) => {

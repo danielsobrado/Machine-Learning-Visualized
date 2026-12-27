@@ -483,7 +483,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'A score bucket is calibrated when examples scored around 0.8 are positive about 80 percent of the time.',
     'The math compares predicted probability buckets with observed positive rates using reliability gaps, ECE, and Brier score.',
     'Manipulate confidence behavior and threshold to separate probability quality from classification cutoff behavior.',
-    'Mistake to avoid: sigmoid and softmax outputs are probability-shaped, but training can still make them overconfident.',
+    'Mistake to avoid: ECE has a finite-sample floor — a perfectly calibrated model reads about 0.10 at n=100 in 10 bins — and isotonic recalibration on 50 cases can be far worse than doing nothing.',
     'Check understanding by finding which bucket sits farthest from the perfect-calibration diagonal.',
   ),
   overfitting: cardSet(
