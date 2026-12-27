@@ -263,12 +263,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by identifying which coefficient in R stores the projection of a2 onto q1.',
   ),
   svd: cardSet(
-    'SVD solves the problem of finding the strongest input and output axes of any rectangular matrix.',
-    'V gives input directions, Sigma tells how much each direction is stretched, and U gives the corresponding output directions.',
-    'The math writes A=U Sigma V^T with nonnegative singular values ordered from largest to smallest.',
-    'Step through U, Sigma, and V^T, then compare full reconstruction with a truncated low-rank version.',
-    'Mistake to avoid: singular vectors are not eigenvectors of A unless special square symmetric conditions apply.',
-    'Check understanding by predicting which component is kept first in rank-1 compression.',
+    'SVD finds the strongest input and output axes of any rectangular matrix, and truncation is optimal in every unitarily invariant norm at once.',
+    'Price a truncation in the norm you mean: spectral error is the first dropped singular value, Frobenius the root sum of squares of the rest, nuclear their sum.',
+    'Equal singular values make the vectors arbitrary rotations, signs only cancel in u-v pairs, and an uncentered mean spends the first component on the offset.',
+    'Compare a randomized sketch with the Eckart-Young optimum and check whether a singular value clears the Marchenko-Pastur noise bulk before calling it structure.',
+    'Mistake to avoid: quoting a truncation error or an energy share without its norm, or reading meaning into a component sign.',
+    'Check understanding by computing spectral and Frobenius rank-1 errors for singular values 10, 6, 3, 1.',
   ),
   'bayes-rule-ml': cardSet(
     'Bayes rule solves the problem of updating a class belief after evidence arrives.',

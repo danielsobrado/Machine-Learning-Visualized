@@ -297,7 +297,7 @@ export const categories = [
       { id: 'low-rank-approximation', name: 'Low-Rank Approximation', icon: Layers, description: 'Truncated SVD and reconstruction error' },
       { id: 'pca', name: 'PCA: Variance, With Conventions', icon: ScatterChart, description: 'Centering, scaling, eigenvalue spread, whitening and reconstruction vs downstream' },
       { id: 'eigenvalue', name: 'Eigenvalues', icon: Sigma, description: 'Matrix eigendecomposition' },
-      { id: 'svd', name: 'SVD', icon: ArrowRightLeft, description: 'Singular value decomposition' },
+      { id: 'svd', name: 'SVD: Optimal, Not Unique', icon: ArrowRightLeft, description: 'Eckart-Young norms, sign and degeneracy, centering, randomized sketches, noise floor' },
       { id: 'qr-decomposition', name: 'QR Decomposition', icon: Boxes, description: 'Orthogonal matrix factorization' },
       { id: 'gradient-descent', name: 'Gradient Descent: Conditioning Sets the Budget', icon: TrendingUp, description: 'Stability limit 2/L, condition number, momentum square root, SGD noise floor' },
       { id: 'optimization', name: 'Optimization Landscape', icon: Target, description: 'Exploring loss surfaces and minima' },

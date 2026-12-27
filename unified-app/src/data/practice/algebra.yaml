@@ -1289,12 +1289,11 @@ svd:
     - ["How do you get the best approximation from it?", "Cut off the smallest singular values."]
     - ["What is a truncated SVD good for?", "It computes only the largest parts, which is much faster for huge matrices."]
   path:
-    - ask: The SVD writes any matrix as three steps. Which ones?
-      pick: 'Rotate, stretch, rotate'
-      not:
-        - ['Stretch, rotate, stretch', 'There is one stretch, in the middle.']
-        - ['Shift, rotate, shift', 'Matrices never shift the origin.']
-      why: Rotations here may include a flip.
+    - ask: 'The singular values are {a}, {b} and {c}. What is the error of the best rank-1 approximation in the spectral norm (the worst single direction)?'
+      with: { a: [10, 12, 9], b: [6, 5, 4], c: [3, 2, 1] }
+      answer: b
+      traps: { 'sqrt(b ^ 2 + c ^ 2)': 'That is the Frobenius error. The spectral norm only sees the largest dropped value.', 'b + c': 'That is the nuclear-norm error, the sum of everything dropped.' }
+      steps: ['Rank 1 keeps {a} and drops {b} and {c}.', 'The worst remaining direction is stretched by the largest dropped value.', 'Spectral error: {b}.']
     - ask: 'A = [[{a}, 0], [0, {b}]]. What is its largest singular value?'
       with: { a: [3, -5], b: [2, -4] }
       answer: max(abs(a), abs(b))
@@ -1323,7 +1322,7 @@ svd:
     fn: singularReport(A)
     example: [[[[3, 0], [0, 4]]], { values: [4, 3], rank: 2, energy: 0.64 }]
     more: [[[[1, 2], [2, 4], [3, 6]]], [[[1, 0], [1, 1], [0, 1]]]]
-    hints: ['AᵀA is 2 × 2 and symmetric.', 'The smaller eigenvalue can come out slightly negative. Use Math.max(0, …).', The sum of the squared singular values equals the sum of all squared entries.]
+    hints: ['AᵀA is 2 × 2 and symmetric.', 'The smaller eigenvalue can come out slightly negative. Guard it before the root.', 'Energy is a share of squares, not a share of the values themselves.']
     solution: |
       const dot = (i, j) => A.reduce((sum, row) => sum + row[i] * row[j], 0);
       const [p, q, r] = [dot(0, 0), dot(0, 1), dot(1, 1)];

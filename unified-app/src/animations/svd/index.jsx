@@ -5,6 +5,7 @@ import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 // Lazy load panels
 const AnimationPanel = lazy(() => import('./AnimationPanel'));
 const PracticePanel = lazy(() => import('./PracticePanel'));
+const SvdAuditLab = lazy(() => import('./SvdAuditLab'));
 
 // Tab configuration
 const tabs = [
@@ -27,7 +28,12 @@ export default function SvdAnimation() {
     const renderPanel = () => {
         switch (activeTab) {
             case 'animation':
-                return <Suspense fallback={<LoadingPanel />}><AnimationPanel /></Suspense>;
+                return (
+                    <Suspense fallback={<LoadingPanel />}>
+                        <AnimationPanel />
+                        <SvdAuditLab />
+                    </Suspense>
+                );
             case 'practice':
                 return <Suspense fallback={<LoadingPanel />}><PracticePanel /></Suspense>;
             default:
