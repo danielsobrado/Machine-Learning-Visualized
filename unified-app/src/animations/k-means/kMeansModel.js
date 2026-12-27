@@ -303,3 +303,163 @@ function average(values) {
   if (!values.length) return 0;
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
+
+// --- Spherical-assumption audit: seeded mixtures with known labels ---
+
+export function seededRandom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6D2B79F5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gaussianDraw(random) {
+  let u = 0;
+  let v = 0;
+  while (!u) u = random();
+  while (!v) v = random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+// specs: [{ n, center: [x, y], sigmaX, sigmaY }] — labels are the spec index.
+export function seededMixture(seed, specs) {
+  const random = seededRandom(seed);
+  const points = [];
+  const labels = [];
+  specs.forEach((spec, label) => {
+    for (let index = 0; index < spec.n; index += 1) {
+      points.push([
+        spec.center[0] + gaussianDraw(random) * spec.sigmaX,
+        spec.center[1] + gaussianDraw(random) * spec.sigmaY,
+      ]);
+      labels.push(label);
+    }
+  });
+  return { points, labels };
+}
+
+export function adjustedRandIndex(assignments, labels) {
+  if (!Array.isArray(assignments) || assignments.length !== labels.length || !labels.length) {
+    throw new RangeError('assignments and labels must have the same non-zero length');
+  }
+  const contingency = new Map();
+  const clusterCounts = new Map();
+  const labelCounts = new Map();
+  assignments.forEach((assignment, index) => {
+    const key = `${assignment},${labels[index]}`;
+    contingency.set(key, (contingency.get(key) || 0) + 1);
+    clusterCounts.set(assignment, (clusterCounts.get(assignment) || 0) + 1);
+    labelCounts.set(labels[index], (labelCounts.get(labels[index]) || 0) + 1);
+  });
+  const pairs = (count) => (count * (count - 1)) / 2;
+  const sumPairs = (map) => [...map.values()].reduce((sum, count) => sum + pairs(count), 0);
+  const observed = sumPairs(contingency);
+  const expected = (sumPairs(clusterCounts) * sumPairs(labelCounts)) / pairs(labels.length);
+  const maximum = (sumPairs(clusterCounts) + sumPairs(labelCounts)) / 2;
+  if (maximum === expected) return 1;
+  return (observed - expected) / (maximum - expected);
+}
+
+function scoreMixture(points, labels, k) {
+  const result = runKMeansForData(points, farthestFirstCentroids(points, k), 50);
+  return {
+    result,
+    ari: adjustedRandIndex(result.assignments, labels),
+    purity: labelPurity(result.assignments, labels, k),
+    sizes: clusterSizes(result.assignments, k),
+  };
+}
+
+// Same k=2, same algorithm; only the true cluster geometry changes.
+export function evaluateSphericalAssumption() {
+  const cases = [
+    {
+      id: 'equal-round',
+      label: 'Equal round clusters (control)',
+      detail: '200 + 200 points, σ = 0.4 both, centres 3 apart',
+      specs: [
+        { n: 200, center: [0, 0], sigmaX: 0.4, sigmaY: 0.4 },
+        { n: 200, center: [3, 0], sigmaX: 0.4, sigmaY: 0.4 },
+      ],
+    },
+    {
+      id: 'unequal',
+      label: 'Unequal size and variance',
+      detail: '100 tight points (σ = 0.3) beside 300 diffuse points (σ = 1.2), centres 3 apart',
+      specs: [
+        { n: 100, center: [0, 0], sigmaX: 0.3, sigmaY: 0.3 },
+        { n: 300, center: [3, 0], sigmaX: 1.2, sigmaY: 1.2 },
+      ],
+    },
+    {
+      id: 'elongated',
+      label: 'Elongated parallel strips',
+      detail: '200 + 200 points, σx = 2.5, σy = 0.25, strips 1.2 apart',
+      specs: [
+        { n: 200, center: [0, 0], sigmaX: 2.5, sigmaY: 0.25 },
+        { n: 200, center: [0, 1.2], sigmaX: 2.5, sigmaY: 0.25 },
+      ],
+    },
+  ];
+  return cases.map((entry) => {
+    const { points, labels } = seededMixture(7, entry.specs);
+    return { id: entry.id, label: entry.label, detail: entry.detail, ...scoreMixture(points, labels, 2) };
+  });
+}
+
+// Signal lives on x (centres at ±1, σx = 0.5); y is pure noise whose unit
+// scale is multiplied. The underlying draws are identical at every scale.
+export function evaluateFeatureScaling(noiseScale) {
+  if (!Number.isFinite(noiseScale) || noiseScale <= 0) {
+    throw new RangeError('noiseScale must be a positive number');
+  }
+  const { points, labels } = seededMixture(11, [
+    { n: 200, center: [-1, 0], sigmaX: 0.5, sigmaY: 1 },
+    { n: 200, center: [1, 0], sigmaX: 0.5, sigmaY: 1 },
+  ]);
+  const scaled = points.map(([x, y]) => [x, y * noiseScale]);
+  return { noiseScale, ...scoreMixture(scaled, labels, 2) };
+}
+
+// One spherical Gaussian: there is no cluster structure to find, yet inertia
+// falls smoothly and silhouette still names a "best" k.
+export function evaluateNoStructureElbow() {
+  const { points } = seededMixture(5, [{ n: 400, center: [0, 0], sigmaX: 1, sigmaY: 1 }]);
+  return [1, 2, 3, 4, 5, 6].map((k) => {
+    const result = runKMeansForData(points, farthestFirstCentroids(points, k), 50);
+    return {
+      k,
+      inertia: result.inertia,
+      silhouette: k > 1 ? silhouetteScore(points, result.assignments) : null,
+    };
+  });
+}
+
+// Fifty random restarts on four well-separated blobs: how often does a single
+// run land in a bad local optimum, and what does best-of-many buy?
+export function evaluateRestartSpread(restarts = 50) {
+  const { points, labels } = seededMixture(9, [
+    { n: 100, center: [0, 0], sigmaX: 0.5, sigmaY: 0.5 },
+    { n: 100, center: [4, 0], sigmaX: 0.5, sigmaY: 0.5 },
+    { n: 100, center: [0, 4], sigmaX: 0.5, sigmaY: 0.5 },
+    { n: 100, center: [4, 4], sigmaX: 0.5, sigmaY: 0.5 },
+  ]);
+  const random = seededRandom(42);
+  const runs = Array.from({ length: restarts }, () => {
+    const initial = Array.from({ length: 4 }, () => points[Math.floor(random() * points.length)]);
+    const result = runKMeansForData(points, initial, 50);
+    return { inertia: result.inertia, ari: adjustedRandIndex(result.assignments, labels) };
+  }).sort((a, b) => a.inertia - b.inertia);
+  const best = runs[0];
+  return {
+    restarts,
+    bestInertia: best.inertia,
+    medianInertia: runs[Math.floor(restarts / 2)].inertia,
+    worstInertia: runs[restarts - 1].inertia,
+    worstAri: runs[restarts - 1].ari,
+    withinOnePercent: runs.filter((run) => run.inertia <= best.inertia * 1.01).length,
+  };
+}

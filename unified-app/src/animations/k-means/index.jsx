@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { LocateFixed, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import KMeansDiagnosticsLab from './KMeansDiagnosticsLab.jsx';
+import KMeansGeometryLab from './KMeansGeometryLab.jsx';
 import {
   COLORS,
   POINTS,
@@ -189,6 +190,8 @@ export default function KMeansAnimation() {
       </div>
 
       <KMeansDiagnosticsLab />
+
+      <KMeansGeometryLab />
 
       <AssessmentPanel lessonId="k-means" title="K-Means Clustering check" />
     </div>

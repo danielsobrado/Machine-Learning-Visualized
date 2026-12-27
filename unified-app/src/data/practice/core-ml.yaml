@@ -721,12 +721,12 @@ k-means:
     - ["What must you do with the features first?", "Bring them to a similar scale. Otherwise the largest one decides alone."]
     - ["How do you know whether the groups mean anything?", "Repeat it with other starts and samples. Real groups come back."]
   path:
-    - ask: What are the two steps that k-means repeats?
-      pick: 'Assign points to the nearest centre, move centres to the mean'
+    - ask: Inertia falls smoothly from k = 1 to k = 6 and silhouette peaks at k = 3. What follows?
+      pick: 'Nothing yet: one structureless blob does the same'
       not:
-        - ['Split the largest group in two, then merge the two smallest ones', 'That is another kind of clustering.']
-        - ['Remove outliers, count the groups', 'It does neither.']
-      why: Each step can only lower the total squared distance.
+        - ['There are three real groups in the data', 'A single Gaussian also gives a silhouette peak.']
+        - ['k = 6 must be better, its inertia is lowest', 'Inertia falls with k even on pure noise.']
+      why: Check stability across restarts and samples, and whether the geometry fits, before believing k.
     - ask: The centres are at {a} and {b} on a line. What is the squared distance from {x} to the nearer one?
       with: { a: [2, 0], b: [10, 12], x: [5, 7, 9] }
       answer: min(abs(x - a), abs(x - b)) ^ 2
@@ -743,12 +743,11 @@ k-means:
         - ['The data must have changed in between the runs', 'The same data can give this.']
         - ['The number of groups was even', 'That is irrelevant.']
       why: Start several times and keep the run with the lowest total distance.
-    - ask: Your groups look like two half-moons. Is k-means the right tool?
-      pick: 'No, it draws straight borders'
-      not:
-        - ['Yes, with k = 2', 'It will cut both moons in half.']
-        - ['Yes, if you scale the data first', 'Scaling does not bend the borders.']
-      why: Use a method that follows density or neighbours, such as DBSCAN.
+    - ask: A point differs from a centre by {a} on x and {b} on y. You then scale y by {s}. What is the new squared distance?
+      with: { a: [2, 3], b: [1, 2], s: [3, 4] }
+      answer: a ^ 2 + (s * b) ^ 2
+      traps: { 'a ^ 2 + b ^ 2': 'The y gap grew before squaring.', '(s * a) ^ 2 + b ^ 2': 'y was scaled, not x.', 'a + s * b': 'Square each gap.' }
+      steps: ['The y gap becomes {= s*b}.', 'Square both gaps: {= a^2} and {= (s*b)^2}.', 'Add them: {= a^2+(s*b)^2}.']
   build:
     title: K-means from given starts
     task: 'Repeat assigning and moving until the assignment no longer changes. A centre without points stays where it is, and ties go to the first centre. Return { centres, assignment, inertia }, where inertia is the total squared distance to the assigned centres.'

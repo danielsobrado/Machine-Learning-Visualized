@@ -187,3 +187,47 @@ test('concentric-ring generator rejects invalid geometry instead of producing a 
   assert.throws(() => buildConcentricRingCase({ ...NON_CONVEX_CASE, outerRadius: 0.5 }), RangeError);
   assert.throws(() => buildConcentricRingCase({ ...NON_CONVEX_CASE, pointsPerRing: 3 }), RangeError);
 });
+
+import {
+  adjustedRandIndex,
+  evaluateFeatureScaling,
+  evaluateNoStructureElbow,
+  evaluateRestartSpread,
+  evaluateSphericalAssumption,
+} from './kMeansModel.js';
+
+test('adjusted Rand index is 1 for identical partitions and near 0 at chance', () => {
+  closeTo(adjustedRandIndex([0, 0, 1, 1], [1, 1, 0, 0]), 1);
+  assert.ok(Math.abs(adjustedRandIndex([0, 0, 1, 1], [0, 1, 0, 1])) < 0.6);
+  assert.throws(() => adjustedRandIndex([0], [0, 1]), RangeError);
+});
+
+test('equal round clusters are recovered; unequal and elongated ones are not', () => {
+  const [equal, unequal, elongated] = evaluateSphericalAssumption();
+  assert.ok(equal.ari > 0.99);
+  assert.ok(unequal.ari < 0.6, `unequal ARI ${unequal.ari}`);
+  assert.ok(Math.abs(elongated.ari) < 0.05, `elongated ARI ${elongated.ari}`);
+  assert.ok(elongated.result.converged);
+});
+
+test('scaling a noise axis past the signal collapses recovery on identical draws', () => {
+  assert.ok(evaluateFeatureScaling(1).ari > 0.8);
+  assert.ok(Math.abs(evaluateFeatureScaling(2).ari) < 0.05);
+  assert.throws(() => evaluateFeatureScaling(0), RangeError);
+});
+
+test('inertia falls and silhouette peaks even with no cluster structure', () => {
+  const elbow = evaluateNoStructureElbow();
+  for (let index = 1; index < elbow.length; index += 1) {
+    assert.ok(elbow[index].inertia < elbow[index - 1].inertia);
+  }
+  const bestSilhouette = Math.max(...elbow.slice(1).map((entry) => entry.silhouette));
+  assert.ok(bestSilhouette > 0.3);
+});
+
+test('most restarts find the good optimum but the worst is far worse', () => {
+  const spread = evaluateRestartSpread();
+  assert.ok(spread.withinOnePercent > spread.restarts / 2);
+  assert.ok(spread.worstInertia > 3 * spread.bestInertia);
+  assert.ok(spread.worstAri < 0.8);
+});

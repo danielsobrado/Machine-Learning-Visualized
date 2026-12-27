@@ -687,12 +687,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why the blue PC1 axis changes when the cloud rotates.',
   ),
   'k-means': cardSet(
-    'K-means solves the problem of grouping unlabeled points around a chosen number of representative centroids.',
+    'K-means groups unlabeled points around a chosen number of centroids, assuming round, similarly sized clusters.',
     'Each centroid acts like a magnet; points join the nearest one, then the magnet moves to the group average.',
-    'The math minimizes within-cluster squared distance by alternating assignment and centroid update steps.',
-    'Manipulate k and iteration count to watch assignments, centroids, and inertia change together.',
-    'Mistake to avoid: lower inertia from larger k does not automatically mean a better clustering.',
-    'Check understanding by predicting which centroid moves when one point changes cluster.',
+    'The math minimizes within-cluster squared distance by alternating assignment and centroid update steps; the boundary between two centroids is always their perpendicular bisector, whatever the spreads.',
+    'Manipulate k, iterations and the noise-axis scale; compare recovery (ARI) on equal, unequal and elongated seeded mixtures.',
+    'Mistake to avoid: converged, balanced clusters and a falling inertia curve also happen on elongated strips and on a single Gaussian with no structure.',
+    'Check understanding by predicting what happens to recovery when a pure-noise feature is scaled up past the signal.',
   ),
   'attention-mechanism': cardSet(
     'Multi-head attention solves the problem of retrieving several relations at once, which one convex mix cannot do.',
