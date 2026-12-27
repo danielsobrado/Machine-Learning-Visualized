@@ -5,6 +5,7 @@ import { AlertTriangle, BookOpen, Hash, BarChart3, Calculator, Code, GraduationC
 const IntroPanel = lazy(() => import('./IntroPanel'));
 const BowPanel = lazy(() => import('./BowPanel'));
 const OrderCollisionLab = lazy(() => import('./OrderCollisionLab'));
+const BowAuditLab = lazy(() => import('./BowAuditLab'));
 const TfIdfPanel = lazy(() => import('./TfIdfPanel'));
 const ComparisonPanel = lazy(() => import('./ComparisonPanel'));
 const CodePanel = lazy(() => import('./CodePanel'));
@@ -40,7 +41,7 @@ export default function BagOfWordsAnimation() {
             case 'bow':
                 return <Suspense fallback={<LoadingPanel />}><BowPanel /></Suspense>;
             case 'collision':
-                return <Suspense fallback={<LoadingPanel />}><OrderCollisionLab /></Suspense>;
+                return <Suspense fallback={<LoadingPanel />}><OrderCollisionLab /><BowAuditLab /></Suspense>;
             case 'tfidf':
                 return <Suspense fallback={<LoadingPanel />}><TfIdfPanel /></Suspense>;
             case 'comparison':

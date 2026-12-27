@@ -54,7 +54,7 @@ export const categories = [
     icon: MessageSquare,
     color: 'from-blue-500 to-cyan-500',
     items: [
-      { id: 'bag-of-words', name: 'Bag of Words', icon: FileText, description: 'Text representation using word frequencies' },
+      { id: 'bag-of-words', name: 'Bag of Words: Collisions Priced In', icon: FileText, description: 'Negation and order collisions, length and repetition, n-gram sparsity, hashing collisions and vocabulary leakage' },
       { id: 'word2vec', name: 'Word2Vec', icon: Network, description: 'Word embeddings using neural networks' },
       { id: 'glove', name: 'GloVe', icon: Sparkles, description: 'Global vectors for word representation' },
       { id: 'fasttext', name: 'FastText', icon: Zap, description: 'Subword-based word embeddings' },

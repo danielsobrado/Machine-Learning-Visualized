@@ -6,7 +6,7 @@ export const CLASSIC_NLP_TRANSFORMER_LEARNING_CARD_OVERRIDES = Object.freeze({
     'Imagine empty labeled buckets, one per vocabulary term. Reading the text only fills buckets; it does not remember where a word appeared.',
     'The representation is x_j = count(term_j, document), optionally replaced by a weighted value such as TF-IDF.',
     'Swap “dog bites man” with “man bites dog”. The unigram count vector stays the same even though the meaning changes.',
-    'Mistake to avoid: Bag of Words preserves vocabulary evidence, not syntax, word order, or contextual meaning.',
+    'Mistake to avoid: negation collides or is deleted as a stop word, n-grams and hashing trade collisions for sparsity, and fitting the vocabulary on test data hides the OOV rate.',
     'Try it: reorder a sentence without changing its words and predict which vector entries can change before revealing the result.',
   ),
   word2vec: cardSet(

@@ -9,12 +9,12 @@ bag-of-words:
     - ["How can you add a little order?", "Count pairs or triples of words as well."]
     - ["When is it still a good choice?", "For a quick baseline, for keyword search, and when you must explain the result."]
   path:
-    - ask: '"dog bites man" and "man bites dog" go through a bag-of-words encoder. How do the two vectors compare?'
-      pick: They are identical
-      not:
-        - [They differ because the order changed, 'Order is exactly what the bag throws away. Only the counts remain.']
-        - [They are opposites of each other, 'Counts are never negative, so two count vectors cannot be opposites.']
-      why: Both sentences contain each word once, so every count matches.
+    - ask: A hashing vectoriser sends {v} distinct words into {m} buckets at random. About how many pairs of words are expected to land in the same bucket?
+      with: { v: [1000, 2000], m: [10000, 20000] }
+      answer: v * (v - 1) / (2 * m)
+      digits: 1
+      traps: { v / m: 'That is the load per bucket, not a pair count.', v * v / m: 'Each pair was counted twice, once from each word.' }
+      steps: ['There are {= v*(v-1)/2} pairs of words.', 'Each pair shares a bucket with probability 1 ÷ {m}.', 'Expected colliding pairs: {= v*(v-1)/(2*m)}. Collisions grow with the square of the vocabulary.']
     - ask: A review of {n} words contains "good" {k} times. A second one is twice as long and contains it just as often. What is the term frequency of "good" in the second one?
       with: { n: [100, 50], k: [2, 5] }
       answer: k / (2 * n)
