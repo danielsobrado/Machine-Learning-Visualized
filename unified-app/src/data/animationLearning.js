@@ -1115,7 +1115,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'Each inserted item flips several hash-selected bits; a query checks whether all of those bits are already set.',
     'The false-positive probability is approximated by p = (1 - exp(-kn/m))^k, with k tuned near (m/n) ln 2.',
     'Add words, force a false positive, then change m, n, and k to see how saturation changes the error rate.',
-    'Mistake to avoid: probably present is not proof of presence, but any zero bit is proof of absence.',
+    'Mistake to avoid: probably present is not proof of presence, capacity is part of the error budget, and public hashes let attackers search for false positives.',
     'Check understanding by identifying which shared bits caused a false positive in the collision lab.',
   ),
 };

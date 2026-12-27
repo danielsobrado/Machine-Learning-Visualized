@@ -405,7 +405,7 @@ export const categories = [
     icon: Binary,
     color: 'from-rose-500 to-pink-500',
     items: [
-      { id: 'bloom-filter', name: 'Bloom Filter', icon: Hash, description: 'Probabilistic data structure' },
+      { id: 'bloom-filter', name: 'Bloom Filter: Saturation Is the Price', icon: Hash, description: 'Maybe-membership, saturation and adversarial false positives' },
       { id: 'pagerank', name: 'PageRank', icon: Network, description: 'Graph ranking algorithm' },
     ],
   },

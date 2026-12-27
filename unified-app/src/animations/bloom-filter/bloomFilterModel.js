@@ -108,3 +108,84 @@ export function falsePositiveApproximation({ bits, items, hashes }) {
   });
   return (1 - Math.exp((-hashes * items) / bits)) ** hashes;
 }
+
+export function optimalHashCount(bits, items) {
+  if (!(bits > 0 && items > 0)) throw new RangeError('bits and items must be positive');
+  const continuous = (bits / items) * Math.LN2;
+  const candidates = [...new Set([1, Math.floor(continuous), Math.ceil(continuous)])].filter((k) => k >= 1);
+  const best = candidates.map((k) => ({ k, rate: falsePositiveApproximation({ bits, items, hashes: k }) }))
+    .sort((a, b) => a.rate - b.rate)[0];
+  return { continuous, ...best };
+}
+
+export function saturationAtLoad({ bits = 10000, designItems = 1000, hashes = 7, loadMultiple = 1 } = {}) {
+  const items = designItems * loadMultiple;
+  return {
+    items,
+    fill: 1 - Math.exp((-hashes * items) / bits),
+    rate: falsePositiveApproximation({ bits, items, hashes }),
+  };
+}
+
+export function countingOverflow({ inserts = 20, deletes = 15, cap = 15 } = {}) {
+  const stored = Math.max(0, Math.min(cap, inserts) - deletes);
+  const remaining = inserts - deletes;
+  return { stored, remaining, falseNegative: remaining > 0 && stored === 0, memoryMultiple: 4 };
+}
+
+export function setOperationAudit({ hashes = 7, fill = 0.5 } = {}) {
+  const unionFill = 1 - (1 - fill) ** 2;
+  const intersectionFill = fill ** 2;
+  return {
+    unionFill,
+    unionRate: unionFill ** hashes,
+    intersectionFill,
+    randomIntersectionRate: intersectionFill ** hashes,
+    memberOfOneOnlyRate: fill ** hashes,
+  };
+}
+
+function seededHash(value, seed) {
+  let x = (value ^ Math.imul(seed + 1, 0x9e3779b1)) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x21f0aaad);
+  x = Math.imul(x ^ (x >>> 15), 0x735a2d97);
+  return (x ^ (x >>> 15)) >>> 0;
+}
+
+export function adversarialSearch({ bits = 1000, items = 100, hashes = 7, seed = 42 } = {}) {
+  const set = new Uint8Array(bits);
+  for (let item = 0; item < items; item += 1) {
+    for (let h = 0; h < hashes; h += 1) set[seededHash(item, seed + h) % bits] = 1;
+  }
+  let trials = 0;
+  for (let candidate = items; ; candidate += 1) {
+    trials += 1;
+    let present = true;
+    for (let h = 0; h < hashes; h += 1) {
+      if (!set[seededHash(candidate, seed + h) % bits]) { present = false; break; }
+    }
+    if (present) break;
+  }
+  const rate = falsePositiveApproximation({ bits, items, hashes });
+  return { trials, rate, expectedTrials: 1 / rate, fill: set.reduce((a, b) => a + b, 0) / bits };
+}
+
+export function cacheAudit({ bits = 1000000, items = 100000, hashes = 7, lineBits = 512 } = {}) {
+  const lines = Math.ceil(bits / lineBits);
+  const fill = 1 - Math.exp((-hashes * items) / bits);
+  const meanPerBlock = items / lines;
+  let blockedRate = 0;
+  for (let blockItems = 0; blockItems < meanPerBlock + 80; blockItems += 1) {
+    const logP = -meanPerBlock + blockItems * Math.log(meanPerBlock)
+      - Array.from({ length: blockItems }, (_, i) => Math.log(i + 1)).reduce((a, b) => a + b, 0);
+    blockedRate += Math.exp(logP) * (1 - Math.exp((-hashes * blockItems) / lineBits)) ** hashes;
+  }
+  return {
+    lines,
+    fill,
+    distinctLines: lines * (1 - (1 - 1 / lines) ** hashes),
+    expectedNegativeProbes: Array.from({ length: hashes }, (_, j) => fill ** j).reduce((a, b) => a + b, 0),
+    standardRate: falsePositiveApproximation({ bits, items, hashes }),
+    blockedRate,
+  };
+}

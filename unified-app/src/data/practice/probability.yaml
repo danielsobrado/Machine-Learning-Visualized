@@ -1276,12 +1276,12 @@ bloom-filter:
     - ["Can you list its contents?", "No. It stores only bits."]
     - ["Where is it used?", "In databases, caches, and for removing duplicates from training data."]
   path:
-    - ask: A Bloom filter says "not in the set". How sure is that?
-      pick: Completely sure
-      not:
-        - ['It is probably right', 'It can only be wrong when it says yes.']
-        - ['Not sure at all', 'A missing bit is proof.']
-      why: Adding an item sets all its bits. If one is 0, it was never added.
+    - ask: A filter has a false positive rate of {p} and the hash functions are public. An attacker tests random non-members offline. About how many trials to find one false positive?
+      with: { p: [0.01, 0.0082, 0.001] }
+      answer: 1 / p
+      digits: 0
+      traps: { p * 1000: 'That is the expected count per thousand trials, not the wait for the first.', '1 / (1 - p)': 'That inverts the chance of an ordinary rejection.' }
+      steps: ['Each trial succeeds with chance {p}.', 'A geometric wait averages the reciprocal.', '1 ÷ {p} = {= 1/p} trials.']
     - ask: An empty filter has {m} bits. {n} items each set {k} random bits, and a bit may be hit more than once. How likely is it that one particular bit is still 0?
       with: { m: [10, 20], n: [2, 4], k: [2, 3] }
       answer: (1 - 1 / m) ^ (k * n)
@@ -1325,13 +1325,13 @@ bloom-filter:
   drills:
     steps:
       - title: "How full is it?"
-        task: "Return the expected share of set bits, 1 − e^(−k × n ÷ m), for m bits, k hash functions and n items."
+        task: "Return the expected share of set bits for m bits, k hash functions and n inserted items, treating each hash hit as landing uniformly."
         fn: "fillShare(m, k, n)"
         example: [[1000,3,100], 0.2592]
         more: [[1000,3,1000],[10,1,0]]
         solution: |
           return 1 - Math.exp((-k * n) / m);
-        hint: "Type the formula and check n = 0."
+        hint: "Start from the chance that one hit misses a given bit, then combine all hits."
         learned: "A filter that is half full works best. Beyond that false alarms rise quickly."
       - title: "It finds items that were never added"
         task: "bits is a list of 0 and 1, and places are the bits that belong to an item. maybeInSet should return true only if all of them are set."
@@ -1345,14 +1345,14 @@ bloom-filter:
         hint: "Adding an item sets all its bits."
         learned: "One missing bit is proof that the item was never added. The other way round there is no proof."
       - title: "The best number of hash functions"
-        task: "Return { k, falseAlarms } for m bits and n items: k = (m ÷ n) × ln 2, rounded but at least 1, and the false alarm rate (1 − e^(−k × n ÷ m))^k."
+        task: "Return { k, falseAlarms } for m bits and n items: the whole-number hash count nearest the optimum (at least 1) and the false alarm rate at that count."
         fn: "bestHashes(m, n)"
         example: [[1000,100], {"k":7,"falseAlarms":0.0082}]
         more: [[10,100],[960,100]]
         solution: |
           const k = Math.max(1, Math.round((m / n) * Math.LN2));
           return { k, falseAlarms: (1 - Math.exp((-k * n) / m)) ** k };
-        hint: "Find k first and use the rounded value for the rate."
+        hint: "The optimum sits near half the bits set; use the rounded count for the rate."
         learned: "10 bits per item give less than 1% false alarms, whatever the size of the items."
 pagerank:
   recall:

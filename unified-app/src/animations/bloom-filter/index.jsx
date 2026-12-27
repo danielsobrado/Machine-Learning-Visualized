@@ -6,6 +6,7 @@ const PlaygroundPanel = lazy(() => import('./PlaygroundPanel'));
 const CollisionPanel = lazy(() => import('./CollisionPanel'));
 const TuningPanel = lazy(() => import('./TuningPanel'));
 const DeletionFailureLab = lazy(() => import('./DeletionFailureLab'));
+const BloomAuditLab = lazy(() => import('./BloomAuditLab'));
 
 const tabs = [
   { id: 'playground', label: '1. Playground', icon: Play, color: 'from-indigo-500 to-violet-500' },
@@ -58,6 +59,7 @@ export default function BloomFilterAnimation() {
 
       <div className="flex-1 overflow-auto">
         <Suspense fallback={<LoadingPanel />}>{renderPanel()}</Suspense>
+        <div className="px-4 pb-4 md:px-8"><Suspense fallback={<LoadingPanel />}><BloomAuditLab /></Suspense></div>
         <div className="px-4 pb-8 md:px-8">
           <AssessmentPanel lessonId="bloom-filter" title="Bloom filter check" />
         </div>
