@@ -635,7 +635,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'The convolution filter gives signed evidence; ReLU keeps positive detections and blocks negative responses.',
     'The math applies a kernel and bias first, then a = max(0, z) for each output location.',
     'Manipulate filter choice, bias, and input contrast to see which feature responses survive.',
-    'Mistake to avoid: ReLU does not create the feature map; it gates the pre-activation made by convolution.',
+    'Mistake to avoid: ReLU does not create the feature map; it gates the pre-activation made by convolution — and a paired ±filter recovers both polarities only at zero bias, since a shared negative bias opens a dead zone where both channels are silent.',
     'Check understanding by predicting which cells will become zero before reading the activation map.',
   ),
   'max-pooling': cardSet(

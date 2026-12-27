@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Activity, Eye, Filter, Grid3X3, SlidersHorizontal, Zap } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import PolarityLab from './PolarityLab';
+import GatingAuditLab from './GatingAuditLab';
 
 const BASE_IMAGE = [
   [0, 0, 1, 1, 1],
@@ -280,6 +281,7 @@ export default function ConvReluAnimation() {
         </section>
 
         <PolarityLab />
+        <GatingAuditLab />
         <AssessmentPanel lessonId="conv-relu" />
       </div>
     </div>

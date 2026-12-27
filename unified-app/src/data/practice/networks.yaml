@@ -807,12 +807,11 @@ conv-relu:
     - ["And later ones?", "Combinations such as textures, eyes or wheels."]
     - ["What happens without ReLU?", "Two convolutions in a row could be replaced by a single one."]
   path:
-    - ask: Why is a convolution almost always followed by ReLU?
-      pick: So that stacked layers can do more than one
-      not:
-        - ['So that the image gets smaller', 'ReLU keeps the size.']
-        - ['So that the filter needs fewer weights', 'The weights are the same.']
-      why: Without a bend, two convolutions equal one larger convolution.
+    - ask: 'A paired filter bank computes ReLU(z − 1) + ReLU(−z − 1) for a response z = {a}. What comes out?'
+      with: { a: [0.5, 2, 3] }
+      answer: max(0, a - 1)
+      traps: { a: 'That is the zero-bias identity. The shared bias of −1 opens a dead zone.', a + 1: 'The bias subtracts inside both gates, it does not add.' }
+      steps: ['One gate sees {a} − 1, the other sees −{a} − 1, which is always negative.', 'Only the first can fire: max(0, {a} − 1).', '{= max(0,a-1)}. Pairing recovers |z| only at zero bias.']
     - ask: 'The filter [−1, 1] slides over the pixels {a}, {b}. What comes out after ReLU?'
       with: { a: [2, 9], b: [7, 3] }
       answer: max(0, b - a)
@@ -860,7 +859,7 @@ conv-relu:
         more: [[[5,5]],[[1,4,2,8]]]
         solution: |
           return row.slice(1).map((pixel, i) => Math.max(0, pixel - row[i]));
-        hint: "Pixel minus its left neighbour."
+        hint: "Which neighbour is subtracted from which?"
         learned: "The map shows where brightness jumps up, and it is silent everywhere else."
       - title: "Weak responses are not suppressed"
         task: "The bias should make the neuron ignore responses below a threshold. With a bias of −3 the map must be 0 for a response of 2. The code returns −1."

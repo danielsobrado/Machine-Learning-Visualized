@@ -96,3 +96,76 @@ export function polarityExperiment({
     pairedStrengthMatches: Math.abs(first.combinedStrength - second.combinedStrength) < 1e-12,
   };
 }
+
+// --- Gating audit: exact Gaussian pre-activations, paired bias, BN folding ---
+
+function erfApprox(x) {
+  const sign = Math.sign(x);
+  const ax = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * ax);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
+  return sign * y;
+}
+
+export function normalCdf(x) {
+  if (!Number.isFinite(x)) throw new TypeError('x must be finite.');
+  return 0.5 * (1 + erfApprox(x / Math.SQRT2));
+}
+
+const normalPdf = (x) => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+
+// z ~ N(0, sigma^2); activation relu(z + bias). Exact moments.
+export function gatingStats({ bias = 0, sigma = 1 } = {}) {
+  if (!Number.isFinite(bias) || !Number.isFinite(sigma) || sigma <= 0) {
+    throw new TypeError('bias must be finite and sigma positive.');
+  }
+  const a = bias / sigma;
+  const activeShare = normalCdf(a);
+  const meanActivation = sigma * normalPdf(a) + bias * activeShare;
+  const secondMoment = (sigma * sigma + bias * bias) * activeShare + bias * sigma * normalPdf(a);
+  return {
+    bias,
+    sigma,
+    activeShare,
+    sparsity: 1 - activeShare,
+    meanActivation,
+    // Share of E[(z+bias)^2] that survives the gate; gradient flows only
+    // through the active share, so that is also the gradient share.
+    energyKeptShare: secondMoment / (sigma * sigma + bias * bias),
+    gradientShare: activeShare,
+  };
+}
+
+// relu(z + b) + relu(-z + b): equals |z| only at b = 0. A negative bias opens
+// a dead zone |z| <= -b where both channels are silent; a positive bias
+// leaves a floor of 2b at z = 0 (flat areas fire).
+export function pairedWithBias(z, bias = 0) {
+  if (!Number.isFinite(z) || !Number.isFinite(bias)) throw new TypeError('z and bias must be finite.');
+  return relu(z + bias) + relu(-z + bias);
+}
+
+export function deadChannelRisk({ bias = -3, sigma = 1, patches = 10000 } = {}) {
+  const { activeShare } = gatingStats({ bias, sigma });
+  return {
+    activeShare,
+    expectedActive: activeShare * patches,
+    probNoneActive: (1 - activeShare) ** patches,
+  };
+}
+
+// Inference-time BN folds into the conv: scale = gamma / sqrt(var + eps),
+// w' = scale * w, b' = scale * (b - mean) + beta. Exact, not approximate.
+export function foldBatchNorm({ weight, bias = 0, mean, variance, gamma, beta, eps = 0 }) {
+  const values = [weight, bias, mean, variance, gamma, beta, eps];
+  if (values.some((v) => !Number.isFinite(v)) || variance < 0 || eps < 0) {
+    throw new TypeError('foldBatchNorm inputs must be finite, variance and eps non-negative.');
+  }
+  const scale = gamma / Math.sqrt(variance + eps);
+  return { weight: scale * weight, bias: scale * (bias - mean) + beta, scale };
+}
+
+export function convBnRelu(x, conv, bn) {
+  const z = conv.weight * x + conv.bias;
+  const normalised = bn.gamma * ((z - bn.mean) / Math.sqrt(bn.variance + (bn.eps ?? 0))) + bn.beta;
+  return relu(normalised);
+}
