@@ -1258,12 +1258,11 @@ propensity-scores:
     - ["How do you check the result?", "Compare the features of both groups after weighting."]
     - ["What can it never fix?", "Differences that were not measured."]
   path:
-    - ask: What is a propensity score?
-      pick: The chance to be treated, given what we know about a person
-      not:
-        - ['The chance that the treatment will work for this particular person', 'That is the effect.']
-        - ['The severity of the illness', 'It may influence the score.']
-      why: People with equal scores can be compared fairly.
+    - ask: 'In one arm, {n} people carry weights: {= n-1} of them weight 1, and one person weight {w}. What is the effective sample size of that arm?'
+      with: { n: [100, 50, 20], w: [97, 49, 19] }
+      answer: (n - 1 + w) ^ 2 / ((n - 1) + w ^ 2)
+      traps: { n: 'That is the nominal count. One dominant weight means the arm carries far less information.', (n - 1 + w) / n: 'That is the average weight, not an effective count.', w: 'That is the largest weight. Effective size compares the squared weight sum with the sum of squared weights.' }
+      steps: ['Weight sum: {= n-1} × 1 + {w} = {= n-1+w}.', 'Squared weights sum to {= n-1} + {= w^2} = {= n-1+w^2}.', 'Effective size is the squared sum over that: {= (n-1+w)^2} ÷ {= n-1+w^2} ≈ {= (n-1+w)^2/((n-1)+w^2)}. Nominal {n} people, a handful of effective ones.']
     - ask: A treated person had a propensity of {p}. What weight does this person get in inverse weighting?
       with: { p: [0.2, 0.25, 0.8] }
       answer: 1 / p
@@ -1292,7 +1291,7 @@ propensity-scores:
     fn: weightedEffect(rows)
     example: [[[{ segment: a, treated: true, outcome: 4 }, { segment: a, treated: false, outcome: 2 }, { segment: b, treated: true, outcome: 9 }]], { effect: 2, dropped: 1 }]
     more: [[[{ segment: a, treated: true, outcome: 10 }, { segment: a, treated: false, outcome: 6 }, { segment: a, treated: false, outcome: 8 }, { segment: b, treated: true, outcome: 3 }, { segment: b, treated: true, outcome: 5 }, { segment: b, treated: false, outcome: 1 }]]]
-    hints: [Compute the propensity of each segment once and keep it in a Map., Filter the rows that you may use., Dividing by the sum of the weights keeps the result stable.]
+    hints: [Compute the propensity of each segment once and keep it in a Map., Filter the rows that you may use., Each arm is a weighted average, so its weights must be normalised within that arm.]
     solution: |
       const share = (list) => list.filter(({ treated }) => treated).length / list.length;
       const propensity = new Map(rows.map(({ segment }) => [segment, share(rows.filter((row) => row.segment === segment))]));

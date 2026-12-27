@@ -354,9 +354,9 @@ export const LEARNING_CARD_OVERRIDES = {
     'Propensity scores solve the problem of comparing observational treated and control units with different covariates.',
     'Match or weight users with similar treatment probabilities so observed covariates become more balanced.',
     'The math estimates e(x), the probability of treatment given observed features, then uses matching or inverse weights.',
-    'Manipulate overlap, initial imbalance, and hidden bias to judge whether the estimate is credible.',
-    'Mistake to avoid: propensity methods cannot fix unmeasured confounders or missing common support.',
-    'Check understanding by naming why poor overlap makes observational adjustment fragile.',
+    'Manipulate overlap, initial imbalance, and hidden bias, then price the estimand: trimming a 10% extreme stratum moves 5.6 to 4.0 exactly.',
+    'Mistake to avoid: propensity methods cannot fix unmeasured confounders or missing common support, and pooled ESS hides the weak arm.',
+    'Check understanding by computing effective sample size when one weight dominates the rest.',
   ),
   'probability-distributions': cardSet(
     'Probability distributions solve the problem of describing uncertainty over possible outcomes instead of treating one observed value as the whole story.',

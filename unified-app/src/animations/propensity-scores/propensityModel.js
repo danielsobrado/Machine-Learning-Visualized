@@ -273,3 +273,100 @@ export function buildPropensityLab(scenario) {
     },
   };
 }
+
+// --- Estimand audit: exact population quantities (no sampling) ---
+// Two strata: a core stratum with e = 0.5 and effect 4, and an extreme
+// stratum that is almost always treated and has effect 20. Heterogeneous
+// effects are the point: trimming, matching and overlap weighting then
+// answer different questions, which a constant-effect simulation hides.
+export const ESTIMAND_AUDIT_DEFAULTS = Object.freeze({
+  extremeShare: 0.1,
+  extremePropensity: 0.99,
+  weightCap: 10,
+});
+
+function auditStrata({ extremeShare, extremePropensity }) {
+  return [
+    { share: 1 - extremeShare, propensity: 0.5, controlMean: 20, effect: 4 },
+    { share: extremeShare, propensity: extremePropensity, controlMean: 50, effect: 20 },
+  ];
+}
+
+function essRatio(strata, treated) {
+  // Population ESS/n within one arm: (E w)^2 / E w^2 under that arm's
+  // own distribution, w = 1/e for treated and 1/(1-e) for control.
+  let armShare = 0;
+  let first = 0;
+  let second = 0;
+  strata.forEach(({ share, propensity }) => {
+    const armProbability = treated ? propensity : 1 - propensity;
+    const weight = 1 / armProbability;
+    armShare += share * armProbability;
+    first += share * armProbability * weight;
+    second += share * armProbability * weight * weight;
+  });
+  const meanWeight = first / armShare;
+  const meanSquare = second / armShare;
+  return (meanWeight * meanWeight) / meanSquare;
+}
+
+function cappedIpwEstimate(strata, weightCap) {
+  const armMean = (treated) => {
+    let numerator = 0;
+    let denominator = 0;
+    strata.forEach(({ share, propensity, controlMean, effect }) => {
+      const armProbability = treated ? propensity : 1 - propensity;
+      const weight = Math.min(weightCap, 1 / armProbability);
+      const outcomeMean = treated ? controlMean + effect : controlMean;
+      numerator += share * armProbability * weight * outcomeMean;
+      denominator += share * armProbability * weight;
+    });
+    return numerator / denominator;
+  };
+  return armMean(true) - armMean(false);
+}
+
+export function buildEstimandAudit(scenario = ESTIMAND_AUDIT_DEFAULTS) {
+  const { extremeShare, extremePropensity, weightCap } = scenario;
+  if (!(extremeShare >= 0 && extremeShare < 1)) throw new RangeError('extremeShare must be in [0, 1)');
+  if (!(extremePropensity > 0.5 && extremePropensity < 1)) throw new RangeError('extremePropensity must be in (0.5, 1)');
+  if (!(weightCap >= 1)) throw new RangeError('weightCap must be at least 1');
+  const strata = auditStrata(scenario);
+  const weightedEffect = (weightOf) => {
+    let numerator = 0;
+    let denominator = 0;
+    strata.forEach((stratum) => {
+      const weight = stratum.share * weightOf(stratum.propensity);
+      numerator += weight * stratum.effect;
+      denominator += weight;
+    });
+    return denominator === 0 ? Number.NaN : numerator / denominator;
+  };
+  const retained = strata.filter(({ propensity }) => propensity >= 0.05 && propensity <= 0.95);
+  const retainedShare = retained.reduce((sum, { share }) => sum + share, 0);
+  const trimmedEffect = retainedShare === 0
+    ? Number.NaN
+    : retained.reduce((sum, { share, effect }) => sum + share * effect, 0) / retainedShare;
+  const logit = (p) => Math.log(p / (1 - p));
+  return {
+    ate: weightedEffect(() => 1),
+    att: weightedEffect((e) => e),
+    ato: weightedEffect((e) => e * (1 - e)),
+    trimmedEffect,
+    retainedShare,
+    treatedEssRatio: essRatio(strata, true),
+    controlEssRatio: essRatio(strata, false),
+    maxWeight: Math.max(...strata.map(({ propensity }) => Math.max(1 / propensity, 1 / (1 - propensity)))),
+    cappedEstimate: cappedIpwEstimate(strata, weightCap),
+    uncappedEstimate: cappedIpwEstimate(strata, Number.POSITIVE_INFINITY),
+    // IPW variance factor relative to a 50/50 randomized design (factor 4).
+    varianceInflation: strata.reduce(
+      (sum, { share, propensity }) => sum + share * (1 / propensity + 1 / (1 - propensity)),
+      0,
+    ) / 4,
+    // A raw 0.1 caliper is a small logit distance at the centre and a
+    // large one in the tails, where matching quality matters most.
+    caliperLogitCentre: Math.abs(logit(0.6) - logit(0.5)),
+    caliperLogitTail: Math.abs(logit(0.99) - logit(0.89)),
+  };
+}
