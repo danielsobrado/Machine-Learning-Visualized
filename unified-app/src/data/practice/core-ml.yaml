@@ -1135,12 +1135,12 @@ roc-pr-curves:
     - ["Does AUC change if you square all scores between 0 and 1?", "No. Only the order matters."]
     - ["How do you pick a threshold from the curve?", "Decide which recall or precision you need, then read off the threshold on validation data."]
   path:
-    - ask: An AUC of 0.8 means that…
-      pick: a random positive outranks a random negative 80% of the time
-      not:
-        - ['the model is right 80% of the time', 'That is accuracy at one threshold.']
-        - ['80% of all the positives are found at the best threshold you can choose', 'That is recall at one threshold.']
-      why: AUC looks at the order of the scores only.
+    - ask: 'A model has partial AUC {raw} for FPR up to {u}. Chance gives {= 0.5*u*u} there and perfection gives {u}. On the standardized scale where chance is 0.5 and perfection is 1, what is its partial AUC?'
+      with: { raw: [0.053, 0.0405, 0.07], u: [0.1] }
+      answer: 0.5 * (1 + (raw - 0.5*u*u) / (u - 0.5*u*u))
+      digits: 3
+      traps: { raw / u: 'That rescales the top but leaves chance below 0.5.', raw: 'Raw partial AUC lives on a scale set by the FPR budget, so it cannot be compared across budgets.' }
+      steps: ['Above chance: {raw} - {= 0.5*u*u} = {= raw - 0.5*u*u}.', 'The room from chance to perfection is {u} - {= 0.5*u*u} = {= u - 0.5*u*u}.', 'Half of one plus that fraction: {= 0.5*(1+(raw-0.5*u*u)/(u-0.5*u*u))}.']
     - ask: At one threshold {tp} of {p} positives and {fp} of {n} negatives raise an alarm. What is the false positive rate?
       with: { tp: [80], p: [100], fp: [50, 30], n: [1000, 500] }
       answer: fp / n

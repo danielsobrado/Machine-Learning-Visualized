@@ -474,9 +474,9 @@ export const LEARNING_CARD_OVERRIDES = {
     'ROC and PR curves solve the problem of evaluating every threshold instead of trusting one cutoff.',
     'Slide the threshold and the classifier trades found positives against false alarms.',
     'The math plots TPR against FPR for ROC, and precision against recall for PR.',
-    'Manipulate the threshold and watch the active point move on both curves.',
-    'Mistake to avoid: a high ROC-AUC does not choose a deployment threshold or guarantee strong rare-positive precision.',
-    'Check understanding by choosing whether ROC or PR is more useful when positives are rare.',
+    'Manipulate prevalence, capacity and the FPR budget, then price crossing curves: the higher-AUC model finds 25% of positives at 2% FPR against 50% for its rival.',
+    'Mistake to avoid: linear PR interpolation invents precision (chord 75% where randomization achieves 52%), and a tie block ordered by luck swings AUC from 0.48 to 0.84.',
+    'Check understanding by computing a standardized partial AUC so chance reads 0.5 at a given FPR budget.',
   ),
   calibration: cardSet(
     'Calibration solves the problem of knowing whether a probability score can be trusted as a frequency estimate.',

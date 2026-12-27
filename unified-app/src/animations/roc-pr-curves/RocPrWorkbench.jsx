@@ -6,6 +6,7 @@ import {
   DEFAULT_THRESHOLD,
 } from './rocPrCurvesConstants.js';
 import DeploymentStressLab from './DeploymentStressLab.jsx';
+import CurveAuditLab from './CurveAuditLab.jsx';
 import MinoritySliceAudit from './MinoritySliceAudit.jsx';
 
 export default function RocPrWorkbench() {
@@ -51,6 +52,8 @@ export default function RocPrWorkbench() {
       />
 
       <MinoritySliceAudit />
+
+      <CurveAuditLab />
 
       <section className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-5">

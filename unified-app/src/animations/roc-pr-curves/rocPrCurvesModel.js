@@ -235,3 +235,98 @@ function validateCounts(counts) {
 function validateProbability(value, name) {
   if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError(`${name} must be between 0 and 1`);
 }
+
+// Partial AUC over FPR in [0, maxFpr]: trapezoid over the empirical ROC
+// points, linearly interpolating TPR at the cap (a randomized threshold
+// achieves points on the segment). Standardized with the McClish correction
+// so chance reads 0.5 and perfection 1 at any cap.
+export function partialAuc(bands, maxFpr) {
+  validateBands(bands);
+  validateProbability(maxFpr, 'maxFpr');
+  if (maxFpr === 0) throw new RangeError('maxFpr must be positive');
+  const totals = totalCounts(bands);
+  if (totals.positives === 0 || totals.negatives === 0) return null;
+
+  const points = curvePoints(bands)
+    .map((point) => ({ fpr: point.fpr, tpr: point.tpr }))
+    .sort((left, right) => left.fpr - right.fpr || left.tpr - right.tpr);
+  let raw = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    const previous = points[index - 1];
+    const point = points[index];
+    if (previous.fpr >= maxFpr) break;
+    const endFpr = Math.min(point.fpr, maxFpr);
+    const span = point.fpr - previous.fpr;
+    const endTpr = span === 0
+      ? point.tpr
+      : previous.tpr + (point.tpr - previous.tpr) * ((endFpr - previous.fpr) / span);
+    raw += (endFpr - previous.fpr) * (previous.tpr + endTpr) / 2;
+  }
+  const chance = maxFpr * maxFpr / 2;
+  const standardized = 0.5 * (1 + (raw - chance) / (maxFpr - chance));
+  return { raw, standardized, chance, max: maxFpr, maxFpr };
+}
+
+// Precision actually achieved by randomizing between two thresholds with
+// probability q on the lower one: expected TP and FP mix linearly, so
+// precision is a ratio of mixtures, not the chord between the PR points.
+export function mixedThresholdPrecision(upper, lower, q) {
+  validateProbability(q, 'q');
+  const tp = (1 - q) * upper.tp + q * lower.tp;
+  const fp = (1 - q) * upper.fp + q * lower.fp;
+  return tp + fp === 0 ? null : tp / (tp + fp);
+}
+
+export function linearInterpolatedPrecision(upper, lower, q) {
+  validateProbability(q, 'q');
+  const upperPrecision = upper.precision ?? 1;
+  const lowerPrecision = lower.precision ?? 1;
+  return (1 - q) * upperPrecision + q * lowerPrecision;
+}
+
+// What a tie block at one score does to the ranking: no deterministic
+// threshold operates inside the block, and ordering the block by luck moves
+// AUC between the adverse and favourable extremes around the half-credit value.
+export function tieBlockAudit(bands, score) {
+  validateBands(bands);
+  const totals = totalCounts(bands);
+  const block = bands.filter((band) => band.score === score);
+  if (!block.length) throw new RangeError('no band at that score');
+  const blockPositives = block.reduce((sum, band) => sum + band.positives, 0);
+  const blockNegatives = block.reduce((sum, band) => sum + band.negatives, 0);
+  const auc = rocAuc(bands);
+  const swing = totals.positives === 0 || totals.negatives === 0
+    ? 0
+    : 0.5 * blockPositives * blockNegatives / (totals.positives * totals.negatives);
+  const above = metrics(confusionAt(score + Math.max(1e-9, Math.abs(score) * 1e-9), bands));
+  const including = metrics(confusionAt(score, bands));
+  return {
+    blockPositives,
+    blockNegatives,
+    positiveShare: totals.positives === 0 ? null : blockPositives / totals.positives,
+    negativeShare: totals.negatives === 0 ? null : blockNegatives / totals.negatives,
+    auc,
+    aucAdverse: auc === null ? null : auc - swing,
+    aucFavourable: auc === null ? null : auc + swing,
+    above,
+    including,
+  };
+}
+
+// Expected-cost-optimal observed threshold at a given prevalence, with a
+// false negative costing costRatio false positives. Also returns the Youden
+// point and what it costs, since Youden ignores prevalence and costs.
+export function costOptimalThreshold(bands, prevalence, costRatio, population = DEPLOYMENT_POPULATION) {
+  validateBands(bands);
+  validateProbability(prevalence, 'prevalence');
+  if (!Number.isFinite(costRatio) || costRatio <= 0) throw new RangeError('costRatio must be positive and finite');
+  const projected = reweightForPrevalence(bands, prevalence, population);
+  const points = curvePoints(projected).map((point) => ({
+    ...point,
+    cost: point.fn * costRatio + point.fp,
+    youden: point.tpr - point.fpr,
+  }));
+  const byCost = [...points].sort((left, right) => left.cost - right.cost || right.threshold - left.threshold);
+  const byYouden = [...points].sort((left, right) => right.youden - left.youden || right.threshold - left.threshold);
+  return { optimal: byCost[0], youden: byYouden[0], points };
+}

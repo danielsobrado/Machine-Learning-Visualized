@@ -2,24 +2,33 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DEPLOYMENT_POPULATION,
+  EARLY_RISER_BANDS,
+  INTERPOLATION_BANDS,
+  LATE_RISER_BANDS,
+  TIE_BLOCK_BANDS,
   MAJORITY_SLICE_BANDS,
   MINORITY_SLICE_BANDS,
   REFERENCE_BANDS,
 } from './rocPrCurvesConstants.js';
 import {
   averagePrecision,
+  costOptimalThreshold,
   bestPointUnderFpr,
   confusionAt,
   curvePoints,
   exactThresholds,
   findCapacityThreshold,
+  linearInterpolatedPrecision,
   mergeBands,
+  mixedThresholdPrecision,
   metricPercent,
   metrics,
   prAuc,
+  partialAuc,
   prevalenceOf,
   reweightForPrevalence,
   rocAuc,
+  tieBlockAudit,
   totalCounts,
 } from './rocPrCurvesModel.js';
 
@@ -149,4 +158,70 @@ test('invalid curve inputs fail instead of producing misleading areas', () => {
 test('metric formatting handles undefined precision', () => {
   assert.equal(metricPercent(null), 'N/A');
   assert.equal(metricPercent(0.1234, 1), '12.3%');
+});
+
+test('crossing curves: higher AUC loses the low-FPR region and partial AUC', () => {
+  assert.ok(rocAuc(LATE_RISER_BANDS) > rocAuc(EARLY_RISER_BANDS));
+  closeTo(rocAuc(EARLY_RISER_BANDS), 0.868);
+  closeTo(rocAuc(LATE_RISER_BANDS), 0.875);
+  const early = partialAuc(EARLY_RISER_BANDS, 0.1);
+  const late = partialAuc(LATE_RISER_BANDS, 0.1);
+  closeTo(early.raw, 0.053);
+  closeTo(late.raw, 0.0405);
+  closeTo(early.standardized, 0.7526315789473684);
+  closeTo(late.standardized, 0.6868421052631579);
+  closeTo(bestPointUnderFpr(EARLY_RISER_BANDS, 0.02).recall, 0.5);
+  closeTo(bestPointUnderFpr(LATE_RISER_BANDS, 0.02).recall, 0.25);
+  // Partial AUC over the full range is the AUC itself.
+  closeTo(partialAuc(EARLY_RISER_BANDS, 1).raw, rocAuc(EARLY_RISER_BANDS));
+  assert.throws(() => partialAuc(EARLY_RISER_BANDS, 0), /positive/);
+});
+
+test('PR chord promises precision no threshold or randomization achieves', () => {
+  closeTo(prAuc(INTERPOLATION_BANDS), 0.775);
+  closeTo(averagePrecision(INTERPOLATION_BANDS), 0.55);
+  const points = curvePoints(INTERPOLATION_BANDS);
+  closeTo(linearInterpolatedPrecision(points[1], points[2], 0.5), 0.75);
+  closeTo(mixedThresholdPrecision(points[1], points[2], 0.5), 55 / 105);
+  assert.ok(mixedThresholdPrecision(points[1], points[2], 0.5)
+    < linearInterpolatedPrecision(points[1], points[2], 0.5));
+});
+
+test('tie block cannot be split and ordering it swings AUC around half credit', () => {
+  const tie = tieBlockAudit(TIE_BLOCK_BANDS, 0.5);
+  closeTo(tie.positiveShare, 0.6);
+  closeTo(tie.negativeShare, 0.6);
+  closeTo(tie.auc, 0.66);
+  closeTo(tie.aucAdverse, 0.48);
+  closeTo(tie.aucFavourable, 0.84);
+  closeTo(tie.above.recall, 0.2);
+  closeTo(tie.above.fpr, 0);
+  closeTo(tie.including.recall, 0.8);
+  closeTo(tie.including.fpr, 0.6);
+});
+
+test('cost-optimal threshold moves with prevalence and cost ratio, Youden does not', () => {
+  const rareCheap = costOptimalThreshold(REFERENCE_BANDS, 0.02, 1);
+  const rareDear = costOptimalThreshold(REFERENCE_BANDS, 0.02, 100);
+  assert.equal(rareCheap.optimal.threshold, 0.95);
+  assert.equal(rareDear.optimal.threshold, 0.45);
+  assert.equal(rareCheap.youden.threshold, 0.55);
+  assert.equal(rareDear.youden.threshold, 0.55);
+  assert.ok(rareCheap.youden.cost > 5 * rareCheap.optimal.cost);
+  // At 50% prevalence with equal costs the two criteria coincide here.
+  const balanced = costOptimalThreshold(REFERENCE_BANDS, 0.5, 1);
+  assert.equal(balanced.optimal.threshold, balanced.youden.threshold);
+  assert.throws(() => costOptimalThreshold(REFERENCE_BANDS, 0.02, 0), /positive/);
+});
+
+test('partial AUC standardization puts chance at one half at any cap', () => {
+  const chance = [{ score: 0.5, positives: 50, negatives: 50 }];
+  for (const cap of [0.02, 0.1, 0.5, 1]) {
+    closeTo(partialAuc(chance, cap).standardized, 0.5);
+  }
+  const perfect = [
+    { score: 0.9, positives: 50, negatives: 0 },
+    { score: 0.1, positives: 0, negatives: 50 },
+  ];
+  closeTo(partialAuc(perfect, 0.1).standardized, 1);
 });

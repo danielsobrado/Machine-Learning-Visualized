@@ -41,3 +41,35 @@ export const MINORITY_SLICE_BANDS = Object.freeze([
   { score: 0.15, positives: 2, negatives: 20 },
   { score: 0.05, positives: 2, negatives: 15 },
 ]);
+
+// Audit fixtures: two rankings whose ROC curves cross. The early riser wins
+// at low FPR, the late riser wins overall AUC.
+export const EARLY_RISER_BANDS = Object.freeze([
+  { score: 0.9, positives: 50, negatives: 2 },
+  { score: 0.7, positives: 20, negatives: 8 },
+  { score: 0.5, positives: 15, negatives: 20 },
+  { score: 0.3, positives: 10, negatives: 30 },
+  { score: 0.1, positives: 5, negatives: 40 },
+]);
+
+export const LATE_RISER_BANDS = Object.freeze([
+  { score: 0.9, positives: 25, negatives: 2 },
+  { score: 0.7, positives: 45, negatives: 8 },
+  { score: 0.5, positives: 20, negatives: 20 },
+  { score: 0.3, positives: 7, negatives: 30 },
+  { score: 0.1, positives: 3, negatives: 40 },
+]);
+
+// One clean band, then a band that is half positives: the PR chord between
+// the two observed points is not achievable by any threshold.
+export const INTERPOLATION_BANDS = Object.freeze([
+  { score: 0.9, positives: 10, negatives: 0 },
+  { score: 0.1, positives: 90, negatives: 100 },
+]);
+
+// A coarse score whose middle value ties 60% of each class.
+export const TIE_BLOCK_BANDS = Object.freeze([
+  { score: 0.9, positives: 20, negatives: 0 },
+  { score: 0.5, positives: 60, negatives: 60 },
+  { score: 0.1, positives: 20, negatives: 40 },
+]);
