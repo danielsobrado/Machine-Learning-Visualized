@@ -313,7 +313,7 @@ export const categories = [
       { id: 'train-validation-test-split', name: 'Train / Validation / Test Split', icon: Shuffle, description: 'Separating data for learning, tuning, and honest evaluation' },
       { id: 'cross-validation', name: 'Cross-Validation: Estimator, Not Oracle', icon: GitBranch, description: 'K bias, exact LOOCV, selection leakage, corrected fold SE and the one-SE rule' },
       { id: 'data-leakage-deep-dive', name: 'Data Leakage Deep Dive', icon: ShieldCheck, description: 'Duplicate users, target leakage, time leakage, and repeated test tuning' },
-      { id: 'feature-scaling-preprocessing', name: 'Feature Scaling & Preprocessing', icon: Scale, description: 'Standardization, min-max scaling, robust scaling, and leakage-safe fitting' },
+      { id: 'feature-scaling-preprocessing', name: 'Feature Scaling: Units Are a Prior', icon: Scale, description: 'Standardization, min-max and robust scaling, tree invariance, ridge penalty rescaling, fit-on-test leakage and one-hot scaling' },
       { id: 'k-means', name: 'K-Means: Equal Spheres Assumed', icon: CircleDot, description: 'Assign/update Lloyd cycles, local optima and empty clusters, plus unequal-variance, elongated and scaling failures scored against known labels and an elbow on pure noise' },
       { id: 'overfitting', name: 'Overfitting', icon: TrendingDown, description: 'When a model memorizes training quirks instead of learning the pattern' },
       { id: 'logistic-regression', name: 'Logistic Regression: Calibrated Odds', icon: CircleDot, description: 'Sigmoid probabilities, odds, separation and calibration' },
@@ -827,10 +827,10 @@ const CURRICULUM_OVERRIDES = {
     prerequisites: ['data-leakage-deep-dive'],
     learningObjectives: [
       'Compare standardization, min-max scaling, and robust scaling on raw numeric features',
-      'Explain why scalers and imputers must be fitted on training data only',
-      'Predict how units and outliers change distances, penalties, and gradient behavior',
+      'Explain why scalers and imputers must be fitted on training data only, and why a leaky fit hides its own outliers',
+      'Predict how units change ridge penalties, why exact trees ignore monotonic rescaling, and what standardising a rare one-hot column does',
     ],
-    commonMisconception: 'Scaling is not harmless bookkeeping; fitting preprocessing on validation or test data leaks evaluation information.',
+    commonMisconception: 'Scaling is not harmless bookkeeping: units set the ridge prior, a scaler fit on all rows leaks test data and caps every standardised value at sqrt(n-1), and standardising a rare category turns membership into a spike.',
   },
   'k-means': {
     difficulty: 'beginner',

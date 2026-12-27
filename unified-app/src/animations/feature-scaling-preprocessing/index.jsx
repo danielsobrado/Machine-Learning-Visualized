@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Scale, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import ScalingAuditLab from './ScalingAuditLab.jsx';
 import {
   DECISION_QUERY,
   METHODS,
@@ -551,6 +552,8 @@ export default function FeatureScalingPreprocessingAnimation() {
           </p>
         </div>
       </section>
+
+      <ScalingAuditLab />
 
       <AssessmentPanel lessonId="feature-scaling-preprocessing" title="Feature Scaling and Preprocessing check" />
     </div>

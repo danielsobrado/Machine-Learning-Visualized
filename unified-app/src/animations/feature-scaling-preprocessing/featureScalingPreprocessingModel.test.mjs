@@ -9,8 +9,13 @@ import {
   buildPoints,
   distanceBreakdown,
   fitScaler,
+  leakageOutlierAudit,
   nearestTrainingNeighbor,
+  oneHotScaling,
   outlierImpact,
+  outlierRetention,
+  ridgePenaltyScale,
+  treeInvariance,
   projectIsotropic,
   scaleMagnitude,
   transformPoint,
@@ -154,4 +159,57 @@ test('robust scaling uses median and iqr rather than mean and standard deviation
 
   closeTo(transformPoint(analyst, scaler, 'standard').y, (58000 - 65000) / Math.sqrt(465000000));
   closeTo(transformPoint(analyst, scaler, 'robust').y, (58000 - 64000) / 32000);
+});
+
+test('exact tree stump is invariant to monotonic rescaling but not to folding', () => {
+  const audit = treeInvariance();
+  assert.equal(audit.raw.threshold, 50);
+  assert.equal(audit.scaled.threshold, 50000);
+  assert.ok(audit.scaledSamePartition);
+  assert.ok(audit.loggedSamePartition);
+  closeTo(audit.scaled.score, audit.raw.score);
+  closeTo(audit.logged.score, audit.raw.score);
+  assert.equal(audit.foldedSamePartition, false);
+  assert.ok(audit.folded.score > audit.raw.score);
+});
+
+test('ridge penalty for the same effect divides by the square of the unit change', () => {
+  const months = ridgePenaltyScale(12);
+  closeTo(months.coefficientRatio, 1 / 12);
+  closeTo(months.penaltyRatio, 1 / 144);
+  closeTo(ridgePenaltyScale(1000).penaltyRatio, 1e-6);
+  assert.throws(() => ridgePenaltyScale(0), /positive/);
+});
+
+test('fit-on-all-data caps the outlier z at sqrt(n-1) while a safe fit does not', () => {
+  const mild = leakageOutlierAudit(235000);
+  const extreme = leakageOutlierAudit(10000000);
+  closeTo(mild.leakyZBound, Math.sqrt(6));
+  assert.ok(mild.leakyZ < mild.leakyZBound);
+  assert.ok(extreme.leakyZ < extreme.leakyZBound);
+  assert.ok(extreme.leakyZ > 2.44);
+  assert.ok(extreme.safeZ > 400);
+  assert.equal(extreme.leakyMinMax, 1);
+  assert.ok(extreme.safeMinMax > 100);
+});
+
+test('robust span retention is constant in outlier size while standard collapses', () => {
+  const mild = outlierRetention(235000);
+  const extreme = outlierRetention(10000000);
+  closeTo(mild.robust, extreme.robust);
+  closeTo(extreme.robust, 32 / 42);
+  assert.ok(extreme.standard < 0.01);
+  assert.ok(extreme.minmax < 0.01);
+  assert.ok(mild.standard > extreme.standard);
+});
+
+test('standardising a rare one-hot column turns membership into a spike', () => {
+  const rare = oneHotScaling(0.01);
+  closeTo(rare.present, Math.sqrt(99));
+  closeTo(rare.absent, -Math.sqrt(0.01 / 0.99));
+  assert.ok(rare.distanceToCommon > 10);
+  closeTo(rare.unscaledDistance, Math.SQRT2);
+  closeTo(oneHotScaling(0.5).present, 1);
+  closeTo(oneHotScaling(0.5).distanceToCommon, Math.sqrt(8));
+  assert.throws(() => oneHotScaling(0), /between 0 and 1/);
 });

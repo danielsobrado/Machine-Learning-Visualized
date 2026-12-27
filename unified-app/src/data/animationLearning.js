@@ -227,7 +227,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'A scaler learns training-set statistics, then applies the same transformation to validation, test, and production rows.',
     'The math includes z = (x - train_mean) / train_std, min-max ranges, and robust median/IQR scaling.',
     'Manipulate scaler type, outlier presence, fit scope, and selected point to compare distances before and after preprocessing.',
-    'Mistake to avoid: fitting preprocessing on validation or test data leaks information just like tuning on the test set.',
+    'Mistake to avoid: fitting on all rows leaks and hides outliers (standardised values cap at sqrt(n-1)); units also set the ridge prior, so age in months is punished 144x less than age in years.',
     'Check understanding by predicting which scaler changes most when one validation outlier appears.',
   ),
   'fundamental-subspaces': cardSet(

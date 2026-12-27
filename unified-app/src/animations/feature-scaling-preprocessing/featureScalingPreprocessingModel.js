@@ -228,3 +228,128 @@ function assertMethod(method) {
     throw new Error(`Unsupported scaling method: ${method}`);
   }
 }
+
+// --- Scaling audit: exact quantities the body asserted but never computed ---
+
+export const AUDIT_TREE_ROWS = Object.freeze([
+  [23, 0], [29, 1], [31, 0], [35, 0], [40, 0],
+  [42, 1], [47, 0], [53, 1], [58, 1], [61, 1],
+].map(([age, label]) => Object.freeze({ age, label })));
+
+function gini(rows) {
+  if (!rows.length) return 0;
+  const p = rows.reduce((sum, row) => sum + row.label, 0) / rows.length;
+  return 2 * p * (1 - p);
+}
+
+export function bestStump(rows) {
+  const values = [...new Set(rows.map((row) => row.value))].sort((a, b) => a - b);
+  let best = null;
+  for (let i = 0; i < values.length - 1; i += 1) {
+    const threshold = (values[i] + values[i + 1]) / 2;
+    const left = rows.filter((row) => row.value <= threshold);
+    const right = rows.filter((row) => row.value > threshold);
+    const score = (left.length * gini(left) + right.length * gini(right)) / rows.length;
+    if (!best || score < best.score) {
+      best = {
+        threshold,
+        score,
+        leftCount: left.length,
+        rightCount: right.length,
+        leftLabels: left.map((row) => row.label),
+        rightLabels: right.map((row) => row.label),
+      };
+    }
+  }
+  return best;
+}
+
+export function treeInvariance() {
+  const asRows = (transform) => AUDIT_TREE_ROWS.map((row) => ({ value: transform(row.age), label: row.label }));
+  const raw = bestStump(asRows((age) => age));
+  const scaled = bestStump(asRows((age) => age * 1000));
+  const logged = bestStump(asRows((age) => Math.log(age)));
+  const folded = bestStump(asRows((age) => (age - 40) ** 2));
+  const samePartition = (other) => (
+    JSON.stringify(other.leftLabels) === JSON.stringify(raw.leftLabels)
+    && JSON.stringify(other.rightLabels) === JSON.stringify(raw.rightLabels)
+  );
+  return {
+    raw,
+    scaled,
+    logged,
+    folded,
+    scaledSamePartition: samePartition(scaled),
+    loggedSamePartition: samePartition(logged),
+    foldedSamePartition: samePartition(folded),
+  };
+}
+
+export function ridgePenaltyScale(factor) {
+  if (!(factor > 0)) throw new Error('Scale factor must be positive.');
+  // Same function after x -> factor*x needs w -> w/factor, so the ridge
+  // penalty lambda*w^2 for that identical effect divides by factor^2.
+  return {
+    factor,
+    coefficientRatio: 1 / factor,
+    penaltyRatio: 1 / factor ** 2,
+    effectiveLambdaRatio: 1 / factor ** 2,
+  };
+}
+
+export function leakageOutlierAudit(outlierIncome = OUTLIER.income) {
+  const points = [
+    ...BASE_POINTS,
+    { ...OUTLIER, income: outlierIncome, split: 'validation' },
+  ];
+  const safe = fitScaler(points, false).income;
+  const leaky = fitScaler(points, true).income;
+  return {
+    outlierIncome,
+    rowsInLeakyFit: points.length,
+    safeZ: transformValue(outlierIncome, safe, 'standard'),
+    leakyZ: transformValue(outlierIncome, leaky, 'standard'),
+    // A point included in its own mean/std can never exceed sqrt(n-1)
+    // population-standardised units, however extreme it is.
+    leakyZBound: Math.sqrt(points.length - 1),
+    safeMinMax: transformValue(outlierIncome, safe, 'minmax'),
+    leakyMinMax: transformValue(outlierIncome, leaky, 'minmax'),
+  };
+}
+
+export function outlierRetention(outlierIncome = OUTLIER.income) {
+  const ordinary = BASE_POINTS.filter((point) => point.split === 'train');
+  const baseline = fitScaler(buildPoints(false), false).income;
+  const contaminated = stats([...ordinary.map((point) => point.income), outlierIncome]);
+  const retention = (method) => {
+    const span = (scaler) => {
+      const values = ordinary.map((point) => transformValue(point.income, scaler, method));
+      return Math.max(...values) - Math.min(...values);
+    };
+    return span(contaminated) / span(baseline);
+  };
+  return {
+    outlierIncome,
+    standard: retention('standard'),
+    minmax: retention('minmax'),
+    robust: retention('robust'),
+  };
+}
+
+export function oneHotScaling(prevalence) {
+  if (!(prevalence > 0 && prevalence < 1)) throw new Error('Prevalence must lie between 0 and 1.');
+  const present = Math.sqrt((1 - prevalence) / prevalence);
+  const absent = -Math.sqrt(prevalence / (1 - prevalence));
+  const commonPresent = 1;
+  const commonAbsent = -1;
+  return {
+    prevalence,
+    present,
+    absent,
+    unscaledDistance: Math.SQRT2,
+    // Standardised distance between a row in this category and a row in a
+    // prevalence-0.5 category, over the two one-hot columns that differ.
+    distanceToCommon: Math.hypot(present - absent, commonAbsent - commonPresent),
+    commonToCommonDistance: Math.hypot(commonPresent - commonAbsent, commonAbsent - commonPresent),
+  };
+}

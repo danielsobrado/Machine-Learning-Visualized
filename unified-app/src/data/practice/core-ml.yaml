@@ -621,12 +621,11 @@ feature-scaling-preprocessing:
     - ["How do you handle missing values?", "Fill them with a value from the training data, and add a column that says \"was missing\"."]
     - ["Does scaling change what a linear model can express?", "No, only without a penalty. With one, the scale decides which weights are punished."]
   path:
-    - ask: Which model hardly cares about the scale of its features?
-      pick: A decision tree
-      not:
-        - ['k nearest neighbours', 'Large numbers dominate its distances.']
-        - ['A regularised linear model', 'The penalty depends on the size of the weights and so on the scale.']
-      why: A tree only asks whether a value lies above a threshold.
+    - ask: 'A column is re-expressed in smaller units, so every value is {c} times larger (age in months rather than years). A ridge model expresses the same effect as before. By what factor does the penalty on that effect change?'
+      with: { c: [12, 10, 100, 2, 5, 20] }
+      answer: 1 / c ^ 2
+      traps: { '1 / c': 'The weight divides by {c}, but the penalty squares the weight.', 'c ^ 2': 'Bigger units need a smaller weight for the same effect, so the penalty falls.', '1': 'Unpenalised regression would not care. Ridge reads units as a prior.' }
+      steps: ['Same effect, column {c} times larger: the weight divides by {c}.', 'The penalty squares the weight.', 'So it divides by {c} squared: {= 1/c^2}.']
     - ask: A column has mean {m} and standard deviation {s}. What is the standardised value of {x}?
       with: { m: [50, 20], s: [10, 5], x: [65, 40, 10] }
       answer: (x - m) / s
