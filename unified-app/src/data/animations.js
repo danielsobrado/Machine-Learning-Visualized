@@ -253,7 +253,7 @@ export const categories = [
       { id: 'layer-normalization', name: 'Layer Normalization: Gradient Projection', icon: Layers, description: 'LayerNorm vs RMSNorm invariance, exact backward projection, epsilon and outlier bounds, affine parameters' },
       { id: 'lstm', name: 'LSTM', icon: GitBranch, description: 'Long short-term memory networks' },
       { id: 'conv2d', name: 'Conv2D: Equivariant, Until Stride', icon: Grid3X3, description: 'Cross-correlation, layer geometry and receptive fields, plus where equivariance breaks: stride aliasing, padding borders, dilation gridding and depthwise-separable cost' },
-      { id: 'max-pooling', name: 'Max Pooling', icon: Maximize, description: 'Downsampling in convolutional networks' },
+      { id: 'max-pooling', name: 'Max Pooling: Phase, Not Invariance', icon: Maximize, description: 'Argmax routing and discarded detail, plus where shift tolerance ends: window phase, noise bias, gradient sparsity, checkerboard aliasing and global max versus average' },
       { id: 'conv-relu', name: 'Conv + ReLU', icon: Box, description: 'Convolution with activation' },
       { id: 'neural-network', name: 'Neural Network: Symmetry, Width, Depth', icon: Network, description: 'Identical units never split, depth buys linear pieces exponentially, and test error peaks at the interpolation threshold' },
       { id: 'computation-graph-backprop', name: 'Computation Graph & Backpropagation', icon: Workflow, description: 'Forward values, local derivatives, reverse accumulation, and updates' },
@@ -1871,6 +1871,18 @@ const CURRICULUM_OVERRIDES = {
       'Price a depthwise-separable layer against a standard one and state the constraint it imposes',
     ],
     commonMisconception: 'Convolution is shift-equivariant, not shift-invariant, and only for shifts that are multiples of the stride: a one-pixel shift at stride 2 changes responses instead of moving them, and zero padding makes the border visible in the output.',
+  },
+  'max-pooling': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 14,
+    prerequisites: ['conv2d'],
+    learningObjectives: [
+      'Trace pooled outputs and argmax gradient routing for a window, including ties',
+      'Predict when a one-pixel shift leaves the pooled output unchanged and when it jumps cells',
+      'Explain why max pooling biases pure noise upward while average pooling does not',
+      'Compare global max and global average pooling as presence versus prevalence',
+    ],
+    commonMisconception: 'Max pooling gives tolerance inside a window, not translation invariance: a one-pixel shift that crosses a window boundary moves the response to a different output cell, and the maximum of zero-mean noise is biased positive.',
   },
   vae: {
     difficulty: 'advanced',

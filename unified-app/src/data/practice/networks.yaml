@@ -688,12 +688,11 @@ max-pooling:
     - ["What do many modern networks use instead?", "Convolutions with a stride of 2, which learn how to shrink."]
     - ["When should you avoid it?", "When positions matter, as in segmentation or finding key points."]
   path:
-    - ask: What does max pooling keep from each small window?
-      pick: The largest value
-      not:
-        - ['The average value of them', 'That is average pooling.']
-        - ['The value in the middle', 'Its position does not matter.']
-      why: It answers "did the feature appear somewhere here?".
+    - ask: A {n} × {n} map is all zeros except one cell of {a}. What does global average pooling report, where global max pooling reports {a}?
+      with: { n: [7, 5, 10], a: [9, 25, 4] }
+      answer: a / n ^ 2
+      traps: { a / n: 'The spike is spread over every cell of the map, not one row.', a: 'That is global max pooling, which reports presence rather than prevalence.' }
+      steps: ['The map has {= n*n} cells.', 'Their total is {a}.', '{a} / {= n*n} = {= a/n^2}. One strong cell is diluted by every empty one.']
     - ask: A 2 × 2 window with stride 2 runs over a map of {n} × {n} with {c} channels. How many numbers come out?
       with: { n: [8, 32, 28], c: [1, 16, 64] }
       answer: (n / 2) ^ 2 * c
@@ -722,7 +721,7 @@ max-pooling:
     fn: maxPool(image, size, incoming)
     example: [[[[1, 5], [2, 3]], 2, [[7]]], { output: [[5]], gradient: [[0, 7], [0, 0]] }]
     more: [[[[1, 2, 3, 4], [4, 3, 2, 1], [0, 0, 9, 9], [0, 1, 9, 9]], 2, [[1, 2], [3, 4]]]]
-    hints: [Remember the row and column of the best value and not only the value., Start with a gradient full of zeros., Use > so that the first maximum wins.]
+    hints: [Remember where the best value sits, not only what it is., Start with a gradient full of zeros., A later equal value must not replace an earlier winner.]
     solution: |
       const gradient = image.map((row) => row.map(() => 0));
       const output = incoming.map((line, i) => line.map((value, j) => {
@@ -745,7 +744,7 @@ max-pooling:
         more: [[[3,1,2],3],[[4,4],1]]
         solution: |
           return Array.from({ length: row.length / size }, (_, i) => Math.max(...row.slice(i * size, (i + 1) * size)));
-        hint: "Window i starts at i × size."
+        hint: "Windows sit side by side without overlapping."
         learned: "Half of the numbers are gone, but the strongest signal of each window is still there."
       - title: "Negative maps come out as zeros"
         task: "pool should return the largest value of each 2 × 2 window. It fails for maps with negative numbers."

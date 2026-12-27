@@ -643,7 +643,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'Each pooling window asks which activation shouts loudest, then passes only that value onward.',
     'The math takes a maximum over each k by k window, with stride deciding where the next window starts.',
     'Manipulate pool size, stride, and feature-map pattern to trace which input coordinate creates each output cell.',
-    'Mistake to avoid: pooling is not learned convolution; it discards non-maximum detail by design.',
+    'Mistake to avoid: pooling tolerance depends on phase against the window grid — a one-pixel shift crossing a boundary jumps output cells, and the maximum of zero-mean noise is biased positive.',
     'Check understanding by predicting one pooled output from its highlighted input window.',
   ),
   'computation-graph-backprop': cardSet(

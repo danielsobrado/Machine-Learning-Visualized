@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { argmaxFlipExperiment, informationCollision, maxPoolWindow, poolMatrix } from './maxPoolingModel.js';
+import {
+  argmaxFlipExperiment,
+  checkerboardAliasing,
+  globalPoolComparison,
+  gradientSparsity,
+  informationCollision,
+  maxPoolWindow,
+  noiseBias,
+  poolMatrix,
+  shiftPhaseExperiment,
+} from './maxPoolingModel.js';
 
 function close(actual, expected, tolerance = 1e-9) {
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} != ${expected}`);
@@ -53,4 +63,42 @@ test('invalid inputs fail explicitly', () => {
   assert.throws(() => maxPoolWindow([1, Number.NaN], 1), TypeError);
   assert.throws(() => poolMatrix([[1, 2, 3], [4, 5, 6]], 2, 1), TypeError);
   assert.throws(() => poolMatrix([[1, 2], [3, 4]], 3, 1), RangeError);
+});
+
+test('one-pixel shift changes the pooled output exactly when it crosses a window boundary', () => {
+  const result = shiftPhaseExperiment();
+  assert.equal(result.changedCount, 3);
+  assert.equal(result.total, 7);
+  for (const row of result.rows) assert.equal(row.changed, row.crossesWindow);
+});
+
+test('max pooling biases pure noise upward, more for larger windows; average pooling does not', () => {
+  const small = noiseBias({ window: 2 });
+  const large = noiseBias({ window: 4 });
+  assert.ok(small.expectedMax > 0.95 && small.expectedMax < 1.12, `${small.expectedMax}`);
+  assert.ok(large.expectedMax > 1.65 && large.expectedMax < 1.88, `${large.expectedMax}`);
+  assert.ok(Math.abs(small.averageMean) < 0.02);
+  close(small.averageSd, small.theoreticalAverageSd, 0.02);
+});
+
+test('gradient reaches one input per window under max pooling and every input under average pooling', () => {
+  const result = gradientSparsity(3);
+  close(result.maxReceivingFraction, 1 / 9);
+  assert.equal(result.averageReceivingFraction, 1);
+  close(result.averageGradientEach, 1 / 9);
+});
+
+test('a checkerboard max-pools to the same output as a constant map', () => {
+  const result = checkerboardAliasing();
+  assert.equal(result.indistinguishableFromConstant, true);
+  assert.deepEqual(result.maxPooled, [[1, 1], [1, 1]]);
+  assert.deepEqual(result.averagePooled, [[0, 0], [0, 0]]);
+});
+
+test('global max reports presence while global average reports prevalence', () => {
+  const result = globalPoolComparison();
+  assert.equal(result.sparse.globalMax, 9);
+  close(result.sparse.globalAverage, 9 / 49);
+  assert.equal(result.diffuse.globalMax, 1);
+  assert.equal(result.diffuse.globalAverage, 1);
 });

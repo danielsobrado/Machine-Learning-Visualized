@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowDownRight, Grid3X3, Maximize, MousePointer2, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import MaxPoolingBackwardLab from './MaxPoolingBackwardLab.jsx';
+import MaxPoolingInvarianceLab from './MaxPoolingInvarianceLab.jsx';
 import { poolMatrix } from './maxPoolingModel.js';
 
 const MATRICES = {
@@ -88,6 +89,8 @@ export default function MaxPoolingAnimation() {
         </section>
 
         <MaxPoolingBackwardLab />
+
+        <MaxPoolingInvarianceLab />
 
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950"><strong>Mistake to avoid:</strong> calling max pooling “smooth translation invariance.” It provides local tolerance in the forward representation, but the argmax makes its derivative routing piecewise and discontinuous.</section>
         <AssessmentPanel lessonId="max-pooling" title="Max pooling check" />
