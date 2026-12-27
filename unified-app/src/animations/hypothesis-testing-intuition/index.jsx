@@ -13,6 +13,7 @@ import {
 } from '../_shared/notebook';
 import { CONTROL_LIMITS, DEFAULT_SCENARIO, SCENARIO_PRESETS } from './hypothesisConfig.js';
 import { buildHypothesisLab } from './hypothesisModel.js';
+import TestingAuditLab from './TestingAuditLab.jsx';
 
 const pct = (value) => `${(value * 100).toFixed(value < 0.01 ? 2 : 1)}%`;
 const points = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)} pts`;
@@ -126,6 +127,8 @@ export default function HypothesisTestingIntuitionAnimation() {
       <Note tone="accent" label="Takeaway" title="Power belongs to the design, p-values belong to the realized data">
         <p>Prospective power should be tied to an effect worth detecting before data arrive. Replacing that effect with the observed estimate after the test produces a redundant transformation of the p-value, not a useful new diagnostic.</p>
       </Note>
+
+      <TestingAuditLab />
 
       <AssessmentPanel lessonId="hypothesis-testing-intuition" title="Hypothesis testing check" />
     </div>

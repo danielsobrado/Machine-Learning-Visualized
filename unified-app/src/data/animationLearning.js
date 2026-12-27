@@ -291,7 +291,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'Evidence grows when the effect is large compared with noise, and when sample size makes the estimate stable.',
     'The math divides observed effect by standard error to form a test statistic.',
     'Manipulate effect size, noise, and sample size to separate statistical evidence from raw difference.',
-    'Mistake to avoid: statistical significance does not prove the effect is large, useful, or causal.',
+    'Mistake to avoid: significance does not prove size or usefulness; null p-values are uniform, multiplicity and peeking spend alpha, and significant estimates from low-powered tests exaggerate.',
     'Check understanding by identifying when a tiny effect becomes significant only because the sample is huge.',
   ),
   'ab-testing-foundations': cardSet(

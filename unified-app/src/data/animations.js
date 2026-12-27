@@ -368,7 +368,7 @@ export const categories = [
       { id: 'conditional-probability', name: 'Conditional Probability', icon: GitBranch, description: 'P(A|B) and Bayes theorem' },
       { id: 'bayes-rule-ml', name: 'Bayes Rule for ML', icon: GitBranch, description: 'Update class beliefs from priors, evidence quality, and false alarms' },
       { id: 'sampling-confidence-intervals', name: 'Sampling & Confidence Intervals', icon: BarChart3, description: 'Sampling uncertainty, interval width, sample size, and confidence level' },
-      { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing Intuition', icon: Target, description: 'Separate signal from noise with effect size, variability, and sample size' },
+      { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
       { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood Estimation', icon: Calculator, description: 'Choose model parameters that make observed data most probable' },
       { id: 'loss-functions-likelihoods', name: 'Loss Functions as Likelihoods', icon: Sigma, description: 'Connect squared error and cross-entropy to negative log-likelihood' },
       { id: 'expected-value-variance', name: 'Expected Value & Variance', icon: Calculator, description: 'Statistical moments' },
@@ -1030,10 +1030,10 @@ const CURRICULUM_OVERRIDES = {
     prerequisites: ['sampling-confidence-intervals'],
     learningObjectives: [
       'Compare observed effect size with standard error',
-      'Explain how noise and sample size affect statistical evidence',
-      'Separate statistical significance from practical importance',
+      'Explain why null p-values are uniform and how multiplicity and peeking spend alpha',
+      'Separate statistical significance from practical importance, and price the winner curse at low power',
     ],
-    commonMisconception: 'A small p-value does not prove an effect is large, useful, or caused by the feature being studied.',
+    commonMisconception: 'A small p-value does not prove an effect is large or useful; under a true null p is uniform, twenty tests or ten peeks manufacture significance, and low-powered significant estimates exaggerate the true effect.',
   },
   'ab-testing-foundations': {
     difficulty: 'intermediate',

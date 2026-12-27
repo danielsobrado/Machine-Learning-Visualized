@@ -389,12 +389,13 @@ hypothesis-testing-intuition:
     - ["What is better to report than \"significant\"?", "The size of the effect with its interval."]
     - ["What does a permutation test do?", "It shuffles the labels and checks how often chance alone gives such a difference."]
   path:
-    - ask: What does a p-value of 0.03 mean?
-      pick: 'If nothing were going on, data this extreme would be rare'
-      not:
-        - ['There is a 3% chance that nothing is going on in this experiment', 'The p-value assumes that. It does not measure it.']
-        - ['The effect is 3% large', 'It says nothing about size.']
-      why: It measures how surprising the data is under the null hypothesis.
+    - ask: You run {m} independent tests of ideas that do nothing, each at the 5% level. What percentage of the time does at least one look significant?
+      with: { m: [10, 20, 50] }
+      answer: 100 * (1 - 0.95 ^ m)
+      unit: '%'
+      digits: 1
+      traps: { 5 * m: 'That adds the chances as if two false alarms could not happen together. Work out the chance that none of them fires.', 5: 'That is the rate for one test. Every extra test is another chance to be fooled.' }
+      steps: ['One test stays quiet with chance 0.95.', 'All {m} stay quiet with chance 0.95^{m} = {= 0.95^m}.', 'At least one fires: {= 100*(1-0.95^m)}%.']
     - ask: A coin shows {k} heads in a row. If it is fair, how likely is a run of {k} equal sides, all heads or all tails?
       with: { k: [4, 5, 7] }
       answer: 2 * 0.5 ^ k
@@ -426,7 +427,7 @@ hypothesis-testing-intuition:
     fn: permutationTest(a, b)
     example: [[[1, 2], [8, 9]], 0.3333]
     more: [[[1, 5, 3], [2, 4, 6]], [[10, 11, 12], [1, 2, 3, 4]]]
-    hints: ['There are 6 ways to choose 2 of 4 values.', A recursive function can list all choices of indexes., The observed grouping is one of them.]
+    hints: ['Every choice of indexes for group a is one equally likely shuffle.', A recursive function can list all choices of indexes., 'The observed grouping is one of the shuffles, so the p-value can never be zero.']
     solution: |
       const pooled = [...a, ...b];
       const total = pooled.reduce((sum, value) => sum + value, 0);
