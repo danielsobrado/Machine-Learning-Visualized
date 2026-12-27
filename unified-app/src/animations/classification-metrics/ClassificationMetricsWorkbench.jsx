@@ -6,6 +6,7 @@ import {
   DEFAULT_THRESHOLD,
 } from './classificationMetricsConstants.js';
 import CalibrationBridgeLab from './CalibrationBridgeLab.jsx';
+import MetricAuditLab from './MetricAuditLab.jsx';
 import MetricPolicyLab from './MetricPolicyLab.jsx';
 import MulticlassAveragingLab from './MulticlassAveragingLab.jsx';
 import SubgroupAuditLab from './SubgroupAuditLab.jsx';
@@ -55,6 +56,7 @@ export default function ClassificationMetricsWorkbench() {
       <SubgroupAuditLab threshold={threshold} />
       <MulticlassAveragingLab />
       <CalibrationBridgeLab />
+      <MetricAuditLab />
     </div>
   );
 }

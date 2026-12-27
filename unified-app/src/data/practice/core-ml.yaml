@@ -1048,12 +1048,12 @@ classification-metrics:
       answer: 2 * p * r / (p + r)
       traps: { (p + r) / 2: 'F1 is the harmonic mean, which punishes the weaker value.' }
       steps: ['2 × {p} × {r} = {= 2*p*r}.', '{p} + {r} = {= p+r}.', '{= 2*p*r/(p+r)}.']
-    - ask: You lower the threshold. What usually happens?
-      pick: Recall rises and precision falls
+    - ask: 'Same decisions, two reports: F1 for the rare class is 0.84, F1 for the common class is 0.98. What does MCC do when the labels swap?'
+      pick: It stays exactly the same
       not:
-        - ['Both rise', 'Then you would lower it to 0.']
-        - ['Precision rises and recall falls', 'That happens when you raise it.']
-      why: More alarms catch more cases and also more false ones.
+        - ['It rises with the majority F1', 'MCC uses all four confusion cells, so swapping labels changes nothing.']
+        - ['It becomes undefined', 'Undefined needs an empty margin, not a label swap.']
+      why: F1 only rewards the class called positive. MCC and balanced accuracy are symmetric.
     - ask: A spam filter must never hide an important mail. Which metric comes first?
       pick: Precision for spam
       not:
@@ -1112,7 +1112,7 @@ classification-metrics:
         hint: "F1 is the harmonic mean. Take care of the case 0 and 0."
         learned: "The harmonic mean stays close to the weaker value, so you cannot buy a good F1 with one of the two."
       - title: "Fair to rare classes"
-        task: "Return the macro F1: the F1 of each class that occurs in labels, averaged with equal weight. F1 is 2 × hits ÷ (2 × hits + falseAlarms + misses)."
+        task: "Return the macro F1: the F1 of each class that occurs in labels, averaged with equal weight."
         fn: "macroF1(labels, predictions)"
         example: [[["a","a","a","b"],["a","a","a","a"]], 0.4286]
         more: [[["a","b"],["a","b"]],[["a","b","c"],["b","b","c"]]]

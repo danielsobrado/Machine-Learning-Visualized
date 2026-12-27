@@ -467,7 +467,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'The confusion matrix is an accounting table for positive and negative decisions.',
     'The math builds precision, recall, F1, and accuracy from TP, FP, FN, and TN counts.',
     'Manipulate the threshold and predict which count changes before reading the metrics.',
-    'Mistake to avoid: high accuracy can hide poor recall when positives are rare.',
+    'Mistake to avoid: AUC ignores prevalence while average precision collapses with it, and F1 only rewards the class called positive — swap labels and the same decisions score 0.84 or 0.98.',
     'Check understanding by choosing a metric for a case where false negatives are expensive.',
   ),
   'roc-pr-curves': cardSet(

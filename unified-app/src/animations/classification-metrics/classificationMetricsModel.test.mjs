@@ -9,11 +9,13 @@ import {
   THRESHOLD_GRID,
 } from './classificationMetricsConstants.js';
 import {
+  auditPrevalence,
   bestThresholdBy,
   bestThresholdsBy,
   brierScore,
   confusionMatrix,
   expectedCalibrationError,
+  labelSwap,
   logLoss,
   maxMetricGap,
   metricsByGroup,
@@ -21,6 +23,7 @@ import {
   multiclassMetricsFromConfusion,
   projectFromRates,
   thresholdSweep,
+  thresholdTuningOptimism,
   wilsonInterval,
 } from './classificationMetricsModel.js';
 
@@ -154,4 +157,40 @@ test('invalid probabilities, matrices, and confidence-interval counts fail expli
   assert.throws(() => multiclassMetricsFromConfusion([[1, 2]], ['A', 'B']), RangeError);
   assert.throws(() => wilsonInterval(7, 6), RangeError);
   assert.throws(() => expectedCalibrationError(CALIBRATION_ROWS, 'calibrated', 0), RangeError);
+});
+
+test('AUC is prevalence-blind while average precision collapses with prevalence', () => {
+  const balanced = auditPrevalence(0.5);
+  const rare = auditPrevalence(0.01);
+  closeTo(balanced.auc, 0.86);
+  closeTo(rare.auc, balanced.auc);
+  closeTo(balanced.averagePrecision, 0.8178213166144201);
+  closeTo(rare.averagePrecision, 0.06084662386080279);
+  assert.equal(rare.apBaseline, 0.01);
+  assert.ok(rare.averagePrecision > 6 * rare.apBaseline);
+});
+
+test('prevalence moves the F1-optimal threshold and the trivial floors', () => {
+  assert.equal(auditPrevalence(0.5).bestLevel, 1);
+  assert.equal(auditPrevalence(0.1).bestLevel, 0);
+  closeTo(auditPrevalence(0.5).allPositiveF1, 2 / 3);
+  closeTo(auditPrevalence(0.01).allNegativeAccuracy, 0.99);
+  assert.ok(auditPrevalence(0.01).bestF1 > auditPrevalence(0.01).allPositiveF1);
+});
+
+test('F1 is label-asymmetric while MCC and balanced accuracy are symmetric', () => {
+  const { original, swapped } = labelSwap({ tp: 80, fp: 10, fn: 20, tn: 890 });
+  closeTo(original.f1, 0.8421052631578947);
+  closeTo(swapped.f1, 0.9834254143646409);
+  closeTo(original.mcc, swapped.mcc);
+  closeTo(original.balancedAccuracy, swapped.balancedAccuracy);
+  closeTo(original.accuracy, swapped.accuracy);
+});
+
+test('tuning and reporting F1 on one sample inflates it, less as n grows', () => {
+  const small = thresholdTuningOptimism({ sampleSize: 200 });
+  const large = thresholdTuningOptimism({ sampleSize: 2000 });
+  assert.ok(small.reportedF1 > small.trueF1AtChosen + 0.05);
+  assert.ok(large.reportedF1 - large.trueF1AtChosen < small.reportedF1 - small.trueF1AtChosen);
+  assert.ok(small.trueF1AtChosen <= small.bestTrueF1 + 1e-9);
 });

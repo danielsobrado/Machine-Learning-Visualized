@@ -300,3 +300,122 @@ function validateMulticlassMatrix(matrix, labels) {
     });
   });
 }
+
+// --- Metric audit: exact discrete score distributions + seeded threshold tuning ---
+// Score levels run high to low. The class-conditional distributions are fixed,
+// so ranking quality (AUC) cannot move; only prevalence changes.
+export const AUDIT_POSITIVE_PMF = Object.freeze([0.5, 0.3, 0.15, 0.05]);
+export const AUDIT_NEGATIVE_PMF = Object.freeze([0.05, 0.15, 0.3, 0.5]);
+
+export function auditAuc() {
+  let auc = 0;
+  AUDIT_POSITIVE_PMF.forEach((pMass, i) => {
+    AUDIT_NEGATIVE_PMF.forEach((nMass, j) => {
+      auc += pMass * nMass * (i < j ? 1 : i === j ? 0.5 : 0);
+    });
+  });
+  return auc;
+}
+
+export function auditPrevalence(prevalence) {
+  validateProbability(prevalence, 'prevalence');
+  let tp = 0;
+  let fp = 0;
+  let previousRecall = 0;
+  let averagePrecision = 0;
+  const levels = AUDIT_POSITIVE_PMF.map((pMass, level) => {
+    tp += prevalence * pMass;
+    fp += (1 - prevalence) * AUDIT_NEGATIVE_PMF[level];
+    const precision = tp / (tp + fp);
+    const recall = prevalence > 0 ? tp / prevalence : 0;
+    averagePrecision += (recall - previousRecall) * precision;
+    previousRecall = recall;
+    const f1 = (2 * tp) / (2 * tp + fp + (prevalence - tp));
+    return { level, precision, recall, f1 };
+  });
+  const best = levels.reduce((a, b) => (b.f1 > a.f1 ? b : a));
+  return {
+    prevalence,
+    auc: auditAuc(),
+    averagePrecision,
+    apBaseline: prevalence,
+    bestF1: best.f1,
+    bestLevel: best.level,
+    levels,
+    allPositiveF1: (2 * prevalence) / (1 + prevalence),
+    allNegativeAccuracy: 1 - prevalence,
+  };
+}
+
+export function labelSwap(counts) {
+  const swapped = { tp: counts.tn, fp: counts.fn, fn: counts.fp, tn: counts.tp };
+  return { original: metricsFromCounts(counts), swapped: metricsFromCounts(swapped) };
+}
+
+function normalCdf(x) {
+  // Simpson integration of the standard normal density; deterministic and
+  // accurate well past the precision shown on the page.
+  if (x < -8) return 0;
+  if (x > 8) return 1;
+  const steps = 400;
+  const from = -8;
+  const h = (x - from) / steps;
+  let sum = 0;
+  for (let i = 0; i <= steps; i += 1) {
+    const t = from + i * h;
+    const weight = i === 0 || i === steps ? 1 : i % 2 ? 4 : 2;
+    sum += weight * Math.exp(-0.5 * t * t);
+  }
+  return (sum * h) / (3 * Math.sqrt(2 * Math.PI));
+}
+
+export function trueGaussianF1(threshold, separation = 1, prevalence = 0.1) {
+  const tp = prevalence * (1 - normalCdf(threshold - separation));
+  const fp = (1 - prevalence) * (1 - normalCdf(threshold));
+  return (2 * tp) / (2 * tp + fp + (prevalence - tp));
+}
+
+// Seeded: tune the threshold to maximise F1 on the same sample that reports
+// it, then score that threshold against the known true distributions.
+export function thresholdTuningOptimism({ sampleSize = 200, prevalence = 0.1, separation = 1, repetitions = 400 } = {}) {
+  let state = 987654321;
+  const random = () => {
+    state = (1103515245 * state + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+  const gaussian = () => Math.sqrt(-2 * Math.log(Math.max(random(), 1e-12))) * Math.cos(2 * Math.PI * random());
+  let reported = 0;
+  let truthAtChosen = 0;
+  for (let rep = 0; rep < repetitions; rep += 1) {
+    const rows = [];
+    let positives = 0;
+    for (let i = 0; i < sampleSize; i += 1) {
+      const actual = random() < prevalence ? 1 : 0;
+      positives += actual;
+      rows.push([gaussian() + (actual ? separation : 0), actual]);
+    }
+    rows.sort((a, b) => b[0] - a[0]);
+    let bestF1 = -1;
+    let bestThreshold = Infinity;
+    let tp = 0;
+    let fp = 0;
+    rows.forEach(([score, actual], index) => {
+      if (actual) tp += 1; else fp += 1;
+      const next = rows[index + 1];
+      if (next && next[0] === score) return;
+      const f1 = positives ? (2 * tp) / (2 * tp + fp + (positives - tp)) : 0;
+      if (f1 > bestF1) { bestF1 = f1; bestThreshold = score; }
+    });
+    reported += Math.max(bestF1, 0);
+    truthAtChosen += trueGaussianF1(bestThreshold, separation, prevalence);
+  }
+  let bestTrueF1 = 0;
+  for (let t = -2; t <= 3; t += 0.01) bestTrueF1 = Math.max(bestTrueF1, trueGaussianF1(t, separation, prevalence));
+  return {
+    sampleSize,
+    prevalence,
+    reportedF1: reported / repetitions,
+    trueF1AtChosen: truthAtChosen / repetitions,
+    bestTrueF1,
+  };
+}
