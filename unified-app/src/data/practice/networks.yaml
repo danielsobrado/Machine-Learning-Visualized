@@ -485,12 +485,12 @@ lstm:
     - ["Why did transformers replace LSTMs?", "An LSTM reads word by word. A transformer handles all words at once and scales better."]
     - ["Where are recurrent ideas still useful?", "On small devices and for endless streams, since the memory has a fixed size."]
   path:
-    - ask: What does the forget gate of an LSTM control?
-      pick: How much of the old memory stays
+    - ask: Training truncates backpropagation at 10 steps. A word 50 steps back should change the loss, and the forget gate is 0.99. How much gradient reaches that word?
+      pick: Exactly none, the path is cut
       not:
-        - ['How many words are skipped', 'Every word is read.']
-        - ['Which weights are deleted', 'Weights do not change while it runs.']
-      why: A value near 1 keeps the memory and a value near 0 clears it.
+        - ['About 61% of it, since 0.99^50 is 0.61', 'That is what the gate would retain with full backpropagation. Truncation removes the path entirely.']
+        - ['About 90% of it, since 0.99^10 is 0.90', 'The window limits how far credit flows; it does not deliver the retained share to a word outside it.']
+      why: Truncated BPTT only differentiates through the window. Dependencies beyond it get exactly zero gradient, whatever the gates retain.
     - ask: The memory is {c}, the forget gate {f}, the input gate {i} and the candidate {n}. What is the new memory?
       with: { c: [2, 4], f: [0.5, 1], i: [0.25, 0.5], n: [-1, 1] }
       answer: f * c + i * n
@@ -508,15 +508,15 @@ lstm:
         - ['Start with all weights at 0', 'Then every gate starts at 0.5 and the units stay identical.']
         - ['Use shorter words', 'The number of steps matters, not the word length.']
       why: With a bias of 1 or more the gate starts mostly open, so memory and gradients survive.
-    - ask: You process a sensor on a tiny chip, one value at a time, for ever. LSTM or transformer?
-      pick: 'LSTM, its memory has a fixed size'
-      not:
-        - ['Transformer, it always handles streams better', 'Its cache grows with every value.']
-        - ['Neither can process one value at a time', 'An LSTM does exactly that.']
-      why: The LSTM needs the same small amount of memory after a million steps.
+    - ask: Under teacher forcing each generated token is right with probability {p}. Generating freely for {n} steps, what share of sequences stays exactly on the training trajectory?
+      with: { p: [0.98, 0.95, 0.99], n: [50, 20, 100] }
+      answer: p ^ n
+      digits: 3
+      traps: { p: 'Every step must match, not just a typical one.', 1 - n * (1 - p): 'Errors compound multiplicatively, and this can even go negative.' }
+      steps: ['Each step must match the token training would have fed in.', 'Independent chances multiply: {p}^{n}.', '{= p^n}.']
   build:
     title: Run an LSTM cell over a sequence
-    task: 'All values are single numbers. Each gate is σ(w·x + u·h + b), and the candidate uses tanh instead of σ. Then c = f·c + i·candidate and h = o·tanh(c). Start with h = c = 0 and return the h of every step.'
+    task: 'All values are single numbers. Each gate squashes a weighted sum of the input, the previous output and a bias into 0 to 1; the candidate squashes its weighted sum into −1 to 1. Memory keeps the forget share of itself plus the input share of the candidate, and the output reveals the output share of the squashed memory. Start with output and memory at 0 and return the output of every step.'
     fn: runLstm(inputs, gates)
     example: [[[1], { f: [0, 0, 0], i: [0, 0, 100], o: [0, 0, 100], candidate: [1, 0, 0] }], [0.642]]
     more: [[[1, -1, 0.5], { f: [0.5, 0.1, 1], i: [1, 0, 0], o: [0.3, 0.2, 0], candidate: [1, 0.5, 0] }]]
@@ -541,7 +541,7 @@ lstm:
         more: [[2,1,{"w":1,"u":-1,"b":0}],[0,0,{"w":5,"u":5,"b":3}]]
         solution: |
           return 1 / (1 + Math.exp(-(w * x + u * h + b)));
-        hint: "All three gates use this formula with their own weights."
+        hint: "One weighted sum, squashed into 0 to 1; each gate has its own weights."
         learned: "The last example has no input at all, and the gate is 95% open. That is the effect of a positive bias."
       - title: "New information is forgotten at once"
         task: "The new memory is forget × old memory + input × candidate. The forget gate must not touch the candidate. With forget = 0 the memory should be replaced, but it is empty."
@@ -555,7 +555,7 @@ lstm:
         hint: "Move one bracket."
         learned: "Two separate gates let the cell replace its memory in a single step."
       - title: "What survives a long text?"
-        task: "The gates are constant. Start with memory 0 and update it for each value with memory = forget × memory + input × value. Return the memory at the end."
+        task: "The gates are constant. Start with memory 0; each value keeps the forget share of the old memory and adds the input share of the value. Return the memory at the end."
         fn: "memoryAfter(values, forget, input)"
         example: [[[1,0,0,0],0.5,1], 0.125]
         more: [[[1,0,0,0],0.99,1],[[1,1,1],1,0.5]]

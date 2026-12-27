@@ -251,7 +251,7 @@ export const categories = [
       { id: 'softmax', name: 'Softmax: Shift, Scale, Duplicates', icon: BarChart3, description: 'Shift invariance, scale sharpening, Jacobian coupling, duplicate-class mass theft, sparsemax exact zeros' },
       { id: 'optimizers', name: "Optimizers: Adam's Hidden Scales", icon: Settings, description: 'Bias correction, beta memory, epsilon scale, sparse-gradient drift, tuned vs shared learning rate, AdamW decay' },
       { id: 'layer-normalization', name: 'Layer Normalization: Gradient Projection', icon: Layers, description: 'LayerNorm vs RMSNorm invariance, exact backward projection, epsilon and outlier bounds, affine parameters' },
-      { id: 'lstm', name: 'LSTM', icon: GitBranch, description: 'Long short-term memory networks' },
+      { id: 'lstm', name: 'LSTM: Gates, With Horizons', icon: GitBranch, description: 'Gated cell state and forget-gate retention, plus where recurrence still fails: vanishing and exploding Jacobians, truncated BPTT, exposure bias and the fixed-state bottleneck' },
       { id: 'conv2d', name: 'Conv2D: Equivariant, Until Stride', icon: Grid3X3, description: 'Cross-correlation, layer geometry and receptive fields, plus where equivariance breaks: stride aliasing, padding borders, dilation gridding and depthwise-separable cost' },
       { id: 'max-pooling', name: 'Max Pooling: Phase, Not Invariance', icon: Maximize, description: 'Argmax routing and discarded detail, plus where shift tolerance ends: window phase, noise bias, gradient sparsity, checkerboard aliasing and global max versus average' },
       { id: 'conv-relu', name: 'Conv + ReLU', icon: Box, description: 'Convolution with activation' },
@@ -1883,6 +1883,18 @@ const CURRICULUM_OVERRIDES = {
       'Compare global max and global average pooling as presence versus prevalence',
     ],
     commonMisconception: 'Max pooling gives tolerance inside a window, not translation invariance: a one-pixel shift that crosses a window boundary moves the response to a different output cell, and the maximum of zero-mean noise is biased positive.',
+  },
+  lstm: {
+    difficulty: 'intermediate',
+    estimatedMinutes: 14,
+    prerequisites: ['neural-network'],
+    learningObjectives: [
+      'Trace one LSTM step through forget, input and output gates',
+      'Compute forget-gate retention and half-life over a horizon',
+      'Explain why truncated BPTT gives exactly zero gradient beyond its window',
+      'Compare teacher forcing with free-running generation and name exposure bias',
+    ],
+    commonMisconception: 'The LSTM cell state is not a lossless conveyor belt: forget gates below 1 still decay memory exponentially, truncated BPTT cuts long dependencies to exactly zero gradient, and one fixed-size state must superpose all of history.',
   },
   vae: {
     difficulty: 'advanced',

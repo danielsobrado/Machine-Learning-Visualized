@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from 'react';
 import { BookOpen, Microscope, PlayCircle, Repeat } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import LstmNumericFlowLab from './LstmNumericFlowLab.jsx';
+import LstmRecurrenceAuditLab from './LstmRecurrenceAuditLab.jsx';
 
 const ConceptPanel = lazy(() => import('./ConceptPanel'));
 const AnatomyPanel = lazy(() => import('./AnatomyPanel'));
@@ -63,7 +64,8 @@ export default function LstmAnimation() {
 
       <div className="flex-1 overflow-auto">
         {renderPanel()}
-        <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
+        <div className="mx-auto w-full max-w-7xl space-y-5 p-4 md:p-6">
+          <LstmRecurrenceAuditLab />
           <AssessmentPanel lessonId="lstm" />
         </div>
       </div>

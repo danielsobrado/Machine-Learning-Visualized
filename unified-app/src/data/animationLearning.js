@@ -619,7 +619,7 @@ export const LEARNING_CARD_OVERRIDES = {
     'A gated cell state is the long path; hidden state is the exposed output that the next step and downstream layers can read.',
     'The math uses forget, input, and output gates to keep old memory, write candidate content, and reveal a hidden state.',
     'Manipulate gate values across two time steps and predict whether cell memory is preserved, overwritten, or hidden.',
-    'Mistake to avoid: the LSTM name does not guarantee unlimited memory, and padding or causality mistakes can still leak or drop context.',
+    'Mistake to avoid: the cell state is not lossless — forget gates below 1 decay memory exponentially, truncated BPTT zeroes long dependencies, and exposure bias compounds at generation.',
     'Check understanding by tracing which gate changed cell state versus hidden output on a single step.',
   ),
   conv2d: cardSet(

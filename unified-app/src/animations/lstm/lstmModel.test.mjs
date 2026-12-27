@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { lstmScalarStep, memoryRetention, sigmoid, stepsUntilRetentionBelow } from './lstmModel.js';
+import { forgetBiasFor, forgetHalfLife, freeRunningExact, lstmScalarStep, memoryRetention, rnnGradientFactor, sigmoid, stepsUntilRetentionBelow, superpositionSnr, truncatedGradient, truncatedPairShare } from './lstmModel.js';
 
 function close(actual, expected, tolerance = 1e-10) {
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} != ${expected}`);
@@ -55,4 +55,39 @@ test('invalid LSTM configurations fail explicitly', () => {
   assert.throws(() => memoryRetention(1.1, 5), RangeError);
   assert.throws(() => memoryRetention(0.9, -1), RangeError);
   assert.throws(() => stepsUntilRetentionBelow(0.9, 1), RangeError);
+});
+
+test('vanilla RNN gradient vanishes below 1 and explodes above 1', () => {
+  close(rnnGradientFactor(0.9, 50), 0.00515377520732012, 1e-12);
+  assert.ok(rnnGradientFactor(1.1, 50) > 100);
+  close(rnnGradientFactor(1, 50), 1);
+});
+
+test('tanh saturation makes even an exploding weight vanish', () => {
+  assert.ok(rnnGradientFactor(1.1, 50, 0.9) < 1e-30);
+});
+
+test('forget half-life and the bias needed to reach a gate', () => {
+  close(forgetHalfLife(0.99), 68.96756393652842, 1e-9);
+  close(forgetHalfLife(0.95), 13.513407333964874, 1e-9);
+  close(sigmoid(forgetBiasFor(0.99)), 0.99, 1e-12);
+  assert.equal(forgetHalfLife(1), Number.POSITIVE_INFINITY);
+});
+
+test('truncated BPTT zeroes dependencies beyond the window', () => {
+  assert.equal(truncatedGradient(0.99, 50, 10), 0);
+  close(truncatedGradient(0.99, 50, 50), 0.99 ** 50, 1e-12);
+  close(truncatedPairShare(100, 10), 945 / 4950, 1e-12);
+  close(truncatedPairShare(100, 99), 1, 1e-12);
+});
+
+test('exposure bias compounds per-step accuracy', () => {
+  close(freeRunningExact(0.98, 50), 0.36416968008711675, 1e-12);
+  close(freeRunningExact(1, 50), 1);
+});
+
+test('superposed state retrieval SNR falls as items fill the state', () => {
+  close(superpositionSnr(128, 129), 1, 1e-12);
+  close(superpositionSnr(128, 1025), Math.sqrt(1 / 8), 1e-12);
+  assert.equal(superpositionSnr(128, 1), Number.POSITIVE_INFINITY);
 });
