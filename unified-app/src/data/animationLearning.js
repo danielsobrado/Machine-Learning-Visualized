@@ -218,9 +218,9 @@ export const LEARNING_CARD_OVERRIDES = {
     'Data leakage audits solve the problem of scores looking valid while hidden evaluation information shaped training.',
     'Leakage is an information boundary failure: validation or future facts sneak into features, preprocessing, splits, or decisions.',
     'The math is an independence promise: evaluation rows must not share learned information with the training process.',
-    'Manipulate leakage mode and strict-pipeline controls to see how duplicate users, target fields, time order, and test tuning inflate scores.',
-    'Mistake to avoid: random rows are not always independent when entities repeat, chronology matters, or features know the answer.',
-    'Check understanding by naming the leaked information and the split or pipeline rule that blocks it.',
+    'Manipulate leakage mode and strict-pipeline controls, then price each leak: 30% twin rows turn 72% honest accuracy into 80.4% apparent.',
+    'Mistake to avoid: random rows are not always independent when entities repeat, chronology matters, or features know the answer; supervised selection on all rows invents signal a leaked scaler never could.',
+    'Check understanding by computing the apparent score from the twin share and the honest accuracy.',
   ),
   'feature-scaling-preprocessing': cardSet(
     'Feature scaling solves the problem of raw columns having incompatible units, ranges, and missing-value treatments.',

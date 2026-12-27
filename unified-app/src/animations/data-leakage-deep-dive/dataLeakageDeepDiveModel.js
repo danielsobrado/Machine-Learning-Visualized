@@ -362,3 +362,180 @@ function pseudoRandom01(seed) {
 function average(values) {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
+
+// --- Audit plate: price each leak -------------------------------------------
+// Exact quantities where possible; the supervised-selection row is a seeded
+// simulation because the max of p noise correlations has no closed form.
+
+export const AUDIT_DEFAULTS = Object.freeze({
+  twinShare: 0.3,
+  candidates: 12,
+  noiseFeatures: 100,
+  lagMonths: 6,
+});
+
+const HONEST_ACCURACY = 0.72;
+const PREVALENCE = 0.3;
+const PROXY_AGREEMENT = 0.95;
+
+export function buildLeakageAuditLab(scenario = AUDIT_DEFAULTS) {
+  const { twinShare, candidates, noiseFeatures, lagMonths } = scenario;
+
+  // Target leakage: post-outcome code agrees with the label 95% offline.
+  // At prediction time it does not exist; imputing the majority class
+  // (prevalence 30%) scores 70% — below the honest feature's 72%.
+  const target = {
+    offline: PROXY_AGREEMENT,
+    deployment: 1 - PREVALENCE,
+    honest: HONEST_ACCURACY,
+  };
+
+  // Duplicate/group leakage: twin rows in test are memorised (100%),
+  // the rest score honestly. Apparent accuracy is the mixture.
+  const duplicates = {
+    apparent: twinShare + (1 - twinShare) * HONEST_ACCURACY,
+    honest: HONEST_ACCURACY,
+    inflation: twinShare * (1 - HONEST_ACCURACY),
+  };
+
+  // Temporal leakage: accuracy decays with the lag between fitting data
+  // and the predicted moment. A random split puts future neighbours in
+  // training (effective lag ~1 month); a forward split pays the real lag.
+  const accuracyAtLag = (lag) => 0.5 + 0.4 * Math.exp(-lag / 6);
+  const temporal = {
+    randomSplit: accuracyAtLag(1),
+    forwardSplit: accuracyAtLag(lagMonths),
+    lagMonths,
+  };
+
+  // Test-set selection: exact expected best score of K equally good
+  // recipes (true accuracy 76%) on a finite test set, via the binomial CDF.
+  const selection = {
+    candidates,
+    trueAccuracy: TEST_TUNING_TRUE_ACCURACY,
+    expectedBest50: expectedBestScore(TEST_TUNING_SAMPLE_SIZE, TEST_TUNING_TRUE_ACCURACY, candidates),
+    expectedBest500: expectedBestScore(500, TEST_TUNING_TRUE_ACCURACY, candidates),
+  };
+  selection.optimism50 = selection.expectedBest50 - selection.trueAccuracy;
+  selection.optimism500 = selection.expectedBest500 - selection.trueAccuracy;
+
+  // Supervised preprocessing: pick the best of p pure-noise features.
+  // Selecting on all rows lets the test half choose its own feature, so
+  // the "test" correlation survives; selecting on train only does not.
+  const supervised = supervisedSelection(noiseFeatures);
+
+  return { target, duplicates, temporal, selection, supervised };
+}
+
+export function expectedBestScore(sampleSize, trueAccuracy, candidates) {
+  // E[max of K iid Binomial(n,p)/n] from the CDF: sum k*(F(k)^K - F(k-1)^K)/n
+  let pmf = (1 - trueAccuracy) ** sampleSize;
+  let cdf = 0;
+  let previousPower = 0;
+  let expectation = 0;
+  for (let k = 0; k <= sampleSize; k += 1) {
+    if (k > 0) {
+      pmf *= ((sampleSize - k + 1) / k) * (trueAccuracy / (1 - trueAccuracy));
+    }
+    cdf += pmf;
+    const power = Math.min(cdf, 1) ** candidates;
+    expectation += k * (power - previousPower);
+    previousPower = power;
+  }
+  return expectation / sampleSize;
+}
+
+const supervisedCache = new Map();
+
+function supervisedSelection(noiseFeatures) {
+  if (supervisedCache.has(noiseFeatures)) return supervisedCache.get(noiseFeatures);
+  const reps = noiseFeatures >= 1000 ? 80 : 120;
+  const nTrain = 100;
+  const nTest = 100;
+  let selectionCorrSum = 0;
+  let fullTestCorrSum = 0;
+  let trainTestCorrSum = 0;
+
+  for (let rep = 0; rep < reps; rep += 1) {
+    const random = mulberry32(777 + rep * 7919 + noiseFeatures);
+    const yTrain = Array.from({ length: nTrain }, () => gaussian(random));
+    const yTest = Array.from({ length: nTest }, () => gaussian(random));
+    let bestFull = { corr: 0, testCorr: 0 };
+    let bestTrain = { corr: 0, testCorr: 0 };
+
+    for (let feature = 0; feature < noiseFeatures; feature += 1) {
+      const train = correlationSums(yTrain, random);
+      const test = correlationSums(yTest, random);
+      const corrTrain = finishCorrelation(train);
+      const corrTest = finishCorrelation(test);
+      const corrFull = finishCorrelation(mergeSums(train, test));
+      if (Math.abs(corrFull) > Math.abs(bestFull.corr)) {
+        bestFull = { corr: corrFull, testCorr: corrTest * Math.sign(corrFull) };
+      }
+      if (Math.abs(corrTrain) > Math.abs(bestTrain.corr)) {
+        bestTrain = { corr: corrTrain, testCorr: corrTest * Math.sign(corrTrain) };
+      }
+    }
+    selectionCorrSum += Math.abs(bestFull.corr);
+    fullTestCorrSum += bestFull.testCorr;
+    trainTestCorrSum += bestTrain.testCorr;
+  }
+
+  const result = {
+    noiseFeatures,
+    selectionCorr: selectionCorrSum / reps,
+    fullSelectionTestCorr: fullTestCorrSum / reps,
+    trainSelectionTestCorr: trainTestCorrSum / reps,
+  };
+  supervisedCache.set(noiseFeatures, result);
+  return result;
+}
+
+function correlationSums(y, random) {
+  const sums = { n: y.length, sx: 0, sy: 0, sxx: 0, syy: 0, sxy: 0 };
+  for (const value of y) {
+    const x = gaussian(random);
+    sums.sx += x;
+    sums.sy += value;
+    sums.sxx += x * x;
+    sums.syy += value * value;
+    sums.sxy += x * value;
+  }
+  return sums;
+}
+
+function mergeSums(a, b) {
+  return {
+    n: a.n + b.n,
+    sx: a.sx + b.sx,
+    sy: a.sy + b.sy,
+    sxx: a.sxx + b.sxx,
+    syy: a.syy + b.syy,
+    sxy: a.sxy + b.sxy,
+  };
+}
+
+function finishCorrelation({ n, sx, sy, sxx, syy, sxy }) {
+  const numerator = n * sxy - sx * sy;
+  const denominator = Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy));
+  return denominator === 0 ? 0 : numerator / denominator;
+}
+
+function mulberry32(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gaussian(random) {
+  let u = 0;
+  let v = 0;
+  while (u === 0) u = random();
+  while (v === 0) v = random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, RotateCcw, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import LeakageAuditLab from './LeakageAuditLab.jsx';
 import {
   LEAKAGE_MODES,
   LEAKAGE_ROWS,
@@ -343,6 +344,8 @@ export default function DataLeakageDeepDiveAnimation() {
           </p>
         </div>
       </section>
+
+      <LeakageAuditLab />
 
       <AssessmentPanel lessonId="data-leakage-deep-dive" title="Data Leakage Deep Dive check" />
     </div>

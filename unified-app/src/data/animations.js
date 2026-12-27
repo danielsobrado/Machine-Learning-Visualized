@@ -312,7 +312,7 @@ export const categories = [
     items: [
       { id: 'train-validation-test-split', name: 'Train / Validation / Test Split', icon: Shuffle, description: 'Separating data for learning, tuning, and honest evaluation' },
       { id: 'cross-validation', name: 'Cross-Validation: Estimator, Not Oracle', icon: GitBranch, description: 'K bias, exact LOOCV, selection leakage, corrected fold SE and the one-SE rule' },
-      { id: 'data-leakage-deep-dive', name: 'Data Leakage Deep Dive', icon: ShieldCheck, description: 'Duplicate users, target leakage, time leakage, and repeated test tuning' },
+      { id: 'data-leakage-deep-dive', name: 'Data Leakage: Every Leak Has a Price', icon: ShieldCheck, description: 'Target, duplicate, temporal and test-selection leaks priced against the honest score' },
       { id: 'feature-scaling-preprocessing', name: 'Feature Scaling: Units Are a Prior', icon: Scale, description: 'Standardization, min-max and robust scaling, tree invariance, ridge penalty rescaling, fit-on-test leakage and one-hot scaling' },
       { id: 'k-means', name: 'K-Means: Equal Spheres Assumed', icon: CircleDot, description: 'Assign/update Lloyd cycles, local optima and empty clusters, plus unequal-variance, elongated and scaling failures scored against known labels and an elbow on pure noise' },
       { id: 'overfitting', name: 'Overfitting', icon: TrendingDown, description: 'When a model memorizes training quirks instead of learning the pattern' },
@@ -816,7 +816,8 @@ const CURRICULUM_OVERRIDES = {
     prerequisites: ['cross-validation'],
     learningObjectives: [
       'Identify leakage from duplicate entities, preprocessing before splitting, target-derived features, time order, and repeated test tuning',
-      'Explain which information boundary each leakage mode crosses',
+      'Price each leak: twin-row mixtures, deployment collapse of post-outcome features, drift lag, and expected winner optimism',
+      'Explain why supervised preprocessing leaks more than a leaked scaler',
       'Choose safer grouped, time-aware, train-only pipeline, or test-once evaluation fixes',
     ],
     commonMisconception: 'A random split is not automatically honest; the split unit and prediction time must match the real deployment question.',

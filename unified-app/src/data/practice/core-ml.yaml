@@ -532,12 +532,11 @@ data-leakage-deep-dive:
     - ["A single feature explains almost everything. What do you do?", "Ask where it comes from and when it is written, before you celebrate."]
     - ["How do you prevent leakage in a team?", "Split first, store the time of each value, and have someone review the features."]
   path:
-    - ask: What is data leakage?
-      pick: Training on information you will not have later
-      not:
-        - ["Testing on rows that are harder than the training rows", "That is a shift between the sets. The score would be too low, not too high."]
-        - ["Keeping rows with missing values", "They can be a problem, but they reveal nothing about the answer."]
-      why: The model looks great in tests and fails in real use.
+    - ask: 'Honest accuracy is {h}%. {f}% of test rows have an exact twin in training and are memorised. What accuracy does the test report, in percent?'
+      with: { h: [72, 65, 80, 60], f: [30, 20, 50, 10] }
+      answer: f + (100 - f) * h / 100
+      traps: { '(f + h) / 2': 'The twins are not half the test set; weight by their share.', 'h + f': 'Only the non-twin rows can add honest correct answers on top of the memorised ones.', 'h': 'That ignores the memorised twins entirely.' }
+      steps: ['Twins: {f}% of the test set, all correct.', 'The other {= 100-f}% score {h}%.', '{f} + {= 100-f} × {h}/100 = {= f + (100-f)*h/100}.']
     - ask: A model reaches {a}% in tests and {b}% after launch. Without the leaking column, the test gave {c}%. How many points of the gap did the leak explain?
       with: { a: [98, 95], b: [70, 65], c: [72, 75] }
       answer: a - c
@@ -566,7 +565,7 @@ data-leakage-deep-dive:
     fn: pastFeatures(questions, events)
     example: [[[{ user: a, time: 5 }], [{ user: a, time: 1, amount: 10 }, { user: a, time: 5, amount: 99 }, { user: b, time: 2, amount: 7 }]], [{ count: 1, average: 10 }]]
     more: [[[{ user: a, time: 1 }, { user: b, time: 9 }], [{ user: b, time: 2, amount: 4 }, { user: b, time: 8, amount: 6 }]]]
-    hints: ['Use < and not ≤. An event at the same moment may be the result.', Filter by user and time first., Take care of the empty case before dividing.]
+    hints: ['An event at the same moment may be the result, not a cause.', Filter by user and time first., Take care of the empty case before dividing.]
     solution: |
       return questions.map(({ user, time }) => {
         const past = events.filter((event) => event.user === user && event.time < time);

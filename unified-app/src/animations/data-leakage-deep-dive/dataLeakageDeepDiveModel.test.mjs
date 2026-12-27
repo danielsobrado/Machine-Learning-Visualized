@@ -129,3 +129,46 @@ test('every mode names a distinct crossed information path, contract, and concre
     assert.ok(config.safeFlow.includes('→'), `${mode} should show the repaired information flow`);
   }
 });
+
+import { AUDIT_DEFAULTS, buildLeakageAuditLab, expectedBestScore } from './dataLeakageDeepDiveModel.js';
+
+test('audit: twin rows inflate accuracy as an exact mixture', () => {
+  const lab = buildLeakageAuditLab();
+  assert.ok(Math.abs(lab.duplicates.apparent - 0.804) < 1e-12);
+  assert.ok(Math.abs(lab.duplicates.inflation - 0.084) < 1e-12);
+  const none = buildLeakageAuditLab({ ...AUDIT_DEFAULTS, twinShare: 0 });
+  assert.equal(none.duplicates.apparent, none.duplicates.honest);
+});
+
+test('audit: post-outcome feature collapses below the honest feature at deployment', () => {
+  const lab = buildLeakageAuditLab();
+  assert.equal(lab.target.offline, 0.95);
+  assert.equal(lab.target.deployment, 0.7);
+  assert.ok(lab.target.deployment < lab.target.honest);
+});
+
+test('audit: random split hides the drift lag a forward split pays', () => {
+  const lab = buildLeakageAuditLab();
+  assert.ok(lab.temporal.randomSplit > 0.83);
+  assert.ok(Math.abs(lab.temporal.forwardSplit - 0.647) < 0.001);
+  const noLag = buildLeakageAuditLab({ ...AUDIT_DEFAULTS, lagMonths: 0 });
+  assert.equal(noLag.temporal.forwardSplit, 0.9);
+});
+
+test('audit: expected winner optimism is exact and shrinks with test size', () => {
+  assert.ok(Math.abs(expectedBestScore(50, 0.76, 1) - 0.76) < 1e-9);
+  assert.ok(Math.abs(expectedBestScore(50, 0.76, 12) - 0.8542) < 0.0005);
+  assert.ok(Math.abs(expectedBestScore(500, 0.76, 12) - 0.7908) < 0.0005);
+  assert.ok(expectedBestScore(50, 0.76, 100) > 0.89);
+  const lab = buildLeakageAuditLab();
+  assert.ok(lab.selection.optimism50 > 3 * lab.selection.optimism500);
+});
+
+test('audit: supervised selection on all rows invents test signal, train-only does not', () => {
+  const lab = buildLeakageAuditLab();
+  assert.ok(lab.supervised.fullSelectionTestCorr > 0.15, `full ${lab.supervised.fullSelectionTestCorr}`);
+  assert.ok(Math.abs(lab.supervised.trainSelectionTestCorr) < 0.03, `train ${lab.supervised.trainSelectionTestCorr}`);
+  const many = buildLeakageAuditLab({ ...AUDIT_DEFAULTS, noiseFeatures: 1000 });
+  assert.ok(many.supervised.fullSelectionTestCorr > lab.supervised.fullSelectionTestCorr);
+  assert.ok(Math.abs(many.supervised.trainSelectionTestCorr) < 0.03);
+});
