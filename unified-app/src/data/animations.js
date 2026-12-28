@@ -72,7 +72,7 @@ export const categories = [
       { id: 'self-attention', name: 'Self-Attention: Content Addressing', icon: CircleDot, description: 'QKV roles, planted retrieval and softmax dilution, permutation equivariance, rank and convex-hull limits, multi-head accounting' },
       { id: 'attention-masks', name: 'Attention Masks: Visibility, Not Sparsity', icon: ShieldCheck, description: 'Finite-bias leakage, padding side, packed-document masks, sliding receptive fields, and why a dense mask saves no compute' },
       { id: 'positional-encoding', name: 'Positional Encoding: Absolute vs Relative', icon: Workflow, description: 'Sinusoidal geometry, learned tables, ALiBi, RoPE relative identity, PI/NTK/YaRN extension and the NoPE causal leak' },
-      { id: 'rope', name: 'RoPE (Rotary Embeddings)', icon: RotateCcw, description: 'Modern position encoding via rotation' },
+      { id: 'rope', name: 'RoPE: Relative, With a Spectrum', icon: RotateCcw, description: 'Rotary embeddings priced exactly: wavelength spectrum vs context, PI/NTK/YaRN scaling tradeoffs, partial rotary dims, interleaved vs half-split pairing, angle precision at long context' },
       { id: 'transformer', name: 'Transformer: Residual Stream', icon: Cpu, description: 'Residual stream, pre/post-norm propagation, MLP parameter share, original base/big accounting and cross-attention' },
       { id: 'transformer-architecture-families', name: 'Transformer Architecture Families', icon: GitBranch, description: 'Encoder-only, decoder-only, and encoder-decoder model patterns' },
       { id: 'llm-training-objectives', name: 'LLM Training Objectives', icon: BookOpen, description: 'Pretraining, instruction tuning, and preference optimization signals' },

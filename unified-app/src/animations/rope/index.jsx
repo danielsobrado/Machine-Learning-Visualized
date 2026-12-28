@@ -9,8 +9,9 @@ import {
   ROTARY_DIMENSIONS,
 } from './ropeConstants.js';
 import { buildRoPEStats } from './ropeModel.js';
+import RopeAuditLab from './RopeAuditLab.jsx';
 
-const toDegrees = (radians) => ((radians * 180) / Math.PI) % 360;
+const toDegrees = (radians) => (((radians * 180) / Math.PI) % 360 + 360) % 360;
 const formatAngle = (radians) => `${toDegrees(radians).toFixed(1)} deg`;
 
 function ControlButton({ active, children, onClick }) {
@@ -189,7 +190,7 @@ export default function RoPEAnimation() {
                 <input
                   type="range"
                   min="0"
-                  max={Math.min(7, rotaryDimension / 2 - 1)}
+                  max={rotaryDimension / 2 - 1}
                   step="1"
                   value={pairIndex}
                   onChange={(event) => setPairIndex(Number(event.target.value))}
@@ -284,6 +285,8 @@ export default function RoPEAnimation() {
             </section>
           </main>
         </section>
+
+        <RopeAuditLab />
 
         <AssessmentPanel lessonId="rope" />
       </div>

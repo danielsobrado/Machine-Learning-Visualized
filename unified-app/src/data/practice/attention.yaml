@@ -391,12 +391,11 @@ rope:
     - ["How do you stretch RoPE to longer texts?", "Slow the rotation down, for example with position interpolation or YaRN."]
     - ["What must a KV cache take care of?", "Each new token needs its true position, not 0."]
   path:
-    - ask: How does RoPE tell attention where a token is?
-      pick: It rotates the query and key by an angle that grows with position
-      not:
-        - ['It adds a position vector to the embedding', 'That is the older additive approach.']
-        - ['It rotates the value vectors before mixing', 'Values are left alone. Only the scores should feel the position.']
-      why: When both sides are rotated, their dot product depends on the difference between the angles.
+    - ask: A head has width {d} and RoPE base {b}. Roughly how many positions does the slowest pair need for one full turn?
+      with: { d: [128, 64], b: [10000, 500000] }
+      answer: 2 * 3.14159265358979 * b ^ ((d - 2) / d)
+      traps: { 2 * 3.14159265358979 * b: 'That uses the full base exponent; the slowest pair stops one step short of it.', b ^ ((d - 2) / d): 'That is 1/theta, not a full turn. A turn is 2π radians.', 2 * 3.14159265358979 * sqrt(b): 'That is a middle pair, not the slowest.' }
+      steps: ['The slowest pair is the last of {= d/2} pairs, so its speed is the smallest.', 'Its wavelength is 2π divided by that speed: {= 2*3.14159265358979*b^((d-2)/d)} positions.', 'Pairs slower than the context never finish a turn inside it.']
     - ask: A pair rotates by {t} radians per position. The query is at position {m} and the key at position {n}. By what angle do their rotations differ?
       with: { t: [0.1, 0.5, 1], m: [7, 12], n: [4, 9] }
       answer: (m - n) * t
@@ -425,7 +424,7 @@ rope:
     fn: rotate(vector, position, base)
     example: [[[1, 0], 1, 10000], [0.5403, 0.8415]]
     more: [[[1, 2, 3, 4], 5, 10000], [[1, 1, 1, 1, 1, 1], 2, 100], [[3, 4], 0, 10000]]
-    hints: ['A rotation maps (x, y) to (x cos − y sin, x sin + y cos).', 'Both numbers of a pair use the same angle.', 'For an odd index, its partner is the number just before it.']
+    hints: ['Each pair turns as a rigid 2D vector; its length must not change.', 'Both numbers of a pair use the same angle.', 'For an odd index, its partner is the number just before it.']
     solution: |
       return vector.map((value, index) => {
         const pair = Math.floor(index / 2);
@@ -473,13 +472,13 @@ rope:
         hint: "The parameter n is never used."
         learned: "Because both sides turn, only the difference m − n is left. That is the whole idea of RoPE."
       - title: "A speed for each pair"
-        task: "Pair k turns by 1 ÷ base^(2k ÷ width) radians per position. Return the number of positions that each pair needs for a full turn (2π)."
+        task: "Each pair turns at its own speed, slowest last. Return the number of positions that each pair needs for one full turn."
         fn: "fullTurns(width, base)"
         example: [[4,10000], [6.2832,628.3185]]
         more: [[2,10000],[6,100]]
         solution: |
           return Array.from({ length: width / 2 }, (_, k) => 2 * Math.PI * base ** ((2 * k) / width));
-        hint: "Positions for a full turn = 2π ÷ speed."
+        hint: "A full turn is 2π radians; divide by how far the pair turns per position."
         learned: "The first pair is back after 6 tokens and the slow ones after hundreds or thousands. Longer contexts need a larger base."
 grouped-query-attention:
   recall:

@@ -783,12 +783,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why position interpolation blurs neighbours while NTK-aware scaling leaves the fastest pair untouched.',
   ),
   rope: cardSet(
-    'RoPE solves the problem of giving attention scores relative-position information without just adding absolute position vectors.',
-    'It rotates query and key dimension pairs by position-dependent angles before computing their dot product.',
-    'The math makes a query at position m and a key at position n interact through their relative offset m minus n.',
-    'Manipulate query position, key position, dimension pair, model dimension, and RoPE base to inspect rotation angles and scores.',
-    'Mistake to avoid: RoPE does not rotate value vectors or replace masks; it changes Q/K geometry before scoring.',
-    'Check understanding by shifting query and key together and explaining why relative distance is the important quantity.',
+    'RoPE gives attention scores relative-position information by rotating query and key pairs, each pair at its own frequency.',
+    'Pair i rotates by position × base^(−2i/d); the dot product then depends only on the offset m − n, and norms are preserved.',
+    'Wavelengths run from 6.3 positions to 2π·base^((d−2)/d) — 54,410 at d = 128, base 10,000 — so 14 of 64 pairs never complete a turn in an 8k context.',
+    'Move context, extension scale and rotary share: PI spends neighbour resolution, NTK stretches slow pairs, YaRN interpolates by turns-in-training.',
+    'Mistake to avoid: interleaved and half-split pairing are the same model only after permuting Q/K projection rows; angles and inv_freq need fp32 at long context.',
+    'Check understanding by predicting the score after shifting query and key together, then compute what each scaling method spends to reach a longer context.',
   ),
   'residual-stream': cardSet(
     'The residual stream is a sum of writes, and a sum has interference: more features than dimensions can share it only while they stay sparse.',

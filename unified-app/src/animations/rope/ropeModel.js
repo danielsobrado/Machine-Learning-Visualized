@@ -53,9 +53,14 @@ export function buildRoPEStats({
   const relativePairScore = dotPair(queryPair, relativeKey);
   const unrotatedPairScore = dotPair(queryPair, keyPair);
 
-  const rows = Array.from(
-    { length: Math.min(MAX_VISIBLE_PAIRS, rotaryDimension / 2) },
-    (_, index) => {
+  const pairCount = rotaryDimension / 2;
+  const visiblePairs = [...new Set([
+    ...Array.from({ length: Math.min(4, pairCount) }, (_, i) => i),
+    pairIndex,
+    ...Array.from({ length: Math.min(3, pairCount) }, (_, i) => pairCount - 1 - i),
+  ])].sort((a, b) => a - b).slice(0, MAX_VISIBLE_PAIRS);
+  const rows = visiblePairs.map(
+    (index) => {
       const rowTheta = inverseFrequency(base, index, rotaryDimension);
       return {
         pair: index,
