@@ -247,10 +247,7 @@ export default function SkipGramPanel() {
                   {['the', 'quick', 'brown', 'fox', 'jumps'].map((word, i) => (
                     <tr key={i}>
                       <td className="text-green-400 pr-4">{word}</td>
-                      <td className="text-purple-300 px-2">[{(Math.random() * 2 - 1).toFixed(2)},</td>
-                      <td className="text-purple-300 px-2">{(Math.random() * 2 - 1).toFixed(2)},</td>
-                      <td className="text-purple-300 px-2">{(Math.random() * 2 - 1).toFixed(2)},</td>
-                      <td className="text-purple-300 px-2">{(Math.random() * 2 - 1).toFixed(2)}]</td>
+                      <td className="text-purple-300 px-2" colSpan="4">{['[0.12, -0.44, 0.31, 0.05]','[0.48, 0.22, -0.18, 0.36]','[-0.27, 0.51, 0.09, -0.33]','[0.39, -0.15, 0.44, 0.21]','[-0.08, 0.29, -0.47, 0.18]'][i]} (illustrative)</td>
                     </tr>
                   ))}
                 </tbody>

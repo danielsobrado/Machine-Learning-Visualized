@@ -111,12 +111,11 @@ word2vec:
     - ["What does it do with unknown words?", "Nothing. They have no vector."]
     - ["Which risk comes from the training text?", "Its prejudices end up in the vectors."]
   path:
-    - ask: Word2vec never sees a dictionary, yet "coffee" and "tea" end up close together. Why?
-      pick: They keep appearing near the same words
-      not:
-        - ['They have a similar number of letters and syllables', 'Word2vec treats each word as one symbol and never looks at its letters.']
-        - ['People labelled both of them as similar drinks', 'No labels are used. The training signal is the surrounding text.']
-      why: Words that predict the same neighbours are pushed towards the same place.
+    - ask: A pair has PMI {pmi} and you train SGNS with k = {k} negatives. What dot product is the pair pushed towards at the optimum?
+      with: { pmi: [2.3, 1.6, 3.0], k: [5, 5, 20] }
+      answer: pmi - ln(k)
+      traps: { pmi: 'That is the k = 1 optimum. Each extra negative shifts the target down.', pmi + ln(k): 'The shift is subtracted, not added: more negatives, lower target.' }
+      steps: ['SGNS optimum is PMI shifted by the negative count.', 'ln({k}) = {= ln(k)}.', '{pmi} − {= ln(k)} = {= pmi - ln(k)}.']
     - ask: Skip-gram uses a window of {c} words on each side. How many training pairs does one word in the middle of a long sentence create?
       with: { c: [2, 3, 4, 5] }
       answer: 2 * c
@@ -145,7 +144,7 @@ word2vec:
     fn: updateCentre(centre, positive, negatives, learningRate)
     example: [[[1, 0], [1, 1], [[0, 1]], 0.1], [1.0269, -0.0231]]
     more: [[[0.5, -0.5], [1, 0], [[1, 1], [-1, 2]], 0.5]]
-    hints: ['For the true pair the gradient with respect to the centre is (σ(score) − 1) × positive.', 'For each negative it is σ(score) × negative.', 'Add the gradients, multiply by the learning rate and subtract.']
+    hints: ['Each pair contributes through how wrong its sigmoid score is, in the direction of the other vector.', 'True pairs and noise pairs want opposite things from the same centre vector.', 'Combine all pair contributions before applying the learning rate.']
     solution: |
       const dot = (a, b) => a.reduce((sum, value, index) => sum + value * b[index], 0);
       const sigmoid = (score) => 1 / (1 + Math.exp(-score));
@@ -180,7 +179,7 @@ word2vec:
         hint: "For a random pair a high score should be expensive. Flip something."
         learned: "Negative samples are the only thing that pushes words apart."
       - title: "Which words to draw as negatives?"
-        task: "Words are drawn with a chance proportional to count^0.75. Return the chance of every word, in the same order."
+        task: "Negative words are drawn with the classic smoothed frequency weighting. Return the chance of every word, in the same order."
         fn: "negativeChances(counts)"
         example: [[[16,1]], [0.8889,0.1111]]
         more: [[[5,5]],[[1000,10,1]]]
@@ -188,7 +187,7 @@ word2vec:
           const raised = counts.map((count) => count ** 0.75);
           const total = raised.reduce((sum, value) => sum + value, 0);
           return raised.map((value) => value / total);
-        hint: "Raise first, then divide by the total."
+        hint: "Frequent words should be drawn often, but not as often as their raw share."
         learned: "The power 0.75 lifts rare words a little. In the first example the rare word goes from 6% to 11%."
 glove:
   recall:

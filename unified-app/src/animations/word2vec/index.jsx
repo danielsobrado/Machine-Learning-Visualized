@@ -9,6 +9,7 @@ const NegativeSamplingPanel = lazy(() => import('./NegativeSamplingPanel'));
 const EmbeddingsPanel = lazy(() => import('./EmbeddingsPanel'));
 const CodePanel = lazy(() => import('./CodePanel'));
 const PracticePanel = lazy(() => import('./PracticePanel'));
+const Word2vecAuditLab = lazy(() => import('./Word2vecAuditLab'));
 
 // Tab configuration
 const tabs = [
@@ -81,6 +82,7 @@ export default function Word2VecAnimation() {
             {/* Panel Content */}
             <div className="flex-1 overflow-auto">
                 {renderPanel()}
+                <Suspense fallback={<LoadingPanel />}><Word2vecAuditLab /></Suspense>
             </div>
         </div>
     );

@@ -171,7 +171,7 @@ export default function CbowPanel() {
                   <div className="bg-blue-900/30 rounded-lg p-3 border border-blue-500/30">
                     <div className="font-mono text-blue-600">{word}</div>
                     <div className="text-xs text-gray-700 mt-1">
-                      [{(Math.random() * 2 - 1).toFixed(1)}, {(Math.random() * 2 - 1).toFixed(1)}, ...]
+                      [0.4, -0.2, ...] (illustrative)
                     </div>
                   </div>
                 </div>
@@ -182,7 +182,7 @@ export default function CbowPanel() {
               <div className="bg-purple-900/30 rounded-lg p-4 border border-purple-500/30">
                 <div className="font-mono text-purple-600">h = average(context vectors)</div>
                 <div className="text-xs text-gray-800 mt-1">
-                  [{(Math.random() * 2 - 1).toFixed(2)}, {(Math.random() * 2 - 1).toFixed(2)}, {(Math.random() * 2 - 1).toFixed(2)}, ...]
+                  [0.31, -0.12, 0.08, ...] (illustrative)
                 </div>
               </div>
             </div>
