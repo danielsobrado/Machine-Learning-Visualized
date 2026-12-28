@@ -189,6 +189,8 @@ export function diagnoseGradient(value) {
 
 export function logMagnitude(value) {
   assertFinite(value, 'gradient');
-  if (value === 0) return GRADIENT_THRESHOLDS.logFloor;
-  return Math.max(GRADIENT_THRESHOLDS.logFloor, Math.log10(Math.abs(value)));
+  // Exact: zero is -Infinity and tiny gradients keep their true log.
+  // The display floor belongs to the bar chart, not the model.
+  if (value === 0) return -Infinity;
+  return Math.log10(Math.abs(value));
 }

@@ -583,12 +583,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by predicting eval variance for p=0.5 dropout before BatchNorm.',
   ),
   'gradient-problems': cardSet(
-    'Gradient problem diagnostics solve the problem of explaining why early layers learn too slowly or update unstably.',
-    'Backprop is a chain of multiplications; many small factors erase signal and many large factors amplify it.',
-    'The math is a product of local derivatives from the output layer back to the earlier hidden state.',
-    'Manipulate depth, derivative scale, residual path strength, and clipping to classify the failure mode.',
-    'Mistake to avoid: clipping can cap explosions, but it does not automatically restore vanished signal.',
-    'Check understanding by predicting whether a deeper chain with multiplier below one will vanish faster.',
+    'Gradient problems are a spectrum problem: mean gain 1 with spread still explodes one direction and vanishes another.',
+    'At L=100, gains 1.02 and 0.98 give singular values 7.24 and 0.13; residual forward variance adds while expected squared gradient norm multiplies.',
+    'The math is the singular spectrum of the Jacobian product, plus E[clip(g)] not equal to clip(E[g]).',
+    'Manipulate depth, gain spread and branch variance; price clipping bias, fp16 range, noise scale and checkpointing.',
+    'Mistake to avoid: clipping preserves each sample direction but biases the expected update toward frequent small gradients.',
+    'Check understanding by predicting the condition number when every layer has mean gain exactly 1.',
   ),
   'layer-normalization': cardSet(
     'LayerNorm solves the problem of token features drifting to unstable scales inside deep networks.',

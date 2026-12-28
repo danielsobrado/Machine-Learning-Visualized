@@ -152,7 +152,8 @@ test('parameter-gradient norm is derived from the computed backward pass', () =>
 
 test('log magnitude supports zero and multiple orders of magnitude', () => {
   close(logMagnitude(1000), 3);
-  assert.equal(logMagnitude(0), -12);
+  assert.equal(logMagnitude(0), -Infinity);
+  close(logMagnitude(1e-20), -20);
 });
 
 test('invalid configurations fail explicitly', () => {

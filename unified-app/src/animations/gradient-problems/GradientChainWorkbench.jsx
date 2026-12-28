@@ -71,14 +71,14 @@ function gradientTone(value) {
 
 function GradientBars({ layers }) {
   const backwardLayers = [...layers].reverse();
-  const logs = backwardLayers.map((layer) => logMagnitude(layer.inputGradient));
+  const logs = backwardLayers.map((layer) => Math.max(GRADIENT_THRESHOLDS.logFloor, logMagnitude(layer.inputGradient)));
   const maxLog = Math.max(0, ...logs);
   const range = Math.max(1, maxLog - GRADIENT_THRESHOLDS.logFloor);
 
   return (
     <div className="space-y-2">
       {backwardLayers.map((layer) => {
-        const logValue = logMagnitude(layer.inputGradient);
+        const logValue = Math.max(GRADIENT_THRESHOLDS.logFloor, logMagnitude(layer.inputGradient));
         const width = 8 + (92 * ((logValue - GRADIENT_THRESHOLDS.logFloor) / range));
         return (
           <div key={layer.layer} className="grid grid-cols-[64px_1fr_92px] items-center gap-2 text-xs">

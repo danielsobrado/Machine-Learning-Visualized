@@ -1396,12 +1396,12 @@ gradient-problems:
     - ["Which other measures help?", "ReLU-like functions, good initial weights, and normalisation."]
     - ["How do you notice the problem?", "Log the size of the gradient for each layer."]
   path:
-    - ask: Why do gradients vanish in deep networks?
-      pick: Many small slopes are multiplied
-      not:
-        - ['Deep networks have too little data', 'It happens before data matters.']
-        - ['The loss of a deep network gets rounded to zero', 'The loss is fine. The product of slopes is tiny.']
-      why: The chain rule multiplies one factor for each layer.
+    - ask: 'On a fraction {p} of steps the gradient is ({r}, 0); on the rest it is (0, 1). Each step is clipped to length 1. What is the expected first component of the clipped gradient?'
+      with: { r: [10, 20], p: [0.1, 0.25] }
+      answer: p
+      digits: 3
+      traps: { 'p * r': 'That is the unclipped mean. Clipping shrinks the rare large step to length 1 first.', '1 / r': 'The clip scale on the rare step, not its expected contribution.' }
+      steps: ['Rare step clipped: ({r}, 0) becomes (1, 0).', 'It happens a fraction {p} of the time.', 'Expected first component: {p} × 1 = {p}.']
     - ask: The slope of a sigmoid is at most 0.25. What is the largest factor that {n} sigmoid layers can pass back, with all weights at 1?
       with: { n: [2, 3, 5] }
       answer: 0.25 ^ n

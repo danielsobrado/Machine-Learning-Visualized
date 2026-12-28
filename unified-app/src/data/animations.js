@@ -260,7 +260,7 @@ export const categories = [
       { id: 'initialization', name: 'Initialization: Variance Is a Mean', icon: Sparkles, description: 'Xavier and He gains, residual-stream accumulation, correlation and finite-width spread through depth' },
       { id: 'training-loop-dynamics', name: 'Training Loop Dynamics', icon: Activity, description: 'Mini-batch noise, optimizer steps, loss curves, and validation behavior' },
       { id: 'dropout-batchnorm', name: 'Dropout & BatchNorm: Variance Shift', icon: Layers, description: 'Inverted dropout preserves the mean, not the variance; order and estimator conventions decide the eval shift' },
-      { id: 'gradient-problems', name: 'Gradient Problems', icon: TrendingDown, description: 'Vanishing and exploding gradients' },
+      { id: 'gradient-problems', name: 'Gradient Problems: The Spectrum, Not the Average', icon: TrendingDown, description: 'Jacobian singular values, residual growth, clipping bias, fp16 range and noise scale' },
     ],
   },
   {

@@ -3,6 +3,7 @@ import { Route, TrendingDown, TrendingUp } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import GradientChainWorkbench from './GradientChainWorkbench.jsx';
 import GradientClippingLab from './GradientClippingLab.jsx';
+import GradientAuditLab from './GradientAuditLab.jsx';
 import {
   GRADIENT_PRESETS,
   GRADIENT_PROBLEM_DEFAULTS,
@@ -35,7 +36,7 @@ export default function GradientProblemsAnimation() {
           <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-rose-700">
             <Route size={17} /> Backpropagation stability
           </div>
-          <h1 className="mt-2 text-2xl font-black text-slate-950 md:text-3xl">Gradient Problems</h1>
+          <h1 className="mt-2 text-2xl font-black text-slate-950 md:text-3xl">Gradient Problems: The Spectrum, Not the Average</h1>
           <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-700">
             Vanishing and exploding gradients are consequences of the actual local derivatives encountered along a
             backward path. Build the forward states, inspect each derivative, then separate architectural fixes from
@@ -50,6 +51,7 @@ export default function GradientProblemsAnimation() {
 
         <GradientChainWorkbench config={config} onConfigChange={setConfig} onPreset={handlePreset} />
         <GradientClippingLab trace={trace} clipNorm={clipNorm} onClipNormChange={setClipNorm} />
+        <GradientAuditLab />
 
         <AssessmentPanel lessonId="gradient-problems" title="Gradient problems check" />
       </div>
