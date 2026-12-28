@@ -279,12 +279,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by computing the action threshold when a miss costs twenty false alarms.',
   ),
   'sampling-confidence-intervals': cardSet(
-    'Confidence intervals solve the problem of reporting sample estimates with their sampling uncertainty.',
-    'A sample is a noisy measurement of the population; more observations usually make the estimate less jumpy.',
-    'The math is an estimate plus or minus a critical value times standard error.',
-    'Manipulate sample size, observed rate, and confidence level to watch interval width change.',
-    'Mistake to avoid: a 95 percent confidence interval is about the procedure over repeated samples, not certainty about one fixed interval.',
-    'Check understanding by explaining why four times as much data roughly halves the interval width.',
+    'Confidence intervals solve the problem of reporting sample estimates with their sampling uncertainty, and of choosing a procedure whose coverage claim survives audit.',
+    'A sample is a noisy measurement of the population; nominal 95% is a claim about the procedure, and Wald, Wilson, Clopper-Pearson and bootstrap procedures keep it to very different degrees.',
+    'The math is an estimate plus or minus a critical value times standard error; exact coverage sums the binomial probability of every outcome whose interval contains the truth.',
+    'Manipulate true rate and sample size to see exact coverage: at n = 40 and a 5% rate, Wald and bootstrap percentile cover 86.8% while Wilson covers 95.2%.',
+    'Mistake to avoid: a narrow Wald interval is not reassuring; the narrower half of Wald intervals can cover far below nominal, and zero events never means zero uncertainty.',
+    'Check understanding by explaining why mean plus or minus 1.96 standard errors covers only 87.8% at n = 5, and what critical value repairs it.',
   ),
   'hypothesis-testing-intuition': cardSet(
     'Hypothesis testing solves the problem of asking whether an observed effect is surprising under a no-effect baseline.',

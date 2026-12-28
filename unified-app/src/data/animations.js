@@ -367,7 +367,7 @@ export const categories = [
       { id: 'probability-distributions', name: 'Probability Distributions', icon: BarChart3, description: 'Common probability distributions' },
       { id: 'conditional-probability', name: 'Conditional Probability', icon: GitBranch, description: 'P(A|B) and Bayes theorem' },
       { id: 'bayes-rule-ml', name: 'Bayes Rule for ML', icon: GitBranch, description: 'Update class beliefs from priors, evidence quality, and false alarms' },
-      { id: 'sampling-confidence-intervals', name: 'Sampling & Confidence Intervals', icon: BarChart3, description: 'Sampling uncertainty, interval width, sample size, and confidence level' },
+      { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },
       { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
       { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood Estimation', icon: Calculator, description: 'Choose model parameters that make observed data most probable' },
       { id: 'loss-functions-likelihoods', name: 'Loss Functions as Likelihoods', icon: Sigma, description: 'Connect squared error and cross-entropy to negative log-likelihood' },

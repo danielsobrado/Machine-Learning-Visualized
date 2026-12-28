@@ -291,12 +291,13 @@ sampling-confidence-intervals:
     - ["May the intervals of two groups overlap although they differ significantly?", "Yes. Look at the interval of the difference instead."]
     - ["What does the central limit theorem say?", "Means of large samples are roughly normally distributed, whatever the data looks like."]
   path:
-    - ask: A poll says 52% ± 3. What does the ± 3 describe?
-      pick: How far chance may have moved the result
-      not:
-        - ["How far the poll can be off for any reason", "Bias, such as who picks up the phone, comes on top."]
-        - ['How opinions will change by election day', 'It is about today.']
-      why: It covers sampling error only, not bad questions or a skewed sample.
+    - ask: A landing page got 0 conversions from {n} visitors. Roughly how high could the true conversion rate still be, at 95% confidence (Wilson interval)?
+      with: { n: [25, 40, 100, 200] }
+      answer: 100 * 3.84 / (n + 3.84)
+      unit: '%'
+      digits: 1
+      traps: { 0: 'Zero observed is not zero uncertainty. That is the Wald collapse: its estimated standard error is 0 at p̂ = 0.', 300 / n: 'That is the rule of three, a one-sided 95% bound. The two-sided Wilson bound is a little higher.' }
+      steps: ['With no successes the Wilson upper bound is z²/(n + z²), z ≈ 1.96.', 'z² ≈ 3.84, so 3.84 ÷ ({n} + 3.84).', 'About {= 100*3.84/(n+3.84)}%.']
     - ask: The standard deviation is {s} and the sample has {n} values. What is the standard error of the mean?
       with: { s: [10, 20], n: [25, 100, 400] }
       answer: s / sqrt(n)
@@ -321,7 +322,7 @@ sampling-confidence-intervals:
       why: This is the bootstrap. The spread of the resampled medians shows the uncertainty.
   build:
     title: Bootstrap interval for the median
-    task: 'draws holds lists of indexes, one per resample. For each, take the median of the values at these indexes (mean of the two middle ones if even). Sort the medians and return { estimate, low, high }: the median of the data, and the medians at positions ⌊0.025 × B⌋ and ⌈0.975 × B⌉ − 1, where B is the number of resamples.'
+    task: 'draws holds lists of indexes, one per resample. For each, take the median of the values at these indexes (mean of the two middle ones if even). Return { estimate, low, high }: the median of the data, and the 2.5% and 97.5% percentiles of the resample medians, taking the order statistics the example pins down.'
     fn: bootstrapMedian(values, draws)
     example: [[[1, 5, 9], [[0, 0, 1], [1, 1, 2], [2, 2, 2], [0, 1, 2]]], { estimate: 5, low: 1, high: 9 }]
     more: [[[4, 1, 3, 2], [[0, 1, 2, 3], [0, 0, 0, 0], [1, 1, 3, 3]]]]
@@ -354,7 +355,7 @@ sampling-confidence-intervals:
           const mean = values.reduce((a, b) => a + b, 0) / n;
           const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (n - 1);
           return Math.sqrt(variance / n);
-        hint: "Mean, variance, then the root of variance ÷ n."
+        hint: "The standard error is the standard deviation of the mean, not of single values."
         learned: "It describes how far the mean may be off, not how far single values spread."
       - title: "Too good to be true"
         task: "interval should return the 95% interval [low, high] around the mean, given the standard deviation sd and the sample size n. For large samples it is far too narrow."
@@ -376,7 +377,7 @@ sampling-confidence-intervals:
         more: [[10,1],[3,6]]
         solution: |
           return Math.ceil(((1.96 * sd) / margin) ** 2);
-        hint: "Start from margin = 1.96 × sd ÷ √n and solve for n."
+        hint: "Solve the margin equation for n, and round up: a fractional person cannot be recruited."
         learned: "Decide this before you collect data. Afterwards it is an excuse."
 hypothesis-testing-intuition:
   recall:
