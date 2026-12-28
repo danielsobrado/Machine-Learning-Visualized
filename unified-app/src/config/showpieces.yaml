@@ -1196,3 +1196,20 @@ flash-attention:
     headDim: 128
     peakHeight: 0.6
     camera: { distance: 4.4, fitAspect: 1.7, yaw: -0.3, pitch: 0.55, sway: 0.12, spin: 0.12, target: [0, 0.1, 0], fieldOfView: 0.72, minPitch: 0.1, maxPitch: 1.4 }
+
+jev-decision-models:
+  title: One state, three typed questions, probabilities out
+  caption: A shared state fans out in parallel to Choice, Score and Noul heads; each bar is that head's probability mass over its declared options, and heads below the confidence threshold divert to escalate. Bars show one illustrative state. Readouts are measured by the lesson's small trained toy pointer scorer on held-out synthetic decisions — this is not TypeSafe's Jev, whose internals are closed.
+  controls:
+    - { id: temperature, type: range, label: Temperature, min: 0.3, max: 2, step: 0.1, value: 1, digits: 1 }
+    - { id: threshold, type: range, label: Act threshold, min: 0.5, max: 0.95, step: 0.05, value: 0.7, digits: 2 }
+    - { id: extraOptions, type: range, label: Irrelevant options, min: 0, max: 20, step: 1, value: 0, digits: 0 }
+  sim:
+    seed: 7
+    particles: 700
+    flowSpeed: 0.14
+    extraLogit: -1
+    logits:
+      choice: [1.6, 0.7, 0.1, -0.6]
+      score: [-0.8, 0.2, 1.1, 0.6, -0.2]
+      noul: [0.9, -0.4]

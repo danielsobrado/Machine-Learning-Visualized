@@ -58,4 +58,5 @@ export const SHOWPIECE_SIMS = {
   bert: () => import('./sims/maskReveal.js'),
   tokenization: () => import('./sims/fertilityTiles.js'),
   'flash-attention': () => import('./sims/tileStream.js'),
+  'jev-decision-models': () => import('./sims/decisionFan.js'),
 };
