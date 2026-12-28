@@ -5,6 +5,7 @@ import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 // Lazy load panels
 const AnimationPanel = lazy(() => import('./AnimationPanel'));
 const PracticePanel = lazy(() => import('./PracticePanel'));
+const QrAuditLab = lazy(() => import('./QrAuditLab'));
 
 // Tab configuration
 const tabs = [
@@ -27,7 +28,12 @@ export default function QrDecompositionAnimation() {
     const renderPanel = () => {
         switch (activeTab) {
             case 'animation':
-                return <Suspense fallback={<LoadingPanel />}><AnimationPanel /></Suspense>;
+                return (
+                    <Suspense fallback={<LoadingPanel />}>
+                        <AnimationPanel />
+                        <QrAuditLab />
+                    </Suspense>
+                );
             case 'practice':
                 return <Suspense fallback={<LoadingPanel />}><PracticePanel /></Suspense>;
             default:

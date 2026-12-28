@@ -1386,12 +1386,11 @@ qr-decomposition:
     - ["What does a 0 on the diagonal of R mean?", "That column adds nothing new. It depends on the earlier ones."]
     - ["QR or SVD for a regression?", "QR is faster. Use the SVD if columns are almost dependent and you need to see it."]
   path:
-    - ask: What do Q and R look like?
-      pick: Q has right-angled unit columns and R is triangular
-      not:
-        - ['Both are triangular', 'That is LU.']
-        - ['Q is diagonal and the columns of R all have length 1', 'Q is full in general.']
-      why: Q gives clean directions, and R tells how to mix them to get A.
+    - ask: 'A has condition number {k} and machine epsilon is {e}. Roughly how far can classical Gram-Schmidt leave QᵀQ from the identity?'
+      with: { k: [1000000, 100000, 10000000, 300000, 3000000], e: [0.0000000000000002, 0.0000000000000001, 0.0000000000000004] }
+      answer: k ^ 2 * e
+      traps: { k * e: 'That is the modified Gram-Schmidt rate. Classical squares it.', e: 'That is the Householder rate, not classical Gram-Schmidt.' }
+      steps: ['Classical loss grows with the square of the condition number.', '{k} squared is {= k^2}.', '{= k^2} times {e} is {= k^2*e}.']
     - ask: 'The first column of A is [{a}, {b}]. What is the first number of the first column of Q?'
       with: { a: [3, 6, 5], b: [4, 8, 12] }
       answer: a / sqrt(a ^ 2 + b ^ 2)
@@ -1451,7 +1450,7 @@ qr-decomposition:
         solution: |
           const amount = v.reduce((sum, value, i) => sum + value * q[i], 0);
           return { amount, rest: v.map((value, i) => value - amount * q[i]) };
-        hint: "The amount is a dot product, because q has length 1."
+        hint: "Length 1 is what makes the amount a single multiplication-and-addition pass over the coordinates."
         learned: "The amounts fill R, and the rests become the columns of Q."
       - title: "Not quite at right angles"
         task: "orthonormalPair should turn a and b into two unit vectors at right angles, the first along a. The second one is wrong unless a already has length 1."

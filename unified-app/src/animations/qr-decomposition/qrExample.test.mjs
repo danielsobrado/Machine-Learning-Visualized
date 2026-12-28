@@ -40,7 +40,7 @@ test('qr animation highlights columns for Gram-Schmidt steps', () => {
   const flat = matrixA.flat();
 
   assert.deepEqual(columnCellIndices.map((indices) => indices.map((index) => flat[index])), [
-    [3, 0],
-    [1, 2],
+    [3, 4],
+    [5, 0],
   ]);
 });

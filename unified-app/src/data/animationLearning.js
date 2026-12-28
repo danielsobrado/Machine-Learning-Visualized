@@ -255,12 +255,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why the largest stretch is sigma1, not lambda1, unless A is symmetric.',
   ),
   'qr-decomposition': cardSet(
-    'QR decomposition solves the problem of building a stable orthonormal basis for the columns of a matrix.',
-    'Q gives clean perpendicular axes; R records how the original columns are assembled from those axes.',
-    'The math writes A=QR, with Q^T Q=I and R upper triangular.',
-    'Step through Gram-Schmidt and watch each projection get removed before the leftover vector is normalized.',
-    'Mistake to avoid: Q is not the original matrix with scaled columns; it is a new orthonormal basis for the same column space.',
-    'Check understanding by identifying which coefficient in R stores the projection of a2 onto q1.',
+    'QR builds an orthonormal basis for the columns of A, but how orthonormal Q stays in floating point depends on the algorithm that built it.',
+    'Classical Gram-Schmidt loses orthogonality like kappa squared times machine epsilon, modified like kappa, Householder like machine epsilon alone; one reorthogonalization pass repairs the classical version.',
+    'The math writes A=QR with Q^T Q=I and R upper triangular; the Householder sign choice and column pivoting decide whether that identity and the R diagonal can be trusted.',
+    'Sweep the Läuchli agreement eps and watch classical Q collapse while Householder holds, then check the Kahan matrix where pivoted QR misses the rank the SVD sees.',
+    'Mistake to avoid: a small residual or an accurate QR reconstruction does not prove Q is orthonormal, and normal equations square the condition number before solving.',
+    'Check understanding by computing classical Gram-Schmidt orthogonality loss at condition number 10^6 with machine epsilon 2e-16.',
   ),
   svd: cardSet(
     'SVD finds the strongest input and output axes of any rectangular matrix, and truncation is optimal in every unitarily invariant norm at once.',
