@@ -73,10 +73,11 @@ export default function CountFamilyLab() {
         {lab.families.map((family) => (
           <div key={family.id} className="rounded-lg border border-slate-200 bg-white p-4">
             <strong className="block text-sm text-slate-950">{family.label}</strong>
-            <Readouts columns={3} items={[
+            <Readouts columns={2} items={[
               { label: 'Mean', value: family.mean.toFixed(2), detail: 'held fixed' },
               { label: 'Variance', value: family.variance.toFixed(2), detail: `variance / mean ${(family.variance / family.mean).toFixed(2)}` },
               { label: 'P(X=0)', value: pct(family.zeroProbability), detail: family.poissonMean ? `active Poisson λ=${family.poissonMean.toFixed(2)}` : 'model-implied zero mass' },
+              { label: 'Mass beyond plot', value: pct(family.tailMass), detail: `P(X > ${family.points.length - 1}), truncated from the bars above` },
             ]} />
           </div>
         ))}
@@ -98,7 +99,7 @@ export default function CountFamilyLab() {
       <Formula lines={[
         'Poisson: E[X] = Var(X) = μ',
         'Negative Binomial: Var(X) = μ + μ²/r',
-        'Zero-inflated Poisson: X = 0 with probability π, otherwise X ~ Poisson(λ)',
+        'Zero-inflated Poisson: X = 0 with probability π, otherwise Poisson(μ/(1−π)) so the marginal mean stays μ',
       ]} />
 
       <Note tone="accent" label="Model-selection warning" title="Extra zeros alone do not prove zero inflation">

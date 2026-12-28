@@ -124,6 +124,7 @@ export default function ProbabilityDistributionsAnimation() {
           { label: 'Empirical interval', value: pct(lab.simulation.inRange), detail: `${scenario.sampleSize.toLocaleString()} deterministic draws` },
         ]} />
         <DistributionPlot support={lab.support} kind={lab.kind} lower={scenario.lower} upper={scenario.upper} />
+        <p className="text-sm text-slate-600">Plot window holds {pct(lab.supportMass)} of the probability; the rest is in the unshown tail, not missing from the model.</p>
       </Plate>
 
       <div className="nb-split">

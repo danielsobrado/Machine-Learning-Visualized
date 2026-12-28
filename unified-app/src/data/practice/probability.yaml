@@ -9,12 +9,12 @@ probability-distributions:
     - ["What does a heavy tail mean?", "Extreme values are far more common than under a normal distribution."]
     - ["How do you choose one for your data?", "Ask what values are possible, then compare the mean, the spread and the extremes."]
   path:
-    - ask: Which distribution describes the number of heads in 10 coin flips?
-      pick: Binomial
-      not:
-        - ['Normal', 'It is for continuous values, though it comes close for many flips.']
-        - ['Uniform', '5 heads are far more likely than 0.']
-      why: It counts successes in a fixed number of independent tries.
+    - ask: 'Waiting times are exponential with rate λ = {l} per hour. What is the median wait, in hours?'
+      with: { l: [2, 0.5, 4] }
+      answer: ln(2) / l
+      digits: 3
+      traps: { 1 / l: 'That is the mean wait. The median is shorter: more than half of waits end before the mean.', l: 'That reads the rate as a scale, which inverts the mean.' }
+      steps: ['Half of waits end by the median m, so the survival chance there is 1/2.', 'Solving gives m = ln 2 ÷ λ.', 'ln 2 ÷ {l} = {= ln(2)/l} hours.']
     - ask: A coin shows heads with probability {p}. What is the chance of exactly 2 heads in 3 flips?
       with: { p: [0.5, 0.2, 0.7] }
       answer: 3 * p ^ 2 * (1 - p)
@@ -45,7 +45,7 @@ probability-distributions:
     fn: compareCountModels(counts, n)
     example: [[[1, 1], 2], { poisson: -2, binomial: -1.3863, better: binomial }]
     more: [[[0, 1, 5, 2], 10], [[3, 2, 4], 5]]
-    hints: ['log P(k) for Poisson is k·ln λ − λ − ln k!.', 'For the binomial it is ln n! − ln k! − ln (n−k)! + k·ln p + (n−k)·ln(1−p).', Compute ln k! as a sum of logs.]
+    hints: ['Work in log space so small probabilities do not underflow.', 'Each family needs its normalizing term as well as the part that depends on k.', 'A log factorial is a sum of logs.']
     solution: |
       const logFactorial = (k) => Array.from({ length: k }, (_, index) => Math.log(index + 1)).reduce((sum, value) => sum + value, 0);
       const mean = counts.reduce((sum, count) => sum + count, 0) / counts.length;
@@ -95,7 +95,7 @@ probability-distributions:
             term = (term * rate) / (i + 1);
           }
           return 1 - below;
-        hint: "P(0) = e^−rate. Each next term is the last one × rate ÷ the next number."
+        hint: "Start from the zero case, then step term by term up to the cases you exclude."
         learned: "\"At least\" has endless cases, so count the few cases you do not want."
 conditional-probability:
   recall:

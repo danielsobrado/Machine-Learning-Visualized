@@ -362,9 +362,9 @@ export const LEARNING_CARD_OVERRIDES = {
     'Probability distributions solve the problem of describing uncertainty over possible outcomes instead of treating one observed value as the whole story.',
     'A distribution is a map from possible values to how much probability they receive, whether as discrete mass or continuous density.',
     'The math includes PMFs, PDFs, CDFs, expectation, variance, and families such as Bernoulli, Poisson, and Normal.',
-    'Manipulate mean, variance, and family choice, then predict how probability mass or tail weight moves.',
-    'Mistake to avoid: a familiar family name does not prove the data match that family, especially under overdispersion or heavy tails.',
-    'Check understanding by choosing whether a count, binary trial, or continuous error needs a different distribution family.',
+    'Manipulate n, p and the Pareto index, then price the Poisson and normal approximations in the tail, not just overall.',
+    'Mistake to avoid: rate versus scale and variance versus sd are silent convention traps, and a Pareto mean or variance may not exist at all.',
+    'Check understanding by computing an exponential median from its rate and naming which trap gives the mean instead.',
   ),
   'time-series-forecasting-track': cardSet(
     'Time series forecasting solves the problem of predicting future values when rows are ordered and dependent over time.',

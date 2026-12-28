@@ -364,7 +364,7 @@ export const categories = [
     icon: Dice1,
     color: 'from-teal-500 to-cyan-500',
     items: [
-      { id: 'probability-distributions', name: 'Probability Distributions', icon: BarChart3, description: 'Common probability distributions' },
+      { id: 'probability-distributions', name: 'Probability Distributions: Parameters Are Conventions', icon: BarChart3, description: 'PMF/PDF families, approximation error in tails, rate-versus-scale traps, Pareto moment existence and mixture marginals' },
       { id: 'conditional-probability', name: 'Conditional Probability', icon: GitBranch, description: 'P(A|B) and Bayes theorem' },
       { id: 'bayes-rule-ml', name: 'Bayes Rule for ML', icon: GitBranch, description: 'Update class beliefs from priors, evidence quality, and false alarms' },
       { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },

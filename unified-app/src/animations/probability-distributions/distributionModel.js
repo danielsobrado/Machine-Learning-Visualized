@@ -186,7 +186,15 @@ export function buildDistributionLab(scenario) {
       ? exponentialPdf(0, scenario.exponentialRate)
       : null;
 
+  const supportMass = scenario.family === 'binomial' || scenario.family === 'poisson'
+    ? support.reduce((sum, point) => sum + point.y, 0)
+    : scenario.family === 'normal'
+      ? normalCdf(support[support.length - 1].x, scenario.mean, scenario.sigma)
+        - normalCdf(support[0].x, scenario.mean, scenario.sigma)
+      : exponentialCdf(support[support.length - 1].x, scenario.exponentialRate);
+
   return {
+    supportMass,
     kind: scenario.family === 'binomial' || scenario.family === 'poisson' ? 'discrete' : 'continuous',
     moments: { ...moments, standardDeviation: Math.sqrt(moments.variance) },
     analyticProbability: clamp(analyticProbability, 0, 1),
