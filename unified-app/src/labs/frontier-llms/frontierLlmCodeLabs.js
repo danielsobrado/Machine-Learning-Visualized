@@ -1904,7 +1904,7 @@ check('three options', optionProbabilities([2, 1, 0]), [0.6652409557748218, 0.24
 check('equal logits split evenly', optionProbabilities([5, 5]), [0.5, 0.5]);
 return results;`,
     hints: [
-      'Exponentiate each logit minus the largest logit, then divide by the sum.',
+      'Shift every logit by the same amount first so large logits cannot overflow, then normalise.'
     ],
     solution: `function optionProbabilities(logits) {
   const m = Math.max(...logits);
@@ -1934,7 +1934,7 @@ check('confident and right', decisionLogLoss([0.9, 0.1], 0), 0.10536051565782628
 check('confident and wrong', decisionLogLoss([0.01, 0.99], 0), 4.605170185988092);
 return results;`,
     hints: [
-      'Look at probabilities[label], not at the largest probability.',
+      'Which probability does the loss look at: the largest, or the true one?'
     ],
     solution: `function decisionLogLoss(probabilities, label) {
   return -Math.log(probabilities[label]);
@@ -1961,11 +1961,82 @@ check('clears threshold', shouldAct([0.8, 0.2], 0.7), true);
 check('below threshold escalates', shouldAct([0.55, 0.45], 0.7), false);
 return results;`,
     hints: [
-      'The winning probability is Math.max(...probabilities).',
+      'Compare the strongest option against the bar; everything below it escalates.'
     ],
     solution: `function shouldAct(probabilities, threshold) {
   return Math.max(...probabilities) >= threshold;
 }`,
     explanation: 'Thresholding trades coverage for selective accuracy: doubtful decisions go to a human or a bigger model.',
+  },
+  {
+    id: 'jev-calibration-bin',
+    stepLabel: '31.4',
+    group: 'Decision scoring',
+    title: 'One calibration bin',
+    concept: 'Calibration compares stated confidence with observed accuracy inside confidence bins.',
+    objective: 'Return the weighted calibration gap for one bin: share of all decisions times the absolute confidence-accuracy difference.',
+    difficulty: 'core',
+    starterCode: `function binGap(confidences, correct, total) {
+  // TODO: compare what the bin claimed with what it delivered
+  return 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('overconfident bin', binGap([0.8, 0.9], [true, false], 10), 0.07);
+check('honest bin', binGap([0.5, 0.5], [true, false], 2), 0);
+check('empty bin', binGap([], [], 10), 0);
+return results;`,
+    hints: [
+      'Mean confidence minus observed accuracy, weighted by how much of the data the bin holds.',
+    ],
+    solution: `function binGap(confidences, correct, total) {
+  if (confidences.length === 0) return 0;
+  const meanConfidence = confidences.reduce((sum, v) => sum + v, 0) / confidences.length;
+  const accuracy = correct.filter(Boolean).length / correct.length;
+  return (confidences.length / total) * Math.abs(meanConfidence - accuracy);
+}`,
+    explanation: 'ECE sums these weighted gaps across bins; winners can be right while confidence still lies.',
+  },
+  {
+    id: 'jev-decision-router',
+    stepLabel: '31.5',
+    group: 'Decision scoring',
+    title: 'Build the decision router',
+    concept: 'Deployment composes scoring, a confidence threshold and expected-cost comparison into one act-or-escalate decision.',
+    objective: 'Return the winning index, its probability, whether to act, and the expected cost of the chosen action. Act only when confidence clears the threshold and acting costs no more in expectation than escalating.',
+    difficulty: 'build',
+    starterCode: `function route(logits, threshold, errorCost, escalateCost) {
+  // TODO: compose softmax, threshold and expected cost
+  return { index: 0, probability: 0, act: false, expectedCost: escalateCost };
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = actual.index === expected.index && actual.act === expected.act
+    && Math.abs(actual.probability - expected.probability) < 1e-9
+    && Math.abs(actual.expectedCost - expected.expectedCost) < 1e-9;
+  results.push({ name, actual, expected, passed });
+}
+check('acts when cheap and confident', route([2, 1, 0], 0.6, 2, 1), { index: 0, probability: 0.6652409557748218, act: true, expectedCost: 0.6695180884503564 });
+check('escalates when errors are dear', route([2, 1, 0], 0.6, 10, 1), { index: 0, probability: 0.6652409557748218, act: false, expectedCost: 1 });
+check('escalates below threshold', route([0, 0], 0.6, 1, 5), { index: 0, probability: 0.5, act: false, expectedCost: 5 });
+return results;`,
+    hints: [
+      'Reuse the softmax warmup, then price acting as error chance times error cost.',
+      'Both gates must pass: the confidence bar and the cost comparison.',
+    ],
+    solution: `function route(logits, threshold, errorCost, escalateCost) {
+  const m = Math.max(...logits);
+  const exps = logits.map((z) => Math.exp(z - m));
+  const total = exps.reduce((sum, v) => sum + v, 0);
+  const probabilities = exps.map((v) => v / total);
+  const index = probabilities.indexOf(Math.max(...probabilities));
+  const probability = probabilities[index];
+  const actCost = (1 - probability) * errorCost;
+  const act = probability >= threshold && actCost <= escalateCost;
+  return { index, probability, act, expectedCost: act ? actCost : escalateCost };
+}`,
+    explanation: 'The threshold is not magic: it is where expected error cost crosses escalation cost, made explicit.',
   }
 ];
