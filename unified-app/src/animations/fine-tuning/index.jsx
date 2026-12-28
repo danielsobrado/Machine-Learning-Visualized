@@ -3,6 +3,7 @@ import { GraduationCap, Layers, Zap, Database, GitCompare, Gauge } from 'lucide-
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 
 const FineTuningDecisionLab = lazy(() => import('./FineTuningDecisionLab'));
+const FineTuningAuditLab = lazy(() => import('./FineTuningAuditLab'));
 const ConceptPanel = lazy(() => import('./ConceptPanel'));
 const LoRAPanel = lazy(() => import('./LoRAPanel'));
 const QLoRAPanel = lazy(() => import('./QLoRAPanel'));
@@ -72,6 +73,7 @@ export default function FineTuningAnimation() {
             </nav>
 
             <div className="flex-1 overflow-auto">
+                <Suspense fallback={<LoadingPanel />}><FineTuningAuditLab /></Suspense>
                 {renderPanel()}
                 <div className="p-6">
                     <AssessmentPanel lessonId="fine-tuning" title="Fine-Tuning Methods check" />

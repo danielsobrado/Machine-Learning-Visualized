@@ -1004,12 +1004,12 @@ fine-tuning:
       answer: 2 * d * r
       traps: { d * r: 'There are two matrices, one going down and one going up.', d ^ 2: 'That is full fine-tuning.' }
       steps: ['Down: {d} × {r} = {= d*r}.', 'Up: {r} × {d} = {= d*r}.', 'Together: {= 2*d*r}.']
-    - ask: What percentage of full fine-tuning is that, for d = {d} and rank {r}?
-      with: { d: [1000, 4000], r: [8, 20] }
-      answer: 200 * r / d
-      unit: '%'
-      traps: { 100 * r / d: 'Count both small matrices.' }
-      steps: ['LoRA: 2 × {d} × {r} = {= 2*d*r}.', 'Full: {d}² = {= d^2}.', 'Share: {= 200*r/d}%.']
+    - ask: 'Full fine-tuning a {b}B model in mixed precision keeps fp32 master weights, fp32 gradients and two fp32 Adam moments. How many GB of training state is that, before activations?'
+      with: { b: [7, 3, 13] }
+      answer: 16 * b
+      unit: 'GB'
+      traps: { 2 * b: 'That is only the bf16 weights you would ship. Training state is eight times larger.', 8 * b: 'That counts the two Adam moments and forgets master weights and gradients.' }
+      steps: ['Per parameter: 4 + 4 + 4 + 4 = 16 bytes.', '{b} billion parameters times 16 bytes.', 'That is {= 16*b} GB, and activations come on top.']
     - ask: After fine-tuning on support chats, the model has become worse at everything else. What happened?
       pick: It forgot general skills while fitting narrow data
       not:
@@ -1024,7 +1024,7 @@ fine-tuning:
       why: Fine-tuning teaches style and behaviour. Changing facts belong in retrieval.
   build:
     title: Apply a LoRA adapter
-    task: 'Return x × W + (alpha / rank) × (x × A) × B for a row vector x. The rank is the number of rows of B.'
+    task: 'Return the adapted layer output for a row vector x: the frozen path plus the adapter path, scaled by alpha over rank. The rank is the number of rows of B.'
     fn: loraForward(x, W, A, B, alpha)
     example: [[[1, 2], [[1, 0], [0, 1]], [[1], [1]], [[0.5, 0]], 2], [4, 2]]
     more: [[[1, -1, 2], [[1, 0], [2, 1], [0, 3]], [[1, 0], [0, 1], [1, 1]], [[1, 2], [0, -1]], 4]]

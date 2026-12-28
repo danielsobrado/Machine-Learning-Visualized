@@ -25,14 +25,10 @@ const METHODS = {
   },
 };
 
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function qualityScore(method, dataQuality, preferenceMargin) {
-  const base = { sft: 0.52, dpo: 0.47, rlhf: 0.43 }[method];
-  const marginBoost = method === 'sft' ? 0.08 : preferenceMargin * 0.18;
-  return clamp(base + dataQuality * 0.34 + marginBoost, 0, 0.96);
+// Exact DPO objective for one pair: -log sigmoid(beta * margin), where margin
+// is the chosen-minus-rejected log-ratio gap against the reference policy.
+function dpoLoss(beta, margin) {
+  return Math.log1p(Math.exp(-beta * margin));
 }
 
 function Stat({ label, value, detail }) {
@@ -47,10 +43,10 @@ function Stat({ label, value, detail }) {
 
 export default function AlignmentPanel() {
   const [method, setMethod] = useState('sft');
-  const [dataQuality, setDataQuality] = useState(0.7);
-  const [preferenceMargin, setPreferenceMargin] = useState(0.55);
+  const [beta, setBeta] = useState(0.1);
+  const [preferenceMargin, setPreferenceMargin] = useState(2);
   const config = METHODS[method];
-  const score = useMemo(() => qualityScore(method, dataQuality, preferenceMargin), [method, dataQuality, preferenceMargin]);
+  const loss = useMemo(() => dpoLoss(beta, preferenceMargin), [beta, preferenceMargin]);
 
   return (
     <div className="space-y-6 p-6">
@@ -85,12 +81,12 @@ export default function AlignmentPanel() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-2 text-sm font-bold text-slate-700">
-              Data quality: {dataQuality.toFixed(2)}
-              <input min="0" max="1" step="0.05" type="range" value={dataQuality} onChange={(event) => setDataQuality(Number(event.target.value))} />
+              DPO beta: {beta.toFixed(2)}
+              <input min="0.01" max="1" step="0.01" type="range" value={beta} onChange={(event) => setBeta(Number(event.target.value))} />
             </label>
             <label className="grid gap-2 text-sm font-bold text-slate-700">
-              Preference margin: {preferenceMargin.toFixed(2)}
-              <input min="0" max="1" step="0.05" type="range" value={preferenceMargin} onChange={(event) => setPreferenceMargin(Number(event.target.value))} />
+              Log-ratio margin: {preferenceMargin.toFixed(1)}
+              <input min="-4" max="8" step="0.5" type="range" value={preferenceMargin} onChange={(event) => setPreferenceMargin(Number(event.target.value))} />
             </label>
           </div>
         </div>
@@ -99,7 +95,7 @@ export default function AlignmentPanel() {
       <div className="grid gap-3 md:grid-cols-4">
         <Stat label="Method" value={config.label} detail="selected tuning stage" />
         <Stat label="Signal" value={config.signal} detail="what the data provides" />
-        <Stat label="Quality score" value={`${Math.round(score * 100)}%`} detail="signal quality estimate" />
+        <Stat label="DPO pair loss" value={loss.toFixed(3)} detail="-log sigmoid(beta × margin); 0.693 at margin 0" />
         <Stat label="Weights" value="updated" detail="adapters or full policy can train" />
       </div>
 

@@ -19,12 +19,12 @@ export default function QLoRAPanel() {
         {
             title: 'Step 3: Train Only LoRA',
             desc: 'Compute gradients only for the small LoRA matrices',
-            detail: 'Gradients use double quantization for memory efficiency',
+            detail: 'Double quantization compresses the quantization constants themselves; gradients flow only to the adapters',
         },
         {
             title: 'Step 4: Inference',
             desc: 'Use quantized base + trained LoRA for predictions',
-            detail: 'Can also merge LoRA into quantized weights',
+            detail: 'Merging usually dequantizes first; the adapter alone is the small, swappable artifact',
         },
     ];
 
@@ -46,9 +46,9 @@ export default function QLoRAPanel() {
     const memoryData = [
         { method: 'Full FP32', memory: 28, color: 'bg-red-500' },
         { method: 'Full FP16', memory: 14, color: 'bg-orange-500' },
-        { method: 'LoRA FP16', memory: 10, color: 'bg-yellow-500' },
-        { method: 'QLoRA 8-bit', memory: 6, color: 'bg-blue-500' },
-        { method: 'QLoRA 4-bit', memory: 3.5, color: 'bg-green-500' },
+        { method: 'LoRA base BF16', memory: 14, color: 'bg-yellow-500' },
+        { method: 'Int8 base', memory: 7, color: 'bg-blue-500' },
+        { method: 'QLoRA NF4 base', memory: 3.5, color: 'bg-green-500' },
     ];
 
     return (
@@ -176,7 +176,7 @@ export default function QLoRAPanel() {
                                     <div className="text-4xl mb-4">🚀</div>
                                     <div className="text-lg font-medium text-green-700 mb-2">Ready for Inference!</div>
                                     <div className="text-sm text-slate-800">
-                                        ~4GB total memory for a fine-tuned 7B model
+                                        ~3.5GB for the quantized base alone; adapters, scales and activations add on top
                                     </div>
                                 </div>
                             )}

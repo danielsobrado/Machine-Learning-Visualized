@@ -129,16 +129,14 @@ export default function PracticePanel() {
         const totalLoraParams = loraParamsPerLayer * numLayers;
         const loraBytes = totalLoraParams * (precision / 8);
 
-        // Optimizer states (for trainable params only)
-        const optimizerBytes = loraBytes * 3; // Adam: params + momentum + variance
+        // Adam moments for trainable params only: two fp32 moments, 8 bytes each pair
+        const optimizerBytes = totalLoraParams * 8;
 
-        // Gradients
+        // Gradients at adapter precision
         const gradientBytes = loraBytes;
 
-        // Activation memory (rough estimate)
-        const activationBytes = modelSize * 0.5 * 1e9;
-
-        const totalTrainingBytes = baseModelBytes + loraBytes + optimizerBytes + gradientBytes + activationBytes;
+        // Activations depend on batch and sequence length; excluded, not estimated.
+        const totalTrainingBytes = baseModelBytes + loraBytes + optimizerBytes + gradientBytes;
 
         return {
             baseModel: (baseModelBytes / 1e9).toFixed(2),
@@ -430,7 +428,7 @@ export default function PracticePanel() {
                                 <li>• Start with rank=8 and increase if needed</li>
                                 <li>• QLoRA (4-bit) enables training 7B models on 16GB GPUs</li>
                                 <li>• More target modules = more capacity but more memory</li>
-                                <li>• Actual memory may vary based on batch size and sequence length</li>
+                                <li>• Total excludes activations, which grow with batch size and sequence length</li>
                             </ul>
                         </div>
                     </div>

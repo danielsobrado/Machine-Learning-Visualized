@@ -31,7 +31,7 @@ export default function ConceptPanel() {
                         <div>
                             <h3 className="text-xl font-bold text-red-900 mb-2">The Challenge of Full Fine-Tuning</h3>
                             <ul className="text-red-800 space-y-2">
-                                <li>• <strong>Massive Memory:</strong> LLaMA-7B needs ~28GB just for weights, plus optimizer states = 100GB+</li>
+                                <li>• <strong>Massive Memory:</strong> LLaMA-7B weights are 14GB in bf16 (28GB in fp32); with fp32 master weights, gradients and Adam moments, training state reaches ~112GB before activations</li>
                                 <li>• <strong>Slow Training:</strong> Updating billions of parameters takes days/weeks</li>
                                 <li>• <strong>Expensive Storage:</strong> Each fine-tuned model = full copy of all weights</li>
                                 <li>• <strong>Catastrophic Forgetting:</strong> May lose general capabilities</li>
@@ -48,7 +48,7 @@ export default function ConceptPanel() {
                             <h3 className="text-xl font-bold text-green-900 mb-2">PEFT to the Rescue!</h3>
                             <p className="text-green-800 mb-4">
                                 <strong>Parameter-Efficient Fine-Tuning</strong> updates only a tiny fraction of
-                                parameters while keeping the rest frozen. Same results, fraction of the cost!
+                                parameters while keeping the rest frozen. Often close results, fraction of the trainable state — the frozen base still has to be stored and run.
                             </p>
                             <div className="grid grid-cols-4 gap-3 text-center">
                                 {[
@@ -136,7 +136,7 @@ export default function ConceptPanel() {
                                     </div>
                                     <div className="flex justify-between">
                                         <span>GPU Memory:</span>
-                                        <span className="font-mono text-red-600">~100GB</span>
+                                        <span className="font-mono text-red-600">~112GB + activations</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span>Storage per Model:</span>
@@ -153,15 +153,15 @@ export default function ConceptPanel() {
                                 <div className="space-y-2 text-sm">
                                     <div className="flex justify-between">
                                         <span>Trainable Parameters:</span>
-                                        <span className="font-mono text-green-600">~4M (0.06%)</span>
+                                        <span className="font-mono text-green-600">~4M (0.06%, r=8 on Q,V)</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span>GPU Memory:</span>
-                                        <span className="font-mono text-green-600">~16GB</span>
+                                        <span className="font-mono text-green-600">14GB base + adapter/activations</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span>Storage per Model:</span>
-                                        <span className="font-mono text-green-600">~8MB</span>
+                                        <span className="font-mono text-green-600">~8MB adapter (bf16)</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span>Training Time:</span>

@@ -100,7 +100,7 @@ export const categories = [
       { id: 'bert', name: 'BERT', icon: BookOpen, description: 'Bidirectional encoder: 15% selected, 12% masked, NSP shortcut, exact 110M/340M counts' },
       { id: 'gpt2-comprehensive', name: 'GPT-2 Comprehensive', icon: MessageSquare, description: 'Exact checkpoint counting, verified BPE ids, masked softmax, top-p renormalisation, KV-cache bytes' },
       { id: 'moe', name: 'Mixture of Experts', icon: GitBranch, description: 'Scaling models with conditional computation' },
-      { id: 'fine-tuning', name: 'Fine-Tuning Methods', icon: Settings, description: 'LoRA, QLoRA, instruction tuning, and preference optimization' },
+      { id: 'fine-tuning', name: 'Fine-Tuning: Freeze Most, Price the Rest', icon: Settings, description: 'Optimizer-state memory, LoRA rank and alpha, forgetting, duplicates, imbalance, eval leakage' },
     ],
   },
   {
