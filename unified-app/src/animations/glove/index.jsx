@@ -8,6 +8,7 @@ const ObjectivePanel = lazy(() => import('./ObjectivePanel'));
 const ComparisonPanel = lazy(() => import('./ComparisonPanel'));
 const CodePanel = lazy(() => import('./CodePanel'));
 const PracticePanel = lazy(() => import('./PracticePanel'));
+const GloveAuditLab = lazy(() => import('./GloveAuditLab'));
 
 // Tab configuration
 const tabs = [
@@ -77,6 +78,7 @@ export default function GloveAnimation() {
             {/* Panel Content */}
             <div className="flex-1 overflow-auto">
                 {renderPanel()}
+                <Suspense fallback={<LoadingPanel />}><GloveAuditLab /></Suspense>
             </div>
         </div>
     );

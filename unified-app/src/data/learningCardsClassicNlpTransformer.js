@@ -20,7 +20,7 @@ export const CLASSIC_NLP_TRANSFORMER_LEARNING_CARD_OVERRIDES = Object.freeze({
   glove: cardSet(
     'GloVe learns embeddings from global word co-occurrence statistics collected across a corpus.',
     'Instead of predicting one context window at a time, think of GloVe as compressing a giant table of how often words appear near one another.',
-    'The objective fits vector dot products to a weighted log co-occurrence signal, so ratios of co-occurrence can encode semantic relationships.',
+    'The objective fits dot products plus two biases to log counts with weight f(x)=min(1,(x/100)^0.75); zero counts are excluded and the biases absorb word frequency, so vector differences encode log ratios.',
     'Compare two words that share similar global context counts and watch their learned directions become similar even if individual sentences differ.',
     'Mistake to avoid: GloVe is not just Word2Vec with different code; it starts from an explicit global co-occurrence matrix.',
     'Try it: change one co-occurrence count by a large factor and predict which pairwise relationship should move most.',

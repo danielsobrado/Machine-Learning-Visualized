@@ -37,7 +37,7 @@ export default function CooccurrencePanel() {
       for (let i = 0; i < sent.length; i++) {
         for (let j = Math.max(0, i - windowSize); j <= Math.min(sent.length - 1, i + windowSize); j++) {
           if (i !== j) {
-            matrix[sent[i]][sent[j]] += 1;
+            matrix[sent[i]][sent[j]] += 1 / Math.abs(i - j);
           }
         }
       }
@@ -59,7 +59,7 @@ export default function CooccurrencePanel() {
     },
     {
       title: 'Step 3: Count Co-occurrences',
-      description: 'For each word, count how many times other words appear within the context window.'
+      description: 'For each word, add 1/distance for every other word in the window: adjacent words count 1, words two away count 1/2.'
     },
     {
       title: 'Step 4: Build Matrix X',
@@ -106,8 +106,8 @@ export default function CooccurrencePanel() {
 
   const getCellColor = (count) => {
     if (count === 0) return 'bg-gray-800';
-    if (count === 1) return 'bg-violet-900/50';
-    if (count === 2) return 'bg-violet-700/60';
+    if (count < 1) return 'bg-violet-900/50';
+    if (count < 2) return 'bg-violet-700/60';
     return 'bg-violet-500/70';
   };
 
@@ -231,7 +231,7 @@ export default function CooccurrencePanel() {
                         className={`p-1 text-center ${getCellColor(cooccurrence[w1][w2])} rounded matrix-cell`}
                       >
                         <span className={cooccurrence[w1][w2] > 0 ? 'text-white' : 'text-gray-600'}>
-                          {cooccurrence[w1][w2]}
+                          {cooccurrence[w1][w2] ? cooccurrence[w1][w2].toFixed(2).replace(/0+$/, '').replace(/\.$/, '') : 0}
                         </span>
                       </td>
                     ))}

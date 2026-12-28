@@ -200,12 +200,12 @@ glove:
     - ["Why must pairs with a count of 0 be left out?", "The logarithm of 0 does not exist."]
     - ["What do both have in common?", "One fixed vector for each word."]
   path:
-    - ask: What does GloVe look at before it learns a single vector?
-      pick: How often each pair of words appears together
-      not:
-        - ['The definition of each word in a printed dictionary', 'GloVe only uses counts from raw text.']
-        - ['One sentence at a time, in reading order', 'That is how word2vec streams the text. GloVe first summarises the whole corpus in a table.']
-      why: It factorises one global co-occurrence table.
+    - ask: 'A pair co-occurs {x} times. With x_max = 100 and α = 0.75, what weight does it get in the loss?'
+      with: { x: [1, 16, 81] }
+      answer: (x / 100) ^ 0.75
+      digits: 3
+      traps: { x / 100: 'That is α = 1. The 0.75 power lifts rare pairs above their raw share.', sqrt(x / 100): 'That is α = 0.5, which trusts rare pairs even more.' }
+      steps: ['Below x_max the weight is (x ÷ 100) raised to 0.75.', '({x} ÷ 100)^0.75.', '{= (x/100)^0.75}. A pair seen once still gets about 0.032, not 0.01.']
     - ask: '"solid" was counted {a} times near "ice" and {b} times near "steam". Biases aside, GloVe makes each dot product match the log of its count. By how much do the two dot products differ?'
       with: { a: [800, 90], b: [10, 30] }
       answer: ln(a / b)
@@ -231,11 +231,11 @@ glove:
       why: GloVe starts from a full co-occurrence table. Word2vec can simply keep reading.
   build:
     title: The GloVe loss for a small table
-    task: 'Add up f(x) × (w·c + bw + bc − ln x)² over every pair with x > 0. The weight f(x) is (x / 100)^0.75, but never more than 1. Row i of counts belongs to word i, column j to context j.'
+    task: 'Add up the weighted squared error over every pair with a positive count. The weight rises as the 0.75 power of the count relative to 100, but never above 1. Row i of counts belongs to word i, column j to context j.'
     fn: gloveLoss(counts, words, contexts, wordBias, contextBias)
     example: [[[[1, 0]], [[1, 1]], [[1, 0], [0, 1]], [0], [0, 0]], 0.0316]
     more: [[[[200, 5], [0, 40]], [[1, 2], [0, 1]], [[1, 0], [1, 1]], [0.1, 0.2], [0, 0.3]]]
-    hints: [Skip pairs whose count is 0 because ln 0 is undefined., Compute the error first and square it afterwards., Math.min keeps the weight at 1 or below.]
+    hints: [Pairs that never co-occurred are left out entirely., Compute the error first and square it afterwards., The weight stops growing once the count reaches 100.]
     solution: |
       let loss = 0;
       counts.forEach((row, i) => row.forEach((count, j) => {
@@ -247,22 +247,22 @@ glove:
       return loss;
   drills:
     steps:
-      - title: "Count neighbours"
-        task: "Return how often b occurs at most `window` places away from a in the list of words."
+      - title: "Count neighbours, weighted by distance"
+        task: "Return the distance-weighted count of b around a: each occurrence of b at most `window` places from an a adds one over its distance."
         fn: "together(words, a, b, window)"
-        example: [[["ice","is","cold","ice","cream"],"ice","cold",2], 2]
+        example: [[["ice","is","cold","ice","cream"],"ice","cold",2], 1.5]
         more: [[["a","b","a"],"a","b",1],[["a","x","x","b"],"a","b",2]]
         solution: |
           let count = 0;
           words.forEach((word, i) => {
             if (word !== a) return;
             words.forEach((other, j) => {
-              if (other === b && i !== j && Math.abs(i - j) <= window) count += 1;
+              if (other === b && i !== j && Math.abs(i - j) <= window) count += 1 / Math.abs(i - j);
             });
           });
           return count;
-        hint: "For each place of a, look at the words around it."
-        learned: "GloVe reads the text only once, to fill a table of these counts."
+        hint: "For each place of a, look at the words around it; nearer neighbours add more."
+        learned: "GloVe reads the text only once, to fill a table of these counts, and adjacent words count more than far ones."
       - title: "\"the\" dominates the training"
         task: "The weight of a pair should be (count ÷ max)^0.75 but never more than 1. Very frequent pairs get huge weights."
         fn: "pairWeight(count, max)"
@@ -275,14 +275,14 @@ glove:
         hint: "What should happen for a count above max?"
         learned: "Beyond the limit, counting more often adds no more trust."
       - title: "The error of one pair"
-        task: "Return the squared error (w · c + biasW + biasC − ln(count))²."
+        task: "Return the squared error between the model prediction (dot product plus both biases) and the log of the count."
         fn: "pairError(w, c, biasW, biasC, count)"
         example: [[[1,2],[0.5,0.5],0.1,0.2,10], 0.2526]
         more: [[[0,0],[1,1],0,0,1],[[1],[2],-1,-1,1]]
         solution: |
           const dot = w.reduce((sum, value, i) => sum + value * c[i], 0);
           return (dot + biasW + biasC - Math.log(count)) ** 2;
-        hint: "A dot product, two biases, and the log of the count."
+        hint: "Prediction first, target second, then square the difference."
         learned: "The model has to match the log, so 10 and 100 are as far apart as 100 and 1,000."
 fasttext:
   recall:

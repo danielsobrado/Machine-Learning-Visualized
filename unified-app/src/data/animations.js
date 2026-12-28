@@ -56,7 +56,7 @@ export const categories = [
     items: [
       { id: 'bag-of-words', name: 'Bag of Words: Collisions Priced In', icon: FileText, description: 'Negation and order collisions, length and repetition, n-gram sparsity, hashing collisions and vocabulary leakage' },
       { id: 'word2vec', name: 'Word2Vec: Shifted PMI, Priced', icon: Network, description: 'SGNS optimum PMI − log k, 3/4 noise shift, subsampling, dynamic window, analogy and polysemy limits' },
-      { id: 'glove', name: 'GloVe', icon: Sparkles, description: 'Global vectors for word representation' },
+      { id: 'glove', name: 'GloVe: Log Counts, Weighted', icon: Sparkles, description: 'Weighted least squares on log co-occurrence, f(x) trust budget, zero counts excluded, biases absorb frequency, ratio identity, W + W̃' },
       { id: 'fasttext', name: 'FastText', icon: Zap, description: 'Subword-based word embeddings' },
       { id: 'tokenization', name: 'Tokenization: Granularity and Fertility', icon: Hash, description: 'Word, character, byte, BPE, WordPiece and Unigram on one corpus: fertility, reversibility, glitch tokens and cost' },
       { id: 'embeddings', name: 'Embeddings: Learned Lookup', icon: Boxes, description: 'Table rows trained by context: neighbours, analogy limits, pooling and vocabulary cost' },
