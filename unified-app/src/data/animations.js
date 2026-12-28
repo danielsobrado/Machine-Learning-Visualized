@@ -349,7 +349,7 @@ export const categories = [
     color: 'from-emerald-600 to-teal-600',
     items: [
       { id: 'ab-testing-foundations', name: 'A/B Testing: The Difference Is Not the Rollout', icon: GitBranch, description: 'Randomization, guardrails and practical significance, plus interference, novelty, ratio metrics and segment fishing' },
-      { id: 'power-sample-size', name: 'Power & Sample Size', icon: Scale, description: 'Minimum detectable effect, variance, sample size, and false positive/negative tradeoffs' },
+      { id: 'power-sample-size', name: 'Power & Sample Size: Significance Is a Filter', icon: Scale, description: 'MDE and sample size priced exactly, plus Type M exaggeration, post-hoc power, dilution and solver caps' },
       { id: 'sequential-testing-peeking', name: 'Sequential Testing & Peeking', icon: Activity, description: 'Planned interim looks, alpha spending, stopping rules, and peeking risk' },
       { id: 'cuped-variance-reduction', name: 'CUPED: Precision Has Conditions', icon: Scissors, description: 'Stale θ, missing history and ratio metrics price the variance reduction' },
       { id: 'confounding-simpsons-paradox', name: "Confounding & Simpson's Paradox", icon: Shuffle, description: 'Why aggregate effects can reverse across groups when exposure is confounded' },

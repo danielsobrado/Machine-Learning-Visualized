@@ -58,10 +58,15 @@ export function achievedPower(scenario, totalSample = scenario.plannedTotal, rel
     + 1 - normalCdf((criticalDifference - delta) / alternativeSe);
 }
 
+export const SAMPLE_CAP = MAX_SAMPLE;
+export const LIFT_CAP = 200;
+
 export function requiredSampleSize(scenario) {
   const target = scenario.targetPower / 100;
   let low = MIN_SAMPLE;
   let high = MAX_SAMPLE;
+  // Callers must check requiredReachable: at the cap this returns the cap,
+  // not a sample size that reaches the target.
   if (achievedPower(scenario, high) < target) return high;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
@@ -74,7 +79,7 @@ export function requiredSampleSize(scenario) {
 export function detectableRelativeLift(scenario) {
   const target = scenario.targetPower / 100;
   let low = 0;
-  let high = 200;
+  let high = LIFT_CAP;
   for (let step = 0; step < POWER_SEARCH_STEPS; step += 1) {
     const mid = (low + high) / 2;
     if (achievedPower(scenario, scenario.plannedTotal, mid) >= target) high = mid;
@@ -116,6 +121,8 @@ export function buildPowerLab(scenario) {
       treatmentN: Math.round(scenario.plannedTotal * allocation),
       controlN: scenario.plannedTotal - Math.round(scenario.plannedTotal * allocation),
       underpowered: power < scenario.targetPower / 100,
+      requiredReachable: achievedPower(scenario, MAX_SAMPLE) >= scenario.targetPower / 100,
+      detectableReachable: achievedPower(scenario, scenario.plannedTotal, LIFT_CAP) >= scenario.targetPower / 100,
       sampleRatio: scenario.plannedTotal / requiredTotal,
     },
     curve: buildPowerCurve(scenario),

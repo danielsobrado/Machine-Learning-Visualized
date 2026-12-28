@@ -1,5 +1,5 @@
 import { DEFAULT_SCENARIO } from './powerConfig.js';
-import { requiredSampleSize } from './powerModel.js';
+import { achievedPower, requiredSampleSize } from './powerModel.js';
 
 function assertCount(value) {
   if (!Number.isInteger(value) || value < 1) throw new RangeError('hypotheses must be a positive integer');
@@ -36,5 +36,8 @@ export function buildMultiplicityLab({ hypotheses, familyAlpha, relativeLift }) 
     sampleInflation: correctedRequired / singleTestRequired,
     extraSample: correctedRequired - singleTestRequired,
     uncorrectedFamilyError: uncorrectedFamilyError(familyAlpha, hypotheses),
+    correctedReachable: achievedPower(corrected, correctedRequired) >= corrected.targetPower / 100,
+    baselineRate: base.baselineRate,
+    allocation: base.treatmentAllocation,
   };
 }

@@ -18,7 +18,7 @@ export default function MultiplicityPlanningLab() {
     <Plate
       label="4 · Multiplicity budget"
       title="More primary claims spend more false-positive budget"
-      note="If several hypotheses can each trigger a win, planning every test at 5% alpha no longer gives a 5% family-level false-positive risk. Bonferroni is conservative, simple, and makes the sample-size cost visible."
+      note="If several hypotheses can each trigger a win, planning every test at 5% alpha no longer gives a 5% family-level false-positive risk. Bonferroni is conservative, simple, and makes the sample-size cost visible. Fixed design here: 12% baseline, 50/50 allocation, 80% target power, no design effect — only alpha and MDE move."
     >
       <div className="grid gap-4 md:grid-cols-3">
         <Slider label="Primary hypotheses" value={hypotheses} {...MULTIPLICITY_LIMITS.hypotheses} onChange={setHypotheses} />
@@ -29,7 +29,7 @@ export default function MultiplicityPlanningLab() {
       <Readouts columns={4} items={[
         { label: 'Per-test alpha', value: `${lab.perTestAlpha.toFixed(3)}%`, detail: `${familyAlpha}% / ${hypotheses}` },
         { label: 'Single-test N', value: lab.singleTestRequired.toLocaleString(), detail: 'same MDE, no multiplicity correction' },
-        { label: 'Corrected N', value: lab.correctedRequired.toLocaleString(), detail: `+${lab.extraSample.toLocaleString()} observations` },
+        { label: 'Corrected N', value: lab.correctedReachable ? lab.correctedRequired.toLocaleString() : `> ${lab.correctedRequired.toLocaleString()}`, detail: lab.correctedReachable ? `+${lab.extraSample.toLocaleString()} observations` : 'Solver cap reached before target power' },
         { label: 'Sample inflation', value: `${lab.sampleInflation.toFixed(2)}×`, detail: 'cost of stricter evidence threshold' },
       ]} />
 

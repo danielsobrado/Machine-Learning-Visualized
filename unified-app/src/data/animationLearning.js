@@ -303,12 +303,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why a guardrail breach blocks an otherwise positive treatment result.',
   ),
   'power-sample-size': cardSet(
-    'Power analysis solves the problem of planning whether an experiment can detect the smallest effect worth acting on.',
-    'Sample size is the resolution of the experiment: too little data makes useful effects blur into noise.',
-    'The math balances detectable effect against variance, alpha, and target power.',
-    'Manipulate baseline rate, MDE, alpha, variance, and planned sample size to see when the design becomes underpowered.',
-    'Mistake to avoid: a non-significant result from an underpowered test is not evidence that the treatment has no useful effect.',
-    'Check understanding by explaining why halving the MDE usually needs about four times more sample.',
+    'Power analysis solves the problem of planning whether an experiment can detect the smallest effect worth acting on, and of pricing what significance does to underpowered results.',
+    'Sample size is the resolution of the experiment; significance is a filter that only exaggerated estimates pass when power is low.',
+    'The math balances detectable effect against variance, alpha, and target power; Type M and Type S price the filter exactly.',
+    'Manipulate design power to see significant estimates average 3.71x the true effect at 10% power and 2.26x at 20%.',
+    'Mistake to avoid: post-hoc observed power only restates the p-value (p = 0.05 gives 50% by construction); report the interval and design sensitivity instead.',
+    'Check understanding by computing the sample multiplier when take-up is 50%, and explaining why it is 4x, not 2x.',
   ),
   'sequential-testing-peeking': cardSet(
     'Sequential testing solves the problem of monitoring experiments without quietly increasing false positives.',

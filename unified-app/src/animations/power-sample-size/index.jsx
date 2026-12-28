@@ -87,15 +87,16 @@ export default function PowerSampleSizeAnimation() {
 
       <Plate label="1 · Solve the design" title="Required sample is the smallest N that reaches the declared target power">
         <Readouts columns={4} items={[
-          { label: 'Required total N', value: lab.metrics.requiredTotal.toLocaleString(), detail: `Target ${scenario.targetPower}% power` },
+          { label: 'Required total N', value: lab.metrics.requiredReachable ? lab.metrics.requiredTotal.toLocaleString() : `> ${lab.metrics.requiredTotal.toLocaleString()}`, detail: lab.metrics.requiredReachable ? `Target ${scenario.targetPower}% power` : 'Solver cap reached: target power is not attainable at this cap' },
           { label: 'Achieved power', value: pct(lab.metrics.achievedPower), detail: `β = ${pct(lab.metrics.falseNegativeRate)}` },
-          { label: 'Planned-N MDE', value: `${lab.metrics.detectableRelativeLift.toFixed(1)}%`, detail: 'Relative lift detectable at target power' },
+          { label: 'Planned-N MDE', value: lab.metrics.detectableReachable ? `${lab.metrics.detectableRelativeLift.toFixed(1)}%` : `> ${lab.metrics.detectableRelativeLift.toFixed(0)}%`, detail: lab.metrics.detectableReachable ? 'Relative lift detectable at target power' : 'Even a 200% lift misses target power at planned N' },
           { label: 'Critical z', value: lab.metrics.criticalZ.toFixed(3), detail: `Two-sided α = ${scenario.alpha}%` },
         ]} />
         <Formula lines={[
           `p0 = ${pct(lab.metrics.baselineRate)}    ·    p1 at declared MDE = ${pct(lab.metrics.treatmentRate)}`,
+          'critical difference = zα/2 × sqrt(DE × p̄(1−p̄) × (1/n1 + 1/n0)),  p̄ pooled under the null',
           'SE under alternative = sqrt(DE × [p1(1−p1)/n1 + p0(1−p0)/n0])',
-          'power = P(Z > zα/2 | effect) + P(Z < −zα/2 | effect)',
+          'power = P(estimate beyond ±critical difference | true effect p1 − p0)',
         ]} />
       </Plate>
 

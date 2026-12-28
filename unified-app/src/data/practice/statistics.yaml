@@ -683,12 +683,12 @@ power-sample-size:
     - ["How do you get by with fewer users?", "Reduce noise, for example with CUPED, or choose a more sensitive metric."]
     - ["When do you calculate it?", "Before the test. Afterwards, look at the interval."]
   path:
-    - ask: What is the power of a test?
-      pick: The chance to notice an effect that exists
-      not:
-        - ['The chance that the effect really exists', 'The test cannot know that beforehand.']
-        - ['The size of the effect', 'Power depends on it but is not the same.']
-      why: With 80% power you miss one real effect in five.
+    - ask: Only {c}% of the treatment group actually takes up the offer, so the intention-to-treat effect shrinks to {c}% of the take-up effect. By what factor must the sample grow to keep the same power?
+      with: { c: [50, 70, 25] }
+      answer: 1 / (c / 100) ^ 2
+      digits: 2
+      traps: { 1 / (c / 100): 'Sample scales with the square of the effect, so dilution is squared too.', 'c / 100': 'That is the shrinkage itself, not the compensation.' }
+      steps: ['The estimable effect is multiplied by {= c/100}.', 'Sample goes with 1 ÷ effect².', 'So multiply sample by 1 ÷ {= c/100}² = {= 1/(c/100)^2}.']
     - ask: You need {n} users per group. The page has {v} visitors a day, split evenly between A and B. After how many full days do you have enough?
       with: { n: [14400, 5000], v: [2000, 3000] }
       answer: ceil(2 * n / v)
@@ -713,11 +713,11 @@ power-sample-size:
       why: If only a 30% lift would be visible, the test may not be worth running.
   build:
     title: Plan the test
-    task: 'Return { perGroup, days }. perGroup = ⌈(1.96 + 0.84)² × (p1(1 − p1) + p2(1 − p2)) ÷ (p2 − p1)²⌉, where p2 = base × (1 + lift). days = ⌈2 × perGroup ÷ dailyUsers⌉, but at least 7 and rounded up to full weeks.'
+    task: 'Return { perGroup, days } for a two-sided 5% test with 80% power. perGroup is the users per group needed to detect a relative lift on the base rate, rounded up. days is how long both groups take to fill at dailyUsers per day, at least one full week and rounded up to full weeks.'
     fn: planTest(base, lift, dailyUsers)
     example: [[0.1, 0.2, 1000], { perGroup: 3834, days: 14 }]
     more: [[0.05, 0.1, 5000], [0.3, 1, 100000]]
-    hints: ['p2 is 0.12 in the example.', Round the number of users up before you use it for the days., Full weeks = Math.ceil(days / 7) × 7.]
+    hints: ['The treated rate is the base rate scaled by the lift; each rate contributes its own yes/no variance.', 'The two critical values for 5% two-sided and 80% power sum to about 2.8, and that sum is squared.', 'Round users up before computing days, then round days up to whole weeks with a one-week floor.']
     solution: |
       const target = base * (1 + lift);
       const variance = base * (1 - base) + target * (1 - target);
@@ -726,7 +726,7 @@ power-sample-size:
   drills:
     steps:
       - title: "The rule of thumb"
-        task: "Return the users per group for 80% power: 16 × p × (1 − p) ÷ effect², rounded to a whole number. effect is the difference of the rates."
+        task: "Return the users per group for 80% power at two-sided 5%, using the rule-of-thumb constant 16. p is the base rate and effect is the difference of the rates, rounded to a whole number."
         fn: "usersPerGroup(p, effect)"
         example: [[0.1,0.01], 14400]
         more: [[0.5,0.1],[0.02,0.002]]
@@ -746,13 +746,13 @@ power-sample-size:
         hint: "How does the effect enter the rule of thumb?"
         learned: "Small effects are expensive. Half the effect needs four times the users."
       - title: "What can you see?"
-        task: "Return the smallest difference of rates that you can detect with n users per group and 80% power: √(16 × p(1 − p) ÷ n)."
+        task: "Return the smallest difference of rates that you can detect with n users per group and 80% power, using the same rule-of-thumb constant 16."
         fn: "visibleEffect(p, n)"
         example: [[0.1,14400], 0.01]
         more: [[0.1,1000],[0.5,400]]
         solution: |
           return Math.sqrt((16 * p * (1 - p)) / n);
-        hint: "Solve the rule of thumb for the effect."
+        hint: "Invert the rule of thumb: the detectable effect shrinks with the square root of n."
         learned: "With 1,000 users a rate of 10% must change by almost 4 points. If no idea is that good, do not run the test."
 sequential-testing-peeking:
   recall:
