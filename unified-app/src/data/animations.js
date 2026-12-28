@@ -356,7 +356,7 @@ export const categories = [
     items: [
       { id: 'ab-testing-foundations', name: 'A/B Testing: The Difference Is Not the Rollout', icon: GitBranch, description: 'Randomization, guardrails and practical significance, plus interference, novelty, ratio metrics and segment fishing' },
       { id: 'power-sample-size', name: 'Power & Sample Size: Significance Is a Filter', icon: Scale, description: 'MDE and sample size priced exactly, plus Type M exaggeration, post-hoc power, dilution and solver caps' },
-      { id: 'sequential-testing-peeking', name: 'Sequential Testing & Peeking', icon: Activity, description: 'Planned interim looks, alpha spending, stopping rules, and peeking risk' },
+      { id: 'sequential-testing-peeking', name: 'Sequential Testing: Spend Alpha, Price the Stop', icon: Activity, description: 'Peeking inflation, Lan-DeMets alpha spending, Pocock vs O\'Brien-Fleming max-N cost, always-valid e-values and confidence sequences, stopping bias' },
       { id: 'cuped-variance-reduction', name: 'CUPED: Precision Has Conditions', icon: Scissors, description: 'Stale θ, missing history and ratio metrics price the variance reduction' },
       { id: 'confounding-simpsons-paradox', name: "Confounding & Simpson's Paradox", icon: Shuffle, description: 'Why aggregate effects can reverse across groups when exposure is confounded' },
       { id: 'causal-graphs-dags', name: 'Causal Graphs: Adjustment Has a Price', icon: Network, description: 'Adjustment bias priced exactly, Markov equivalence, instruments and front door' },

@@ -759,18 +759,19 @@ sequential-testing-peeking:
     - ["What is peeking?", "Looking at the results early and stopping when they look good."]
     - ["Why is it a problem?", "Every look is another chance for a false alarm."]
     - ["How bad can it get?", "With daily looks at 5%, the false alarm rate can rise to 20% or more."]
-    - ["What does a sequential test do?", "It uses limits that stay valid however often you look."]
+    - ["What does a sequential test do?", "Group-sequential boundaries stay valid at prespecified looks; always-valid e-values and confidence sequences stay valid at any stopping time, paid for in wider intervals."]
     - ["What is the simplest honest rule?", "Fix the length in advance and decide only at the end."]
     - ["May you stop early for harm?", "Yes, with a rule that you set before the start."]
-    - ["What is alpha spending?", "You divide the allowed error rate over the planned looks."]
+    - ["What is alpha spending?", "A schedule for spending one total alpha budget by information fraction: O'Brien-Fleming hoards it early, Pocock spends almost evenly; both spend exactly alpha at the end."]
     - ["What about stopping because nothing seems to happen?", "That is allowed with a plan, and saves time. Otherwise you may miss real effects."]
   path:
-    - ask: You check your test every day and stop as soon as p < 0.05. What is the problem?
-      pick: You will find effects that do not exist
-      not:
-        - ['You will miss every effect that does exist', 'You find too many, not too few.']
-        - ['The test takes longer', 'It usually stops too early.']
-      why: Every look is another chance for luck to cross the line.
+    - ask: 'A Pocock spending plan has total alpha 5%. At information fraction t = {t}, roughly what percent of alpha has been spent? Pocock spending grows like ln(1 + (e-1)t), reaching 1 at t = 1.'
+      with: { t: [0.2, 0.5, 0.8, 0.1] }
+      answer: 5 * ln(1 + 1.71828 * t)
+      unit: '%'
+      digits: 2
+      traps: { 5 * t: 'That is linear spending. Pocock spends faster than linear early on.', 5: 'The full budget is spent only at the final look.' }
+      steps: ['Pocock cumulative spending is alpha times ln(1 + (e-1)t).', 'At t = {t} that factor is {= ln(1+1.71828*t)}.', 'So about {= 5*ln(1+1.71828*t)}% of the 5% budget is gone, far more than O''Brien-Fleming would spend this early.']
     - ask: If {k} looks were independent, each with a 5% false alarm rate, what is the chance of at least one false alarm, in percent?
       with: { k: [5, 10, 20] }
       answer: 100 * (1 - 0.95 ^ k)

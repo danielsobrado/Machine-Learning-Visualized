@@ -138,7 +138,7 @@ const EQUATION_OVERRIDES = {
   'hypothesis-testing-intuition': 'z=\\frac{observed\\ effect}{standard\\ error}',
   'ab-testing-foundations': '\\hat{\\Delta}=\\hat{p}_T-\\hat{p}_C,\\quad z=\\frac{\\hat{\\Delta}}{SE(\\hat{\\Delta})}',
   'power-sample-size': 'n_{per\\ group}\\approx\\frac{(z_{\\alpha/2}+z_{1-\\beta})^2(\\sigma_C^2+\\sigma_T^2)}{MDE^2}',
-  'sequential-testing-peeking': 'P(any\\ false\\ positive)=1-(1-\\alpha)^k',
+  'sequential-testing-peeking': '\\alpha_{OBF}(t)=2-2\\Phi(z_{\\alpha/2}/\\sqrt{t}),\\quad e_n=\\sqrt{\\rho/(n+\\rho)}\\,e^{S_n^2/2(n+\\rho)}',
   'cuped-variance-reduction': 'Y_{cuped}=Y-\\theta(X-\\bar{X}),\\quad Var(Y_{cuped})\\approx Var(Y)(1-\\rho^2)',
   'confounding-simpsons-paradox': '\\tau_{target}=\\sum_s P_{target}(s)[E(Y\\mid T=1,s)-E(Y\\mid T=0,s)]',
   'causal-graphs-dags': 'Backdoor:\\ T\\leftarrow C\\rightarrow Y,\\quad Collider:\\ T\\rightarrow S\\leftarrow U',
