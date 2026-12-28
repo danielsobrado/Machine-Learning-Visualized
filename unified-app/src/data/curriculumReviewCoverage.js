@@ -33,6 +33,8 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   NUMERICAL_LINEAR_ALGEBRA_AUDITED_LESSON_IDS,
   PROBABILITY_REASONING_AUDITED_LESSON_IDS,
   CURRICULUM_TAIL_AUDITED_LESSON_IDS,
+  // Reviewed at creation with model tests, practice and code lab (2026-12-28).
+  ['jev-decision-models'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

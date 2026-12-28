@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'decision-model-vs-llm',
+    lessonIds: ['jev-decision-models', 'llm-training-objectives', 'calibration'],
+    title: 'Decision model vs generative LLM',
+    left: 'Declared answers, probabilities out',
+    right: 'Open text, tokens out',
+    leftSummary: 'A Jev-style model scores only options the caller declared, in parallel, and returns calibrated probabilities software can threshold.',
+    rightSummary: 'An LLM generates text token by token over an open answer space, so format and category validity are requests, not structure.',
+    commonMistake: 'Treating confidence as accuracy, or the closed Jev architecture as publicly known; temperature changes confidence without changing any winner.',
+    diagnostic: 'Ask who fixed the answer set, what proper scoring rewards, and what coverage a threshold spends to buy selective accuracy.',
+    glossaryTerms: [],
+  },
+  {
     id: 'attention-cache-family',
     lessonIds: ['frontier-llm-architecture-overview', 'multi-head-latent-attention', 'grouped-query-attention', 'kv-cache'],
     title: 'MHA vs MQA vs GQA vs MLA',

@@ -341,6 +341,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'frontier-evaluation-safety': { source: 'eval', groups: ['Pass@k'] },
   'tool-using-reasoning-models': { source: 'frontier', groups: ['Tool call parser', 'Action dispatcher', 'History integration', 'Agent execution loop'] },
   'agentic-coding-systems': { source: 'frontier', groups: ['Hunk apply'] },
+  'jev-decision-models': { source: 'frontier', groups: ['Decision scoring'] },
 
   // Reinforcement learning
   'rl-foundations': { source: 'rl', groups: ['Discounted return'] },

@@ -1881,5 +1881,91 @@ return results;`,
   return content.replace(targetString, replacementString);
 }`,
     explanation: 'Applying localized replacements enables developer agents to make targeted code changes without rewriting entire files.',
+  },
+  // --- JEV DECISION MODELS ---
+  {
+    id: 'jev-softmax-options',
+    stepLabel: '31.1',
+    group: 'Decision scoring',
+    title: 'Softmax over declared options',
+    concept: 'A decision model turns option logits into probabilities that share one fixed budget.',
+    objective: 'Return softmax probabilities for the logits, subtracting the maximum first for stability.',
+    difficulty: 'warmup',
+    starterCode: `function optionProbabilities(logits) {
+  // TODO: stable softmax over exactly the declared options
+  return logits.map(() => 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = actual.length === expected.length && actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9);
+  results.push({ name, actual, expected, passed });
+}
+check('three options', optionProbabilities([2, 1, 0]), [0.6652409557748218, 0.24472847105479764, 0.09003057317038046]);
+check('equal logits split evenly', optionProbabilities([5, 5]), [0.5, 0.5]);
+return results;`,
+    hints: [
+      'Exponentiate each logit minus the largest logit, then divide by the sum.',
+    ],
+    solution: `function optionProbabilities(logits) {
+  const m = Math.max(...logits);
+  const exps = logits.map((z) => Math.exp(z - m));
+  const total = exps.reduce((sum, v) => sum + v, 0);
+  return exps.map((v) => v / total);
+}`,
+    explanation: 'Every declared option steals mass from the others, including irrelevant ones — the option list is part of the input.',
+  },
+  {
+    id: 'jev-log-loss',
+    stepLabel: '31.2',
+    group: 'Decision scoring',
+    title: 'Proper scoring of a decision',
+    concept: 'RLCD-style training rewards the probability placed on the correct answer, not just the winning pick.',
+    objective: 'Return the log loss: negative log of the probability given to the correct option.',
+    difficulty: 'core',
+    starterCode: `function decisionLogLoss(probabilities, label) {
+  // TODO: score the probability on the truth
+  return 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('confident and right', decisionLogLoss([0.9, 0.1], 0), 0.10536051565782628);
+check('confident and wrong', decisionLogLoss([0.01, 0.99], 0), 4.605170185988092);
+return results;`,
+    hints: [
+      'Look at probabilities[label], not at the largest probability.',
+    ],
+    solution: `function decisionLogLoss(probabilities, label) {
+  return -Math.log(probabilities[label]);
+}`,
+    explanation: 'Log loss punishes confident errors without bound, which is what makes honest confidence the optimal strategy.',
+  },
+  {
+    id: 'jev-abstain-threshold',
+    stepLabel: '31.3',
+    group: 'Decision scoring',
+    title: 'Act or escalate',
+    concept: 'Decision models are deployed with a confidence threshold: act above it, escalate below it.',
+    objective: 'Return true when the top probability clears the threshold.',
+    difficulty: 'core',
+    starterCode: `function shouldAct(probabilities, threshold) {
+  // TODO: compare the winning probability with the threshold
+  return false;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Object.is(actual, expected) });
+}
+check('clears threshold', shouldAct([0.8, 0.2], 0.7), true);
+check('below threshold escalates', shouldAct([0.55, 0.45], 0.7), false);
+return results;`,
+    hints: [
+      'The winning probability is Math.max(...probabilities).',
+    ],
+    solution: `function shouldAct(probabilities, threshold) {
+  return Math.max(...probabilities) >= threshold;
+}`,
+    explanation: 'Thresholding trades coverage for selective accuracy: doubtful decisions go to a human or a bigger model.',
   }
 ];

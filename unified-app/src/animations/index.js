@@ -30,6 +30,7 @@ const animationRegistry = {
   'spec-sparse-attention': lazy(() => import('./spec-sparse-attention')),
   'turboquant': lazy(() => import('./turboquant')),
   'grpo-reasoning': lazy(() => import('./grpo-reasoning')),
+  'jev-decision-models': lazy(() => import('./jev-decision-models')),
   'dapo-reasoning-rl': lazy(() => import('./dapo-reasoning-rl')),
   'coconut-latent-reasoning': lazy(() => import('./coconut-latent-reasoning')),
   'recommender-systems-ranking-track': lazy(() => import('./recommender-systems-ranking-track')),

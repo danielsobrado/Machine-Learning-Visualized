@@ -1557,3 +1557,87 @@ agentic-coding-systems:
             .sort();
         hint: "Go through the old tests. The new ones cannot tell you what is gone."
         learned: "\"All tests pass\" means nothing if the failing one was deleted."
+jev-decision-models:
+  recall:
+    - ["What does a Jev-style decision model return?", "Probabilities over answers the caller declared in advance — Choice, Score or Noul — never generated text, so the output is structurally valid by construction."]
+    - ["What are the three typed primitives?", "Choice picks one declared option, Score rates on an ordered rubric, Noul gives the probability a statement is true; each returns a distribution and confidence."]
+    - ["What is the parallel sampler?", "Many typed questions about one shared state are scored together in one pass, instead of generating answer tokens sequentially question by question."]
+    - ["What does RLCD train that accuracy training does not?", "Calibrated confidence: reward follows a proper scoring rule, so honest 70% beats bluffing 95% and confident errors are punished hardest."]
+    - ["Is Jev's architecture public?", "No. TypeSafe discloses primitives, parallel sampling and RLCD, not weights or parameter count; pointer-head designs are how open clones imitate it, not confirmed Jev internals."]
+    - ["Why does adding an irrelevant option change existing probabilities?", "Softmax shares one fixed budget, so every declared option steals mass from the others even if it is never correct."]
+    - ["How is a decision model different from a classifier?", "Similar scoring underneath, different contract: options are supplied per request and read together, many questions share one state, and training targets calibrated probabilities."]
+    - ["What is the standard deployment pattern?", "Automate decisions above a confidence threshold and escalate the rest to a human or bigger model, trading coverage for selective accuracy and expected cost."]
+    - ["What can a decision model never do?", "Propose an option that was not declared, or explain itself in prose; the answer space is fixed by the caller."]
+  path:
+    - ask: 'A decision model gives the correct option probability {p}. What is the log loss on this decision, roughly?'
+      with: { p: [0.5, 0.25, 0.1] }
+      answer: -ln(p)
+      traps: { 1 - p: 'That is the error rate contribution. Log loss grows without bound as the correct probability shrinks.' }
+      steps: ['Log loss scores the probability placed on the truth.', 'It is the negative log of {p}.', 'That is {= -ln(p)}, and it explodes as {p} approaches zero.']
+    - ask: 'You halve the temperature of a decision model. What happens to accuracy and log loss?'
+      pick: Accuracy unchanged, log loss usually worse
+      not:
+        - [Accuracy rises because decisions are more confident, 'Temperature rescales every logit alike, so the winner of each question never changes.']
+        - [Both improve because sharper is better, 'Sharper means errors are made more confidently, which proper scoring punishes.']
+      why: Temperature changes confidence, not rankings. Unearned confidence is exactly what calibration training removes.
+    - ask: 'Of {n} decisions made at 80% confidence, about how many should be right if the model is calibrated?'
+      with: { n: [100, 250, 40] }
+      answer: 0.8 * n
+      traps: { n: 'Calibrated does not mean always right; it means confidence matches the hit rate.' }
+      steps: ['Calibration matches stated confidence to observed frequency.', '80% of {n} decisions.', 'About {= 0.8*n} right, and the rest wrong at full confidence.']
+    - ask: 'A router must never invent a department name. Which model shape fits?'
+      pick: A decision model scoring declared options
+      not:
+        - [An LLM prompted to answer with one word, 'It can still emit a new word; the constraint is a request, not a structure.']
+        - [An LLM with JSON mode, 'JSON mode fixes syntax, not the set of allowed values inside it.']
+      why: Declared options make invalid answers unrepresentable rather than unlikely.
+    - ask: 'Errors cost {e} each and escalating costs 1. Acting on everything makes {w} errors in {n} decisions. What is the expected cost per decision?'
+      with: { e: [10, 20], w: [5, 8], n: [50, 100] }
+      answer: e * w / n
+      traps: { w / n: 'That is the error rate. Multiply by what an error costs.' }
+      steps: ['Total error cost is {e} times {w}.', 'Spread over {n} decisions.', 'That is {= e*w/n} per decision, the number a threshold has to beat.']
+  build:
+    title: Score declared options and decide whether to act
+    task: Given option logits and a threshold, return the winning index, its probability, and whether confidence clears the threshold. Probabilities come from softmax over exactly the declared options.
+    fn: decide(logits, threshold)
+    example: [[[2, 1, 0], 0.6], { index: 0, probability: 0.6652409557748218, act: true }]
+    more: [[[0, 0], 0.6], [[-1, 3, 1], 0.9]]
+    hints: ['Subtract the largest logit before exponentiating, for stability.', 'The winner is the largest probability, which is also the largest logit.', 'Compare the winning probability with the threshold.']
+    solution: |
+      const m = Math.max(...logits);
+      const exps = logits.map((z) => Math.exp(z - m));
+      const total = exps.reduce((sum, v) => sum + v, 0);
+      const probabilities = exps.map((v) => v / total);
+      const index = probabilities.indexOf(Math.max(...probabilities));
+      return { index, probability: probabilities[index], act: probabilities[index] >= threshold };
+  drills:
+    steps:
+      - title: "Pointer score"
+        task: "Return the dot product of the question vector and the option vector."
+        fn: "pointerScore(question, option)"
+        example: [[[1, 2], [3, 4]], 11]
+        more: [[[0, 0], [5, 5]], [[1, -1], [2, 2]]]
+        solution: |
+          return question.reduce((sum, value, i) => sum + value * option[i], 0);
+        hint: "Multiply matching coordinates and add them up."
+        learned: "A pointer head scores each declared option by alignment with the question, which is why options are read together."
+      - title: "Confident and wrong"
+        task: "logLoss should return the negative log of the probability given to the correct option. It currently rewards confidence in the wrong answer."
+        fn: "logLoss(probabilities, label)"
+        example: [[[0.9, 0.1], 0], 0.10536051565782628]
+        more: [[[0.5, 0.5], 1], [[0.01, 0.99], 0]]
+        broken: |
+          return -Math.log(Math.max(...probabilities));
+        solution: |
+          return -Math.log(probabilities[label]);
+        hint: "Which probability does the loss look at: the largest, or the true one?"
+        learned: "Proper scoring looks at the truth, so bluffing confidence is punished without bound."
+      - title: "Escalate the doubtful"
+        task: "Return how many decisions fall below the threshold and must be escalated."
+        fn: "escalations(confidences, threshold)"
+        example: [[[0.95, 0.4, 0.7], 0.7], 1]
+        more: [[[0.9, 0.9], 0.5], [[], 0.5]]
+        solution: |
+          return confidences.filter((c) => c < threshold).length;
+        hint: "Count the confidences that do not clear the bar."
+        learned: "Coverage is what a threshold spends to buy selective accuracy."

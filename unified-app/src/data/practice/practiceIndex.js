@@ -39,7 +39,7 @@ export const PRACTICE_FILES = Object.freeze({
       'qwen-reasoning-control', 'frontier-llm-architecture-overview', 'frontier-moe-systems', 'reasoning-rlvr-grpo',
       'test-time-compute-thinking-budgets', 'long-context-frontier-models', 'omni-multimodal-architectures',
       'diffusion-language-models', 'efficient-llm-serving', 'frontier-evaluation-safety',
-      'tool-using-reasoning-models', 'agentic-coding-systems',
+      'tool-using-reasoning-models', 'agentic-coding-systems', 'jev-decision-models',
     ],
   },
   networks: {

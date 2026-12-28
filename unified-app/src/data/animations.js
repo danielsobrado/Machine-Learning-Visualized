@@ -238,6 +238,12 @@ export const categories = [
         icon: Code2,
         description: 'How coding agents inspect repos, plan changes, edit files, run tests, review diffs, roll back, and request approval',
       },
+      {
+        id: 'jev-decision-models',
+        name: 'Jev Decision Models: Probabilities, No Text',
+        icon: Scale,
+        description: 'State plus typed Choice/Score/Noul questions scored in parallel; RLCD proper scoring, calibration, option dilution and abstain thresholds on a trained toy scorer',
+      },
     ],
   },
   {

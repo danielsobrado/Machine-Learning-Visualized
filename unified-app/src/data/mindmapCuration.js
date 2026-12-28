@@ -222,6 +222,12 @@ export const MINDMAP_CURATIONS = {
     'What failure metric signals that an agent has entered an infinite tool loop or suffered prompt injection?',
     'Tools are action policies inside a reinforcement learning loop; safety, latency, cost, and permission gates are core constraints.',
   ],
+  'jev-decision-models': [
+    'What answers may the model give, and who fixed that set before it saw the state?',
+    'Trace a state plus typed Choice, Score and Noul questions through one parallel scoring pass to probabilities.',
+    'Which readout separates honest confidence from bluffing: accuracy, log loss, or calibration error?',
+    'Decision models trade open-ended generation for structurally valid, thresholdable probabilities; the option list is part of the input.',
+  ],
   'agentic-coding-systems': [
     'What does the agent know, what changed, and how does it prove the patch is safe?',
     'Trace an issue through repo search, plan, edit, tests, retry, diff review, checkpoint, and approval.',

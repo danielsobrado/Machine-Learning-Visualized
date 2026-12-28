@@ -106,6 +106,7 @@ const EQUATION_OVERRIDES = {
   'efficient-llm-serving': 't_{\\text{step}} \\ge \\max\\left(\\frac{\\text{FLOPs}}{\\text{peak}}, \\frac{\\text{weight+KV bytes}}{\\text{bandwidth}}\\right) \\quad \\text{goodput}=\\frac{\\text{requests within SLO}}{\\text{s}}',
   'frontier-evaluation-safety': '\\text{pass@}k=1-(1-p)^k,\\quad \\text{pass}^k=p^k,\\quad 0/n \\Rightarrow p \\lesssim 3/n\\ (95\\%)',
   'tool-using-reasoning-models': 'P(\\text{chain ok})=p^n,\\quad P(\\text{step ok})=\\frac{p(1-f)}{1-r}\\left(1-r^{A}\\right)',
+  'jev-decision-models': 'p_i=\\operatorname{softmax}_i(q\\cdot k_i),\\quad \\mathcal{L}=-\\log p_{correct},\\quad \\text{act iff } \\max_i p_i\\ge\\tau',
   'agentic-coding-systems': '\\text{solved}=\\text{correct fix}\\land\\neg\\text{regression (hidden tests)},\\quad \\text{pass@}k=1-(1-p)^k',
   'rag-chunking-context': 'chunks=\\operatorname{Split}(D,size,overlap)\\quad pack=\\arg\\max_{token\\ budget}\\sum relevance',
   'rag-vector-indexing': '\\operatorname{ANN}(q,I)\\approx \\arg\\max_{x_i\\in D}\\cos(q,x_i)',
@@ -949,6 +950,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Run the seeded simulation: one-shot vs test loop vs best-of-n on identical tasks, sweep attempts, retrieval recall/precision, test coverage, flakiness and patch scope, and watch tokens per solve.',
     'Mistake to avoid: visible pass is not solved. With weak coverage the loop ships visible-passing patches almost always while a third are symptom patches; with no tests, retries gain nothing.',
     'Check understanding by explaining why doubling retries raised visible pass rate but barely moved hidden solve rate.'
+  ),
+  'jev-decision-models': cardSet(
+    'Jev-style decision models score declared answers in parallel and return calibrated probabilities, never generated text.',
+    'Think judge, not author: the caller fixes the answer space (Choice, Score, Noul), so invalid outputs are unrepresentable and software can branch on confidence directly.',
+    'A pointer scorer gives p_i = softmax_i(q · k_i) over exactly the declared options; RLCD training rewards a proper scoring rule, so honest confidence beats bluffing and confident errors cost most.',
+    'Train the toy scorer on seeded synthetic decisions, then move temperature, extra irrelevant options and the abstain threshold while accuracy, log loss, ECE and expected cost are measured on held-out data.',
+    'Mistake to avoid: treating the closed Jev architecture as known, or confidence as accuracy. Temperature changes confidence without changing any winner, and extra options dilute every probability.',
+    'Check understanding by explaining why halving temperature leaves accuracy flat but worsens log loss, and what coverage a threshold spends to buy selective accuracy.'
   ),
   'test-time-compute-thinking-budgets': cardSet(
     'Test-time compute is budget allocation: the same tokens buy one long attempt, many short attempts, or attempts plus a verifier, and the best split is interior.',
