@@ -1213,3 +1213,17 @@ jev-decision-models:
       choice: [1.6, 0.7, 0.1, -0.6]
       score: [-0.8, 0.2, 1.1, 0.6, -0.2]
       noul: [0.9, -0.4]
+
+dbscan:
+  title: Clusters grow through dense points, or not at all
+  caption: Real DBSCAN on seeded data with known labels. Core points glow in their cluster colour, border points are smaller, noise stays steel, and faint circles show eps neighbourhoods around sampled core points. The wave flashes points by expansion depth from each cluster's first core point. Shrink eps and clusters fragment; grow it and bridges chain them together.
+  controls:
+    - { id: dataset, type: choice, label: Data, value: moons, options: [{ id: moons, label: Moons }, { id: blobs, label: Blobs }, { id: varying, label: Varying density }] }
+    - { id: eps, type: range, label: eps, min: 0.05, max: 0.4, step: 0.01, value: 0.14, digits: 2 }
+    - { id: minPts, type: range, label: minPts, min: 2, max: 20, step: 1, value: 6, digits: 0 }
+    - { id: reseed, type: action, label: New sample }
+  sim:
+    seed: 5
+    aspect: 1.7
+    noiseShare: 0.04
+    epsCircles: 90

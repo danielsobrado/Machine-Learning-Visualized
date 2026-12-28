@@ -59,4 +59,5 @@ export const SHOWPIECE_SIMS = {
   tokenization: () => import('./sims/fertilityTiles.js'),
   'flash-attention': () => import('./sims/tileStream.js'),
   'jev-decision-models': () => import('./sims/decisionFan.js'),
+  dbscan: () => import('./sims/densityField.js'),
 };

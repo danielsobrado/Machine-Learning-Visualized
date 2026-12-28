@@ -1920,3 +1920,120 @@ data-engineering-for-ml-track:
           return [...byId.values()].sort((a, b) => a.id - b.id);
         hint: "A Map keeps the last value that you set for a key."
         learned: "If a failed job can simply run again, you sleep better."
+dbscan:
+  recall:
+    - ["What is a core point?", "A point with at least minPts points within eps, counting itself; core points are the seeds and conduits of clusters."]
+    - ["What are border and noise points?", "Border points are non-core points inside a core point's neighbourhood; noise points are reached by no core point and get label −1 instead of a forced cluster."]
+    - ["How does a cluster grow?", "By density-reachability: chains of core points, each within eps of the next, carry one label along the whole chain, which is why clusters can bend."]
+    - ["Why can one bridge merge two clusters?", "Reachability is transitive through core points, so a thin dense chain between groups makes them one density-connected set; there is no centre pulling back."]
+    - ["Why does varying density break DBSCAN?", "One global eps is one density threshold: the value that keeps a sparse cluster whole chains it into a dense neighbour, and the value that separates them fragments the sparse one. HDBSCAN hierarchies relax this."]
+    - ["How do you choose eps?", "From a k-distance curve: sorted distances to the (minPts−1)-th neighbour stay low inside clusters and climb for noise; the knee suggests eps."]
+    - ["Why does scaling matter so much?", "eps is a distance with units, so rescaling an axis reshapes every neighbourhood; clusters merge or split with no data changing."]
+    - ["What is not deterministic in DBSCAN?", "Border points reachable from two clusters join whichever expansion reaches them first; core points and noise are stable."]
+    - ["DBSCAN or k-means?", "DBSCAN for non-convex shapes and explicit noise with a meaningful density scale; k-means when round, similar-sized clusters and full assignment are actually wanted."]
+  path:
+    - ask: 'Step 1, recognition. Two crescent moons plus scattered background points. Which method can label the background as noise instead of forcing it into a cluster?'
+      pick: DBSCAN, with eps matched to the crescent density
+      not:
+        - ['k-means with k set to two', 'k-means assigns every point to a centre, background included, and cuts crescents with straight bisectors.']
+        - ['k-means with a much larger k', 'More centres still assign every point and slice the moons; nothing becomes noise.']
+      why: Density clusters follow the crescent shape, and points reached by no core point stay unlabelled. That is the bounded claim; the parameters decide whether it holds.
+    - ask: 'Step 2, mechanism. minPts is {m}, counting the point itself. A point has {n} other points within eps. Is it core?'
+      with: { m: [6, 5], n: [4, 3] }
+      answer: 0
+      traps: { 1: 'Count the point itself: the total is still below minPts, so it can at most be border.' }
+      steps: ['Neighbours plus itself: {n} + 1 = {= n+1}.', 'Core needs at least {m}.', '{= n+1} is below {m}, so not core — border if a core point reaches it, else noise.']
+    - ask: 'Step 3, calculation. A cluster chain has core points spaced {s} apart. eps is {e}. How many core-to-core hops can the chain span over a distance of {d}?'
+      with: { s: [0.08, 0.09], e: [0.1, 0.12], d: [0.8, 0.9] }
+      answer: d / s
+      traps: { d / e: 'Hops are set by the actual spacing of core points, as long as each hop is within eps.', e / s: 'That is one hop measured in eps units, not the number of hops.' }
+      steps: ['Each hop covers the spacing {s}, and {s} is within eps {e}, so the chain holds.', 'Distance {d} divided by spacing {s}.', 'That is {= d/s} hops — reachability is transitive, however long the chain.']
+    - ask: 'Step 4, diagnosis. Raising eps fixed the fragmented sparse cluster but merged it into the dense one, and lowering eps splits them but fragments the sparse one again. What is wrong?'
+      pick: 'One global density threshold cannot fit both clusters'
+      not:
+        - ['minPts is simply set too high for this data', 'Lowering minPts makes more points core everywhere, which merges sooner; the density contrast remains.']
+        - ['The clusters need standardising before anything else', 'Scaling changes units for both clusters alike; their relative density difference is still there.']
+      why: Varying density is DBSCAN's structural limit, not a tuning failure. A hierarchy over density levels, as in HDBSCAN, is the usual escape.
+    - ask: 'Step 5, design. You must cluster locations where one axis is kilometres and the other is seconds, and a thin bridge of points joins two towns. What do you do before trusting DBSCAN here?'
+      pick: 'Fix the metric and units first, then check bridge sensitivity across eps'
+      not:
+        - ['Raise minPts until the bridge points stop being core', 'That also thins real cluster edges, and the unit mismatch still defines every neighbourhood.']
+        - ['Accept the merged cluster, since density connected them', 'The connection may be an artefact of mixed units; eps has no meaning until the metric does.']
+      why: eps is a distance in whatever units you feed it. Metric first, then eps from a k-distance curve, then sensitivity checks around it.
+  build:
+    title: Build DBSCAN
+    task: 'Compose the drills: label every point with its cluster id, or −1 for noise. Clusters grow from core points through density-reachability; border points join the first cluster that reaches them. minPts counts the point itself.'
+    fn: dbscan(points, eps, minPts)
+    example: [[[[0, 0], [0.05, 0], [0, 0.05], [0.05, 0.05], [0.14, 0], [2, 2]], 0.1, 4], [0, 0, 0, 0, 0, -1]]
+    more: [[[[0, 0], [0.08, 0], [0.14, 0], [0.24, 0]], 0.1, 2], [[[0, 0], [1, 1]], 0.1, 2]]
+    hints: ['Reuse the neighbour and core drills to mark core points first.', 'Expand breadth-first from each unlabelled core point, following only core points onward.', 'Border points take the label but do not expand the frontier.']
+    solution: |
+      const neighbours = points.map(([x, y]) => points
+        .map(([px, py], j) => (Math.hypot(px - x, py - y) <= eps ? j : -1))
+        .filter((j) => j >= 0));
+      const core = neighbours.map((list) => list.length >= minPts);
+      const labels = points.map(() => -1);
+      let cluster = 0;
+      for (let i = 0; i < points.length; i += 1) {
+        if (labels[i] !== -1 || !core[i]) continue;
+        const queue = [i];
+        labels[i] = cluster;
+        while (queue.length) {
+          const current = queue.shift();
+          for (const j of neighbours[current]) {
+            if (labels[j] !== -1) continue;
+            labels[j] = cluster;
+            if (core[j]) queue.push(j);
+          }
+        }
+        cluster += 1;
+      }
+      return labels;
+  drills:
+    steps:
+      - title: "Eps neighbourhood"
+        task: "Return the indices of all points within eps of the given point, including itself."
+        fn: "neighbours(points, index, eps)"
+        example: [[[[0, 0], [0.05, 0], [1, 1]], 0, 0.1], [0, 1]]
+        more: [[[[0, 0], [0.3, 0]], 0, 0.1], [[[0, 0]], 0, 0.5]]
+        solution: |
+          const [x, y] = points[index];
+          return points
+            .map(([px, py], j) => (Math.hypot(px - x, py - y) <= eps ? j : -1))
+            .filter((j) => j >= 0);
+        hint: "Distance from the chosen point decides membership; the point itself is at distance zero."
+        learned: "Every DBSCAN decision is built from these neighbourhoods; eps has the units of the features."
+      - title: "Core or not"
+        task: "isCore should say whether a point has at least minPts points within eps, counting itself. It currently forgets the point itself."
+        fn: "isCore(points, index, eps, minPts)"
+        example: [[[[0, 0], [0.05, 0], [0, 0.05]], 0, 0.1, 3], true]
+        more: [[[[0, 0], [0.05, 0]], 0, 0.1, 3], [[[0, 0]], 0, 0.1, 1]]
+        broken: |
+          const [x, y] = points[index];
+          const others = points.filter(([px, py], j) => j !== index && Math.hypot(px - x, py - y) <= eps);
+          return others.length >= minPts;
+        solution: |
+          const [x, y] = points[index];
+          const count = points.filter(([px, py]) => Math.hypot(px - x, py - y) <= eps).length;
+          return count >= minPts;
+        hint: "Which convention does minPts use here: neighbours only, or the point included?"
+        learned: "The off-by-one convention changes every core decision at the boundary; state it, as scikit-learn does."
+      - title: "Expand one cluster"
+        task: "Given neighbour lists and which points are core, return the indices reachable from the start core point: follow core points onward, include border points, stop there."
+        fn: "expand(neighbours, core, start)"
+        example: [[[[1], [0, 2], [1, 3], [2]], [true, true, true, false], 0], [0, 1, 2, 3]]
+        more: [[[[1], [0]], [true, false], 0], [[[1, 2], [0], [0]], [true, false, false], 0]]
+        solution: |
+          const seen = new Set([start]);
+          const queue = [start];
+          while (queue.length) {
+            const current = queue.shift();
+            for (const j of neighbours[current]) {
+              if (seen.has(j)) continue;
+              seen.add(j);
+              if (core[j]) queue.push(j);
+            }
+          }
+          return [...seen].sort((a, b) => a - b);
+        hint: "Breadth-first, but only core points extend the frontier."
+        learned: "This transitivity is chaining: it bends clusters around moons and merges them across bridges."

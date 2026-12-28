@@ -2130,4 +2130,145 @@ return results;`,
 }`,
     explanation: 'The final pipeline helper composes robust preprocessing primitives.',
   },
+
+  // --- DBSCAN: gradual ramp neighbours -> core -> expansion -> full labelling ---
+  {
+    id: 'dbscan-neighbours',
+    stepLabel: '48.1',
+    group: 'Density clustering',
+    title: 'Eps neighbourhood',
+    description: 'Return the indices of all points within eps of the given point, including itself.',
+    concept: 'Eps neighbourhoods define density.',
+    objective: 'Return indices within eps, itself included.',
+    difficulty: 'warmup',
+    starterCode: `function neighbours(points, index, eps) {
+  // TODO: keep indices whose distance to points[index] is within eps.
+  return [];
+}`,
+    solution: `function neighbours(points, index, eps) {
+  const [x, y] = points[index];
+  return points
+    .map(([px, py], j) => (Math.hypot(px - x, py - y) <= eps ? j : -1))
+    .filter((j) => j >= 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Object.is(actual, expected) });
+}
+check('two inside', JSON.stringify(neighbours([[0,0],[0.05,0],[1,1]],0,0.1)), '[0,1]');
+check('only itself', JSON.stringify(neighbours([[0,0],[0.3,0]],0,0.1)), '[0]');
+return results;`,
+    hints: ['Distance from the chosen point decides membership.', 'The point itself is at distance zero, so it is always included.'],
+    explanation: 'Every DBSCAN decision is built from these neighbourhoods, and eps carries the units of the features.',
+  },
+  {
+    id: 'dbscan-core',
+    stepLabel: '48.2',
+    group: 'Density clustering',
+    title: 'Core or not',
+    description: 'Return true when a point has at least minPts points within eps, counting itself.',
+    concept: 'Core points seed clusters.',
+    objective: 'Apply the minPts test counting the point itself.',
+    difficulty: 'warmup',
+    starterCode: `function isCore(points, index, eps, minPts) {
+  // TODO: count the neighbourhood, itself included, against minPts.
+  return false;
+}`,
+    solution: `function isCore(points, index, eps, minPts) {
+  const [x, y] = points[index];
+  const count = points.filter(([px, py]) => Math.hypot(px - x, py - y) <= eps).length;
+  return count >= minPts;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Object.is(actual, expected) });
+}
+check('core at boundary', isCore([[0,0],[0.05,0],[0,0.05]],0,0.1,3), true);
+check('below threshold', isCore([[0,0],[0.05,0]],0,0.1,3), false);
+return results;`,
+    hints: ['Reuse the neighbourhood idea from the previous drill.', 'minPts counts the point itself, the scikit-learn convention.'],
+    explanation: 'The off-by-one convention changes core decisions at the boundary; state it explicitly.',
+  },
+  {
+    id: 'dbscan-expand',
+    stepLabel: '48.3',
+    group: 'Density clustering',
+    title: 'Expand one cluster',
+    description: 'Given neighbour lists and core flags, return sorted indices reachable from the start core point, following only core points onward.',
+    concept: 'Density-reachability grows one cluster.',
+    objective: 'Expand through core points, stopping at border points.',
+    difficulty: 'core',
+    starterCode: `function expand(neighbours, core, start) {
+  // TODO: breadth-first; border points join but do not extend.
+  return [start];
+}`,
+    solution: `function expand(neighbours, core, start) {
+  const seen = new Set([start]);
+  const queue = [start];
+  while (queue.length) {
+    const current = queue.shift();
+    for (const j of neighbours[current]) {
+      if (seen.has(j)) continue;
+      seen.add(j);
+      if (core[j]) queue.push(j);
+    }
+  }
+  return [...seen].sort((a, b) => a - b);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Object.is(actual, expected) });
+}
+check('chain with border', JSON.stringify(expand([[1],[0,2],[1,3],[2]],[true,true,true,false],0)), '[0,1,2,3]');
+check('border stops', JSON.stringify(expand([[1],[0]],[true,false],0)), '[0,1]');
+return results;`,
+    hints: ['Track visited points so chains cannot loop.', 'Only core points push their neighbours onto the frontier.'],
+    explanation: 'This transitivity is chaining: it bends clusters around moons and merges them across bridges.',
+  },
+  {
+    id: 'dbscan-labels',
+    stepLabel: '48.4',
+    group: 'Density clustering',
+    title: 'Label everything',
+    description: 'Compose the drills: cluster id per point, or -1 for noise. Border points join the first cluster that reaches them.',
+    concept: 'Full DBSCAN labelling with noise.',
+    objective: 'Compose neighbourhoods, core flags and expansion.',
+    difficulty: 'build',
+    starterCode: `function dbscan(points, eps, minPts) {
+  // TODO: neighbourhoods, core flags, then expand from each unlabelled core point.
+  return points.map(() => -1);
+}`,
+    solution: `function dbscan(points, eps, minPts) {
+  const lists = points.map(([x, y]) => points
+    .map(([px, py], j) => (Math.hypot(px - x, py - y) <= eps ? j : -1))
+    .filter((j) => j >= 0));
+  const core = lists.map((list) => list.length >= minPts);
+  const labels = points.map(() => -1);
+  let cluster = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    if (labels[i] !== -1 || !core[i]) continue;
+    const queue = [i];
+    labels[i] = cluster;
+    while (queue.length) {
+      const current = queue.shift();
+      for (const j of lists[current]) {
+        if (labels[j] !== -1) continue;
+        labels[j] = cluster;
+        if (core[j]) queue.push(j);
+      }
+    }
+    cluster += 1;
+  }
+  return labels;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Object.is(actual, expected) });
+}
+check('cluster plus noise', JSON.stringify(dbscan([[0,0],[0.05,0],[0,0.05],[0.05,0.05],[0.14,0],[2,2]],0.1,4)), '[0,0,0,0,0,-1]');
+check('all noise', JSON.stringify(dbscan([[0,0],[1,1]],0.1,2)), '[-1,-1]');
+return results;`,
+    hints: ['Mark core points before any expansion.', 'Unlabelled non-core points stay -1 unless an expansion reaches them.'],
+    explanation: 'The full algorithm is the three drills composed; noise is what no core point reaches.',
+  },
 ];

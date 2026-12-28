@@ -332,6 +332,7 @@ export const categories = [
       { id: 'tree-ensembles', name: 'Tree Ensembles: Greedy, Biased, Flat', icon: GitBranch, description: 'Greedy XOR failure, split-search and importance bias, pruning, instability, leaf calibration and flat extrapolation' },
       { id: 'time-series-forecasting-track', name: 'Time Series & Forecasting', icon: LineChart, description: 'Rolling splits, lag features, autocorrelation, seasonality, leakage, metrics, and backtesting' },
       { id: 'data-engineering-for-ml-track', name: 'Data Engineering for ML', icon: Database, description: 'Point-in-time joins, watermarks, idempotent backfills, schema contracts, freshness, and train/serve skew measured on a seeded event stream' },
+      { id: 'dbscan', name: 'DBSCAN: Density, Not Centres', icon: CircleDot, description: 'Core, border and noise points, density-reachability and chaining, varying-density failure and k-distance eps choice scored against known labels' },
     ],
   },
   {
@@ -849,6 +850,17 @@ const CURRICULUM_OVERRIDES = {
       'Predict how unequal variance, elongated shapes and feature scaling break the equal-spheres assumption',
     ],
     commonMisconception: 'Choosing k is not discovering the number of groups: converged, balanced clusters are not evidence of real groups, on elongated strips k-means converges to a chance-level cut, and inertia falls smoothly even on a single Gaussian.',
+  },
+  dbscan: {
+    difficulty: 'beginner',
+    estimatedMinutes: 16,
+    prerequisites: ['k-means', 'feature-scaling-preprocessing'],
+    learningObjectives: [
+      'Classify points as core, border or noise from eps and minPts, counting the point itself',
+      'Trace cluster growth by density-reachability and explain chaining and border order-dependence',
+      'Predict why varying density defeats a single eps and choose eps from a k-distance curve',
+    ],
+    commonMisconception: 'DBSCAN does not discover the true number of clusters for free: eps is a density prior with units, one bridge of core points merges separate groups, and clusters of different densities cannot both be right at any single eps.',
   },
   'logistic-regression': {
     difficulty: 'beginner',
@@ -2230,7 +2242,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',
     'frontier-evaluation-safety', 'rag-retrieval-evaluation',
   ],
-  clustering: ['k-means'],
+  clustering: ['k-means', 'dbscan'],
   matrix: [
     'matrix-multiplication', 'matrix-decompositions', 'fundamental-subspaces',
     'least-squares-projection', 'pseudoinverse', 'change-of-basis',

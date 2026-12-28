@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'dbscan-vs-kmeans',
+    lessonIds: ['dbscan', 'k-means'],
+    title: 'Density clusters vs centroid clusters',
+    left: 'Dense regions, noise allowed',
+    right: 'Nearest centre, everything assigned',
+    leftSummary: 'DBSCAN grows clusters through core-point chains, follows non-convex shapes and labels sparse points as noise.',
+    rightSummary: 'k-means partitions every point among k centres, assuming roughly spherical, similar-sized clusters.',
+    commonMistake: 'Treating eps as discovered rather than chosen: it is a density prior with units, and varying density defeats any single value.',
+    diagnostic: 'Ask what happens to a bridge of points, a sparse cluster, and a point far from everything under each method.',
+    glossaryTerms: [],
+  },
+  {
     id: 'decision-model-vs-llm',
     lessonIds: ['jev-decision-models', 'llm-training-objectives', 'calibration'],
     title: 'Decision model vs generative LLM',

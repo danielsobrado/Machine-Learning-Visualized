@@ -130,6 +130,7 @@ const EQUATION_OVERRIDES = {
   'cross-entropy': 'H(p,q)=-\\sum_x p(x)\\log q(x)',
   'cosine-similarity': '\\cos(\\theta)=\\frac{u\\cdot v}{\\lVert u\\rVert\\lVert v\\rVert}',
   pca: 'X_c^TX_c v_i=\\lambda_i v_i',
+  dbscan: '\\text{core}(p)\\iff |N_{\\varepsilon}(p)|\\ge\\text{minPts},\\quad \\text{noise}=-1',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
   'bayes-rule-ml': '\\log\\frac{P(y\\mid x)}{1-P(y\\mid x)}=\\log\\frac{P(y)}{1-P(y)}+\\log\\frac{P(x\\mid y)}{P(x\\mid \\neg y)}',
@@ -686,6 +687,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Manipulate correlation, noise, and component count to see how projection changes reconstruction.',
     'Mistake to avoid: PCA does not use labels, so high variance is not automatically predictive signal.',
     'Check understanding by explaining why the blue PC1 axis changes when the cloud rotates.',
+  ),
+  dbscan: cardSet(
+    'DBSCAN groups points by density: core points seed clusters, chains of core points grow them, and sparse points are noise.',
+    'Think flood fill through crowded ground: where points are packed within eps of each other the cluster spreads, and where they thin out it stops.',
+    'A point is core when at least minPts points (itself included) lie within eps; clusters are maximal density-connected sets plus border points, scored here by ARI against planted labels.',
+    'Move eps and minPts across moons, blobs and varying-density data and watch fragmentation, chaining merges and noise share trade against ARI.',
+    'Mistake to avoid: eps is a chosen density prior with units, not a discovered truth; one bridge merges clusters and varying density defeats every single eps.',
+    'Check understanding by predicting what raising eps does to a sparse cluster next to a dense one, and why no value fixes both.',
   ),
   'k-means': cardSet(
     'K-means groups unlabeled points around a chosen number of centroids, assuming round, similarly sized clusters.',

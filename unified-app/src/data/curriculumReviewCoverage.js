@@ -35,6 +35,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   CURRICULUM_TAIL_AUDITED_LESSON_IDS,
   // Reviewed at creation with model tests, practice and code lab (2026-12-28).
   ['jev-decision-models'],
+  ['dbscan'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([
