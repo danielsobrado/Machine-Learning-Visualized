@@ -3,6 +3,7 @@ import { Dices, GitBranch, RefreshCw, Thermometer } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import { BEAM_TREE, SAMPLING_DEFAULTS, STRATEGIES, TOKEN_LOGITS } from './samplingConfig';
 import { buildSamplingLab } from './samplingModel';
+import SamplingAuditLab from './SamplingAuditLab';
 
 function Stat({ label, value, detail }) {
   return (
@@ -40,10 +41,11 @@ export default function SamplingStrategiesAnimation() {
     <div className="space-y-6">
       <section className="rounded-lg border border-slate-200 bg-white p-5">
         <p className="text-xs font-black uppercase tracking-wide text-cyan-700">Inference-time decoding</p>
-        <h2 className="mt-1 text-2xl font-black text-slate-950">Sampling Strategies</h2>
+        <h2 className="mt-1 text-2xl font-black text-slate-950">Sampling: Truncation Is a Bias</h2>
         <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-700">
-          Start with logits, turn them into probabilities, apply exactly one decoding rule, renormalize if filtering removed mass,
-          then actually sample. Beam search is different: it tracks sequence probability instead of sampling a single next token.
+          Start with logits, turn them into probabilities, apply one decoding rule at a time below, renormalize if filtering removed mass,
+          then actually sample. Real APIs stack several rules in a fixed order — the audit plate prices what the stack does.
+          Beam search is different: it tracks sequence probability instead of sampling a single next token.
         </p>
       </section>
 
@@ -157,20 +159,7 @@ export default function SamplingStrategiesAnimation() {
         </section>
       )}
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-4 text-sm leading-6 text-cyan-950">
-          <strong className="block text-xs uppercase tracking-wide text-cyan-700">Fixed bug</strong>
-          Temperature sampling now uses the full vocabulary. Top-k and top-p no longer leak into strategies where they do not belong.
-        </div>
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-          <strong className="block text-xs uppercase tracking-wide text-amber-700">Real randomness</strong>
-          The displayed token is now produced by deterministic seeded sampling, not by picking the first surviving row.
-        </div>
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950">
-          <strong className="block text-xs uppercase tracking-wide text-emerald-700">Sequence score</strong>
-          Beam search now multiplies conditional probabilities, equivalently adding log probabilities, instead of showing hard-coded scores.
-        </div>
-      </section>
+      <SamplingAuditLab />
 
       <button type="button" onClick={() => setSeed(SAMPLING_DEFAULTS.seed)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800">
         <RefreshCw size={16} /> Reset sample seed

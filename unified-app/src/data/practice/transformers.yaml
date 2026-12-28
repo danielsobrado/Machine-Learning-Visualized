@@ -385,41 +385,43 @@ sampling-strategies:
     - ["What do you use for facts or code?", "A low temperature."]
     - ["Does temperature 0 guarantee identical answers?", "Almost. Rounding and batching can still cause small differences."]
   path:
-    - ask: What does a lower temperature do to the next-token probabilities?
-      pick: It favours the likely tokens even more
+    - ask: A sampler divides every logit by a temperature below 1, then draws. What changed?
+      pick: Likely tokens got even more of the mass
       not:
-        - ['It removes all but the top tokens', 'That is top-k. Temperature keeps every token possible.']
-        - ['It makes all tokens equally likely', 'A very high temperature does that.']
-      why: Scores are divided by the temperature, so gaps grow when it is below 1.
-    - ask: Two tokens have scores {s} and 0. What is the probability of the first at temperature {t}?
-      with: { s: [2, 1], t: [0.5, 2] }
-      answer: 1 / (1 + exp(-s / t))
-      traps: { 1 / (1 + exp(-s * t)): 'Divide the scores by the temperature instead of multiplying.', 1 / (1 + exp(-s)): 'That is temperature 1.' }
-      steps: ['Scaled score: {s} ÷ {t} = {= s/t}.', 'e^{= s/t} = {= exp(s/t)}, against e^0 = 1.', '{= exp(s/t)} ÷ {= exp(s/t)+1} = {= 1/(1+exp(-s/t))}.']
-    - ask: The probabilities are {a}, 0.2, 0.15 and the rest. Top-p with p = {p} keeps the smallest set that reaches p. How many tokens stay?
-      with: { a: [0.5, 0.6], p: [0.65, 0.55, 0.4] }
-      answer: 1 + min(1, ceil(max(0, p - a)))
-      traps: { 3: 'You added one token too many. Stop as soon as the sum reaches p.' }
-      steps: ['Add from the most likely down: {a}, then {= a+0.2}.', 'Stop once the sum is at least {p}.', 'Tokens kept: {= 1+min(1,ceil(max(0,p-a)))}.']
-    - ask: With greedy decoding, a story repeats the same sentence forever. What is going on?
-      pick: Each repeat makes the next repeat more likely
+        - ['All but the top few tokens were removed', 'That is a filter like top-k. Temperature keeps every token possible, just reweighted.']
+        - ['Every token became equally likely', 'That is the high-temperature limit. Below 1 the gaps between logits grow.']
+      why: Dividing by a number below 1 stretches logit gaps, so softmax concentrates. Nothing is truncated yet.
+    - ask: Probabilities are {a}, 0.2, 0.15 and the rest. Top-p with p = {p} keeps the smallest ranked set reaching p, then renormalises. What probability does the top token get sampled with?
+      with: { a: [0.5, 0.6], p: [0.65, 0.55] }
+      answer: a / (a + 0.2)
+      digits: 3
+      traps: { a: 'That is the pre-filter probability. Renormalisation inflates survivors because the tail mass is redistributed.', a / p: 'The kept set overshoots p: it holds the top two tokens, whose mass is more than p. Divide by the retained mass, not by p.' }
+      steps: ['Ranked mass: {a} alone is below {p}, adding 0.2 reaches {= a+0.2}.', 'Retained mass is {= a+0.2}, not exactly {p}.', 'Top token after renormalising: {a} ÷ {= a+0.2} = {= a/(a+0.2)}.']
+    - ask: Same model, same top-p of 0.9. At temperature 0.5 the nucleus holds 3 tokens, at temperature 1 it holds 4. Why?
+      pick: Higher temperature flattened the distribution first
       not:
-        - ['The context window has filled up with old sentences', 'Loops start long before that.']
-        - ['The random seed was never changed', 'Greedy decoding uses no randomness.']
-      why: The model copies patterns in its context. Some sampling breaks the loop.
-    - ask: You extract invoice totals as JSON. Which settings do you choose?
-      pick: Temperature near 0
+        - ['Top-p itself got weaker at temperature 1', 'The mass threshold never changed. The distribution it was applied to did.']
+        - ['More tokens entered the vocabulary', 'The vocabulary is fixed. Entropy rose, so more tokens are needed to reach 90% of the mass.']
+      why: 'Order matters: temperature reshapes, then top-p counts mass. Nucleus size tracks entropy, not a fixed candidate count.'
+    - ask: A repetition penalty divides every logit of seen tokens by 1.5, and repeats get worse for tokens whose logit was negative. What is the bug?
+      pick: Dividing a negative logit moves it toward zero
       not:
-        - ['Temperature 1.2 for richer answers', 'There is one right total. Variety only adds mistakes.']
-        - ['Top-p of 1 with a high temperature', 'That lets unlikely tokens through.']
-      why: When one answer is right, always take the most likely one.
+        - ['The penalty should be applied after sampling', 'Penalties reshape logits before the draw. The sign handling is the problem here.']
+        - ['Seen tokens should be removed from the vocabulary', 'Removal is a different, harsher choice. A penalty only needs to push seen tokens down, whatever their sign.']
+      why: CTRL-style penalties divide positive logits and multiply negative ones, so seen tokens always move down. Naive division rewards negative-logit repeats.
+    - ask: You extract invoice totals as JSON, and a second job brainstorms story openings. Which pairing fits?
+      pick: Near-greedy for totals, warmer with top-p for stories
+      not:
+        - ['Warm sampling for both, for richer answers', 'There is one right total. Variety there only adds mistakes, while stories benefit from it.']
+        - ['Beam search for both, since it finds the best text', 'Beam maximises sequence probability and tends toward generic, repetitive text. It is search, not a diversity tool.']
+      why: 'Match the sampler to the cost of being wrong: deterministic where one answer is right, controlled randomness where variety is the point.'
   build:
-    title: Temperature and top-p
-    task: 'Return the probabilities after applying the temperature and then top-p. Keep the most likely tokens until their sum first reaches p, set the rest to 0 and rescale so that the total is 1. Results stay in the original order.'
-    fn: filterProbabilities(scores, temperature, topP)
-    example: [[[2, 1, 0], 1, 0.7], [0.7311, 0.2689, 0]]
-    more: [[[0, 3, 1], 0.5, 0.5], [[1, 1, 1, 1], 2, 1], [[0.2, -1, 2, 1.5], 1.3, 0.8]]
-    hints: ['Compute the softmax of score / temperature first.', Sort the indexes by probability and leave the array itself in place., Add a token before you check whether the sum is large enough.]
+    title: Stack temperature, top-p and min-p
+    task: 'Return the sampling probabilities after the full stack, in original order: temperature first, then keep the smallest ranked set reaching topP, then drop kept tokens below minP times the best kept probability, set the rest to 0 and renormalise.'
+    fn: stackSampler(scores, temperature, topP, minP)
+    example: [[[2, 1, 0], 1, 0.9, 0.1], [0.7311, 0.2689, 0]]
+    more: [[[0, 3, 1], 0.5, 0.9, 0.05], [[1, 1, 1, 1], 2, 1, 0.5], [[0.2, -1, 2, 1.5], 1.3, 0.8, 0.2]]
+    hints: ['Each stage sees the output of the previous one; order is part of the sampler.', 'Rank by probability for the mass test, but write results back in the original positions.', 'Renormalise once at the end over whatever survived both filters.']
     solution: |
       const top = Math.max(...scores);
       const raised = scores.map((score) => Math.exp((score - top) / temperature));
@@ -433,7 +435,10 @@ sampling-strategies:
         kept.add(index);
         mass += probabilities[index];
       }
-      return probabilities.map((value, index) => (kept.has(index) ? value / mass : 0));
+      const best = Math.max(...[...kept].map((index) => probabilities[index]));
+      const survivors = [...kept].filter((index) => probabilities[index] >= minP * best);
+      const survivorMass = survivors.reduce((sum, index) => sum + probabilities[index], 0);
+      return probabilities.map((value, index) => (survivors.includes(index) ? value / survivorMass : 0));
   drills:
     warmups:
       temperature-scale-logits:
@@ -453,7 +458,7 @@ sampling-strategies:
           }
           return probabilities.length - 1;
         hint: "Imagine the probabilities as pieces of a ruler from 0 to 1."
-        learned: "The last line catches rounding: the sum may end at 0.9999999."
+        learned: "Sampling is interval lookup. Which token a draw lands on depends on candidate order, which is why a seed only reproduces inside one exact pipeline."
       - title: "Some draws find no token"
         task: "topK should keep the k most likely tokens and set the rest to 0. The result must be a proper distribution again. All probabilities differ."
         fn: "topK(probabilities, k)"
@@ -467,8 +472,8 @@ sampling-strategies:
           const kept = probabilities.map((p) => (p >= limit ? p : 0));
           const total = kept.reduce((sum, p) => sum + p, 0);
           return kept.map((p) => p / total);
-        hint: "What do the kept values add up to?"
-        learned: "After any cut the rest must be scaled up to 1 again. Otherwise a part of the draws hits nothing."
+        hint: "What do the kept values add up to, and what happens to a draw in the missing part?"
+        learned: "Renormalisation inflates every survivor by one over the retained mass. Truncation is a bias you can price, not a free filter."
       - title: "Keep enough, not a fixed number"
         task: "Return the ids that top-p keeps: from the most likely token down, until their sum first reaches p. Use a tolerance of 1e-9."
         fn: "topPIds(probabilities, p)"
@@ -484,8 +489,8 @@ sampling-strategies:
             if (sum >= p - 1e-9) break;
           }
           return kept;
-        hint: "Sort the ids by probability, and check after each one that you add."
-        learned: "When the model is sure, one token is enough. When it is not, many stay in play."
+        hint: "Check the running mass after each token you add, not before."
+        learned: "The nucleus overshoots p by up to one token and grows with entropy. Fixed mass, floating count — the opposite of top-k."
 coconut-latent-reasoning:
   recall:
     - ["What is a latent thought?", "A hidden vector that is fed back as the next input, without turning into a word."]

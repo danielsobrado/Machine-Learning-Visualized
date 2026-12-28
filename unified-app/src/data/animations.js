@@ -77,7 +77,7 @@ export const categories = [
       { id: 'transformer-architecture-families', name: 'Transformer Architecture Families', icon: GitBranch, description: 'Encoder-only, decoder-only, and encoder-decoder model patterns' },
       { id: 'llm-training-objectives', name: 'LLM Training Objectives', icon: BookOpen, description: 'Pretraining, instruction tuning, and preference optimization signals' },
       { id: 'transformer-token-generation', name: 'Token Generation Loop', icon: MessageSquare, description: 'Logits, sampling, token append, and KV cache reuse' },
-      { id: 'sampling-strategies', name: 'Sampling Strategies', icon: Dice1, description: 'Greedy, beam, temperature, top-k, and top-p decoding tradeoffs' },
+      { id: 'sampling-strategies', name: 'Sampling: Truncation Is a Bias', icon: Dice1, description: 'Greedy, temperature, top-k/top-p/min-p/typical and beam decoding: order of operations, renormalisation inflation, penalty conventions, nucleus size vs entropy' },
       { id: 'coconut-latent-reasoning', name: 'Coconut: Chain of Continuous Thought', icon: Brain, description: 'Reasoning in hidden-state space instead of language tokens' },
       { id: 'grouped-query-attention', name: 'Grouped-Query Attention: Share KV, Keep Queries', icon: Users, description: 'MHA/GQA/MQA sharing: exact params, cache and bandwidth, attention MACs unchanged, conversion pooling and the aligned-token bottleneck' },
       { id: 'kv-cache', name: 'KV Cache: Exact, Memory-Bound', icon: Database, description: 'Cached decoding is exact; the cost is storing and re-reading K/V for every token, layer and sequence' },

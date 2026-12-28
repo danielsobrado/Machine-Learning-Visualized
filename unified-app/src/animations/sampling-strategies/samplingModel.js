@@ -1,5 +1,3 @@
-const MIN_TEMPERATURE = 1e-6;
-
 function validateProbabilities(probabilities) {
   if (!Array.isArray(probabilities) || probabilities.length === 0) throw new TypeError('probabilities must be non-empty');
   const total = probabilities.reduce((sum, value) => sum + value, 0);
@@ -13,9 +11,10 @@ export function softmax(logits, temperature = 1) {
     throw new TypeError('logits must be a non-empty finite array');
   }
   if (!Number.isFinite(temperature) || temperature <= 0) throw new RangeError('temperature must be positive');
-  const scaled = logits.map((value) => value / Math.max(temperature, MIN_TEMPERATURE));
-  const max = Math.max(...scaled);
-  const exponentials = scaled.map((value) => Math.exp(value - max));
+  // Shift before dividing so tiny temperatures underflow to the exact
+  // argmax limit instead of overflowing; no silent temperature clamp.
+  const max = Math.max(...logits);
+  const exponentials = logits.map((value) => Math.exp((value - max) / temperature));
   const total = exponentials.reduce((sum, value) => sum + value, 0);
   return exponentials.map((value) => value / total);
 }
@@ -40,12 +39,15 @@ function renormalize(rows) {
 }
 
 export function applyTopK(rows, k) {
-  if (!Number.isInteger(k) || k <= 0) throw new RangeError('k must be positive');
-  return renormalize(rows.slice(0, Math.min(k, rows.length)));
+  if (!Number.isInteger(k) || k <= 0 || k > rows.length) throw new RangeError('k must be between 1 and the vocabulary size');
+  return renormalize(rows.slice(0, k));
 }
 
 export function applyTopP(rows, topP) {
   if (!Number.isFinite(topP) || topP <= 0 || topP > 1) throw new RangeError('topP must be in (0, 1]');
+  if (rows.some((row, index) => index > 0 && row.probability > rows[index - 1].probability)) {
+    throw new RangeError('top-p requires rows sorted by descending probability');
+  }
   const kept = [];
   let cumulative = 0;
   for (const row of rows) {
@@ -70,15 +72,16 @@ function mulberry32(seed) {
 export function sampleRows(rows, seed) {
   if (!Array.isArray(rows) || rows.length === 0) throw new TypeError('rows must be non-empty');
   const probabilities = rows.map((row) => row.samplingProbability ?? row.probability);
-  const total = probabilities.reduce((sum, value) => sum + value, 0);
-  const normalized = probabilities.map((value) => value / total);
-  validateProbabilities(normalized);
+  // No silent renormalisation: an unnormalised candidate set is a bug in
+  // the filter upstream, and sampling from it would hide the missing mass.
+  validateProbabilities(probabilities);
+  const normalized = probabilities;
   const random = mulberry32(seed);
   const draw = random();
   let cumulative = 0;
   for (let index = 0; index < rows.length; index += 1) {
     cumulative += normalized[index];
-    if (draw <= cumulative || index === rows.length - 1) return rows[index];
+    if (draw < cumulative || index === rows.length - 1) return rows[index];
   }
   return rows[rows.length - 1];
 }
