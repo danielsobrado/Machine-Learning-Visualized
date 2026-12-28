@@ -28,7 +28,7 @@ export const CLASSIC_NLP_TRANSFORMER_LEARNING_CARD_OVERRIDES = Object.freeze({
   fasttext: cardSet(
     'FastText represents a word using the word itself plus learned character n-gram pieces.',
     'Think of a word as a bag of reusable fragments. A new word can still borrow meaning from fragments the model has seen before.',
-    'A word vector is assembled from subword vectors, roughly v_word = sum of v_ngram over its character n-grams.',
+    'A word vector is the average of its character n-gram rows (hashed into a finite bucket table) plus the whole-word row when in vocabulary, so each piece of a long word is diluted.',
     'Give the model an unseen morphological variant such as “microservices” after it learned related fragments from “service” and “services”.',
     'Mistake to avoid: subword composition helps morphology and out-of-vocabulary words, but it does not make a static word vector context-aware.',
     'Try it: remove one common suffix from a word and predict which subword fragments—and therefore which parts of its vector—change.',

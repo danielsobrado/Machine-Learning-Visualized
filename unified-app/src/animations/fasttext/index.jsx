@@ -9,6 +9,7 @@ const OOVPanel = lazy(() => import('./OOVPanel'));
 const ComparisonPanel = lazy(() => import('./ComparisonPanel'));
 const CodePanel = lazy(() => import('./CodePanel'));
 const PracticePanel = lazy(() => import('./PracticePanel'));
+const FastTextAuditLab = lazy(() => import('./FastTextAuditLab'));
 
 // Tab configuration
 const tabs = [
@@ -81,6 +82,7 @@ export default function FastTextAnimation() {
             {/* Panel Content */}
             <div className="flex-1 overflow-auto">
                 {renderPanel()}
+                <Suspense fallback={<LoadingPanel />}><FastTextAuditLab /></Suspense>
             </div>
         </div>
     );

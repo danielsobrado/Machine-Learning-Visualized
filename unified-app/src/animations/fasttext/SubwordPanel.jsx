@@ -24,7 +24,7 @@ function SubwordPanel() {
       <div className="text-center mb-6">
         <h2 className="text-2xl font-bold text-white mb-2">Subword Embeddings</h2>
         <p className="text-purple-200/70">
-          FastText represents words as the sum of their character n-gram vectors
+          FastText represents words as the average of their character n-gram vectors
         </p>
       </div>
 
@@ -114,7 +114,7 @@ function SubwordPanel() {
           v<sub>word</sub> = Σ v<sub>ngram</sub>
         </div>
         <p className="text-purple-200/70 text-sm text-center">
-          The word vector is the sum of all its n-gram vectors (including the word itself)
+          The word vector is the average of its n-gram vectors plus the word itself, when in vocabulary
         </p>
       </motion.div>
 

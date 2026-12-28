@@ -30,7 +30,7 @@ function PracticePanel() {
         'Uses the nearest known word'
       ],
       correct: 2,
-      explanation: 'FastText computes OOV word vectors by summing the vectors of their constituent character n-grams.'
+      explanation: 'FastText computes OOV word vectors by averaging the vectors of their constituent character n-grams.'
     },
     {
       question: 'What is the default n-gram range in FastText?',
@@ -96,7 +96,7 @@ function PracticePanel() {
         'Averages transformer attention'
       ],
       correct: 2,
-      explanation: 'The final word vector is the sum of the vector for the word itself plus all its character n-gram vectors.'
+      explanation: 'The final word vector is the average of the vector for the word itself plus all its character n-gram vectors.'
     },
   ];
 

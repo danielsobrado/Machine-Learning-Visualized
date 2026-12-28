@@ -20,7 +20,7 @@ function NGramPanel() {
     'py>': [-0.2, 0.1, 0.4, 0.1],
   };
 
-  const sumVector = [1.2, 1.4, 1.0, 0.7]; // Sum of all vectors
+  const sumVector = [1.2, 1.4, 1.0, 0.7].map((v) => v / 7); // Average of the trigram vectors (illustrative values)
 
   useEffect(() => {
     if (isAnimating && step < ngrams.length + 1) {
@@ -48,7 +48,7 @@ function NGramPanel() {
       <div className="text-center mb-6">
         <h2 className="text-2xl font-bold text-white mb-2">N-gram Vector Composition</h2>
         <p className="text-purple-200/70">
-          Watch how individual n-gram vectors combine to form the word vector
+          Trigrams only here (minn=maxn=3) with illustrative vectors; the defaults (3–6) give "unhappy" 22 pieces, averaged
         </p>
       </div>
 
@@ -167,7 +167,7 @@ function NGramPanel() {
               <div className="text-center text-purple-300/70 text-sm">
                 {step > ngrams.length
                   ? 'Sum of all n-gram vectors'
-                  : 'Waiting for n-gram sum...'}
+                  : 'Waiting for n-gram average...'}
               </div>
             </motion.div>
 
@@ -195,7 +195,7 @@ function NGramPanel() {
         className="bg-white/5 rounded-xl p-4"
       >
         <p className="text-purple-200/80 text-sm">
-          <strong className="text-purple-300">Key Insight:</strong> By summing n-gram vectors,
+          <strong className="text-purple-300">Key Insight:</strong> By averaging n-gram vectors,
           FastText captures morphological patterns. Words like "unhappy", "unhelpful", and "unfortunate"
           share the "&lt;un" n-gram, making their vectors similar in the "negation" dimension.
         </p>
