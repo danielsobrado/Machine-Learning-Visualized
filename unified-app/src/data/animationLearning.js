@@ -791,12 +791,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by shifting query and key together and explaining why relative distance is the important quantity.',
   ),
   'residual-stream': cardSet(
-    'The residual stream solves the problem of carrying token information through many transformer components without forcing each layer to rewrite everything.',
-    'Attention and MLP blocks add vector writes into the current token representation, creating a shared workspace across layers.',
-    'The math is an additive update: the next stream equals the current stream plus component outputs, often with normalization around the writes.',
-    'Manipulate attention and MLP write strengths to inspect how subject, relation, syntax, and prediction features accumulate.',
-    'Mistake to avoid: the residual stream is not a separate memory bank; it is the evolving hidden representation.',
-    'Check understanding by tracing one component write from before to after and explaining why scale control matters.',
+    'The residual stream is a sum of writes, and a sum has interference: more features than dimensions can share it only while they stay sparse.',
+    'Attention and MLP blocks add vector writes into the current token representation; later layers read, steer or cancel what earlier ones wrote.',
+    'Superposition interference variance is ratio × sparsity (0.28 sd at 8× features, 1% active); direct logit attribution sums exactly only with the final norm frozen — naive per-component normalization gives 8.00 against a true logit of 3.74.',
+    'Move width, feature ratio and outlier size: widening at fixed ratio does not reduce interference, and one size-50 dimension holds 71% of variance and compresses every ordinary dimension to 0.54 after LayerNorm.',
+    'Mistake to avoid: stream magnitude past the final norm is not information — LN(10x) = LN(x) and LN(x + 10) = LN(x); a write matters relative to the grown stream.',
+    'Check understanding by explaining why attribution needs the norm frozen, and why zero ablation confounds missing information with norm shock (10 → 8 vs 8.94 for mean ablation).',
   ),
   'sampling-strategies': cardSet(
     'Sampling strategies solve the problem of choosing one useful continuation from a probability distribution.',

@@ -129,7 +129,9 @@ export function normalizationPlacement(mode, input = NORMALIZATION_DEMO_INPUT) {
 
 function requireStrength(strengths, id) {
   const value = strengths[id];
-  if (!Number.isFinite(value) || value < 0) throw new RangeError(`${id} strength must be non-negative and finite`);
+  // Negative strengths are allowed: a write can subtract, which is how a
+  // later layer cancels an earlier one.
+  if (!Number.isFinite(value)) throw new RangeError(`${id} strength must be finite`);
   return value;
 }
 

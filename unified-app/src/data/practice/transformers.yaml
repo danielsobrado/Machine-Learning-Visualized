@@ -595,12 +595,11 @@ residual-stream:
     - ["What limits what it can hold?", "Its width. Features share directions if there are more of them than numbers."]
     - ["Where does the stream end?", "In a final norm and the comparison with all word vectors."]
   path:
-    - ask: What does a layer do to the residual stream?
-      pick: It adds its output to what is already there
-      not:
-        - ['It replaces the stream with its own output', 'Then every layer would have to copy everything it wants to keep.']
-        - ['It averages the stream over all tokens', 'Each token keeps its own stream.']
-      why: Doing nothing is easy, since a layer can simply add zero.
+    - ask: 'A stream of width d holds {r} times as many unit features as dimensions, each active {p} of the time at unit strength. Reading one feature by its direction, what is the standard deviation of the interference from the others?'
+      with: { r: [8, 4, 16], p: [0.01, 0.02, 0.005] }
+      answer: sqrt(r * p)
+      traps: { sqrt(r): 'That is the dense case where every feature is active. Sparsity is what makes superposition work.', r * p: 'That is the interference variance. The question asks for its standard deviation.', sqrt(p / r): 'More features per dimension means more interference, not less.' }
+      steps: ['Active features per dimension: {r} × {p} = {= r*p}.', 'Each contributes variance 1/d through its cosine, and there are {r}d of them.', 'Interference variance {= r*p}, so sd = {= sqrt(r*p)}.']
     - ask: 'A token starts at {x}. Attention adds {a} and the MLP adds {m}. What value leaves the block?'
       with: { x: [2, 5], a: [-1, 3], m: [4, 0.5] }
       answer: x + a + m
@@ -629,7 +628,7 @@ residual-stream:
     fn: attributeScore(embedding, layerOutputs, word)
     example: [[[1, 0], [[0, 2], [1, 1]], [1, 3]], [1, 6, 4, 11]]
     more: [[[0.5, -1], [], [2, 2]], [[1, 1, 1], [[-1, 0, 0], [0, 0, 5]], [1, 0, 0.5]]]
-    hints: ['A dot product of a sum equals the sum of the dot products.', Put the embedding and the layers into one list first., The total is the sum of the contributions.]
+    hints: ['The score splits across the parts because the stream is a sum.', Put the embedding and the layers into one list first., The total is the sum of the contributions.]
     solution: |
       const contributions = [embedding, ...layerOutputs].map((part) => (
         part.reduce((sum, value, index) => sum + value * word[index], 0)
@@ -644,7 +643,7 @@ residual-stream:
         more: [[[[3]],[2]]]
         solution: |
           return parts.map((part) => part.reduce((sum, value, i) => sum + value * word[i], 0));
-        hint: "One dot product per part."
+        hint: "Score each part against the word separately."
         learned: "Because everything is added, you can ask each layer for its part of the answer."
       - title: "All states look the same"
         task: "streamStates should return the stream after each layer, starting with the embedding. The list shows the final state several times."

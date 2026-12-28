@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Activity, GitMerge, Layers, Route, SlidersHorizontal } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import ResidualAuditLab from './ResidualAuditLab.jsx';
 import {
   DEFAULT_WRITE_STRENGTHS,
   FEATURE_LABELS,
@@ -19,10 +20,12 @@ const NORMALIZATION_MODES = [
 ];
 
 function Bar({ value, color }) {
+  // Bars saturate at |value| = 2; mark saturation instead of hiding it.
+  const saturated = Math.abs(value) > 2;
   const width = `${Math.min(50, Math.abs(value) * 25)}%`;
   return (
     <div className="flex items-center gap-2">
-      <div className="w-20 text-xs font-semibold text-slate-500">{value.toFixed(2)}</div>
+      <div className="w-20 text-xs font-semibold text-slate-500">{value.toFixed(2)}{saturated ? ' ▸' : ''}</div>
       <div className="relative h-3 flex-1 rounded-full bg-slate-100">
         <div
           className={`absolute top-0 h-3 rounded-full ${value >= 0 ? 'left-1/2' : 'right-1/2'}`}
@@ -127,7 +130,7 @@ export default function ResidualStreamAnimation() {
                   </div>
                   <input
                     type="range"
-                    min="0"
+                    min="-1.5"
                     max="1.5"
                     step="0.05"
                     value={strengths[component.id]}
@@ -261,6 +264,8 @@ export default function ResidualStreamAnimation() {
             </section>
           </main>
         </section>
+
+        <ResidualAuditLab />
 
         <AssessmentPanel lessonId="residual-stream" />
       </div>

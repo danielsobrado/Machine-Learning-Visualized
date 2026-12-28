@@ -38,3 +38,8 @@ test('post-norm normalizes after residual addition', () => {
   assert.ok(Math.abs(result.outputStats.mean) < 1e-12);
   assert.ok(Math.abs(result.outputStats.variance - 1) < 1e-4);
 });
+
+test('a negative write subtracts: later layers can cancel earlier ones', () => {
+  const ledger = buildResidualLedger({ embedding: 0, attn1: -1, mlp1: 0, attn2: 0, mlp2: 0 });
+  assert.deepEqual(ledger.finalStream, [-0.2, -0.7, 0.1, -0.1]);
+});
