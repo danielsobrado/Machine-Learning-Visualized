@@ -369,7 +369,7 @@ export const categories = [
       { id: 'bayes-rule-ml', name: 'Bayes Rule for ML', icon: GitBranch, description: 'Update class beliefs from priors, evidence quality, and false alarms' },
       { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },
       { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
-      { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood Estimation', icon: Calculator, description: 'Choose model parameters that make observed data most probable' },
+      { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood: Consistent, Biased, Sometimes Infinite', icon: Calculator, description: 'Exact MLE bias, invariance without unbiasedness, separable logistic data with no finite MLE, Neyman-Scott inconsistency and pseudo-true fits under misspecification' },
       { id: 'loss-functions-likelihoods', name: 'Loss Functions as Likelihoods', icon: Sigma, description: 'Connect squared error and cross-entropy to negative log-likelihood' },
       { id: 'expected-value-variance', name: 'Expected Value & Variance', icon: Calculator, description: 'Statistical moments' },
       { id: 'entropy', name: 'Entropy', icon: Activity, description: 'Information entropy measure' },
@@ -1194,7 +1194,7 @@ const CURRICULUM_OVERRIDES = {
       'Find the parameter that maximizes likelihood for simple Bernoulli data',
       'Explain why more data makes poor parameter choices less plausible',
     ],
-    commonMisconception: 'Maximum likelihood chooses the best parameter inside a model family; it does not prove the model family is correct.',
+    commonMisconception: 'MLE is consistent, not unbiased: variance is biased down by 1/n, separable logistic data has no finite MLE at all, and under misspecification it converges to the KL-closest wrong parameter.',
   },
   'loss-functions-likelihoods': {
     difficulty: 'intermediate',

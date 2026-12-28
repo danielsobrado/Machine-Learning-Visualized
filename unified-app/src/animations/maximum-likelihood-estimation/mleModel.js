@@ -1,26 +1,26 @@
 const CURVE_POINTS = 101;
 const SURFACE_MU_POINTS = 19;
 const SURFACE_SIGMA_POINTS = 15;
-const MIN_PROBABILITY = 1e-6;
-const MIN_SIGMA = 1e-6;
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
 
 export function mean(values) {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 export function bernoulliLogLikelihood(p, successes, failures) {
-  const safeP = clamp(p, MIN_PROBABILITY, 1 - MIN_PROBABILITY);
-  return successes * Math.log(safeP) + failures * Math.log(1 - safeP);
+  // Exact at the boundary: p=1 with no failures has log L = 0, and p=0 with
+  // a success is impossible (-Infinity), not a clamped finite number.
+  if (p < 0 || p > 1) return -Infinity;
+  const successTerm = successes === 0 ? 0 : successes * Math.log(p);
+  const failureTerm = failures === 0 ? 0 : failures * Math.log(1 - p);
+  return successTerm + failureTerm;
 }
 
 export function gaussianLogLikelihood(mu, sigma, values) {
-  const safeSigma = Math.max(MIN_SIGMA, sigma);
-  const variance = safeSigma * safeSigma;
-  const constant = -Math.log(safeSigma) - 0.5 * Math.log(2 * Math.PI);
+  // sigma = 0 is a degenerate point mass: +Infinity if every value equals
+  // mu, -Infinity otherwise. No silent floor pretending it is a density.
+  if (!(sigma > 0)) return values.every((value) => value === mu) ? Infinity : -Infinity;
+  const variance = sigma * sigma;
+  const constant = -Math.log(sigma) - 0.5 * Math.log(2 * Math.PI);
   return values.reduce((sum, value) => sum + constant - ((value - mu) ** 2) / (2 * variance), 0);
 }
 
@@ -83,7 +83,10 @@ export function buildBernoulliLab(dataset, candidateP) {
   const candidateLogLikelihood = bernoulliLogLikelihood(candidateP, dataset.successes, dataset.failures);
   const mleLogLikelihood = bernoulliLogLikelihood(mle, dataset.successes, dataset.failures);
   const score = dataset.successes / candidateP - dataset.failures / (1 - candidateP);
-  const informationAtMle = sampleSize / Math.max(MIN_PROBABILITY, mle * (1 - mle));
+  const atBoundary = mle === 0 || mle === 1;
+  // Fisher information at a boundary MLE is not a usable standard error:
+  // report it as undefined instead of capping it into fake certainty.
+  const informationAtMle = atBoundary ? null : sampleSize / (mle * (1 - mle));
   return {
     metrics: {
       sampleSize,
@@ -93,7 +96,7 @@ export function buildBernoulliLab(dataset, candidateP) {
       negativeLogLikelihood: -candidateLogLikelihood,
       relativeLikelihood: relativeLikelihood(candidateLogLikelihood, mleLogLikelihood),
       score,
-      asymptoticSe: Math.sqrt(1 / informationAtMle),
+      asymptoticSe: informationAtMle === null ? null : Math.sqrt(1 / informationAtMle),
       informationAtMle,
     },
     curve: bernoulliCurve(dataset.successes, dataset.failures),

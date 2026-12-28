@@ -57,3 +57,18 @@ test('Gaussian likelihood surface remains finite and bounded', () => {
     assert.ok(cell.relative >= 0 && cell.relative <= 1);
   }
 });
+
+test('boundary log-likelihoods are exact, not clamped', () => {
+  assert.equal(bernoulliLogLikelihood(1, 20, 0), 0);
+  assert.equal(bernoulliLogLikelihood(0, 20, 0), -Infinity);
+  assert.equal(bernoulliLogLikelihood(0, 0, 20), 0);
+  assert.equal(gaussianLogLikelihood(5, 0, [5, 5]), Infinity);
+  assert.equal(gaussianLogLikelihood(5, 0, [5, 6]), -Infinity);
+});
+
+test('boundary MLE reports no Fisher standard error', () => {
+  const lab = buildBernoulliLab({ successes: 20, failures: 0 }, 0.9);
+  assert.equal(lab.metrics.mle, 1);
+  assert.equal(lab.metrics.informationAtMle, null);
+  assert.equal(lab.metrics.asymptoticSe, null);
+});

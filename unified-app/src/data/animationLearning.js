@@ -439,11 +439,11 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by changing an outlier and deciding whether its rank order actually changed.',
   ),
   'maximum-likelihood-estimation': cardSet(
-    'Maximum likelihood solves the problem of choosing the parameter that makes observed data most probable.',
+    'Maximum likelihood chooses the parameter that makes observed data most probable — consistent, but biased at finite n and sometimes infinite.',
     'Try a candidate parameter, ask how plausible the data would be, then move toward the peak of that plausibility.',
     'The math chooses theta that maximizes P(data given theta), often by maximizing log-likelihood.',
     'Manipulate successes, trials, and candidate probability to see the likelihood peak around the observed rate.',
-    'Mistake to avoid: MLE picks the best parameter inside a model family; it does not prove the family is true.',
+    'Mistake to avoid: invariance is not unbiasedness, separable data has no finite MLE, and a misspecified family converges to its KL-closest member, not the truth.',
     'Check understanding by explaining why more trials punish a wrong candidate probability more sharply.',
   ),
   'loss-functions-likelihoods': cardSet(

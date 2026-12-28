@@ -489,12 +489,12 @@ maximum-likelihood-estimation:
     - ["When is it risky?", "With little data. It believes everything that it sees."]
     - ["What does MAP add?", "A prior belief about the parameters."]
   path:
-    - ask: What does maximum likelihood look for?
-      pick: The settings that make the observed data most likely
-      not:
-        - ['The most likely settings, given what we believed before', 'That adds a prior and is called MAP.']
-        - ['The data that would be most likely', 'The data is fixed. The settings vary.']
-      why: You ask each candidate how well it predicts what really happened.
+    - ask: 'You fit a normal distribution to {n} values by maximum likelihood. The true variance is {v}. On average, what variance does the fit report?'
+      with: { n: [5, 10, 20], v: [4, 9] }
+      answer: v * (n - 1) / n
+      digits: 3
+      traps: { v: 'That is the unbiased estimate, dividing by n - 1. Maximum likelihood divides by n.', v * n / (n - 1): 'The correction goes the other way. The fitted mean already chased the data, so residuals run small.' }
+      steps: ['Fitting the mean first shrinks the residuals.', 'The reported variance averages {= (n-1)/n} of the truth.', '{v} × {= (n-1)/n} = {= v*(n-1)/n}.']
     - ask: A coin shows {a} heads in {n} flips on Monday and {b} heads in {m} flips on Tuesday. What is the maximum likelihood estimate for its chance of heads?
       with: { a: [3, 9], n: [10], b: [45, 60], m: [90, 100] }
       answer: (a + b) / (n + m)
@@ -520,11 +520,11 @@ maximum-likelihood-estimation:
       why: The product of 1,000 probabilities is rounded to 0. The sum of their logs is fine.
   build:
     title: Fit a normal distribution two ways
-    task: 'Return { mean, sd, logLikelihood, climbed }. mean and sd are the closed-form estimates (divide by n), and logLikelihood is their total natural-log density. climbed is the mean found by gradient ascent: start at 0 and take `steps` steps of rate × (derivative of the log-likelihood for the mean, Σ(x − m) ÷ sd²), with the sd from above. The values are not all equal.'
+    task: 'Return { mean, sd, logLikelihood, climbed }. mean and sd are the closed-form maximum likelihood estimates, and logLikelihood is their total natural-log density. climbed is the mean found by gradient ascent on the log-likelihood, starting at 0, taking `steps` steps of the given rate with sd held at the closed-form value. The values are not all equal.'
     fn: fitNormal(values, rate, steps)
     example: [[[1, 3], 0.25, 2], { mean: 2, sd: 1, logLikelihood: -2.8379, climbed: 1.5 }]
     more: [[[2, 4, 4, 6], 0.1, 100], [[-1, 0, 4], 0.5, 1]]
-    hints: ['log density = −½ ln(2π) − ln(sd) − (x − mean)² ÷ (2 sd²).', Sum over all values., The climb should end near the closed form.]
+    hints: ['Each value contributes its normal log-density at the fitted mean and sd.', 'The gradient for the mean pushes it toward the values it misses, scaled by the variance.', 'The climb should end near the closed form.']
     solution: |
       const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
       const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
