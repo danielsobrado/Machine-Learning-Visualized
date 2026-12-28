@@ -1162,12 +1162,12 @@ treatment-effects:
     - ["How do you check an uplift model?", "Sort people by predicted uplift and measure the real effect in each group in an experiment."]
     - ["Why are surprising subgroups risky?", "With many groups, some stand out by chance. Test them again."]
   path:
-    - ask: Why can you never measure the effect of a pill on one person directly?
-      pick: You see the person with or without it, never both
+    - ask: In a randomized offer trial, analysts drop everyone who did not take the treatment and compare the rest with controls who also did not take it. What breaks?
+      pick: Conditioning on take-up un-randomizes the groups, so baseline differences return
       not:
-        - ['The effect is too small to see in a single person', 'It may be large.']
-        - ['People do not tell the truth', 'You could measure it with a device.']
-      why: The missing half is the counterfactual. We estimate it from other people.
+        - ['Nothing, dropping noncompliers only loses sample size', 'It also selects who remains, and takers differ at baseline.']
+        - ['The estimate becomes the intention-to-treat effect', 'ITT keeps everyone as assigned; dropping people is the opposite.']
+      why: Take-up is chosen, not randomized. Per-protocol groups differ before treatment, so the contrast mixes effect with selection bias.
     - ask: 'With treatment the outcomes would be {a} and {b}, without it {c} and {d}. What is the average treatment effect?'
       with: { a: [10, 8], b: [6, 12], c: [7], d: [5, 9] }
       answer: (a - c + b - d) / 2
@@ -1196,7 +1196,7 @@ treatment-effects:
     fn: uplift(rows)
     example: [[[{ group: a, treated: true, outcome: 5 }, { group: a, treated: false, outcome: 2 }, { group: b, treated: true, outcome: 1 }, { group: b, treated: false, outcome: 4 }]], { effects: { a: 3, b: -3 }, average: 0, gain: 1.5 }]
     more: [[[{ group: x, treated: true, outcome: 2 }, { group: x, treated: false, outcome: 1 }, { group: x, treated: false, outcome: 2 }, { group: y, treated: true, outcome: 3 }, { group: y, treated: false, outcome: 1 }]]]
-    hints: [Compute size and effect for each group., 'gain uses Math.max(0, effect).', Both averages use the same weights.]
+    hints: [Compute size and effect for each group., 'A group you would not treat contributes nothing to gain, not its negative effect.', Both averages use the same weights.]
     solution: |
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
       const groups = [...new Set(rows.map(({ group }) => group))].map((name) => {

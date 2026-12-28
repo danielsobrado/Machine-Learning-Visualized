@@ -4,6 +4,7 @@ export const DEFAULT_ESTIMAND_SCENARIO = Object.freeze({
   lowEffect: 2,
   responsiveTreatmentRate: 0.8,
   otherTreatmentRate: 0.25,
+  baselineGap: 10,
 });
 
 export const ESTIMAND_LIMITS = Object.freeze({
@@ -12,4 +13,5 @@ export const ESTIMAND_LIMITS = Object.freeze({
   lowEffect: { min: -10, max: 20, step: 1 },
   responsiveTreatmentRate: { min: 0.05, max: 0.95, step: 0.05 },
   otherTreatmentRate: { min: 0.05, max: 0.95, step: 0.05 },
+  baselineGap: { min: -15, max: 20, step: 1 },
 });

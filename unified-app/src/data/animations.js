@@ -354,7 +354,7 @@ export const categories = [
       { id: 'cuped-variance-reduction', name: 'CUPED: Precision Has Conditions', icon: Scissors, description: 'Stale θ, missing history and ratio metrics price the variance reduction' },
       { id: 'confounding-simpsons-paradox', name: "Confounding & Simpson's Paradox", icon: Shuffle, description: 'Why aggregate effects can reverse across groups when exposure is confounded' },
       { id: 'causal-graphs-dags', name: 'Causal Graphs: Adjustment Has a Price', icon: Network, description: 'Adjustment bias priced exactly, Markov equivalence, instruments and front door' },
-      { id: 'treatment-effects', name: 'Treatment Effects', icon: Users, description: 'ATE, CATE, heterogeneous effects, and uplift targeting' },
+      { id: 'treatment-effects', name: 'Treatment Effects: Assignment Is Not Take-Up', icon: Users, description: 'ATE, ATT, CATE and LATE priced exactly: selection bias, noncompliance, per-protocol traps and exclusion violations' },
       { id: 'propensity-scores', name: 'Propensity Scores: Overlap Is the Estimand', icon: Scale, description: 'Extreme weights, per-arm ESS, trimming and overlap estimands, matching calipers and doubly robust bias priced exactly' },
     ],
   },

@@ -343,12 +343,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by choosing whether a variable is a confounder, collider, or mediator.',
   ),
   'treatment-effects': cardSet(
-    'Treatment-effect analysis solves the problem of averages hiding who benefits or is harmed.',
-    'ATE is the population summary; CATE and uplift show how effects differ by segment.',
-    'The math compares potential outcomes, Y(1) minus Y(0), averaged overall or within a subgroup.',
-    'Manipulate segment share and segment effects to see when targeting beats one-size-fits-all rollout.',
-    'Mistake to avoid: a positive average effect does not mean every user should receive the treatment.',
-    'Check understanding by explaining when a targeted rollout is better than shipping to everyone.',
+    'Treatment-effect analysis solves the problem of averages hiding who benefits or is harmed, and of offers being mistaken for take-up.',
+    'ATE, ATT, ATC and LATE average the same effects over different people; CATE shows how effects differ by segment.',
+    'The math compares potential outcomes, Y(1) minus Y(0); naive gaps split into ATT plus selection bias, and Wald divides ITT by the first stage.',
+    'Manipulate complier share and exclusion violations to see LATE separate from ATE: defaults give ITT +4, Wald +10, ATE +5.2.',
+    'Mistake to avoid: per-protocol and as-treated contrasts condition on take-up and un-randomize the trial, reading +14 when no true effect exceeds +10.',
+    'Check understanding by computing LATE from an ITT and a take-up difference, and naming the assumption that would make it the ATE.',
   ),
   'propensity-scores': cardSet(
     'Propensity scores solve the problem of comparing observational treated and control units with different covariates.',

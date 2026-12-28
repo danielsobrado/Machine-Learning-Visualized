@@ -24,6 +24,7 @@ export function buildEstimandLab(scenario) {
     controlShare,
   );
 
+  const baselineGap = scenario.baselineGap ?? 0;
   const ate = weightedAverage(scenario.highEffect, scenario.lowEffect, highPopulation);
   const att = weightedAverage(scenario.highEffect, scenario.lowEffect, highAmongTreated);
   const atc = weightedAverage(scenario.highEffect, scenario.lowEffect, highAmongControl);
@@ -42,6 +43,12 @@ export function buildEstimandLab(scenario) {
       attMinusAte: att - ate,
       atcMinusAte: atc - ate,
       homogeneousEffects: Math.abs(scenario.highEffect - scenario.lowEffect) < 1e-12,
+      // Observed treated-minus-control difference, decomposed exactly:
+      // naive = ATT + selection bias, where selection bias is the baseline
+      // (Y(0)) gap between who is treated and who is not.
+      baselineGap,
+      selectionBias: baselineGap * (highAmongTreated - highAmongControl),
+      naiveDifference: att + baselineGap * (highAmongTreated - highAmongControl),
     },
   };
 }

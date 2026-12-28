@@ -27,6 +27,7 @@ export default function EstimandPopulationLab() {
         <Slider label="Other treatment effect" value={scenario.lowEffect} {...ESTIMAND_LIMITS.lowEffect} format={points} onChange={(value) => update('lowEffect', value)} />
         <Slider label="Responsive treatment uptake" value={scenario.responsiveTreatmentRate} {...ESTIMAND_LIMITS.responsiveTreatmentRate} format={pct} onChange={(value) => update('responsiveTreatmentRate', value)} />
         <Slider label="Other treatment uptake" value={scenario.otherTreatmentRate} {...ESTIMAND_LIMITS.otherTreatmentRate} format={pct} onChange={(value) => update('otherTreatmentRate', value)} />
+        <Slider label="Responsive baseline advantage" value={scenario.baselineGap} {...ESTIMAND_LIMITS.baselineGap} format={points} onChange={(value) => update('baselineGap', value)} />
       </ControlBench>
 
       <Readouts columns={3} items={[
@@ -51,6 +52,23 @@ export default function EstimandPopulationLab() {
           <div className="mt-2 text-2xl font-black text-cyan-950">{pct(metrics.highAmongControl)}</div>
           <p className="mt-1 text-sm text-cyan-800">responsive segment</p>
         </div>
+      </div>
+
+      <div className="mt-5">
+        <Readouts columns={3} items={[
+          { label: 'Naive observed difference', value: points(metrics.naiveDifference), detail: 'Mean outcome treated minus control, no adjustment' },
+          { label: 'ATT (causal part)', value: points(metrics.att), detail: 'Effect on the treated themselves' },
+          { label: 'Selection bias', value: points(metrics.selectionBias), detail: 'Baseline Y(0) gap created by who gets treated' },
+        ]} />
+        <p className="nb-plate-note mt-3">
+          Naive = ATT + selection bias, exactly. At the defaults the observed gap is
+          +14.7 while no estimand exceeds +9.6: the extra +5.1 is the responsive
+          segment&apos;s 10-point head start, weighted by how much more of the treated
+          group it makes up. Set the baseline advantage to zero and the naive
+          difference collapses to ATT — selection on levels, not on effects, is what
+          breaks the raw comparison. Identity check: ATE also equals treated share
+          × ATT + control share × ATC.
+        </p>
       </div>
 
       <Formula lines={[
