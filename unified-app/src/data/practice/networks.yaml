@@ -1195,35 +1195,36 @@ training-loop-dynamics:
     - ["What do you save in a checkpoint?", "Weights, the optimizer state, and the step number."]
     - ["The loss does not fall at all. What do you test first?", "Whether the model can learn ten examples by heart."]
   path:
-    - ask: What is the right order inside a training step?
-      pick: 'Predict, measure the loss, get gradients, update'
+    - ask: A dataset has {n} examples. Micro-batches hold {b} examples and gradients accumulate over {a} micro-batches before each update. How many optimizer steps does one epoch take, keeping the last partial micro-batch?
+      with: { n: [50000, 30000], b: [128, 64], a: [4, 8] }
+      answer: ceil(ceil(n / b) / a)
+      traps: { ceil(n / b): 'That counts micro-batches, before accumulation groups them into updates.', floor(ceil(n / b) / a): 'The leftover micro-batches still form one final update.' }
+      steps: ['Micro-batches per epoch: ceil({n} ÷ {b}) = {= ceil(n/b)}.', 'Group them {a} at a time, rounding up: ceil({= ceil(n/b)} ÷ {a}).', '{= ceil(ceil(n/b)/a)} optimizer steps. Epochs are not steps.']
+    - ask: Per-example gradients have noise standard deviation {s}. You quadruple the batch from {b} to {= 4*b} examples. What is the batch gradient noise standard deviation now?
+      with: { s: [2, 3], b: [64, 25] }
+      answer: s / sqrt(4 * b)
+      digits: 3
+      traps: { s / sqrt(b): 'That is the noise before quadrupling; averaging more examples reduces it.', s / (4 * b): 'Noise falls with the square root of batch size, not linearly.', s / 4: 'Quadrupling the batch halves noise; it does not quarter the per-example spread.' }
+      steps: ['Batch noise averages down with the square root of the count.', '{s} ÷ sqrt({= 4*b}) = {s} ÷ {= sqrt(4*b)}.', '{= s/sqrt(4*b)}. Four times the batch, half the noise of B={b}.']
+    - ask: A schedule warms up to peak rate {r}, then cosine-decays to {f} of peak. Halfway through the decay phase, what is the learning rate?
+      with: { r: [0.003, 0.01], f: [0.1, 0.2] }
+      answer: r * (1 + f) / 2
+      digits: 5
+      traps: { r / 2: 'Halfway in steps is not half of peak once the floor is above zero.', r * f: 'That is the final rate at the end of the decay, not the midpoint.', r * (1 - f) / 2: 'That averages peak with zero; the cosine runs from peak down to the floor.' }
+      steps: ['Halfway through a cosine, the curve sits at the midpoint of its endpoints.', 'Endpoints are {r} and {= r*f}.', 'Midpoint: {= r*(1+f)/2}.']
+    - ask: An exponential moving average of the weights uses decay {d} per optimizer step. After how many steps does the initial weights' share fall to one half?
+      with: { d: [0.999, 0.99, 0.9] }
+      answer: ln(0.5) / ln(d)
+      digits: 1
+      traps: { 1 / (1 - d): 'That is the effective window length, longer than the half-life.', d / (1 - d): 'That is the mean age of the averaged weights, not the half-life.', 1 / d: 'Decay near 1 means a long memory measured in hundreds of steps, not one.' }
+      steps: ['The initial share after t steps is {d} raised to t.', 'Solve {d}^t = 0.5 by taking logs.', 't = {= ln(0.5)/ln(d)} steps.']
+    - ask: You evaluate 100 checkpoints on a noisy validation set and report the best score as your result. A teammate evaluates 10 checkpoints from the same run and reports theirs. Whose number is more inflated, and what fixes it?
+      pick: 'The best-of-100 report, because selection picks favourable noise; confirm once on a held-out test set'
       not:
-        - ['Update, predict, get gradients, measure the loss', 'You cannot update before you have gradients.']
-        - ['Measure the loss, predict, update, get gradients', 'The loss needs a prediction first.']
-      why: Each part uses the result of the one before.
-    - ask: You have {n} examples and a batch size of {b}. How many steps does one epoch take, if the last small batch is used too?
-      with: { n: [1000, 50000], b: [32, 64, 128] }
-      answer: ceil(n / b)
-      traps: { floor(n / b): 'The leftover examples need one more step.' }
-      steps: ['{n} ÷ {b} = {= n/b}.', 'Round up for the last partial batch.', '{= ceil(n/b)} steps.']
-    - ask: Warm-up raises the learning rate evenly from 0 to {r} over {w} steps. What is it at step {s}?
-      with: { r: [0.001, 0.01], w: [100, 500], s: [20, 50] }
-      answer: r * s / w
-      digits: 6
-      traps: { r: 'The full rate is reached only at the end.' }
-      steps: ['Progress: {s} ÷ {w} = {= s/w}.', '× {r}.', '{= r*s/w}.']
-    - ask: You run your validation code on the training images. Accuracy is 10 points lower than the training log says. What do you suspect?
-      pick: The model was not switched to evaluation mode
-      not:
-        - ['The validation set is too hard', 'These are the training images.']
-        - ['The model overfits', 'Overfitting would not hurt on training images.']
-      why: Dropout and batch norm behave differently in training.
-    - ask: The loss is suddenly NaN after 3,000 good steps. What do you do first?
-      pick: 'Go back to the last checkpoint and log the gradient size'
-      not:
-        - ['Train on, it may recover', 'NaN spreads to all weights and never leaves.']
-        - ['Start again with a new random seed', 'Without knowing the cause it may happen again.']
-      why: One bad batch or a large step is typical. Clip gradients or lower the rate.
+        - ['The best-of-10 report, because fewer checkpoints means each score carries more noise', 'Evaluation noise per checkpoint is the same; more draws give selection more chances.']
+        - ['Neither report, because both selected their checkpoint on the same validation data', 'Sharing the validation set does not remove selection bias; it is where it comes from.']
+        - ['The best-of-100 report, because later checkpoints always overfit the training data', 'Overfitting may occur, but the inflation here is selection on evaluation noise alone.']
+      why: Best-of-k selection understates the true score by about 1.54 sigma at k=10 and 2.51 sigma at k=100.
   build:
     title: Training loop with early stopping
     task: 'The model is y = w × x. In every epoch go through the training examples in order and update w after each one with the gradient of (w·x − y)². Then compute the mean squared error on the validation examples. Stop once it has not improved for `patience` epochs in a row, or after `maxEpochs`. Return { w, epoch } of the best epoch, counted from 1.'

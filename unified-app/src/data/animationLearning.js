@@ -569,12 +569,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by computing the stream variance of 24 unscaled residual blocks and the scale that caps it.',
   ),
   'training-loop-dynamics': cardSet(
-    'Training loop dynamics solve the problem of connecting optimizer math to real learning curves and validation behavior.',
-    'Mini-batches create noisy gradient estimates; learning rate controls how far each noisy estimate moves the weights.',
-    'The math applies an optimizer step from a batch gradient, then monitors both training and validation losses.',
-    'Manipulate batch size, learning rate, steps, curvature, and validation difficulty to diagnose healthy or unstable training.',
-    'Mistake to avoid: a lower training loss is not enough if validation loss rises or updates are overshooting.',
-    'Check understanding by predicting whether a smaller batch makes the path noisier or a larger learning rate makes it unstable.',
+    'The training loop runs on optimizer steps, not epochs: schedules, noise, clipping and EMA all count steps.',
+    'Warmup plus cosine to a 10% floor spends only about 55% of peak-times-steps; batch noise falls as 1/sqrt(B), so quadrupling the batch halves noise while quartering steps per epoch.',
+    'The math prices schedule area, critical batch size, global-norm clipping, EMA half-life, shuffle excursions, the OLS overfitting gap and best-checkpoint selection bias.',
+    'Manipulate learning rate, curvature, micro-batches and loop bugs; unscaled accumulation crosses the exact alpha-lambda stability boundary.',
+    'Mistake to avoid: reporting the best of 100 checkpoints at evaluation noise 0.01 understates the true score by about 0.025 on average.',
+    'Check understanding by computing the optimizer steps for 50,000 examples, batch 128 and accumulation 4 into optimizer steps per epoch.',
   ),
   'dropout-batchnorm': cardSet(
     'Dropout and BatchNorm solve different training problems: over-reliance on units and unstable activation scale.',
