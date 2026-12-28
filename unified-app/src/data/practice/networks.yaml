@@ -1002,34 +1002,33 @@ computation-graph-backprop:
     - ["Why does training need more memory than using the model?", "Values from the forward pass must be kept for the backward pass."]
     - ["What does a finite-difference check do?", "It nudges an input and compares the change of the loss with the computed gradient."]
   path:
-    - ask: What does backpropagation compute?
-      pick: How the loss changes with each weight
-      not:
-        - ['Which weights are correct', 'It gives directions, not right answers.']
-        - ['The output for a new input', 'That is the forward pass.']
-      why: One backward pass gives the slope for every weight at once.
+    - ask: A model has {n} parameters and one scalar loss. Forward-mode differentiation seeds one input direction per pass. How many passes give the full gradient?
+      with: { n: [100, 1000, 50000, 1000000] }
+      answer: n
+      traps: { 1: 'One pass is reverse mode, seeding the single output. Forward mode seeds inputs.', 2: 'Two passes would be a finite-difference nudge of one parameter, not all of them.', 'sqrt(n)': 'No square root appears; each pass covers one input direction.' }
+      steps: ['Each forward pass follows one seeded input direction.', 'There are {n} parameters to cover.', 'So {n} passes — reverse mode needs one, because the loss is a single output.']
     - ask: L = (a × b + c)², with a = {a}, b = {b} and c = {c}. What is dL/da?
       with: { a: [1, 2], b: [3, -1], c: [1, 4] }
       answer: 2 * (a * b + c) * b
       traps: { 2 * (a * b + c): 'You still need the last step, d(ab)/da = b.', 2 * (a * b + c) * a: 'That is dL/db.' }
       steps: ['Inside: {= a*b+c}.', 'Slope of the square: {= 2*(a*b+c)}.', 'Times b: {= 2*(a*b+c)*b}.']
-    - ask: x is used twice, y = x × x + {k}x. At x = {x}, what is dy/dx?
-      with: { k: [3, 5], x: [2, 4] }
-      answer: 2 * x + k
-      traps: { x + k: 'x × x has two paths to x, and both count.' }
-      steps: ['Both factors of x × x contribute {x}: {= 2*x}.', 'The other path contributes {k}.', 'Add all paths: {= 2*x+k}.']
-    - ask: The gradients grow with every batch although the weights hardly change. Which line is missing?
-      pick: Resetting the gradients to 0
+    - ask: A bias entry is broadcast over {r} rows. The upstream gradient for that entry is {g} in every row, and the loss is a sum over rows. What is the bias gradient?
+      with: { r: [4, 32], g: [0.5, -2] }
+      answer: r * g
+      traps: { g: 'That keeps one row. Every row is a separate use of the bias.', 'g / r': 'Averaging is the unbroadcast bug; fan-out contributions add.', 'r + g': 'Contributions add across rows, each contributing g — that is a product, not a sum of r and g.' }
+      steps: ['The bias feeds {r} rows, so it has {r} downstream paths.', 'Each path contributes {g}.', 'Add them: {r} × {g} = {= r*g}.']
+    - ask: A gradient check passes at h = 1e-5 but fails badly at h = 1e-12. The backward code did not change. What happened?
+      pick: Cancellation swamps the tiny difference
       not:
-        - ['Shuffling the data', 'It does not make gradients pile up.']
-        - ['Saving the model', 'It has no effect on gradients.']
-      why: Gradients are added to what is stored, so clear them before each batch.
-    - ask: You wrote your own layer with a backward pass. How do you check it?
-      pick: Compare with a tiny change in the input
+        - ['The gradient only exists at larger h', 'The derivative is a limit; the estimate is what breaks.']
+        - ['Smaller h always means more accuracy', 'Truncation falls with h, but roundoff grows as h shrinks.']
+      why: 'Subtracting nearly equal loss values loses digits, then dividing by a tiny h amplifies the loss. Centered differences in double precision are happiest near h = 1e-5.'
+    - ask: A 100-layer network does not fit in memory during training. Checkpointing every 10 layers stores about 20 activations instead of 100. What pays for it?
+      pick: One extra forward pass of recompute
       not:
-        - ['See whether the loss goes down', 'It often goes down even with a wrong gradient.']
-        - ['Print the gradient and see if it is small', 'Its size says nothing about being right.']
-      why: '(f(x + h) − f(x − h)) ÷ 2h should agree to several digits.'
+        - ['A smaller learning rate for stability', 'The step size does not change activation storage.']
+        - ['Gradients computed only every 10 layers', 'Every layer still gets its exact gradient; interiors are recomputed.']
+      why: 'Boundaries are stored and each segment is recomputed during backward: roughly +33% compute at the usual forward 1, backward 2 accounting, for about 2√L stored activations.'
   build:
     title: A tiny autograd engine
     task: 'Nodes are listed in order. A node is { value } (an input), { add: [i, j] } or { mul: [i, j] }, where i and j are earlier nodes. Return the gradient of the last node with respect to every node.'
@@ -1060,15 +1059,15 @@ computation-graph-backprop:
         task: "One neuron computes a weighted sum of x. upstreamGradient says how much the loss changes with this sum. Return the gradient of each weight."
         hint: "If an input is 0, its weight had no influence."
     steps:
-      - title: "A chain of steps"
-        task: "A value passes several steps. slopes holds the slope of each step at this point. Return the slope from the start to the end."
-        fn: "chain(slopes)"
-        example: [[[2,3,0.5]], 3]
-        more: [[[4]],[[0.25,0.25,0.25]]]
+      - title: "Unbroadcast the bias"
+        task: "A bias vector was added to every row of a batch. gradY holds the upstream gradient for each row. Return the gradient of each bias entry."
+        fn: "biasGradient(gradY)"
+        example: [[[[1,2],[3,4],[-1,0.5]]], [3,6.5]]
+        more: [[[[5]]],[[[1,0],[0,1],[2,2]]]]
         solution: |
-          return slopes.reduce((product, slope) => product * slope, 1);
-        hint: "What is the effect of a small change after the first step? And after the second?"
-        learned: "One slope near 0 is enough to silence everything before it."
+          return gradY[0].map((_, j) => gradY.reduce((sum, row) => sum + row[j], 0));
+        hint: "Each bias entry was used once per row. What does reverse mode do at a fan-out?"
+        learned: "Broadcasting in the forward pass is summation in the backward pass. Averaging here is wrong by the batch size."
       - title: "One path is forgotten"
         task: "L = (a·x + b)·x uses x twice. slopeOf should return dL/dx, but it only follows one path. Compare with a nudge: at a = 1, b = 0, x = 3 the slope is 6."
         fn: "slopeOf(a, b, x)"

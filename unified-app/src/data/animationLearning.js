@@ -650,11 +650,11 @@ export const LEARNING_CARD_OVERRIDES = {
   ),
   'computation-graph-backprop': cardSet(
     'Backpropagation solves the problem of assigning blame to each parameter in a nested computation.',
-    'The forward graph stores local operations; the backward pass reuses them in reverse.',
-    'The math is chain rule multiplication of upstream gradients and local derivatives.',
+    'The forward graph stores local operations; the backward pass reuses them in reverse, summing at every fan-out.',
+    'The math is reverse-mode differentiation: one vector-Jacobian product per node, accumulated over every use of a value, broadcast axes included.',
     'Manipulate x, w, b, target, or learning rate and predict the next loss before updating.',
-    'Mistake to avoid: backprop is not a separate learning rule; it is the chain rule on a graph.',
-    'Check understanding by explaining why a negative ReLU pre-activation blocks the weight gradient.',
+    'Mistake to avoid: backprop is not just multiplying backward — shared parameters, broadcasts and branches add contributions, and stop-gradient makes value and gradient disagree on purpose.',
+    'Check understanding by explaining why reverse mode needs one pass for a scalar loss but forward mode wins with few inputs and many outputs.',
   ),
   tokenization: cardSet(
     'Tokenization solves the problem of turning raw text into units a model can index and embed.',
