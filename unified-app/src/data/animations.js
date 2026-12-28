@@ -370,7 +370,7 @@ export const categories = [
       { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },
       { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
       { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood: Consistent, Biased, Sometimes Infinite', icon: Calculator, description: 'Exact MLE bias, invariance without unbiasedness, separable logistic data with no finite MLE, Neyman-Scott inconsistency and pseudo-true fits under misspecification' },
-      { id: 'loss-functions-likelihoods', name: 'Loss Functions as Likelihoods', icon: Sigma, description: 'Connect squared error and cross-entropy to negative log-likelihood' },
+      { id: 'loss-functions-likelihoods', name: 'Loss Functions: Constants Are Only Free Once', icon: Sigma, description: 'Loss-to-likelihood constants for Gaussian, Laplace, Bernoulli and Poisson, Huber and pinball normalization, label-smoothing and focal optima, proper scoring and reduction scaling' },
       { id: 'expected-value-variance', name: 'Expected Value & Variance', icon: Calculator, description: 'Statistical moments' },
       { id: 'entropy', name: 'Entropy', icon: Activity, description: 'Information entropy measure' },
       { id: 'cross-entropy', name: 'Cross-Entropy: Honesty Is the Optimum', icon: Shuffle, description: 'Proper scoring, label-noise and class-weight optima, focal loss, perplexity and reduction conventions' },

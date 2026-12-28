@@ -589,12 +589,11 @@ loss-functions-likelihoods:
     - ["How do you predict a high quantile?", "With the pinball loss, which weights both sides differently."]
     - ["Why may the business goal need another loss?", "Being too low can cost more than being too high."]
   path:
-    - ask: Which loss belongs to normally distributed errors?
-      pick: Squared error
-      not:
-        - ['Absolute error', 'It belongs to the Laplace distribution with heavier tails.']
-        - ['Cross-entropy', 'It belongs to classes.']
-      why: The log of the bell curve is a parabola.
+    - ask: A {k}-class classifier trains with label smoothing {eps}. At the optimum, what probability does it put on the true class?
+      with: { k: [10, 4, 100], eps: [0.1, 0.2] }
+      answer: 1 - eps + eps / k
+      traps: { 1 - eps: 'The smoothed mass is shared over all classes, including the true one.', 1: 'Smoothing moves the optimum away from certainty; that is its point.', 1 - eps / k: 'Only a share of the smoothing mass returns to the true class.' }
+      steps: ['The target keeps most of its mass and shares the rest evenly.', 'True class: {= 1-eps} plus {eps}/{k} = {= eps/k}.', '{= 1-eps+eps/k}. Minimum loss is then above zero, so smoothed and unsmoothed losses are not comparable.']
     - ask: The values are {a}, {b} and {c}. Which single guess minimises the total absolute error?
       with: { a: [1, 2], b: [4, 5], c: [100, 13] }
       answer: b
@@ -619,7 +618,7 @@ loss-functions-likelihoods:
       why: This is the quantile loss. The best forecast is then the 75% quantile.
   build:
     title: One guess, four losses
-    task: 'For each loss, try every candidate as a constant guess for all values and return the best candidate (first if tied): { squared, absolute, huber, quantile }. Errors are value − guess. Huber: ½e² if |e| ≤ 1, else |e| − ½. Quantile with q: q × e if e ≥ 0, else (q − 1) × e.'
+    task: 'For each loss, try every candidate as a constant guess for all values and return the best candidate (first if tied): { squared, absolute, huber, quantile }. Errors are value − guess. Huber is quadratic near zero and linear beyond an error of 1, joined smoothly. Quantile with q charges q per unit when the guess is too low and 1 − q per unit when too high.'
     fn: bestGuesses(values, candidates, q)
     example: [[[0, 0, 9], [0, 1, 2, 3, 9], 0.9], { squared: 3, absolute: 0, huber: 0, quantile: 9 }]
     more: [[[1, 2, 3, 4, 10], [1, 2, 3, 4, 5, 6, 10], 0.5]]
@@ -638,7 +637,7 @@ loss-functions-likelihoods:
   drills:
     steps:
       - title: "Calm about outliers"
-        task: "Return the Huber loss: ½ × error² up to a size of delta, and delta × (|error| − ½ × delta) beyond it."
+        task: "Return the Huber loss for an error and threshold delta: quadratic for small errors, linear beyond delta, joined with matching height and slope."
         fn: "huber(error, delta)"
         example: [[0.5,1], 0.125]
         more: [[-4,1],[3,2]]
@@ -661,7 +660,7 @@ loss-functions-likelihoods:
         hint: "If actual is above the forecast, was the forecast too low or too high?"
         learned: "With q = 0.9 the cheapest forecast is the one that is high enough 9 times out of 10."
       - title: "What each loss tells the model"
-        task: "Return the slope of the loss at the given error for \"squared\" (error²), \"absolute\" (|error|) and \"huber\" (delta 1). At error 0 every slope is 0."
+        task: "Return the slope of the loss at the given error for \"squared\", \"absolute\" and \"huber\" (delta 1). At error 0 every slope is 0."
         fn: "lossSlope(kind, error)"
         example: [["squared",3], 6]
         more: [["absolute",-7],["huber",0.4],["huber",-5]]

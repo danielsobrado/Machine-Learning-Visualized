@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle, BarChart3, Calculator, RotateCcw, ShieldCheck } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import HeteroscedasticLikelihoodLab from './HeteroscedasticLikelihoodLab';
+import LossAuditLab from './LossAuditLab';
 import OutputLossPairingLab from './OutputLossPairingLab';
 import { CLASSIFICATION_POINTS, LOSS_DEFAULTS, LOSS_MODES, REGRESSION_POINTS } from './lossConfig';
 import { buildLossLab, gaussianNll, laplaceNll } from './lossModel';
@@ -129,7 +130,7 @@ export default function LossFunctionsLikelihoodsAnimation() {
         ) : (
           <>
             <Stat label={`${scaleLabel} MLE`} value={lab.scaleMle.toFixed(3)} detail="best scale for current residuals" />
-            <Stat label="NLL at scale MLE" value={lab.mleNll.toFixed(3)} detail="scale optimized, line fixed" />
+            <Stat label="NLL at scale MLE" value={Number.isFinite(lab.mleNll) ? lab.mleNll.toFixed(3) : "−∞ (exact fit)"} detail="scale optimized, line fixed" />
             <Stat label="Best slope on sweep" value={lab.best.slope.toFixed(2)} detail={`NLL ${lab.best.nll.toFixed(2)}`} />
           </>
         )}
@@ -185,6 +186,7 @@ export default function LossFunctionsLikelihoodsAnimation() {
         </section>
       )}
 
+      <LossAuditLab />
       <OutputLossPairingLab />
       <HeteroscedasticLikelihoodLab />
 

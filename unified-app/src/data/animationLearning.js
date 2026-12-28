@@ -447,11 +447,11 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining why more trials punish a wrong candidate probability more sharply.',
   ),
   'loss-functions-likelihoods': cardSet(
-    'Loss-as-likelihood solves the problem of explaining why common ML losses have their particular shapes.',
+    'Loss-as-likelihood explains why common ML losses have their shapes — and which constants were dropped to get them.',
     'A loss is often the negative log of how plausible the observed target is under the model prediction.',
     'The math is negative log-likelihood: squared error comes from Gaussian noise and cross-entropy from class probabilities.',
     'Manipulate regression error, noise scale, and true-class probability to compare loss pressure.',
-    'Mistake to avoid: choosing a loss also chooses assumptions about target noise and output distribution.',
+    'Mistake to avoid: dropped constants are free only inside one fixed objective; tuning Huber delta, smoothing or reduction on raw loss values compares different units.',
     'Check understanding by matching squared error to regression noise and cross-entropy to classification likelihood.',
   ),
   'logistic-regression': cardSet(

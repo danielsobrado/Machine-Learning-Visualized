@@ -131,8 +131,10 @@ export function buildLossLab({
 }) {
   const regression = regressionRows(regressionPoints, slope, intercept, outlierOn);
   const residuals = regression.map((row) => row.residual);
-  const gaussianMle = Math.max(gaussianScaleMle(residuals), 1e-9);
-  const laplaceMle = Math.max(laplaceScaleMle(residuals), 1e-9);
+  // No silent floor: an exact fit has scale MLE 0 and NLL -Infinity
+  // (a point-mass density), which the UI must show rather than mask.
+  const gaussianMle = gaussianScaleMle(residuals);
+  const laplaceMle = laplaceScaleMle(residuals);
   const classification = classificationRows(classificationPoints, logitScale, bias, flippedLabel);
 
   if (mode === 'bernoulli') {
@@ -150,7 +152,7 @@ export function buildLossLab({
   const activeScale = mode === 'gaussian' ? gaussianSigma : laplaceScale;
   const activeNll = regressionNll(regression, mode, activeScale);
   const scaleMle = mode === 'gaussian' ? gaussianMle : laplaceMle;
-  const mleNll = regressionNll(regression, mode, scaleMle);
+  const mleNll = scaleMle === 0 ? -Infinity : regressionNll(regression, mode, scaleMle);
   const sweep = regressionSlopeSweep({
     points: regressionPoints,
     mode,
