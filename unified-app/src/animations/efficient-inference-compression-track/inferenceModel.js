@@ -7,20 +7,44 @@ import {
 
 const BYTES_PER_GIB = 1024 ** 3;
 
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
+// Group-quantized weights pay for their scales: one fp16 scale per 128
+// weights adds 0.125 bits per weight, so "int4" is 4.125 effective bits.
+export const QUANT_GROUP_SIZE = 128;
+export const SPECULATIVE_DRAFT_LENGTH = 4;
 
 function hardwareById(id) {
-  return HARDWARE_PROFILES.find((hardware) => hardware.id === id) ?? HARDWARE_PROFILES[0];
+  const hardware = HARDWARE_PROFILES.find((profile) => profile.id === id);
+  if (!hardware) throw new Error(`unknown hardware profile: ${id}`);
+  return hardware;
 }
 
 function weightFormat(bits) {
-  return WEIGHT_FORMATS.find((format) => format.bits === bits) ?? WEIGHT_FORMATS[0];
+  const format = WEIGHT_FORMATS.find((candidate) => candidate.bits === bits);
+  if (!format) throw new Error(`unknown weight format: ${bits} bits`);
+  return format;
+}
+
+function validateScenario(scenario) {
+  for (const key of ['context', 'batch']) {
+    if (!Number.isInteger(scenario[key]) || scenario[key] <= 0) {
+      throw new Error(`${key} must be a positive integer`);
+    }
+  }
+  if (![16, 8, 4].includes(scenario.kvBits)) {
+    throw new Error(`unknown KV format: ${scenario.kvBits} bits`);
+  }
+  if (!Number.isFinite(scenario.speculativeAcceptance)
+    || scenario.speculativeAcceptance < 0 || scenario.speculativeAcceptance > 100) {
+    throw new Error('speculativeAcceptance must be a percentage in [0, 100]');
+  }
+}
+
+export function effectiveWeightBits(bits) {
+  return bits >= 16 ? bits : bits + 16 / QUANT_GROUP_SIZE;
 }
 
 export function weightMemoryGiB(bits, model = MODEL) {
-  return (model.parameters * bits / 8) / BYTES_PER_GIB;
+  return (model.parameters * effectiveWeightBits(bits) / 8) / BYTES_PER_GIB;
 }
 
 export function kvMemoryGiB({ context, batch, kvBits }, model = MODEL) {
@@ -29,11 +53,15 @@ export function kvMemoryGiB({ context, batch, kvBits }, model = MODEL) {
   return (elementsPerToken * context * batch * bytesPerElement) / BYTES_PER_GIB;
 }
 
-function computeUtilization(batch) {
-  return clamp(0.16 + Math.log2(Math.max(1, batch)) * 0.085, 0.16, 0.58);
+// Expected tokens per verification pass at the stated draft length.
+// Draft-model cost is excluded, so this is a ceiling, not a speedup.
+export function speculativeExpectedTokens(acceptance, draftLength = SPECULATIVE_DRAFT_LENGTH) {
+  if (acceptance === 1) return draftLength + 1;
+  return (1 - acceptance ** (draftLength + 1)) / (1 - acceptance);
 }
 
 export function performanceEstimate(scenario = DEFAULT_SCENARIO) {
+  validateScenario(scenario);
   const hardware = hardwareById(scenario.hardwareId);
   const format = weightFormat(scenario.weightBits);
   const weightsGiB = weightMemoryGiB(scenario.weightBits);
@@ -42,27 +70,30 @@ export function performanceEstimate(scenario = DEFAULT_SCENARIO) {
   const totalGiB = weightsGiB + kvGiB + workspaceGiB;
   const fits = totalGiB <= hardware.vramGiB;
 
+  // One decode step reads every weight once and the whole KV cache of
+  // every active sequence. Both bounds below are roofline ceilings:
+  // real kernels, schedulers and dequantization only move them down.
   const weightBytes = weightsGiB * BYTES_PER_GIB;
-  const bandwidthStepsPerSecond = hardware.bandwidthGBs * 1e9 / Math.max(1, weightBytes);
-  const bandwidthBoundTokens = bandwidthStepsPerSecond * scenario.batch * 0.78;
+  const bytesPerDecodeStep = weightBytes + kvGiB * BYTES_PER_GIB;
+  const bandwidthStepsPerSecond = hardware.bandwidthGBs * 1e9 / bytesPerDecodeStep;
+  const bandwidthBoundTokens = bandwidthStepsPerSecond * scenario.batch;
 
   const operationsPerToken = MODEL.parameters * 2;
-  const computeBoundTokens = hardware.peakTflops * 1e12
-    / operationsPerToken
-    * computeUtilization(scenario.batch)
-    * format.kernelFactor;
+  const computeBoundTokens = hardware.peakTflops * 1e12 / operationsPerToken;
 
   const baseAggregateTokens = Math.min(bandwidthBoundTokens, computeBoundTokens);
-  const speculativeMultiplier = 1 + clamp(scenario.speculativeAcceptance / 100, 0, 0.8) * 0.55;
+  const speculativeMultiplier = speculativeExpectedTokens(scenario.speculativeAcceptance / 100);
   const aggregateTokensPerSecond = fits ? baseAggregateTokens * speculativeMultiplier : 0;
   const perRequestTokensPerSecond = aggregateTokensPerSecond / Math.max(1, scenario.batch);
   const decodeMsPerToken = perRequestTokensPerSecond > 0 ? 1000 / perRequestTokensPerSecond : Infinity;
 
+  // Linear term only: attention's quadratic term and queueing are
+  // excluded, so TTFT here is a floor. Prefill utilization is a stated
+  // teaching assumption in the hardware profile, not a measurement.
   const prefillOps = MODEL.parameters * 2 * scenario.context;
   const prefillSeconds = prefillOps
-    / Math.max(1, hardware.peakTflops * 1e12 * hardware.prefillUtilization);
-  const queueMs = Math.max(0, scenario.batch - 1) * 6;
-  const ttftMs = fits ? prefillSeconds * 1000 + queueMs : Infinity;
+    / (hardware.peakTflops * 1e12 * hardware.prefillUtilization);
+  const ttftMs = fits ? prefillSeconds * 1000 : Infinity;
 
   return {
     hardware,

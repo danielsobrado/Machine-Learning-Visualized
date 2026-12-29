@@ -29,9 +29,9 @@ export const HARDWARE_PROFILES = [
 ];
 
 export const WEIGHT_FORMATS = [
-  { bits: 16, label: 'FP16', kernelFactor: 1.0 },
-  { bits: 8, label: 'INT8', kernelFactor: 1.25 },
-  { bits: 4, label: 'INT4', kernelFactor: 1.55 },
+  { bits: 16, label: 'FP16' },
+  { bits: 8, label: 'INT8' },
+  { bits: 4, label: 'INT4' },
 ];
 
 export const KV_FORMATS = [16, 8, 4];

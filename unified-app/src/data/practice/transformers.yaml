@@ -1269,11 +1269,11 @@ efficient-inference-compression-track:
         - ['Quantisation', 'It stores the same weights with fewer bits.']
         - ['Pruning', 'It removes parts of the existing model.']
       why: A small student learns to imitate the outputs of the large teacher.
-    - ask: A model has {n} billion weights. How many gigabytes do they take with {b} bits each?
-      with: { n: [7, 13, 70], b: [16, 8, 4] }
-      answer: n * b / 8
-      traps: { n * b: 'That is in gigabits. A byte has 8 bits.' }
-      steps: ['Bytes per weight: {b} ÷ 8 = {= b/8}.', '{n} billion × {= b/8} bytes.', '{= n*b/8} GB.']
+    - ask: A model has {n} billion weights stored at 4 bits each, with one 16-bit scale per group of {g} weights. How many gigabytes do the weights and scales take together?
+      with: { n: [7, 70], g: [32, 64, 128] }
+      answer: n * (4 + 16 / g) / 8
+      traps: { n * 4 / 8: 'That prices the codes only and forgets the scales.', n * (4 + 16) / 8: 'That charges a whole scale to every single weight.' }
+      steps: ['Scale cost per weight: 16 ÷ {g} = {= 16/g} bits.', 'Effective bits: 4 + {= 16/g} = {= 4+16/g}.', '{n} billion × {= 4+16/g} bits ÷ 8 = {= n*(4+16/g)/8} GB.']
     - ask: You make a step that takes {f}% of the time {s} times faster. How many times faster is the whole program?
       with: { f: [80, 50], s: [4, 2, 10] }
       answer: 1 / (1 - f / 100 + f / (100 * s))
@@ -1313,7 +1313,7 @@ efficient-inference-compression-track:
         more: [[70,4],[1,8]]
         solution: |
           return (billions * bits) / 8;
-        hint: "8 bits are one byte, and a billion bytes are one gigabyte."
+        hint: "Convert the per-weight size to bytes before scaling by the count."
         learned: "From 16 to 4 bits, a 70B model shrinks from 140 to 35 GB."
       - title: "Small weights vanish"
         task: "Each row of the matrix should get its own scale: largest absolute value ÷ 127. The code uses one scale for all rows, so a row of small weights is rounded to zeros. Return the rounded integers."

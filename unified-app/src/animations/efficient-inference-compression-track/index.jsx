@@ -20,6 +20,7 @@ import {
   WEIGHT_FORMATS,
 } from './inferenceConfig.js';
 import { buildInferenceLab } from './inferenceModel.js';
+import CompressionAuditLab from './CompressionAuditLab.jsx';
 
 function number(value, digits = 1) {
   return Number.isFinite(value) ? value.toFixed(digits) : '—';
@@ -47,7 +48,7 @@ export default function EfficientInferenceCompressionTrackAnimation() {
     <div className="nb-lesson">
       <Plate
         label="Serving workbench"
-        title="Efficient Inference & Compression"
+        title="Compression: Bits Are Not Speed"
         note="Turn inference optimization into a resource-accounting problem: calculate weight memory, KV-cache growth, VRAM fit, bandwidth or compute bottlenecks, aggregate throughput, per-request decode speed, and time to first token."
       >
         <NoteRow>
@@ -92,7 +93,7 @@ export default function EfficientInferenceCompressionTrackAnimation() {
           value={scenario.speculativeAcceptance}
           {...CONTROL_LIMITS.speculativeAcceptance}
           format={(value) => `${value}%`}
-          help="Illustrative acceptance rate for a speculative-decoding speedup multiplier."
+          help="Per-token acceptance at a stated draft length of 4; the factor shown is a ceiling before draft-model cost."
           onChange={(value) => updateScenario('speculativeAcceptance', value)}
         />
       </ControlBench>
@@ -187,7 +188,7 @@ export default function EfficientInferenceCompressionTrackAnimation() {
               { label: 'Aggregate throughput', value: `${number(estimate.aggregateTokensPerSecond, 0)} tok/s`, detail: `Batch ${scenario.batch}` },
               { label: 'Per-request decode', value: `${number(estimate.perRequestTokensPerSecond, 0)} tok/s`, detail: `${number(estimate.decodeMsPerToken, 1)} ms/token` },
               { label: 'Time to first token', value: `${number(estimate.ttftMs, 0)} ms`, detail: `${formatContext(scenario.context)} prompt` },
-              { label: 'Current bottleneck', value: estimate.fits ? estimate.bottleneck : 'VRAM', detail: estimate.fits ? `${number(estimate.speculativeMultiplier, 2)}× speculative factor` : 'No serving capacity' },
+              { label: 'Current bottleneck', value: estimate.fits ? estimate.bottleneck : 'VRAM', detail: estimate.fits ? `${number(estimate.speculativeMultiplier, 2)} tokens/pass ceiling, draft length 4` : 'No serving capacity' },
             ]}
           />
         </Plate>
@@ -265,7 +266,7 @@ export default function EfficientInferenceCompressionTrackAnimation() {
 
       <Note tone="warn" label="Model boundary" title="This is a roofline-style teaching model, not a hardware benchmark">
         <p>
-          The calculator uses explicit architecture and hardware assumptions to expose relationships between precision, KV cache, batch, bandwidth, compute, and prompt length. Real kernels, schedulers, quantization schemes, model architectures, and hardware can move every latency and throughput number. Use the relationships to reason; benchmark the actual stack before making capacity promises.
+          Both bounds are roofline ceilings: decode reads weights plus the whole KV cache each step, compute assumes peak FLOPs, speculative decoding excludes draft cost, TTFT excludes attention's quadratic term and queueing, and workspace and prefill utilization are stated teaching allowances. Real kernels, schedulers, quantization schemes, model architectures, and hardware only move numbers down from these ceilings. Use the relationships to reason; benchmark the actual stack before making capacity promises.
         </p>
       </Note>
 
@@ -274,6 +275,8 @@ export default function EfficientInferenceCompressionTrackAnimation() {
           Compute weight memory, KV growth, and VRAM fit first. Then separate TTFT from decode latency, distinguish aggregate throughput from per-request speed, identify the bottleneck, and compare compressed variants with real quality and safety evals. The fastest configuration that fails memory or quality is not an optimization.
         </p>
       </Note>
+
+      <CompressionAuditLab />
 
       <AssessmentPanel lessonId="efficient-inference-compression-track" title="Efficient inference check" />
     </div>

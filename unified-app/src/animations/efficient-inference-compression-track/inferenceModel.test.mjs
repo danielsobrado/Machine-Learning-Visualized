@@ -47,3 +47,21 @@ test('lab returns finite Pareto candidates that fit memory', () => {
     assert.ok(Number.isFinite(candidate.estimate.aggregateTokensPerSecond));
   });
 });
+
+test('decode reads the KV cache: longer context slows aggregate throughput', () => {
+  const short = performanceEstimate({ ...DEFAULT_SCENARIO, context: 1024, speculativeAcceptance: 0 });
+  const long = performanceEstimate({ ...DEFAULT_SCENARIO, context: 16384, speculativeAcceptance: 0 });
+  assert.ok(long.aggregateTokensPerSecond < short.aggregateTokensPerSecond);
+});
+
+test('unknown hardware, format and out-of-range inputs throw instead of falling back', () => {
+  assert.throws(() => performanceEstimate({ ...DEFAULT_SCENARIO, hardwareId: 'nope' }));
+  assert.throws(() => performanceEstimate({ ...DEFAULT_SCENARIO, weightBits: 3 }));
+  assert.throws(() => performanceEstimate({ ...DEFAULT_SCENARIO, speculativeAcceptance: 120 }));
+  assert.throws(() => performanceEstimate({ ...DEFAULT_SCENARIO, batch: 0 }));
+});
+
+test('speculative factor is expected tokens per pass at draft length 4', () => {
+  const estimate = performanceEstimate({ ...DEFAULT_SCENARIO, speculativeAcceptance: 35 });
+  assert.ok(Math.abs(estimate.speculativeMultiplier - (1 - 0.35 ** 5) / 0.65) < 1e-12);
+});
