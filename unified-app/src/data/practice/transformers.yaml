@@ -20,7 +20,7 @@ transformer:
       answer: 8 * d ^ 2
       traps: { 4 * d ^ 2: 'That is only the matrix going up. The one going down is just as large.' }
       steps: ['Up: {d} × {= 4*d} = {= 4*d^2}.', 'Down: {= 4*d} × {d} = {= 4*d^2}.', 'Together: {= 8*d^2}.']
-    - ask: Attention has 4d² weights and the MLP has 8d². With {l} layers and d = {d}, how many million weights do the blocks hold?
+    - ask: Attention has 4d² weights per block, and the MLP widens by a factor of 4 as before. With {l} layers and d = {d}, how many million weights do the blocks hold?
       with: { l: [12, 24], d: [500, 1000] }
       answer: 12 * d ^ 2 * l / 1000000
       traps: { 8 * d ^ 2 * l / 1000000: 'You left out attention.' }
@@ -39,11 +39,11 @@ transformer:
       why: The whole sentence is available, so let every word look both ways.
   build:
     title: One transformer block
-    task: 'Each row of x is a token. First add the attention output to x, using the rows themselves as queries, keys and values with scores divided by √width. Then add relu(row × up) × down to each row. There is no normalisation.'
+    task: 'Each row of x is a token. First let every token attend to all rows, using the rows themselves as queries, keys and values and scaling the scores by the square root of the width, and add that output back onto x. Then widen each row with up, apply ReLU, bring it back with down, and add that on too. There is no normalisation.'
     fn: block(x, up, down)
     example: [[[[1, 0], [0, 1]], [[1], [1]], [[1, 0]]], [[3.6698, 0.3302], [2.3302, 1.6698]]]
     more: [[[[1, 2], [3, -1], [0, 1]], [[1, -1], [0, 2]], [[1, 0], [0.5, 1]]]]
-    hints: ['Write row × matrix as a helper. Both MLP steps use it.', 'Keep x unchanged until the attention output of every token is ready.', 'relu keeps positive numbers and turns negative ones into 0.']
+    hints: ['One helper that multiplies a row by a matrix serves both MLP steps.', 'Keep x unchanged until the attention output of every token is ready.', 'ReLU keeps positive numbers and turns negative ones into 0.']
     solution: |
       const times = (row, matrix) => matrix[0].map((_, column) => row.reduce((sum, value, index) => sum + value * matrix[index][column], 0));
       const addRows = (a, b) => a.map((value, index) => value + b[index]);
@@ -62,7 +62,7 @@ transformer:
         hint: "An update of zeros must leave the token as it is."
     steps:
       - title: "Each token on its own"
-        task: "The MLP of a block widens a token, applies ReLU and brings it back: ReLU(token × up) × down. Return the result for one token."
+        task: "The MLP of a block widens a token with up, applies ReLU and brings it back with down. Return the result for one token."
         fn: "mlp(token, up, down)"
         example: [[[1,-1],[[1,0,2],[0,1,1]],[[1,0],[0,1],[1,1]]], [2,1]]
         more: [[[2],[[1,-1]],[[3],[5]]]]
@@ -72,7 +72,7 @@ transformer:
         hint: "Vector times matrix, bend, vector times matrix."
         learned: "Attention moves information between tokens. This part thinks about each one alone."
       - title: "The stream is normalised away"
-        task: "A pre-norm block should return x + part(norm(x)). The code adds the update to the normalised input, so the original values get lost."
+        task: "A pre-norm block should compute its update from the normalised input and add it back onto the original x. The code adds the update to the normalised input instead, so the original values get lost."
         fn: "block(x, scale)"
         example: [[[3,4],2], [4.2,5.6]]
         more: [[[0,2],1],[[6,8],0]]
@@ -89,7 +89,7 @@ transformer:
         hint: "What goes past the layer, x or its normalised version?"
         learned: "With scale 0 a block must return its input unchanged. That is the quickest test of a residual connection."
       - title: "Where are all the weights?"
-        task: "Count the weights without biases: a token table (vocabulary × width) that is shared with the output, and for each layer attention with 4 × width² and an MLP with 8 × width². Return { table, layers, total }."
+        task: "Count the weights without biases: a token table with one row per vocabulary entry, shared with the output, and for each layer attention made of four width-by-width matrices and an MLP that widens fourfold and comes back. Return { table, layers, total }."
         fn: "countWeights(vocabulary, width, layerCount)"
         example: [[50000,768,12], {"table":38400000,"layers":84934656,"total":123334656}]
         more: [[1000,10,1]]
@@ -97,7 +97,7 @@ transformer:
           const table = vocabulary * width;
           const layers = layerCount * 12 * width * width;
           return { table, layers, total: table + layers };
-        hint: "Attention and MLP together have 12 × width² per layer."
+        hint: "Count the table once, then per layer the four attention matrices and both MLP matrices."
         learned: "In small models the table takes almost a third. In large ones it hardly matters."
 transformer-architecture-families:
   recall:
@@ -119,7 +119,7 @@ transformer-architecture-families:
     - ask: An encoder-decoder reads {s} source tokens while writing {t} target tokens. How many cross-attention pairs are there in one layer?
       with: { s: [100, 50], t: [20, 30] }
       answer: s * t
-      traps: { (s + t) ^ 2: 'That would be one joint sequence. Cross-attention only pairs target queries with source keys.' }
+      traps: { (s + t) ^ 2: 'That would be one joint sequence. Cross-attention only pairs target queries with source keys.', s ^ 2: 'That is the encoder attending to itself. Here the queries come from the target.', t ^ 2: 'That is target-to-target attention. Here the keys come from the source.' }
       steps: ['Queries come from the {t} target tokens.', 'Keys come from the {s} source tokens.', '{t} × {s} = {= s*t}.']
     - ask: The same task goes to a decoder-only model, with source and target in one sequence of {s} + {t} tokens. How many allowed causal pairs are there?
       with: { s: [10, 20], t: [5, 10] }
@@ -144,7 +144,7 @@ transformer-architecture-families:
     fn: familyMask(family, n, prefix)
     example: [[prefix, 3, 2], [[true, true, false], [true, true, false], [true, true, true]]]
     more: [[encoder, 2, 0], [decoder, 3, 0], [prefix, 4, 1]]
-    hints: ['Start from the decoder rule, column ≤ row.', 'The prefix rule adds one more allowed case, column < prefix.', 'That extra case is safe for later rows too, because the prefix lies in their past.']
+    hints: ['Start from the decoder rule: a token may see itself and its past.', 'The prefix rule adds one more allowed case: anything inside the prefix.', 'That extra case is safe for later rows too, because the prefix lies in their past.']
     solution: |
       return Array.from({ length: n }, (_, row) => Array.from({ length: n }, (__, column) => (
         family === 'encoder' || column <= row || (family === 'prefix' && column < prefix)
@@ -172,14 +172,14 @@ transformer-architecture-families:
         hint: "Is any part of the source not known yet?"
         learned: "Only text that is still being written has a future to hide. The source is finished."
       - title: "Which design needs fewer pairs?"
-        task: "A task has s source and t target tokens. Return { encoderDecoder, decoderOnly }, the number of allowed query-key pairs in one layer of each kind. The encoder sees s², and its decoder has a causal part and a cross part. The decoder-only model reads everything causally."
+        task: "A task has s source and t target tokens. Return { encoderDecoder, decoderOnly }, the number of allowed query-key pairs in one layer of each kind. In the encoder every source token sees every source token, and its decoder attends causally to the target and across to the whole source. The decoder-only model reads everything causally."
         fn: "attentionPairs(s, t)"
         example: [[100,20], {"encoderDecoder":12210,"decoderOnly":7260}]
         more: [[10,10],[1,0]]
         solution: |
           const causal = (n) => (n * (n + 1)) / 2;
           return { encoderDecoder: s * s + causal(t) + s * t, decoderOnly: causal(s + t) };
-        hint: "Causal means 1 + 2 + … + n pairs."
+        hint: "Count causal pairs row by row: the first token sees one position, the next sees two, and so on."
         learned: "The decoder-only model needs fewer pairs and only one stack. That simplicity helped it win."
 llm-training-objectives:
   recall:
@@ -203,11 +203,11 @@ llm-training-objectives:
       answer: -ln(p)
       traps: { 1 - p: 'That is the probability of being wrong. The loss is −ln(p).', -log2(p): 'That is in bits. Use the natural log.' }
       steps: ['Loss = −ln(p).', '−ln({p}) = {= -ln(p)}.', 'A sure and correct guess would give 0.']
-    - ask: The average loss over a test text is {l}. What is the perplexity?
-      with: { l: [1, 2, 3, 0.7] }
-      answer: exp(l)
-      traps: { 2 ^ l: 'The loss uses the natural log, so raise e, not 2.' }
-      steps: ['Perplexity = e^loss.', 'e^{l} = {= exp(l)}.', 'The model is as unsure as if it chose between that many equal options.']
+    - ask: On a two-token test text the model gives the correct tokens probabilities {p} and {q}. What is the perplexity?
+      with: { p: [0.5, 0.2], q: [0.125, 0.05] }
+      answer: 1 / sqrt(p * q)
+      traps: { 1 / (p * q): 'That skips averaging the loss over the two tokens.', 2 / (p + q): 'Perplexity averages losses, which are logarithms, not the probabilities themselves.' }
+      steps: ['Losses: −ln({p}) and −ln({q}); average them.', 'Perplexity raises e to that average loss.', 'That simplifies to {= 1/sqrt(p*q)}: as unsure as if choosing between that many equal options.']
     - ask: In instruction tuning, a team also trains on the tokens of the user's question. What is the side effect?
       pick: The model partly learns to write questions
       not:
@@ -226,7 +226,7 @@ llm-training-objectives:
     fn: answerLoss(tokens, probabilities, answerStart)
     example: [[[0, 1, 2], [[0.2, 0.5, 0.3], [0.1, 0.1, 0.8], [1, 0, 0]], 2], 0.2231]
     more: [[[1, 0, 1, 1], [[0.5, 0.5], [0.25, 0.75], [0.9, 0.1], [0.5, 0.5]], 1]]
-    hints: ['The last distribution has no target, so stop one step early.', 'Compare i + 1 with answerStart, not i.', Divide by the number of targets you counted.]
+    hints: ['The last distribution has no target, so stop one step early.', 'Judge each distribution by the position of its target, not by its own position.', Divide by the number of targets you counted.]
     solution: |
       const losses = [];
       for (let i = 0; i + 1 < tokens.length; i += 1) {
@@ -262,14 +262,14 @@ llm-training-objectives:
         hint: "Which base undoes the natural log?"
         learned: "Base and logarithm belong together. Mixing them makes models look better than they are."
       - title: "Learn from a preference"
-        task: "In DPO the model should raise the good answer more than the bad one, compared with a frozen copy. Return −ln σ(beta × ((good − frozenGood) − (bad − frozenBad))). All inputs are log-probabilities."
+        task: "In DPO the model should raise the good answer more than the bad one, compared with a frozen copy. Take how much each answer has moved from the frozen copy, subtract the bad move from the good move, scale by beta, and return the negative log of the sigmoid of that margin. All inputs are log-probabilities."
         fn: "preferenceLoss(good, bad, frozenGood, frozenBad, beta)"
         example: [[-10,-12,-10,-12,0.1], 0.6931]
         more: [[-8,-14,-10,-12,0.5],[-12,-10,-10,-12,0.5]]
         solution: |
           const margin = beta * ((good - frozenGood) - (bad - frozenBad));
           return Math.log(1 + Math.exp(-margin));
-        hint: "−ln σ(m) = ln(1 + e^−m)."
+        hint: "At a margin of zero the sigmoid is one half. A growing margin should push the loss towards zero."
         learned: "An untouched model pays ln 2 = 0.693. Below that it has started to learn the preference."
 transformer-token-generation:
   recall:
@@ -507,11 +507,11 @@ coconut-latent-reasoning:
         - ['The model writes the step and then hides it from the user', 'Hidden text is still text. Here no token is ever chosen.']
         - ['The model skips the computation of that step', 'Each thought is still one full forward pass.']
       why: Choosing a word throws away detail. The vector keeps all of it.
-    - ask: The hidden state has {d} numbers of 16 bits. A written token is one of 65,536 options, which is 16 bits. How many times more bits can a thought carry at most?
-      with: { d: [768, 1024, 4096] }
-      answer: d
-      traps: { d * 16: 'That is the number of bits in the thought. Compare it with the 16 bits of a token.' }
-      steps: ['Thought: {d} × 16 = {= d*16} bits.', 'Token: 16 bits.', 'Ratio: {d}. This is an upper limit, not what the model really uses.']
+    - ask: The hidden state has {d} numbers of 16 bits each. A written token is one of {v} options. How many times more bits can a thought carry at most?
+      with: { d: [768, 1024, 4096], v: [256, 4096] }
+      answer: d * 16 / log2(v)
+      traps: { d * 16: 'That is the number of bits in the thought. Compare it with the bits one token can carry.', d: 'That forgets that each number holds 16 bits while a token holds fewer.' }
+      steps: ['Thought: {d} × 16 = {= d*16} bits.', 'Token: one of {v} options is {= log2(v)} bits.', 'Ratio: {= d*16/log2(v)}. This is an upper limit, not what the model really uses.']
     - ask: A reply needs {w} written reasoning tokens and {a} tokens for the answer. Now {c} latent thoughts replace the written reasoning. How many times fewer passes does the reply take?
       with: { w: [60, 200], a: [20, 40], c: [6, 10] }
       answer: (w + a) / (c + a)
@@ -714,7 +714,7 @@ bert:
     - ask: You add a classifier with {c} classes on top of the 768-number [CLS] vector, with biases. How many new weights is that?
       with: { c: [2, 3, 10] }
       answer: 769 * c
-      traps: { 768 * c: 'Each class also has one bias.' }
+      traps: { 768 * c: 'Each class also has one bias.', 768 + c: 'The 768 weights are per class, not shared between classes.' }
       steps: ['Weights per class: 768.', 'Plus one bias: 769.', '{c} × 769 = {= 769*c}.']
     - ask: BERT also changes some selected tokens to a random word and leaves some unchanged. Why not mask them all?
       pick: Real inputs never contain [MASK]
@@ -808,12 +808,13 @@ gpt2-comprehensive:
       digits: 1
       traps: { 1024 * d / 1000000: 'That is the position table. The vocabulary is 50,257.' }
       steps: ['One row of {d} numbers per token.', '50,257 × {d} = {= 50257*d}.', 'About {= 50257*d/1000000} million.']
-    - ask: GPT-2 uses the embedding table again as its output layer. How many megabytes does this save with a width of {d} and {b} bytes per number (1 MB = 1 million bytes)?
-      with: { d: [768, 1600], b: [2, 4] }
-      answer: 50257 * d * b / 1000000
+    - ask: GPT-2 uses the embedding table again as its output layer. A model of width {d} has {t} million weights with the table tied. By what percentage would untying grow the model?
+      with: { d: [768, 1024, 1600], t: [124, 1558] }
+      answer: 100 * 50257 * d / 1000000 / t
       digits: 1
-      traps: { 50257 * d / 1000000: 'Each number takes {b} bytes.', 2 * 50257 * d * b / 1000000: 'One table stays. Only the second one is saved.' }
-      steps: ['One table: 50,257 × {d} = {= 50257*d/1000000} million numbers.', 'Times {b} bytes.', '{= 50257*d*b/1000000} MB.']
+      unit: '%'
+      traps: { 100 * 50257 * d / 1000000 / (t + 50257 * d / 1000000): 'That is the new table as a share of the grown model. Growth is measured against the tied size.', 50257 * d / 1000000 / t: 'That is the fraction. Multiply by 100 for a percentage.' }
+      steps: ['One extra table: 50,257 × {d} = {= 50257*d/1000000} million weights.', 'Against the tied total of {t} million.', 'Growth: {= 100*50257*d/1000000/t}%. Tying matters far more in the small model, where the table is a large share.']
     - ask: You load GPT-2 weights into your own code. All shapes match, but the text is noise from the first word on. Which bug fits?
       pick: Layer norm sits after each part instead of before it
       not:
@@ -832,7 +833,7 @@ gpt2-comprehensive:
     fn: countWeights(config)
     example: [[{ vocabulary: 50257, positions: 1024, width: 768, layers: 12 }], 124439808]
     more: [[{ vocabulary: 100, positions: 10, width: 8, layers: 1 }], [{ vocabulary: 50257, positions: 1024, width: 1600, layers: 48 }]]
-    hints: ['A dense layer from a to b has a × b + b weights.', Write that as a helper and use it four times per block., 'GPT-2 small should give 124,439,808.']
+    hints: ['A dense layer holds one weight per input-output pair, plus one bias per output.', One helper for a dense layer serves all four projections in a block., 'GPT-2 small should give 124,439,808.']
     solution: |
       const { vocabulary, positions, width, layers } = config;
       const dense = (from, to) => from * to + to;
@@ -877,7 +878,7 @@ gpt2-comprehensive:
             if (cumulative >= p) break;
           }
           return kept.map((probability) => probability / cumulative);
-        hint: "Kept mass may exceed p because the crossing token stays. Divide by the kept mass, not by p."
+        hint: "Kept mass may exceed p because the crossing token stays. Renormalise by the mass actually kept, not by p."
         learned: "Drawing from unrenormalised kept probabilities silently changes the distribution; renormalising is what makes it the nucleus distribution."
       - title: "The weights of one attention layer"
         task: "GPT-2 makes queries, keys and values with one fused projection from width d to 3d, and a second one from d to d. Both have biases. Return the number of weights."
@@ -886,7 +887,7 @@ gpt2-comprehensive:
         more: [[2]]
         solution: |
           return d * 3 * d + 3 * d + d * d + d;
-        hint: "A layer from a to b has a × b weights and b biases."
+        hint: "Count one weight per input-output pair in each projection, plus a bias per output."
         learned: "The number of heads does not appear. Heads only share the width, which is also why the KV cache keeps full width."
 
 moe:
@@ -906,12 +907,12 @@ moe:
         - ['Which tokens are dropped from the text to save time and memory', 'Every token is processed.']
         - ['Which layers of the model are skipped', 'All layers run. Inside a layer only some experts do.']
       why: Capacity grows with the number of experts while the work per token stays small.
-    - ask: A layer has {n} experts of {w} million weights and uses {k} per token. What percentage of the expert weights is active for one token?
-      with: { n: [8, 16, 64], w: [50], k: [2, 4] }
-      answer: 100 * k / n
+    - ask: A layer has {m} million always-active weights plus {n} experts of {w} million each, and uses {k} experts per token. What percentage of the layer's weights is active for one token?
+      with: { m: [20, 100], n: [8, 64], w: [10, 50], k: [2, 4] }
+      answer: 100 * (m + k * w) / (m + n * w)
       unit: '%'
-      traps: { 100 / n: 'More than one expert is used per token.', k / n: 'That is the fraction. Multiply by 100.' }
-      steps: ['Active: {k} of {n} experts.', '{k} ÷ {n} = {= k/n}.', 'That is {= 100*k/n}%.']
+      traps: { 100 * k / n: 'That counts only the experts. The always-active part runs for every token too.', (m + k * w) / (m + n * w): 'That is the fraction. Multiply by 100 for a percentage.' }
+      steps: ['Stored: {m} + {n} × {w} = {= m+n*w} million.', 'Active: {m} + {k} × {w} = {= m+k*w} million.', 'Share: {= 100*(m+k*w)/(m+n*w)}%.']
     - ask: The router gives two chosen experts scores {a} and {b}. What weight does the first get after softmax over the two?
       with: { a: [2, 1], b: [1, 0] }
       answer: exp(a) / (exp(a) + exp(b))
@@ -958,7 +959,7 @@ moe:
           const counts = Array(experts).fill(0);
           for (const expert of assignments) counts[expert] += 1;
           return { counts, worst: Math.max(...counts) / (assignments.length / experts) };
-        hint: "Count first. The average is tokens ÷ experts."
+        hint: "Count first, then compare the busiest expert with the average load."
         learned: "1 is perfect. With 2, the busiest GPU needs twice as long and all others wait for it."
       - title: "The output is too weak"
         task: "gateWeights should return the weights of the k best experts, best first, so that they add up to 1. The skipped experts still take their share."
@@ -976,7 +977,7 @@ moe:
         hint: "What do the weights add up to?"
         learned: "First choose, then normalise. The other order loses the part of the experts that never run."
       - title: "What do you pay for?"
-        task: "A model has dense weights (always used) and `experts` experts of `size` weights each, and `active` of them run per token. Return { stored, used, share }, with share = used ÷ stored in percent."
+        task: "A model has dense weights (always used) and `experts` experts of `size` weights each, and `active` of them run per token. Return { stored, used, share }, where share is the used part as a percentage of everything stored."
         fn: "moeCost({ dense, experts, size, active })"
         example: [[{"dense":20,"experts":64,"size":5,"active":4}], {"stored":340,"used":40,"share":11.7647}]
         more: [[{"dense":0,"experts":8,"size":10,"active":2}]]
@@ -1122,7 +1123,7 @@ eagle-3-1-speculative-decoding:
     fn: verifyDraft(draft, targetChoices)
     example: [[[4, 9, 2], [4, 9, 7, 5]], [4, 9, 7]]
     more: [[[1, 2], [1, 2, 3]], [[8], [6, 1]], [[], [3]]]
-    hints: ['targetChoices has one more entry than the draft.', Every round produces at least one token., 'Count the matches first, then slice.']
+    hints: ['targetChoices has one more entry than the draft.', Every round produces at least one token., 'Count the matches first, then take that many tokens plus the target token that follows.']
     solution: |
       let accepted = 0;
       while (accepted < draft.length && draft[accepted] === targetChoices[accepted]) accepted += 1;
@@ -1154,7 +1155,7 @@ eagle-3-1-speculative-decoding:
         hint: "What does the target say at the position of the mismatch?"
         learned: "Even a useless draft gives one token, so speculation never produces less than plain decoding."
       - title: "Choose the draft length"
-        task: "A pass of the large model takes `passMs`, and each draft token takes `draftMs`. A draft of length k yields 1 + p + p² + … + p^k tokens on average. Return the k from 0 to max with the most tokens per millisecond (the smallest one in a tie)."
+        task: "A pass of the large model takes `passMs`, and each draft token takes `draftMs`. A round always yields the target token, and each further draft token counts only if it and all before it are accepted, each with chance p. Return the draft length from 0 to max with the most tokens per millisecond (the smallest one in a tie)."
         fn: "bestDraftLength(p, passMs, draftMs, max)"
         example: [[0.8,30,3,10], 6]
         more: [[0.2,30,10,10],[1,10,1,5]]
@@ -1167,7 +1168,7 @@ eagle-3-1-speculative-decoding:
             if (speed > best.speed + 1e-12) best = { k, speed };
           }
           return best.k;
-        hint: "Add up the tokens as k grows and divide by the time of the round."
+        hint: "Grow the draft one token at a time, tracking the expected tokens and the time of the round at each length."
         learned: "At 20% acceptance the best draft is no draft at all."
 recommender-systems-ranking-track:
   recall:
