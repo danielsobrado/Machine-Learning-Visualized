@@ -489,9 +489,9 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by finding which bucket sits farthest from the perfect-calibration diagonal.',
   ),
   overfitting: cardSet(
-    'Overfitting explains why a model can look better on training data while becoming worse on new data.',
+    'Overfitting: the gap is not the whole story — interpolation, selection and effective capacity decide what generalises.',
     'The model starts learning the pattern, then begins chasing quirks of the sample.',
-    'The math shows a widening gap: training error keeps falling while validation error rises.',
+    'The math prices the optimism identity 2σ²·df/n, the double-descent peak at p = n, label-noise votes and best-of-many selection bias.',
     'Manipulate model complexity and find the point where validation error is lowest.',
     'Mistake to avoid: the most flexible model is not automatically the best model.',
     'Check understanding by naming the first visual sign that memorization has started.',

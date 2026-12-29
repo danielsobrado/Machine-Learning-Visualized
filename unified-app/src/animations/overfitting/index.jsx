@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import OverfittingAuditLab from './OverfittingAuditLab.jsx';
 import {
   COMPLEXITY_STEPS,
   DATASETS,
@@ -105,9 +106,9 @@ export default function OverfittingAnimation() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-black uppercase tracking-wide text-slate-500">Generalization diagnosis</p>
-            <h2 className="mt-1 text-2xl font-black text-slate-950">Overfitting</h2>
+            <h2 className="mt-1 text-2xl font-black text-slate-950">Overfitting: The Gap Is Not the Whole Story</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
-              Every point in this lesson is now a real fitted polynomial. Overfitting appears when extra model capacity keeps lowering training MSE after validation MSE has already started worsening.
+              Every point in this lesson is a real fitted polynomial on a deterministic seeded grid. Overfitting appears when extra model capacity keeps lowering training MSE after validation MSE has already started worsening. The diagnosis label uses a stated rule of thumb (validation excess at least max(2, 20% of best) with training still improving), not a statistical test.
             </p>
           </div>
           <button
@@ -344,6 +345,8 @@ export default function OverfittingAnimation() {
           Use representative data, regularization, sensible capacity, and disciplined validation. Freeze choices before opening the final test; do not turn test evidence into another tuning loop.
         </SignalCard>
       </section>
+
+      <OverfittingAuditLab />
 
       <AssessmentPanel lessonId="overfitting" />
     </div>

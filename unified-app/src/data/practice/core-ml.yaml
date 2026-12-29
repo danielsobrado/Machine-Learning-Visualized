@@ -831,34 +831,34 @@ overfitting:
     - ["How do you explain it to a non-expert?", "A student who learns old exams by heart fails when the questions change."]
   path:
     - ask: What is the clearest sign of overfitting?
-      pick: Good on training data and bad on new data
+      pick: Training error falls while validation error rises
       not:
-        - ['Bad on both', 'That is underfitting.']
-        - ['Slow training that never seems to finish', 'Speed has nothing to do with it.']
-      why: The model learned the noise along with the pattern.
-    - ask: Training error is {a}% and validation error is {b}%. What is the lowest validation error you can hope for from more data of the same kind, in percent?
-      with: { a: [2, 8], b: [14, 20] }
-      answer: a
-      unit: '%'
-      traps: { b - a: 'That is the gap. More data can close it, but not go below the training error.', 0: 'More data does not make the model itself more capable.' }
-      steps: ['More data closes the gap of {= b-a} points.', 'It does not lower the training error.', 'So about {a}% is the limit. To go lower, you need a better model or better features.']
-    - ask: A polynomial of degree {d} has d + 1 coefficients. What is the largest number of points with different x that it can always hit exactly?
-      with: { d: [2, 5, 9] }
-      answer: d + 1
-      traps: { d: 'The constant term counts too.' }
-      steps: ['Degree {d} has {= d+1} coefficients.', 'Each point uses up one of them.', '{= d+1} points, even if they are pure noise.']
-    - ask: 'Validation loss: 0.9, 0.6, 0.5, 0.55, 0.7. Which epoch do you keep?'
-      pick: The third
+        - ['Training and validation error are both high', 'That is underfitting: the model has not captured the signal yet.']
+        - ['Training error reaches exactly zero on the data', 'Interpolation alone proves nothing; past p = n test risk can fall again.']
+      why: Capacity is being spent on sample quirks once held-out error turns up.
+    - ask: A linear smoother has effective df {df}, noise variance 1, and {n} training rows. By how much does expected test MSE exceed expected train MSE?
+      with: { df: [5, 10, 20], n: [100, 200] }
+      answer: 2 * df / n
+      traps: { df / n: 'That drops the factor 2 from the covariance penalty.', 2 * n / df: 'That inverts the ratio; more rows shrink the gap.' }
+      steps: ['The optimism identity prices the gap from df, n and the noise variance.', 'Substituting gives 2 × {df} / {n}.', 'That is {= 2*df/n}: doubling n would halve it.']
+    - ask: 'n = 40 rows, pure noise. As parameters p grow past 40 to 400, expected test error of the minimum-norm fit does what?'
+      pick: Peaks near p = 40, then falls again
       not:
-        - ['The last one, after most training', 'It got worse after the third.']
-        - ['The first', 'It was still learning.']
-      why: The lowest validation loss marks the point before memorising starts.
+        - ['Rises steadily the whole way to p = 400', 'That is the classical picture; it misses the second descent.']
+        - ['Falls steadily once training error hits zero', 'Near p = n it explodes first; spare directions are what calm it.']
+      why: Barely interpolating is the worst place; extra directions spread the noise.
+    - ask: 100 candidate models are all truly 80% accurate. You report the best score on 200 validation rows. Roughly what do you report?
+      pick: About 87%, inflated by selection
+      not:
+        - ['About 80%, since none trained on validation', 'Choosing on validation is enough to bias the winner upward.']
+        - ['About 93%, since 100 tries find a better model', 'There is no better model here; the spread is score noise, sd about 2.8 points.']
+      why: The maximum of 100 noisy scores sits about 2.5 sd above the common truth.
     - ask: Training error is 25% and validation error is 27%, and you need 10%. Should you collect more data?
       pick: 'No, use a stronger model'
       not:
         - ['Yes, more data always helps', 'The two are already close, so data is not the limit.']
         - ['Yes, and add regularisation', 'That would weaken the model further.']
-      why: A small gap with high errors means underfitting.
+      why: A small gap with high errors means underfitting; compare levels, not just the gap.
   build:
     title: Diagnose learning curves
     task: 'Given training and validation losses per epoch and the loss you need, return { bestEpoch, verdict }. bestEpoch is the first epoch (from 0) with the lowest validation loss. verdict: "good" if that loss is ≤ target. Else "underfitting" if the training loss at that epoch is also above target, else "overfitting".'
@@ -908,16 +908,21 @@ overfitting:
           return best;
         hint: "What should happen to the counter when the loss reaches a new low?"
         learned: "\"In a row\" means that the counter starts again after each improvement."
-      - title: "The simplest model that is good enough"
-        task: "Models are { size, error }. Return the size of the smallest model whose error is at most `tolerance` above the best error."
-        fn: "simplest(models, tolerance)"
-        example: [[[{"size":3,"error":0.21},{"size":10,"error":0.2},{"size":1,"error":0.4}],0.02], 3]
-        more: [[[{"size":5,"error":0.1},{"size":2,"error":0.3}],0],[[{"size":9,"error":0.5}],0.1]]
+      - title: "Vote the label noise away"
+        task: "Training labels flip independently with probability `flipRate`. Return the probability that a majority of `neighbours` labels (odd) flipped, so the vote is wrong."
+        fn: "voteError(neighbours, flipRate)"
+        example: [[1,0.2], 0.2]
+        more: [[11,0.2],[21,0.2],[3,0.5]]
         solution: |
-          const best = Math.min(...models.map(({ error }) => error));
-          return Math.min(...models.filter(({ error }) => error <= best + tolerance).map(({ size }) => size));
-        hint: "Find the best error first, then keep everything close to it."
-        learned: "A tiny lead is often luck. The smaller model usually holds up better on new data."
+          let tail = 0;
+          for (let flips = Math.floor(neighbours / 2) + 1; flips <= neighbours; flips += 1) {
+            let coefficient = 1;
+            for (let i = 0; i < flips; i += 1) coefficient = coefficient * (neighbours - i) / (i + 1);
+            tail += coefficient * flipRate ** flips * (1 - flipRate) ** (neighbours - flips);
+          }
+          return tail;
+        hint: "Sum the binomial probabilities above half the votes."
+        learned: "1-NN memorises flipped labels at 20% test error; an 11-vote majority errs about 1.2% of the time."
 logistic-regression:
   recall:
     - ["Why is it called regression although it classifies?", "It fits a linear formula for the log-odds. The class comes from a threshold."]
