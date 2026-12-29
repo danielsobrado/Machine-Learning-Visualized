@@ -1503,7 +1503,7 @@ vae:
       answer: m + s * e
       traps: { m + e: 'Scale the noise by the standard deviation.', m * s + e: 'The standard deviation belongs to the noise.' }
       steps: ['Noise: {s} × {e} = {= s*e}.', 'Add the mean {m}.', 'z = {= m+s*e}.']
-    - ask: The KL penalty for one code number is ½(m² + s² − 1 − ln s²). What is it for m = {m}, s = {s}?
+    - ask: What KL penalty does one code number with mean {m} and standard deviation {s} pay for straying from the standard normal?
       with: { m: [0, 1, 2], s: [1, 0.5] }
       answer: 0.5 * (m ^ 2 + s ^ 2 - 1 - ln(s ^ 2))
       digits: 3
@@ -1523,11 +1523,11 @@ vae:
       why: The KL term shapes the space so that you can sample from it.
   build:
     title: The VAE loss
-    task: 'Return { reconstruction, kl, total }. reconstruction is the sum of squared differences between x and decoded. kl is the sum of ½(m² + e^logVar − 1 − logVar) over the code numbers. total = reconstruction + beta × kl.'
+    task: 'Return { reconstruction, kl, total }. reconstruction is the sum of squared differences between x and decoded. kl is the total KL penalty of the code numbers, each described by its mean and log variance. total weights that penalty by beta and adds the reconstruction.'
     fn: vaeLoss(x, decoded, mean, logVariance, beta)
     example: [[[1, 0], [0.5, 0], [1], [0], 2], { reconstruction: 0.25, kl: 0.5, total: 1.25 }]
     more: [[[1, 2, 3], [1, 2, 3], [0, 0], [0, 0], 1], [[0.2], [0.9], [0.5, -1], [-2, 1], 0.1]]
-    hints: ['The network outputs ln(s²), so s² = Math.exp(logVariance).', A code with mean 0 and log variance 0 costs nothing., Keep the two parts apart and combine them at the end.]
+    hints: ['The network outputs the log of the variance; undo the log before using the variance itself.', A code with mean 0 and log variance 0 costs nothing., Keep the two parts apart and combine them at the end.]
     solution: |
       const reconstruction = x.reduce((sum, value, index) => sum + (value - decoded[index]) ** 2, 0);
       const kl = mean.reduce((sum, m, index) => sum + 0.5 * (m ** 2 + Math.exp(logVariance[index]) - 1 - logVariance[index]), 0);
@@ -1535,16 +1535,16 @@ vae:
   drills:
     steps:
       - title: "A random point near the centre"
-        task: "The encoder gives a mean and the log of the variance. Return mean + standard deviation × noise."
+        task: "The encoder gives a mean and the log of the variance. Sample a code by shifting the noise to that centre and spread."
         fn: "sample(mean, logVariance, noise)"
         example: [[1,0,2], 3]
         more: [[0,2,1.5],[3,-2,0]]
         solution: |
           return mean + Math.exp(logVariance / 2) * noise;
-        hint: "The standard deviation is the root of the variance. What is the root of e^x?"
+        hint: "Halving a log variance gives the log of the standard deviation."
         learned: "The randomness sits in the noise, so gradients can flow through mean and variance."
       - title: "The penalty rewards strange codes"
-        task: "kl should return ½ × (mean² + variance − 1 − logVariance). It must be positive for everything except mean 0 and variance 1."
+        task: "kl should return the KL penalty for one code number with the given mean and log variance. It must be positive for everything except mean 0 and variance 1."
         fn: "kl(mean, logVariance)"
         example: [[0,1.5], 0.9908]
         more: [[1,-1],[0,0]]

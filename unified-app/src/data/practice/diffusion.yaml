@@ -15,11 +15,12 @@ diffusion-basics:
         - ['Draw a whole picture in one single stroke', 'It takes many small steps.']
         - ['Store its training pictures in the weights', 'It learns how to clean, not which pictures exist.']
       why: If you can remove a little noise, you can start from pure noise and repeat.
-    - ask: At one noise level the signal share ᾱ is {a}. By what factor is the original pixel multiplied before the noise is added?
+    - ask: At one noise level the signal share ᾱ is {a}. How large is the signal weight compared with the noise weight?
       with: { a: [0.64, 0.25, 0.81] }
-      answer: sqrt(a)
-      traps: { a: 'ᾱ is a share of the variance. Pixels are scaled by its root.', sqrt(1 - a): 'That is the factor for the noise.' }
-      steps: ['Variance grows with the square of a factor.', 'A share of {a} needs a factor of √{a}.', '{= sqrt(a)}. The noise gets √{= 1-a} = {= sqrt(1-a)}, so the total stays the same.']
+      answer: sqrt(a / (1 - a))
+      digits: 2
+      traps: { a / (1 - a): 'That compares the variance shares. Weights are their roots.', sqrt(1 - a): 'That is the noise weight on its own.' }
+      steps: ['Signal weight √{a} = {= sqrt(a)}; noise weight √{= 1-a} = {= sqrt(1-a)}.', 'Divide the first by the second.', '{= sqrt(a)} ÷ {= sqrt(1-a)} = {= sqrt(a/(1-a))}.']
     - ask: 'The noisy pixel is {n}, the model guesses the noise as {e}, and ᾱ = 0.64. What clean pixel does that imply?'
       with: { n: [1, 0.2], e: [0.5, -1] }
       answer: (n - 0.6 * e) / 0.8
@@ -39,11 +40,11 @@ diffusion-basics:
       why: Samplers such as DDIM take larger steps along a similar path.
   build:
     title: Noise it, then clean it
-    task: 'Return { noisy, recovered, loss } for pixels x, true noise, the predicted noise and ᾱ. noisy = √ᾱ·x + √(1−ᾱ)·noise. recovered is the clean picture that the predicted noise implies. loss is the mean squared difference between the two noises.'
+    task: 'Return { noisy, recovered, loss } for pixels x, true noise, the predicted noise and ᾱ. noisy mixes x and the true noise at that signal share. recovered is the clean picture that the predicted noise implies. loss is the mean squared difference between the two noises.'
     fn: diffusionStep(x, noise, predicted, alphaBar)
     example: [[[1, 0], [0, 1], [0, 1], 0.64], { noisy: [0.8, 0.6], recovered: [1, 0], loss: 0 }]
     more: [[[0.5, -0.5, 1], [1, -1, 0.2], [0.8, -1.1, 0], 0.25]]
-    hints: ['Name √ᾱ and √(1 − ᾱ) first.', Solve the noising formula for x., 'With a perfect guess, recovered equals x.']
+    hints: ['Name the signal weight and the noise weight first; both are roots of variance shares.', Undo the mixing to get the clean picture back., 'With a perfect guess, recovered equals x.']
     solution: |
       const [signal, grain] = [Math.sqrt(alphaBar), Math.sqrt(1 - alphaBar)];
       const noisy = x.map((value, index) => signal * value + grain * noise[index]);
@@ -55,7 +56,7 @@ diffusion-basics:
   drills:
     steps:
       - title: "Mix in the noise"
-        task: "Return √ᾱ × x + √(1 − ᾱ) × noise for each pixel."
+        task: "Mix each pixel of x with the noise at signal share ᾱ, as in the lesson, and return the noisy pixels."
         fn: "addNoise(x, noise, alphaBar)"
         example: [[[1,-1],[0.5,0],0.64], [1.1,-0.8]]
         more: [[[2],[1],1],[[2],[1],0]]
@@ -75,7 +76,7 @@ diffusion-basics:
         hint: "Solve the mixing formula for x."
         learned: "Noise was added and the picture was shrunk. Both must be undone."
       - title: "How noisy is each step?"
-        task: "betas lists how much noise each step adds. Return ᾱ after every step: the product of (1 − beta) so far."
+        task: "betas lists the share of signal each step destroys. Return ᾱ, the signal share left, after every step."
         fn: "alphaBars(betas)"
         example: [[[0.1,0.2,0.5]], [0.9,0.72,0.36]]
         more: [[[0]],[[0.02,0.02]]]
@@ -129,7 +130,7 @@ diffusion-sampling:
       why: A deterministic path can be run in both directions, approximately.
   build:
     title: Write the DDIM loop
-    task: 'levels lists ᾱ from noisy to clean. At each level use predictNoise(x, ᾱ) to get the clean estimate, clip it to −1…1, recompute the noise that fits the clipped estimate, and move to the next level with √ᾱ′·clean + √(1−ᾱ′)·noise. Return x at the last level.'
+    task: 'levels lists ᾱ from noisy to clean. At each level use predictNoise(x, ᾱ) to get the clean estimate, clip it to −1…1, recompute the noise that fits the clipped estimate, and mix that clean estimate with the fitting noise at the next level. Return x at the last level.'
     fn: ddim(start, levels)
     given: |
       // Provided: a perfect noise predictor for a data set whose only picture is [0.5, −0.5].
@@ -138,7 +139,7 @@ diffusion-sampling:
       }
     example: [[[2, 1], [0.01, 0.5, 1]], [0.5, -0.5]]
     more: [[[2, 1], [0.01, 0.5]], [[0, 0], [0.2, 0.9, 0.99]]]
-    hints: ['clean = (x − √(1−ᾱ)·noise) ÷ √ᾱ.', Loop up to the second to last level., 'The new noise is (x − √ᾱ·clean) ÷ √(1−ᾱ).']
+    hints: ['Undo the mixing at the current level to get the clean estimate, as in the earlier drill.', Loop up to the second to last level., 'After clipping, the fitting noise is whatever mixing with the clipped estimate leaves unexplained.']
     solution: |
       let x = start;
       for (let step = 0; step + 1 < levels.length; step += 1) {
@@ -225,7 +226,7 @@ classifier-free-guidance:
       why: About one time in ten is enough.
   build:
     title: Guidance with rescaling
-    task: 'Combine plain and prompted predictions as plain + w·(prompted − plain). Strong guidance makes the values too large, so also compute a version scaled to the standard deviation of the prompted prediction (guided × sd(prompted) ÷ sd(guided)), and return mix × rescaled + (1 − mix) × guided. The standard deviation uses the mean and divides by n. sd(guided) is not 0.'
+    task: 'Guide the plain prediction towards the prompted one with scale w, amplifying only what the prompt adds. Strong guidance makes the values too large, so also compute a version rescaled to the standard deviation of the prompted prediction, and blend the rescaled and guided versions in the proportion mix to the rest. The standard deviation uses the mean and divides by n, and the guided spread is not 0.'
     fn: guide(plain, prompted, w, mix)
     example: [[[0, 0], [1, -1], 3, 1], [1, -1]]
     more: [[[0, 0], [1, -1], 3, 0], [[0.1, 0.4, -0.2], [0.3, 0.1, -0.5], 7.5, 0.7]]
@@ -241,7 +242,7 @@ classifier-free-guidance:
   drills:
     steps:
       - title: "Amplify what the prompt adds"
-        task: "Return plain + w × (prompted − plain) for each number."
+        task: "Guide each plain number towards the prompted one with scale w, amplifying only what the prompt adds."
         fn: "guide(plain, prompted, w)"
         example: [[[1,0.2],[1.5,0.6],3], [2.5,1.4]]
         more: [[[1],[2],1],[[1],[2],0]]
@@ -408,11 +409,11 @@ sd3-overview:
       why: SD3 was trained so that it also works without it. Long prompts and lettering get worse.
   build:
     title: Budget for one picture
-    task: 'Return { latentNumbers, tokens, modelRuns, seconds } for a picture. The VAE shrinks sides by `shrink`, with `channels` channels. Patches are patch × patch latent places. tokens = picture tokens + textTokens. modelRuns = steps, doubled if guidance is not 1. One run takes tokens² × secondsPerPair.'
+    task: 'Return { latentNumbers, tokens, modelRuns, seconds } for a picture. The VAE shrinks sides by `shrink`, with `channels` channels. Patches are patch × patch latent places, and the text tokens join the picture tokens in one sequence. Guidance at any scale other than 1 doubles the runs per step. One run takes secondsPerPair for every pair of tokens.'
     fn: pictureBudget(config)
     example: [[{ width: 512, height: 512, shrink: 8, channels: 16, patch: 2, textTokens: 76, steps: 10, guidance: 5, secondsPerPair: 0.00000001 }], { latentNumbers: 65536, tokens: 1100, modelRuns: 20, seconds: 0.242 }]
     more: [[{ width: 1024, height: 768, shrink: 8, channels: 16, patch: 2, textTokens: 154, steps: 28, guidance: 1, secondsPerPair: 0.00000001 }]]
-    hints: [Work in latent places first., 'Picture tokens = places ÷ patch².', Attention cost grows with the square of the tokens.]
+    hints: [Work in latent places first., Each picture token covers a whole patch of latent places., Attention cost grows with the square of the tokens.]
     solution: |
       const { width, height, shrink, channels, patch, textTokens, steps, guidance, secondsPerPair } = config;
       const places = (width / shrink) * (height / shrink);
@@ -497,7 +498,7 @@ flow-matching:
     fn: followFlow(x, pairs, width, steps)
     example: [[0, [[0, 4]], 1, 1], 4]
     more: [[-1, [[-1, 2], [1, -2]], 0.3, 20], [0.2, [[0, 1], [0.5, 3], [-1, -1]], 0.5, 4], [10, [[0, 4]], 0.01, 1]]
-    hints: [Use the time at the start of each step., 'x += velocity ÷ steps.', With a single pair the weight cancels out.]
+    hints: [Use the time at the start of each step., Each step advances by the velocity times the share of the time span it covers., With a single pair the weight cancels out.]
     solution: |
       let place = x;
       for (let step = 0; step < steps; step += 1) {
@@ -539,7 +540,7 @@ flow-matching:
         hint: "How much time passes in one step?"
         learned: "A velocity is distance per time, and each step covers only a part of the time."
       - title: "What does the model learn at a crossing?"
-        task: "paths are { noise, data }. All those whose line passes within 1e-9 of x at time t count equally. Return the average velocity (data − noise) at this point, or null if no path passes."
+        task: "paths are { noise, data }. All those whose line passes within 1e-9 of x at time t count equally. Return their average velocity at this point, or null if no path passes."
         fn: "velocityAt(paths, x, t)"
         example: [[[{"noise":-1,"data":1},{"noise":1,"data":-1}],0,0.5], 0]
         more: [[[{"noise":0,"data":4}],1,0.25],[[{"noise":0,"data":4}],3,0.25]]
@@ -571,11 +572,12 @@ diffusion-vae:
       answer: 192 / c
       traps: { 64: 'Count colours and channels as well.' }
       steps: ['Pixels: {w}² × 3 = {= w^2*3}.', 'Code: {= w/8}² × {c} = {= (w/8)^2*c}.', '{= w^2*3} ÷ {= (w/8)^2*c} = {= 192/c}.']
-    - ask: The codes have a standard deviation of {s}, and the noise has 1. You forget to scale the codes. How many times larger is their variance than that of the noise?
+    - ask: The codes have a standard deviation of {s}, and the noise has 1. You forget to scale the codes. What percentage of the total variance is then signal rather than noise?
       with: { s: [5, 4, 6] }
-      answer: s ^ 2
-      traps: { s: 'Variance is the square of the standard deviation.' }
-      steps: ['Variance of the noise: 1.', 'Variance of the codes: {s}².', '{= s^2} times. The noise hardly covers them, so the model never learns to start from pure noise.']
+      answer: 100 * s ^ 2 / (s ^ 2 + 1)
+      digits: 1
+      traps: { s ^ 2: 'That is the signal variance alone, not its share of the total.', 100 * s / (s + 1): 'Shares of variance need squared spreads, not the spreads themselves.' }
+      steps: ['Signal variance {s}² = {= s^2}; noise variance 1.', 'Total {= s^2+1}, of which the signal is {= s^2}.', '{= 100*s^2/(s^2+1)}%. The noise hardly covers the codes, so the model never learns to start from pure noise.']
     - ask: Small faces and tiny text look melted, no matter how good the diffusion model is. Where is the limit?
       pick: In the VAE
       not:
@@ -630,7 +632,7 @@ diffusion-vae:
         hint: "Which operation undoes a multiplication?"
         learned: "Each scaling needs its inverse at the other end. Pairs like this should live side by side in the code."
       - title: "Find the scale"
-        task: "Return 1 ÷ the standard deviation of all code numbers (around their mean, divide by n), so that the scaled codes have a spread of 1."
+        task: "Return the scale that gives all code numbers together a spread of 1 (around their mean, divide by n)."
         fn: "latentScale(codes)"
         example: [[[[1,3],[5,7]]], 0.4472]
         more: [[[[-2,2]]],[[[0,0,3]]]]
@@ -663,11 +665,11 @@ tokenizer-bpe:
       answer: n - k
       traps: { n - 2 * k: 'Each merge turns two tokens into one.' }
       steps: ['Before: {n} tokens.', 'Each merge saves one.', '{n} − {k} = {= n-k}.']
-    - ask: You start with 256 byte tokens and want a vocabulary of {v}. How many merges do you learn?
-      with: { v: [1000, 32000, 50000] }
-      answer: v - 256
-      traps: { v: 'The first 256 tokens are there from the start.' }
-      steps: ['Each merge adds one token.', '{v} − 256.', '{= v-256} merges.']
+    - ask: A word is {n} copies of the letter a. The merge aa is applied once, left to right. How many tokens are left?
+      with: { n: [7, 9, 11] }
+      answer: ceil(n / 2)
+      traps: { n / 2: 'Overlapping pairs cannot both merge, and an odd letter is left over.', n - 2: 'Every disjoint pair merges, not just one of them.' }
+      steps: ['Pairs merge without overlap, left to right: aa, aa, and so on.', 'That makes one token for every two letters, rounded up.', '{= ceil(n/2)} tokens. Counting overlapping pairs would promise more merges than can happen.']
     - ask: You encode a new word by always merging the most frequent pair in that word. The result differs from the original tokenizer. Why?
       pick: Merges must be applied in the order they were learned
       not:
@@ -686,7 +688,7 @@ tokenizer-bpe:
     fn: bpe(words, count, text)
     example: [[[low, low, lot], 2, lowlot], { merges: [[l, o], [lo, w]], tokens: [low, lo, t] }]
     more: [[[aaa], 1, aaaa], [[ab], 5, abc]]
-    hints: [Write merge(tokens, left, right) and use it for training and for encoding., 'A Map keeps the order in which pairs were first seen.', 'In "aaa" the pair a-a is counted twice, but merging gives aa and a.']
+    hints: ['One merge helper serves both training and encoding.', 'Pairs first seen earlier win ties, so remember the order you met them in.', 'In "aaa" the pair a-a is counted twice, but merging gives aa and a.']
     solution: |
       const merge = (tokens, [left, right]) => tokens.reduce(({ done, skip }, token, index) => {
         if (skip) return { done, skip: false };
@@ -814,7 +816,7 @@ clip-encoder:
     fn: clipLoss(pictures, captions, temperature)
     example: [[[[1, 0], [0, 2]], [[3, 0], [0, 1]], 1], { loss: 0.3133, accuracy: 1 }]
     more: [[[[1, 1], [1, 0], [0, 1]], [[0, 1], [1, 0], [1, 1]], 0.1]]
-    hints: ['The loss for one row is ln Σ e^score − right score.', For the columns use the transposed matrix with the same helper., Subtract the row maximum to stay safe with small temperatures.]
+    hints: ['One row of scores becomes chances through softmax; the loss punishes a low chance for the right pair.', For the columns use the transposed matrix with the same helper., Subtract the row maximum to stay safe with small temperatures.]
     solution: |
       const unit = (vector) => vector.map((value) => value / Math.hypot(...vector));
       const [left, right] = [pictures.map(unit), captions.map(unit)];
@@ -841,7 +843,7 @@ clip-encoder:
         hint: "Divide each number by the length."
         learned: "After this a dot product is a cosine, so no picture can win by having a long vector."
       - title: "All captions look equally likely"
-        task: "captionChances should return the softmax of similarity ÷ temperature. A small temperature must make the best match stand out."
+        task: "captionChances should turn similarities into chances, sharpened by the temperature. A small temperature must make the best match stand out."
         fn: "captionChances(similarities, temperature)"
         example: [[[0.3,0.2],0.1], [0.7311,0.2689]]
         more: [[[0.25,0.25],0.07],[[0.9,0.1,0.1],1]]
@@ -853,7 +855,7 @@ clip-encoder:
           const raised = similarities.map((value) => Math.exp(value / temperature));
           const total = raised.reduce((sum, value) => sum + value, 0);
           return raised.map((value) => value / total);
-        hint: "Compare the formula in the task with the first line."
+        hint: "A smaller temperature must sharpen the chances. Does the first line do that, or the opposite?"
         learned: "Cosines lie close together, so without a small temperature the softmax could not tell them apart."
       - title: "Sort photos without training"
         task: "labels maps a name to the vector of its description, and all vectors have length 1. Return the name with the highest dot product, or \"unsure\" if it leads the second best by less than `margin`. There are at least two labels."
@@ -913,7 +915,7 @@ t5-encoder:
     fn: restore(input, output)
     example: [[[the, <0>, sat, <1>], [<0>, cat, <1>, on, the, mat, <2>]], [the, cat, sat, on, the, mat]]
     more: [[[<0>, b], [<1>]], [[a, b], [<0>]]]
-    hints: ['/^<\d+>$/ recognises a marker.', Read the output once and collect the tokens after each marker in a Map., flatMap can replace one marker by several tokens.]
+    hints: ['A marker is angle brackets around a number, and nothing else.', 'Read the output once and collect the tokens that follow each marker.', 'Each marker in the input expands to several tokens, or stays if it never appears in the output.']
     solution: |
       const isMarker = (token) => /^<\d+>$/.test(token);
       const spans = new Map();
@@ -1087,7 +1089,7 @@ dit:
       answer: 4 * c
       traps: { c: 'A patch covers four places.', (s / 2) ^ 2: 'That is the number of patches.' }
       steps: ['Places per patch: 2 × 2 = 4.', 'Channels: {c}.', '{= 4*c}.']
-    - ask: 'adaLN changes a normalised value to value × (1 + scale) + shift, and the result of the layer (here ×2) is multiplied by a gate and added to the input. Input and normalised value are {x}, scale {s}, shift {h}, gate {g}. What comes out?'
+    - ask: 'A DiT block modulates a normalised value with scale {s} and shift {h}, the layer doubles the result, and a gate of {g} decides how much of it is added back. Input and normalised value are both {x}. What comes out?'
       with: { x: [1, 2], s: [0.5, 1], h: [0.5, -1], g: [0, 0.5] }
       answer: x + g * 2 * (x * (1 + s) + h)
       traps: { g * 2 * (x * (1 + s) + h): 'Add the input at the end.' }
@@ -1106,7 +1108,7 @@ dit:
       why: Four times the tokens means sixteen times the attention pairs.
   build:
     title: Patches in, patches out
-    task: 'Cut the square latent (one channel) into size × size patches, row by row, and flatten them. For each patch vector p compute p + gate × (p × (1 + scale) + shift), number by number. Then put the patches back in place and return the latent.'
+    task: 'Cut the square latent (one channel) into size × size patches, row by row, and flatten them. Modulate each patch number with scale and shift, let gate decide how much of the modulated value is added back to the patch, then put the patches back in place and return the latent.'
     fn: ditPass(latent, size, { shift, scale, gate })
     example: [[[[1, 2], [3, 4]], 1, { shift: 1, scale: 0, gate: 1 }], [[3, 5], [7, 9]]]
     more: [[[[1, 2, 3, 4], [5, 6, 7, 8], [9, 1, 2, 3], [4, 5, 6, 7]], 2, { shift: 0.5, scale: 1, gate: 0 }], [[[1, 2], [3, 4]], 2, { shift: -1, scale: 0.5, gate: 0.5 }]]
@@ -1137,7 +1139,7 @@ dit:
         hint: "Write a helper that returns part number i."
         learned: "The time step does not enter as a token. It steers how each layer works."
       - title: "A zero scale erases the token"
-        task: "modulate should return x × (1 + scale) + shift. At the start of training scale and shift are 0, and the token must pass unchanged."
+        task: "modulate should apply scale and shift to x in the adaLN way. At the start of training scale and shift are 0, and the token must pass unchanged."
         fn: "modulate(x, shift, scale)"
         example: [[[1,2],[0,0],[0,0]], [1,2]]
         more: [[[1,2],[0.5,-1],[1,0.5]]]

@@ -1841,11 +1841,11 @@ data-engineering-for-ml-track:
       digits: 2
       traps: { r * (1 - (a + b) / 100): 'The second share is taken from the remaining rows only.' }
       steps: ['After the first check: {= r*(1-a/100)} million.', 'Of these, {= 100-b}% survive.', '{= r*(1-a/100)*(1-b/100)} million.']
-    - ask: 'Orders ({o} rows) are joined with a customer table in which every customer appears {k} times by mistake. How many rows come out?'
-      with: { o: [1000, 5000], k: [2, 3] }
-      answer: o * k
-      traps: { o: 'Every order matches each copy of its customer.' }
-      steps: ['Each order finds {k} customer rows.', '{o} × {k}.', '{= o*k}. Sales would be counted {k} times.']
+    - ask: 'Orders ({o} rows) are joined with a customer table in which every customer appears {k} times by mistake. How many rows are duplicates beyond the first copy of each order?'
+      with: { o: [1000, 5000], k: [3, 4] }
+      answer: o * (k - 1)
+      traps: { o * k: 'That is every row that comes out, first copies included.', o: 'Each order is duplicated once for every extra copy of its customer.' }
+      steps: ['Each order finds {k} customer rows, so {= o*k} rows come out.', 'One of those copies per order is the original: {o}.', 'Duplicates: {= o*k} − {o} = {= o*(k-1)}. Sales would be counted {k} times.']
     - ask: The nightly job failed halfway and you run it again. Now some rows appear twice. What was missing?
       pick: Running it twice should give the same result
       not:
@@ -1864,7 +1864,7 @@ data-engineering-for-ml-track:
     fn: qualityGate(rows, rules)
     example: [[[{ id: 1, price: 5 }, { id: 1, price: -2 }, { price: 3 }], [{ column: id, required: true, unique: true }, { column: price, min: 0 }]], { valid: [{ id: 1, price: 5 }], problems: ['1: id duplicate', '1: price low', '2: id missing'] }]
     more: [[[{ a: 10 }, { a: null }, { a: 3 }], [{ column: a, min: 1, max: 5 }]]]
-    hints: ['value == null catches both null and undefined.', 'Comparing with undefined gives false, so rules without min need no special case.', Keep one Set of seen values per column.]
+    hints: ['Missing means null or undefined; treat both the same way.', 'A rule without a bound can never be broken on that side.', 'Remember the values seen so far separately for each column.']
     solution: |
       const seen = new Map(rules.map(({ column }) => [column, new Set()]));
       const problems = [];
@@ -1921,7 +1921,7 @@ data-engineering-for-ml-track:
         solution: |
           const byId = new Map([...table, ...rows].map((row) => [row.id, row]));
           return [...byId.values()].sort((a, b) => a.id - b.id);
-        hint: "A Map keeps the last value that you set for a key."
+        hint: "Store rows by id, so a later row with the same id replaces the earlier one."
         learned: "If a failed job can simply run again, you sleep better."
 dbscan:
   recall:
