@@ -19,6 +19,9 @@ const installMode = process.env.PAGES_INSTALL || 'auto';
 const assetRetentionCommits = Number.parseInt(process.env.PAGES_ASSET_RETENTION_COMMITS || '8', 10);
 const siteBaseUrl = 'https://danielsobrado.github.io/Machine-Learning-Visualized';
 const appBasePath = '/Machine-Learning-Visualized';
+// Captured git output (ls-tree of retained assets, status --porcelain) grows
+// with every deploy and passed Node's 1 MiB spawnSync default (ENOBUFS).
+const maxBuffer = 128 * 1024 * 1024;
 
 function run(command, args, options = {}) {
   const useShell = process.platform === 'win32' && ['npm', 'npx'].includes(command);
@@ -28,6 +31,7 @@ function run(command, args, options = {}) {
     stdio: options.capture ? 'pipe' : 'inherit',
     shell: useShell,
     encoding: 'utf8',
+    maxBuffer,
   });
 
   if (options.allowFailure) {
@@ -49,7 +53,7 @@ function runBytes(command, args, options = {}) {
   const result = spawnSync(command, args, {
     cwd: options.cwd || repoRoot,
     stdio: ['ignore', 'pipe', 'inherit'],
-    maxBuffer: 128 * 1024 * 1024,
+    maxBuffer,
   });
 
   if (result.error || result.status !== 0) {
