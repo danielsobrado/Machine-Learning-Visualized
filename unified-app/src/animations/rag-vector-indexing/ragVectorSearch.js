@@ -4,8 +4,9 @@ import {
   materializeEmbeddingSpace,
 } from './ragVectorData.js';
 
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
+function requireBreadth(breadth) {
+  if (!(breadth >= 0 && breadth <= 1)) throw new RangeError('breadth must be between 0 and 1');
+  return breadth;
 }
 
 function distanceSquared(left, right) {
@@ -56,14 +57,17 @@ export function buildIvfIndex(points, clusterCount = 6, iterations = 8) {
 
   const clusters = Array.from({ length: actualClusterCount }, () => []);
   assignments.forEach((clusterIndex, pointIndex) => clusters[clusterIndex].push(pointIndex));
-  return { centroids, clusters };
+  return { centroids, clusters, buildDistanceChecks: iterations * points.length * actualClusterCount };
 }
 
 export function ivfSearch(points, queryVector, index, { topK, probeCount, filterGroup = 'all' }) {
+  if (!Number.isInteger(probeCount) || probeCount < 1 || probeCount > index.centroids.length) {
+    throw new RangeError('probeCount must be an integer within the centroid count');
+  }
   const selectedClusters = index.centroids
     .map((centroid, clusterIndex) => ({ clusterIndex, distance: distanceSquared(centroid, queryVector) }))
     .sort((left, right) => left.distance - right.distance)
-    .slice(0, clamp(probeCount, 1, index.centroids.length));
+    .slice(0, probeCount);
   const candidateIndices = [...new Set(selectedClusters.flatMap(({ clusterIndex }) => index.clusters[clusterIndex]))];
   const ranked = rankPoints(candidateIndices.map((pointIndex) => points[pointIndex]), queryVector)
     .filter((point) => matchesFilter(point, filterGroup));
@@ -92,10 +96,12 @@ export function buildNavigableGraph(points, neighborCount = 6) {
       adjacency[index].add((index - 1 + points.length) % points.length);
     }
   });
-  return adjacency.map((neighbors) => [...neighbors]);
+  return { adjacency: adjacency.map((neighbors) => [...neighbors]), buildDistanceChecks: points.length * (points.length - 1) };
 }
 
 export function graphSearch(points, queryVector, graph, { topK, visitBudget, filterGroup = 'all' }) {
+  if (points.length === 0) throw new RangeError('graph search needs at least one point');
+  if (!Number.isInteger(visitBudget) || visitBudget < 1) throw new RangeError('visitBudget must be a positive integer');
   const entryIndex = Math.max(0, points.length - 2);
   const visited = new Set();
   const queued = new Set([entryIndex]);
@@ -118,7 +124,7 @@ export function graphSearch(points, queryVector, graph, { topK, visitBudget, fil
     });
   }
 
-  const ranked = rankPoints([...visited].map((index) => points[index]), queryVector)
+  const ranked = rankPoints([...scored.keys()].map((index) => points[index]), queryVector)
     .filter((point) => matchesFilter(point, filterGroup));
   return {
     results: ranked.slice(0, topK),
@@ -128,7 +134,7 @@ export function graphSearch(points, queryVector, graph, { topK, visitBudget, fil
 }
 
 function recallAtK(results, truth) {
-  if (truth.length === 0) return 1;
+  if (truth.length === 0) return null;
   const returned = new Set(results.map(({ id }) => id));
   const hits = truth.reduce((count, point) => count + (returned.has(point.id) ? 1 : 0), 0);
   return hits / truth.length;
@@ -144,6 +150,8 @@ export function runVectorSearchExperiment({
   seed = RAG_VECTOR_DEFAULTS.seed,
   query = RAG_VECTOR_DEFAULTS.query,
 } = {}) {
+  requireBreadth(breadth);
+  if (!Number.isInteger(topK) || topK < 1) throw new RangeError('topK must be a positive integer');
   const corpus = generateVectorCorpus(count, seed);
   const semanticPoints = corpus.map((point) => ({ ...point, vector: [...point.semantic] }));
   const truth = exactSearch(semanticPoints, query, { topK, filterGroup }).results;
@@ -156,14 +164,14 @@ export function runVectorSearchExperiment({
     methodDetail = 'Scores every eligible vector.';
   } else if (method === 'ivf') {
     const index = buildIvfIndex(embedded.points);
-    const probeCount = 1 + Math.round(clamp(breadth, 0, 1) * (index.centroids.length - 1));
-    search = ivfSearch(embedded.points, embedded.queryVector, index, { topK, probeCount, filterGroup });
+    const probeCount = 1 + Math.round(breadth * (index.centroids.length - 1));
+    search = { ...ivfSearch(embedded.points, embedded.queryVector, index, { topK, probeCount, filterGroup }), buildDistanceChecks: index.buildDistanceChecks };
     methodDetail = `Probes ${probeCount}/${index.centroids.length} centroid buckets.`;
   } else if (method === 'hnsw') {
     const graph = buildNavigableGraph(embedded.points);
     const minBudget = Math.min(count, Math.max(topK + 4, 10));
-    const visitBudget = Math.round(minBudget + clamp(breadth, 0, 1) * (count - minBudget));
-    search = graphSearch(embedded.points, embedded.queryVector, graph, { topK, visitBudget, filterGroup });
+    const visitBudget = Math.round(minBudget + breadth * (count - minBudget));
+    search = { ...graphSearch(embedded.points, embedded.queryVector, graph.adjacency, { topK, visitBudget, filterGroup }), buildDistanceChecks: graph.buildDistanceChecks };
     methodDetail = `Visits at most ${visitBudget}/${count} nodes in a single-layer navigable graph.`;
   } else {
     throw new RangeError(`unknown search method: ${method}`);
@@ -176,6 +184,7 @@ export function runVectorSearchExperiment({
     results: search.results,
     visitedIds: search.visitedIds,
     distanceChecks: search.distanceChecks,
+    buildDistanceChecks: search.buildDistanceChecks ?? 0,
     recall: recallAtK(search.results, truth),
     shortage: Math.max(0, truth.length - search.results.length),
     methodDetail,

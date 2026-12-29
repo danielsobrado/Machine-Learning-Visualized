@@ -218,23 +218,23 @@ rag-vector-indexing:
         - ['It finds better matches than an exact search', 'Exact search is the best possible result.']
         - ['Exact search needs a GPU', 'It runs anywhere. It is just slow for many vectors.']
       why: You trade a bit of recall for a lot of speed.
-    - ask: You have {n} million vectors with {d} numbers of 4 bytes. How many gigabytes are the raw vectors?
-      with: { n: [1, 10, 50], d: [384, 768, 1536] }
-      answer: n * d * 4 / 1000
-      traps: { n * d / 1000: 'Each number takes 4 bytes.' }
-      steps: ['Numbers: {n} million × {d} = {= n*d} million.', '× 4 bytes = {= n*d*4} million bytes.', '{= n*d*4/1000} GB.']
-    - ask: The vectors are split into {c} clusters of equal size, and a search visits {p} of them. What percentage of the vectors is compared?
-      with: { c: [100, 1000], p: [5, 10, 20] }
-      answer: 100 * p / c
-      unit: '%'
-      traps: { p: 'That is the number of clusters.' }
-      steps: ['Visited: {p} of {c}.', '{p} ÷ {c} = {= p/c}.', '{= 100*p/c}%.']
-    - ask: After you add a filter for "documents from 2024", searches return only 2 of 10 results. Why?
-      pick: The filter runs after the search
+    - ask: Exact search reads {n} million vectors of {d} fp32 numbers once, at 20 GB per second. How many milliseconds does the reading alone take?
+      with: { n: [1, 10], d: [384, 768] }
+      answer: n * d * 4 / 20
+      unit: 'ms'
+      traps: { n * d * 4 / 1000: 'That is the size in GB, not the read time.', n * d / 20: 'Each number takes 4 bytes.' }
+      steps: ['Bytes: {n} million × {d} × 4 = {= n*d*4} million bytes.', 'At 20 GB/s that is {= n*d*4/20000} seconds.', '{= n*d*4/20} ms.']
+    - ask: A filter keeps {s}% of documents and runs after the search. To expect 10 eligible results, how many candidates must the search fetch?
+      with: { s: [1, 2, 5, 10] }
+      answer: 1000 / s
+      traps: { 10 * s: 'That multiplies by the selectivity instead of dividing.', 100 / s: 'That expects one eligible result, not ten.' }
+      steps: ['Eligible share: {s}%, so each fetched candidate is eligible with probability {= s/100}.', 'Expected eligible = fetched × {= s/100}.', 'For 10 expected: 10 ÷ {= s/100} = {= 1000/s}.']
+    - ask: Recall drops after a bulk import, although search breadth and the index type did not change. The new documents are 20% of the relevant set. What is the best explanation?
+      pick: Unindexed documents cap recall at 80% until they are added
       not:
-        - ['There are only 2 documents from 2024', 'Then an exact search would find 2 as well. Check that first.']
-        - ['Filters change the vectors', 'They only select among the results.']
-      why: The index picks 10 and the filter throws away 8. Filter during the search or fetch more.
+        - ['The graph forgot its older neighbours during the import', 'Imports do not erase existing links; missing documents are the ceiling.']
+        - ['Recall always falls when a corpus grows, whatever you do', 'Growth alone does not cap recall; unindexed relevant documents do.']
+      why: Documents the index has never seen cannot be returned. Freshness is a recall ceiling that breadth cannot lift.
     - ask: You have 20,000 vectors and 5 searches a second. Which index do you build?
       pick: 'None, compare with all of them'
       not:
@@ -247,7 +247,7 @@ rag-vector-indexing:
     fn: clusterSearch(query, vectors, assignment, centres, probes, k)
     example: [[[0, 0], [[1, 0], [5, 5], [0, 2]], [0, 1, 0], [[0, 1], [5, 5]], 1, 2], { ids: [0, 2], compared: 2 }]
     more: [[[3, 3], [[1, 0], [4, 4], [0, 2]], [0, 1, 0], [[0, 1], [4, 4]], 2, 1]]
-    hints: [Rank the centres first and keep the best in a Set., 'assignment[i] tells you the cluster of vector i.', Comparing squared distances gives the same order as real distances.]
+    hints: [Rank the centres first and remember which clusters are open., 'assignment[i] tells you the cluster of vector i.', Comparing squared distances gives the same order as real distances.]
     solution: |
       const distance = (a, b) => a.reduce((sum, value, index) => sum + (value - b[index]) ** 2, 0);
       const nearest = (candidates, points, count) => [...candidates]

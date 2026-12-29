@@ -57,6 +57,9 @@ export function generateVectorCorpus(count = RAG_VECTOR_DEFAULTS.count, seed = R
 }
 
 export function materializeEmbeddingSpace(corpus, query, embeddingMode) {
+  if (!['aligned-v1', 'mismatch-v2-query', 'reindexed-v2'].includes(embeddingMode)) {
+    throw new RangeError(`unknown embedding mode: ${embeddingMode}`);
+  }
   const angle = Math.PI / 5;
   const transformIndex = embeddingMode === 'reindexed-v2';
   const transformQuery = embeddingMode !== 'aligned-v1';

@@ -11,6 +11,7 @@ import {
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import { RAG_VECTOR_DEFAULTS, VECTOR_GROUPS } from './ragVectorData.js';
 import { runVectorSearchExperiment } from './ragVectorSearch.js';
+import VectorIndexAuditLab from './VectorIndexAuditLab';
 
 const METHODS = Object.freeze([
   Object.freeze({ id: 'exact', label: 'Exact search', detail: 'Scores every eligible vector.' }),
@@ -52,10 +53,11 @@ function Point({ point, truthIds, resultIds, visitedIds }) {
   );
 }
 
-function ResultList({ title, points, emptyLabel }) {
+function ResultList({ title, points, emptyLabel, distanceLabel }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <h3 className="text-sm font-black text-slate-950">{title}</h3>
+      <p className="mt-1 text-xs text-slate-500">{distanceLabel}</p>
       <div className="mt-3 space-y-2">
         {points.length === 0 && <p className="text-sm text-slate-500">{emptyLabel}</p>}
         {points.map((point, index) => (
@@ -106,7 +108,7 @@ export default function RagVectorIndexingAnimation() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-black uppercase tracking-wide text-indigo-300">RAG retrieval infrastructure · measured search</p>
-            <h1 className="mt-2 text-2xl font-black md:text-3xl">Vector Indexing: trade recall for work, not for imaginary latency</h1>
+            <h1 className="mt-2 text-2xl font-black md:text-3xl">Vector Indexing: Recall Is Bought, Filters Starve</h1>
             <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-300">
               This lab generates a deterministic vector corpus, computes exact nearest neighbors, then runs real IVF or graph-based approximate search. Recall@5 and distance checks come from the search itself. No recall or latency percentages are hard-coded.
             </p>
@@ -164,8 +166,8 @@ export default function RagVectorIndexingAnimation() {
       </section>
 
       <section className="grid gap-3 md:grid-cols-4">
-        <Stat label="Recall@5" value={`${Math.round(result.recall * 100)}%`} detail="Returned semantic ground-truth neighbors / exact top-5." />
-        <Stat label="Distance checks" value={result.distanceChecks} detail="Real vector comparisons performed by this search." />
+        <Stat label="Recall@5" value={result.recall === null ? 'undefined' : `${Math.round(result.recall * 100)}%`} detail="Returned semantic ground-truth neighbors / exact top-5. Undefined when no eligible truth exists." />
+        <Stat label="Distance checks" value={result.distanceChecks} detail={`Search comparisons only; index build cost ${result.buildDistanceChecks.toLocaleString()} checks, amortised over queries.`} />
         <Stat label="Visited vectors" value={`${result.visitedIds.length}/${count}`} detail={result.methodDetail} />
         <Stat label="Results returned" value={`${result.results.length}/${result.truth.length}`} detail={result.shortage > 0 ? `${result.shortage} filtered neighbor(s) missing.` : 'Enough candidates survived the search and filter.'} />
       </section>
@@ -189,12 +191,15 @@ export default function RagVectorIndexingAnimation() {
           <div className="relative mt-4 h-[430px] overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
             {result.corpus.map((point) => <Point key={point.id} point={point} truthIds={truthIds} resultIds={resultIds} visitedIds={visitedIds} />)}
             <div className="absolute -translate-x-1/2 -translate-y-1/2 rounded-lg bg-slate-950 px-2 py-1 text-xs font-black text-white shadow" style={{ left: `${result.query[0] * 100}%`, top: `${result.query[1] * 100}%` }}>query</div>
+            {embeddingMode === 'mismatch-v2-query' && (
+              <div className="absolute -translate-x-1/2 -translate-y-1/2 rounded-lg bg-rose-700 px-2 py-1 text-xs font-black text-white shadow" style={{ left: `${result.embeddedQuery[0] * 100}%`, top: `${result.embeddedQuery[1] * 100}%` }}>embedded query</div>
+            )}
           </div>
         </div>
 
         <div className="space-y-4">
-          <ResultList title="Exact semantic top-5" points={result.truth} emptyLabel="No eligible documents." />
-          <ResultList title={`${selectedMethod.label} returned`} points={result.results} emptyLabel="The approximate search/filter returned no eligible candidates." />
+          <ResultList title="Exact semantic top-5" points={result.truth} emptyLabel="No eligible documents." distanceLabel="Distances in semantic space." />
+          <ResultList title={`${selectedMethod.label} returned`} points={result.results} emptyLabel="The approximate search/filter returned no eligible candidates." distanceLabel="Distances in the embedded space actually searched." />
           <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-indigo-950">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-indigo-700"><GitBranch size={15} /> What the graph means</div>
             <p className="mt-2 text-sm leading-6">The graph mode is a transparent <strong>single-layer HNSW-style teaching graph</strong>: local nearest-neighbor links plus long-range links, followed by best-first traversal. It demonstrates the navigation/search-breadth tradeoff without pretending to be a production HNSW implementation.</p>
@@ -216,6 +221,8 @@ export default function RagVectorIndexingAnimation() {
           <p className="mt-2 text-sm leading-6">Switch from aligned v1 to “v2 query + stale v1 index”, then rebuild v2. Dimension stays 2 throughout; compatibility, not shape, determines whether distances are meaningful.</p>
         </div>
       </section>
+
+      <VectorIndexAuditLab />
 
       <AssessmentPanel lessonId="rag-vector-indexing" title="Vector indexing and ANN search check" />
     </div>
