@@ -21,11 +21,11 @@ rag:
       unit: '%'
       traps: { r * a / 100: 'The model is sometimes right without the passage, too.' }
       steps: ['Found: {= r/100} × {a} = {= r*a/100}.', 'Not found: {= 1-r/100} × {b} = {= (100-r)*b/100}.', 'Sum: {= (r*a+(100-r)*b)/100}%.']
-    - ask: You send {k} chunks of {c} tokens, a question of 50 tokens and instructions of 200. How many tokens is the prompt?
-      with: { k: [3, 5, 10], c: [300, 500] }
-      answer: k * c + 250
-      traps: { k * c: 'The question and the instructions count too.' }
-      steps: ['Chunks: {k} × {c} = {= k*c}.', 'Question and instructions: 250.', 'Total: {= k*c+250}.']
+    - ask: 'The context window holds {w} tokens. Instructions, the question and room for the answer take {o}. How many chunks of {c} tokens fit in what is left?'
+      with: { w: [8000, 16000], o: [1000, 2000], c: [600, 900] }
+      answer: floor((w - o) / c)
+      traps: { 'ceil((w - o) / c)': 'Rounding up overflows the window. A part chunk does not fit whole.', 'floor(w / c)': 'The instructions, question and answer need their share first.' }
+      steps: ['Left for chunks: {w} − {o} = {= w-o}.', 'Divide by {c}: {= (w-o)/c}.', 'Round down: {= floor((w-o)/c)} whole chunks.']
     - ask: The answer is wrong, yet the right passage was in the prompt. Where do you look?
       pick: At how the model uses the context
       not:
@@ -142,7 +142,7 @@ rag-chunking-context:
     fn: chunkParagraphs(title, paragraphs, limit)
     example: [[Prices, [one two, three, four five six], 3], ['Prices: one two three', 'Prices: four five six']]
     more: [[T, [a b c d, e], 2], [T, [], 5]]
-    hints: [Count words with split(' ').length., The title does not count towards the limit., Do not forget the last chunk.]
+    hints: [Count the words in each paragraph before deciding where it goes., The title does not count towards the limit., Do not forget the last chunk.]
     solution: |
       const count = (text) => text.split(' ').length;
       const groups = [];
@@ -161,10 +161,10 @@ rag-chunking-context:
     warmups:
       rag-count-tokens:
         task: "Return the number of words in a text. There may be several spaces between two words."
-        hint: "Split at runs of white space. The pattern \\s+ stands for one run."
+        hint: "Runs of white space count as one separator, and empty text has no words."
     steps:
       - title: "Overlapping chunks"
-        task: "Return the chunks of a list of tokens. Each has `size` tokens and starts `size − overlap` after the last one. Stop as soon as a chunk reaches the end."
+        task: "Return the chunks of a list of tokens. Each has `size` tokens, and consecutive chunks share `overlap` tokens. Stop as soon as a chunk reaches the end."
         fn: "chunk(tokens, size, overlap)"
         example: [[[1,2,3,4,5,6,7],3,1], [[1,2,3],[3,4,5],[5,6,7]]]
         more: [[[1,2],5,2],[[1,2,3,4],2,0]]
@@ -324,7 +324,7 @@ rag-reranking-grounding:
       answer: ceil(n / b) * t
       traps: { n * t: 'Passages in a batch run at the same time.' }
       steps: ['Batches: {n} ÷ {b}, rounded up, = {= ceil(n/b)}.', 'Each takes {t} ms.', '{= ceil(n/b)*t} ms.']
-    - ask: Rank fusion gives a passage 1 ÷ (60 + rank) points per list. A is first in one list and missing in the other. B is at rank {a} in both. How many times as many points does B get?
+    - ask: Rank fusion with the usual constant of 60 scores a passage by its rank in each list. A is first in one list and missing in the other. B is at rank {a} in both. How many times as many points does B get?
       with: { a: [5, 10, 40] }
       answer: 122 / (60 + a)
       digits: 2
@@ -344,11 +344,11 @@ rag-reranking-grounding:
       why: Fix the first search, for example with keyword search or better chunks.
   build:
     title: Fuse two searches and check the quote
-    task: 'Combine the two ranked lists of ids with reciprocal rank fusion, 1 ÷ (60 + rank) with ranks from 1. Go through the passages from best to worst and return the first id whose text contains the quote (ignore case and repeated spaces), or null.'
+    task: 'Combine the two ranked lists of ids with reciprocal rank fusion, using the usual constant of 60 and ranks from 1. Go through the passages from best to worst and return the first id whose text contains the quote (ignore case and repeated spaces), or null.'
     fn: groundQuote(keywordIds, vectorIds, texts, quote)
     example: [[[a, b], [b, c], { a: The sky, b: Grass is  green, c: grass IS green }, grass is green], b]
     more: [[[a], [b], { a: x, b: y }, z], [[c, a], [a], { a: no, c: 'Yes  sir' }, yes sir]]
-    hints: [Collect the scores in a Map by id., A missing id simply adds nothing., Clean both texts with the same helper before comparing.]
+    hints: [Keep a running score for each id., A missing id simply adds nothing., Clean both texts with the same helper before comparing.]
     solution: |
       const clean = (text) => text.toLowerCase().replace(/\s+/g, ' ').trim();
       const scores = new Map();
@@ -361,10 +361,10 @@ rag-reranking-grounding:
     warmups:
       grounding-answer-phrase-check:
         task: "Return whether the cited text really contains the phrase that the answer uses."
-        hint: "JavaScript strings can tell you whether they contain another one."
+        hint: "Check whether the cited text contains the phrase, exactly as written."
     steps:
       - title: "Merge two rankings"
-        task: "Each list holds ids from best to worst. An id scores 1 ÷ (60 + rank) in each list where it appears, with ranks from 1. Return all ids, best first. In a tie the id that appears first in the lists wins."
+        task: "Each list holds ids from best to worst. An id scores by reciprocal rank fusion with a constant of 60 in each list where it appears, with ranks from 1. Return all ids, best first. In a tie the id that appears first in the lists wins."
         fn: "fuse(lists)"
         example: [[[["a","b","c"],["c","a"]]], ["a","c","b"]]
         more: [[[["x"],["y"]]]]
@@ -374,7 +374,7 @@ rag-reranking-grounding:
             list.forEach((id, i) => scores.set(id, (scores.get(id) ?? 0) + 1 / (61 + i)));
           }
           return [...scores].sort((a, b) => b[1] - a[1]).map(([id]) => id);
-        hint: "A Map from id to score. sort keeps the order of equal entries."
+        hint: "Keep a running score per id. Equal scores keep the order in which ids first appeared."
         learned: "Only the ranks count, so keyword scores and cosines never have to be compared."
       - title: "Invented sources pass the check"
         task: "An answer cites passages as [id]. validCitations should return true only if there is at least one citation and every one belongs to a given passage."
@@ -388,7 +388,7 @@ rag-reranking-grounding:
           const cited = [...answer.matchAll(/\[(\w+)\]/g)].map((match) => match[1]);
           return cited.length > 0 && cited.every((id) => ids.includes(id));
         hint: "One right source does not excuse a wrong one."
-        learned: "every() on an empty list is true. That is why the length must be checked as well."
+        learned: "Checking every citation passes vacuously when there are none. That is why the length must be checked as well."
       - title: "Does the source say so?"
         task: "Return the share of the different words of the claim that occur in the passage. Compare in lower case, and split at everything that is not a letter or a digit."
         fn: "supportShare(claim, passage)"
@@ -449,7 +449,7 @@ rag-failure-modes:
     fn: labelFailures(cases)
     example: [[[{ needed: a, retrieved: [b], used: [b], answered: true, correct: false }, { needed: null, retrieved: [b], used: [], answered: false, correct: false }]], [not found, ok]]
     more: [[[{ needed: null, retrieved: [], used: [], answered: true, correct: false }, { needed: a, retrieved: [a], used: [], answered: false, correct: false }, { needed: a, retrieved: [a, b], used: [b], answered: true, correct: false }, { needed: a, retrieved: [a], used: [a], answered: true, correct: false }]]]
-    hints: [Use early returns in the order of the text., The order matters. An unfound passage cannot be ignored., The whole function is a map over the cases.]
+    hints: [Test the cases in the order of the text and stop at the first label that fits., The order matters. An unfound passage cannot be ignored., Each case gets its label independently of the others.]
     solution: |
       return cases.map(({ needed, retrieved, used, answered, correct }) => {
         if (correct || (needed === null && !answered)) return 'ok';
@@ -501,7 +501,7 @@ rag-failure-modes:
           return [...counts]
             .sort((a, b) => b[1] - a[1])
             .map(([cause, count]) => [cause, Math.round((100 * count) / causes.length)]);
-        hint: "Count with a Map, sort, turn into percent."
+        hint: "Count each cause, order by count, then turn counts into percent."
         learned: "Label 50 failures by hand, and this list tells you what to fix first."
 rag-retrieval-evaluation:
   recall:
@@ -520,11 +520,12 @@ rag-retrieval-evaluation:
         - ['Only the final answers', 'They mix retrieval and generation.']
         - ['The number of indexed documents', 'It says nothing about quality.']
       why: Then you can check whether the right passages come back.
-    - ask: A question has only {r} relevant passages in the whole collection. What is the best precision@10 that any search could reach?
-      with: { r: [2, 3, 5] }
-      answer: r / 10
-      traps: { 1: 'There are not enough relevant passages to fill 10 places.' }
-      steps: ['At best all {r} are among the first 10.', 'The other {= 10-r} places hold something else.', '{r} ÷ 10 = {= r/10}. Look at recall as well, which can still reach 1.']
+    - ask: 'One question has {r} relevant passages and all but one are in the top 10. Another has {s} relevant passages and only one is in the top 10. What is the mean recall@10 over the two questions?'
+      with: { r: [2, 4], s: [8, 10] }
+      answer: ((r - 1) / r + 1 / s) / 2
+      digits: 3
+      traps: { r / (r + s): 'That pools all passages first. Mean recall scores each question, then averages the questions.', '(r - 1) / r': 'That is only the first question. The second drags the mean down.' }
+      steps: ['First recall: {= r-1} of {r} = {= (r-1)/r}.', 'Second recall: 1 of {s} = {= 1/s}.', 'Mean over questions: {= ((r-1)/r+1/s)/2}.']
     - ask: For three questions the first relevant passage is at rank 1, rank {a}, and not found at all. What is the mean reciprocal rank?
       with: { a: [2, 4, 5] }
       answer: (1 + 1 / a) / 3
@@ -544,11 +545,11 @@ rag-retrieval-evaluation:
       why: A small honest set beats a large easy one.
   build:
     title: Retrieval report
-    task: 'Return { recall, mrr } at k, averaged over the questions. Each question has `results` (ids in order) and `relevant` (ids, at least one). recall is the share of relevant ids found in the top k. For mrr use 1 ÷ rank of the first relevant result within the top k, or 0.'
+    task: 'Return { recall, mrr } at k, averaged over the questions. Each question has `results` (ids in order) and `relevant` (ids, at least one). recall is the share of relevant ids found in the top k. For mrr use the reciprocal of the rank of the first relevant result within the top k, or 0.'
     fn: retrievalReport(questions, k)
     example: [[[{ results: [a, b, c], relevant: [b, z] }, { results: [x], relevant: [x] }], 2], { recall: 0.75, mrr: 0.75 }]
     more: [[[{ results: [a, b, c], relevant: [c] }], 2], [[{ results: [], relevant: [q] }, { results: [q, r, s], relevant: [r, s] }], 3]]
-    hints: ['Cut the results to the top k once.', findIndex gives −1 when nothing is relevant., Average over all questions and include the ones without a hit.]
+    hints: ['Cut the results to the top k once.', 'A question with no relevant result in the top k scores 0 for mrr, but still counts.', Average over all questions and include the ones without a hit.]
     solution: |
       const scores = questions.map(({ results, relevant }) => {
         const top = results.slice(0, k);
@@ -589,7 +590,7 @@ rag-retrieval-evaluation:
         hint: "By how many questions should you divide?"
         learned: "Dropping the failures makes every system look good. Always ask what the denominator is."
       - title: "Early hits count more"
-        task: "relevance lists the grade of each result, in order. DCG is the sum of grade ÷ log2(position + 1), with positions from 1. Return the DCG divided by the DCG of the best order, or 0 if all grades are 0."
+        task: "relevance lists the grade of each result, in order. DCG adds each grade discounted by the logarithm of its position, with positions from 1 and the first position undiscounted. Return the DCG divided by the DCG of the best order, or 0 if all grades are 0."
         fn: "ndcg(relevance)"
         example: [[[3,0,1]], 0.9639]
         more: [[[0,0]],[[1,2]]]
@@ -640,7 +641,7 @@ multimodal-llm:
       why: If a digit is smaller than a patch can show, no prompt will bring it back.
   build:
     title: Cut an image into patch tokens
-    task: 'Cut a square grey image into patches of size × size, row by row. Flatten each patch, multiply it with the projection (row vector × matrix) and return the list of token vectors.'
+    task: 'Cut a square grey image into patches of size × size, row by row. Flatten each patch, multiply it by the projection matrix and return the list of token vectors.'
     fn: patchTokens(image, size, projection)
     example: [[[[1, 2], [3, 4]], 1, [[2, 0]]], [[2, 0], [4, 0], [6, 0], [8, 0]]]
     more: [[[[1, 2, 3, 4], [5, 6, 7, 8], [9, 1, 2, 3], [4, 5, 6, 7]], 2, [[1, 0], [0, 1], [1, 0], [0, 1]]]]
@@ -675,7 +676,7 @@ multimodal-llm:
           return [...tokens.filter((token) => token !== '<image>'), ...imageTokens];
         solution: |
           return tokens.flatMap((token) => (token === '<image>' ? imageTokens : [token]));
-        hint: "flatMap can replace one item by several."
+        hint: "Replace the placeholder where it stands, keeping everything before and after it in place."
         learned: "With two pictures the position decides which one \"the first picture\" is."
       - title: "Does it invent objects?"
         task: "questions are { present, answer }: whether the object is in the picture, and whether the model said yes. Return { missed, invented }: the share of present objects it denies and of absent ones it claims to see. Both kinds occur."

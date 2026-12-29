@@ -43,7 +43,7 @@ rl-foundations:
     fn: episodeReturns(rewards, gamma)
     example: [[[1, 0, 4], 0.5], { returns: [2, 2, 4], advantages: [-0.7071, -0.7071, 1.4142] }]
     more: [[[0, 0, 1], 0.9], [[5], 0.9], [[1, 1, 1], 0]]
-    hints: ['Walk backwards. return[t] = reward[t] + γ × return[t + 1].', One backward pass is enough., Take care when all returns are equal.]
+    hints: ['Walk backwards, carrying the discounted value of everything after each step.', One backward pass is enough., Take care when all returns are equal.]
     solution: |
       const returns = new Array(rewards.length);
       for (let t = rewards.length - 1, next = 0; t >= 0; t -= 1) {
@@ -80,7 +80,7 @@ rl-foundations:
             out[t] = sum;
           }
           return out;
-        hint: "Start at the end: return[t] = reward[t] + gamma × return[t + 1]."
+        hint: "Start at the end and carry the discounted future backwards with you."
         learned: "An action cannot change rewards that came before it. Walking backwards makes this a single loop."
       - title: "How far does it look ahead?"
         task: "Return the number of steps after which a reward counts for less than `share` of its value."
@@ -142,7 +142,7 @@ mdp-formalism:
     fn: evaluatePolicy(model, policy, gamma)
     example: [[{ a: { go: [{ probability: 1, next: b, reward: 1 }] }, b: { go: [{ probability: 0.5, next: end, reward: 4 }, { probability: 0.5, next: b, reward: 0 }] } }, { a: { go: 1 }, b: { go: 1 } }, 0.5], { a: 2.3333, b: 2.6667 }]
     more: [[{ s: { stay: [{ probability: 1, next: s, reward: 1 }], quit: [{ probability: 1, next: end, reward: 5 }] } }, { s: { stay: 0.5, quit: 0.5 } }, 0.9]]
-    hints: ['value = Σ action chance × Σ outcome chance × (reward + γ × next value).', Compute all new values from the old ones., 'values[next] ?? 0 deals with terminal states.']
+    hints: ['Average over the actions the policy may take, and inside that over each outcome, discounting the value of where it lands.', Compute all new values from the old ones., 'A state missing from the model is terminal and worth nothing.']
     solution: |
       let values = Object.fromEntries(Object.keys(model).map((state) => [state, 0]));
       let change = Infinity;
@@ -162,7 +162,7 @@ mdp-formalism:
   drills:
     steps:
       - title: "The value of an action"
-        task: "outcomes are { probability, reward, next }, where next is the value of the next state. Return the average of reward + gamma × next."
+        task: "outcomes are { probability, reward, next }, where next is the value of the next state. Return the probability-weighted average of each reward plus the discounted value of where it leads."
         fn: "actionValue(outcomes, gamma)"
         example: [[[{"probability":0.8,"reward":1,"next":10},{"probability":0.2,"reward":0,"next":0}],0.9], 8]
         more: [[[{"probability":1,"reward":-1,"next":5}],1]]
@@ -194,7 +194,7 @@ mdp-formalism:
               return Math.abs(total - 1) < 1e-9 && known ? [] : [`${state}/${action}`];
             })
           ));
-        hint: "Two loops with Object.entries, one test for each action."
+        hint: "Visit every state and action once, and test both conditions for each."
         learned: "Many mistakes in RL projects sit in the environment and not in the algorithm. Check it first."
 value-iteration:
   recall:
@@ -243,7 +243,7 @@ value-iteration:
     fn: gridValues(map, gamma)
     example: [[['..G'], 0.5], [[0.5, 1, 0]]]
     more: [[['..#', '.#G', '...'], 0.9], [['.#G'], 0.9]]
-    hints: ['The target of a move is map[r + dr]?.[c + dc].', 'A move into G is worth 1. Any other move is worth γ × value of the tile you land on.', Use the old values for the whole sweep.]
+    hints: ['A move that would leave the map or enter a wall leaves you where you are.', 'A move into G is worth 1. Any other move is worth the discounted value of the tile you land on.', Use the old values for the whole sweep.]
     solution: |
       const moves = [[-1, 0], [0, 1], [1, 0], [0, -1]];
       let values = map.map((row) => [...row].map(() => 0));
@@ -266,7 +266,7 @@ value-iteration:
   drills:
     steps:
       - title: "Update one state"
-        task: "options are { reward, next } for each action, where next is the current value of the state it leads to. Return the new value: the best reward + gamma × next."
+        task: "options are { reward, next } for each action, where next is the current value of the state it leads to. Return the new value: the best of each reward plus the discounted value it leads to."
         fn: "backup(options, gamma)"
         example: [[[{"reward":0,"next":10},{"reward":5,"next":0}],0.9], 9]
         more: [[[{"reward":-1,"next":0}],0.5]]
@@ -275,7 +275,7 @@ value-iteration:
         hint: "Value each action, then take the best."
         learned: "One look ahead, and the state knows what its neighbours know."
       - title: "News travels too fast"
-        task: "On a line of tiles, each tile takes gamma × the best neighbour, and the goal (last tile) stays 1. sweep should use only values from before the sweep, so that news moves one tile at a time. The code reads values that it has just changed."
+        task: "On a line of tiles, each tile takes the discounted value of its best neighbour, and the goal (last tile) stays 1. sweep should use only values from before the sweep, so that news moves one tile at a time. The code reads values that it has just changed."
         fn: "sweep(values, gamma)"
         example: [[[0,0,0,1],0.5], [0,0,0.5,1]]
         more: [[[0,0.5,0,1],0.9],[[0,1],0.9]]
@@ -327,11 +327,12 @@ policy-iteration:
       answer: r + 0.9 * n - v
       traps: { r + n - v: 'Discount the next state.' }
       steps: ['The action is worth {r} + 0.9 × {n} = {= r+0.9*n}.', 'The plan is worth {v}.', 'Gain: {= r+0.9*n-v}.']
-    - ask: There are {s} states with {a} actions each. How many fixed plans (one action per state) exist?
-      with: { s: [3, 5, 10], a: [2, 4] }
-      answer: a ^ s
-      traps: { a * s: 'Each state is chosen independently, so multiply the options.' }
-      steps: ['First state: {a} options. Second: {a} options, and so on.', '{a}^{s}.', '{= a^s}. Policy iteration visits only a handful of them.']
+    - ask: 'Following the plan from here is worth {v}. Another action pays {r} and returns to this same state, with a discount of {g}. If the plan switches to it and stays, by how much does the value of this state rise?'
+      with: { v: [2, 3], r: [2, 3], g: [0.5, 0.9] }
+      answer: r / (1 - g) - v
+      digits: 2
+      traps: { r + g * v - v: 'That is only the one-step gain the improvement step sees. The switch also repeats on every later visit.', r / (1 - g): 'That is the new value. The rise is measured against the old one.' }
+      steps: ['Staying with the new action pays {r} every step, worth {= r/(1-g)} in all.', 'The old plan was worth {v}.', 'Rise: {= r/(1-g)-v}, more than the one-step gain that justified switching.']
     - ask: Your program flips between two plans for ever. What is the likely cause?
       pick: Two actions are equally good
       not:
@@ -350,7 +351,7 @@ policy-iteration:
     fn: policyIteration(model, gamma)
     example: [[{ a: { wait: { next: a, reward: 0 }, go: { next: end, reward: 1 } } }, 0.9], { policy: { a: go }, rounds: 2 }]
     more: [[{ a: { left: { next: end, reward: 1 }, right: { next: b, reward: 0 } }, b: { back: { next: a, reward: 0 }, on: { next: end, reward: 5 } } }, 0.9]]
-    hints: ['Write worth(state, action, values) and use it in both steps.', Improve all states with the same values., Stop when no state has switched.]
+    hints: ['One helper that values an action from a set of state values serves both steps.', Improve all states with the same values., Stop when no state has switched.]
     solution: |
       const states = Object.keys(model);
       const worth = (state, action, values) => {
@@ -381,7 +382,7 @@ policy-iteration:
   drills:
     steps:
       - title: "Judge a fixed plan"
-        task: "In every state the plan pays `reward` and leads to `next` (an index, or −1 for the end). Do one sweep: return reward + gamma × old value of next for each state."
+        task: "In every state the plan pays `reward` and leads to `next` (an index, or −1 for the end). Do one sweep: return each reward plus the discounted old value of where the plan leads."
         fn: "judge(plan, values, gamma)"
         example: [[[{"reward":1,"next":1},{"reward":10,"next":-1}],[0,0],0.9], [1,10]]
         more: [[[{"reward":1,"next":1},{"reward":10,"next":-1}],[1,10],0.9]]
@@ -583,10 +584,10 @@ rl-exploration:
         more: [[[1,5,2],0.1,0.5,2],[[3,3],0,0,1]]
         solution: |
           return roll < epsilon ? randomAction : values.indexOf(Math.max(...values));
-        hint: "One question, two answers."
+        hint: "The roll decides: below epsilon you explore, otherwise you take the best value you know."
         learned: "With epsilon 0 it never explores, not even for a roll of 0."
       - title: "Rare arms get no bonus"
-        task: "ucb should return the average plus √(2 × ln(total) ÷ tries), and Infinity for an arm that was never tried. Well-known arms get the largest bonus now."
+        task: "ucb should return the average plus a bonus that grows with the logarithm of the total pulls and shrinks with the square root of this arm's tries, and Infinity for an arm that was never tried. Well-known arms get the largest bonus now."
         fn: "ucb(average, tries, total)"
         example: [[0.5,10,100], 1.4597]
         more: [[0.5,50,100],[0,0,10]]
@@ -623,11 +624,12 @@ policy-gradients:
         - ['A table of values', 'That is Q-learning.']
         - ["The discount of later rewards", "It is a fixed setting."]
       why: Actions that led to more reward become more likely.
-    - ask: 'The policy takes an action with probability {p} (softmax). What is the gradient of ln p for the score of that action?'
-      with: { p: [0.2, 0.25, 0.9] }
-      answer: 1 - p
-      traps: { p: 'It is 1 − p. A sure action has nothing left to gain.', 1 / p: 'That is the derivative for p, not for the score.' }
-      steps: ['For softmax: d ln p ÷ d score = 1 − p.', '1 − {p}.', '{= 1-p}. The other scores get minus their own probability.']
+    - ask: 'A softmax policy has two actions, and the one taken is {k} times as likely as the other. What is the gradient of its log-probability with respect to its own score?'
+      with: { k: [3, 4, 9] }
+      answer: 1 / (k + 1)
+      digits: 3
+      traps: { k / (k + 1): 'That is the probability itself. A sure action has nothing left to gain, so the gradient is what is missing from 1.', 1 / k: 'Turn the odds into a probability first.' }
+      steps: ['Odds of {k} to 1 mean a probability of {= k/(k+1)}.', 'The gradient is one minus that probability.', '{= 1/(k+1)}. The other score gets minus its own probability.']
     - ask: The return is {g}, the baseline {b} and the action had probability {p}. With learning rate 0.1, by how much does the score of the action change?
       with: { g: [10, 3], b: [6], p: [0.5, 0.2] }
       answer: 0.1 * (g - b) * (1 - p)
@@ -648,7 +650,7 @@ policy-gradients:
       why: Q-learning needs the best of all actions, which is hard with endless choices.
   build:
     title: REINFORCE on a bandit
-    task: 'Scores start at 0. For each number in `rolls`: choose the action by running through the softmax probabilities until their sum exceeds the roll, collect the reward of this action, and update each score by rate × (reward − baseline) × (1 for the chosen action, else 0, minus its probability). The baseline is the mean of all earlier rewards (0 at first). Return the final probabilities.'
+    task: 'Scores start at 0. For each number in `rolls`: choose the action by running through the softmax probabilities until their sum exceeds the roll, collect the reward of this action, and update each score in proportion to the rate, to how far the reward beat the baseline, and to how surprising the choice was: full weight for the chosen action, none for the others, less the probability of each action. The baseline is the mean of all earlier rewards (0 at first). Return the final probabilities.'
     fn: reinforce(rewards, rolls, rate)
     example: [[[1, 0], [0.2], 1], [0.7311, 0.2689]]
     more: [[[0, 1, 0.5], [0.9, 0.4, 0.5, 0.1, 0.6], 0.5]]
@@ -686,10 +688,10 @@ policy-gradients:
           const raised = scores.map((score) => Math.exp(score - top));
           const total = raised.reduce((sum, value) => sum + value, 0);
           return raised.map((value) => value / total);
-        hint: "Subtract the maximum to be safe."
+        hint: "Shifting every score by the same amount changes no chance. Shift so the largest is zero and nothing overflows."
         learned: "The agent does not store what is good. It stores how likely it is to do it."
       - title: "Everything becomes more likely"
-        task: "update should return the new scores: score + rate × (reward − baseline) × (1 for the chosen action or 0, minus its chance). With only positive rewards, bad actions grow as well."
+        task: "update should return the new scores, each moved in proportion to the rate, to how far the reward beat the baseline, and to how surprising the choice was. With only positive rewards, bad actions grow as well."
         fn: "update(scores, chances, action, reward, baseline, rate)"
         example: [[[0,0],[0.5,0.5],0,1,3,0.1], [-0.1,0.1]]
         more: [[[0,0],[0.5,0.5],1,5,3,0.1],[[1,2],[0.3,0.7],0,3,3,1]]
@@ -697,10 +699,10 @@ policy-gradients:
           return scores.map((score, i) => score + rate * reward * (Number(i === action) - chances[i]));
         solution: |
           return scores.map((score, i) => score + rate * (reward - baseline) * (Number(i === action) - chances[i]));
-        hint: "One parameter is missing in the formula."
+        hint: "Which parameter does the code never use?"
         learned: "A reward of 1 is bad news if you normally get 3. The baseline tells you what is normal."
       - title: "Learn the baseline on the way"
-        task: "Keep a running average of the rewards, starting with the first one: b = b + rate × (reward − b). Return the advantage of each reward over the baseline before it is updated. The first advantage is 0."
+        task: "Keep a running average of the rewards, starting with the first one, moving it a share `rate` of the way towards each new reward. Return the advantage of each reward over the baseline before it is updated. The first advantage is 0."
         fn: "advantages(rewards, rate)"
         example: [[[3,5,1],0.5], [0,2,-3]]
         more: [[[2],0.1],[[1,1,4],0.3]]
@@ -735,11 +737,12 @@ actor-critic:
       answer: r + 0.9 * n - v
       traps: { r + n - v: 'Discount the next value.', v - r - 0.9 * n: 'It is target minus prediction.' }
       steps: ['Target: {r} + 0.9 × {n} = {= r+0.9*n}.', 'Prediction: {v}.', '{= r+0.9*n-v}.']
-    - ask: The surprise is {d}. The critic learns with a rate of {a}, and its estimate was {v}. What is its new estimate?
-      with: { d: [2, -3], a: [0.1, 0.5], v: [5] }
-      answer: v + a * d
-      traps: { v + d: 'Move only a part of the way.' }
-      steps: ['Step: {a} × {d} = {= a*d}.', 'Add it to {v}.', '{= v+a*d}.']
+    - ask: 'The surprise now is {d} and one step later it is {e}. With a discount of 0.9 and a GAE lambda of {l}, what advantage does the earlier action get from these two surprises?'
+      with: { d: [2, -1], e: [4, -2], l: [0.5, 0.8] }
+      answer: d + 0.9 * l * e
+      digits: 2
+      traps: { d + e: 'Later surprises are discounted, and lambda fades them further.', d + 0.9 * e: 'Lambda is the extra fade that trades bias against noise.' }
+      steps: ['The later surprise is discounted once and faded by lambda.', '{= 0.9*l} × {e} = {= 0.9*l*e}.', 'Add the surprise now: {= d+0.9*l*e}.']
     - ask: The critic learns far too slowly and is always wrong. What happens to the actor?
       pick: It learns from misleading signals
       not:
@@ -754,7 +757,7 @@ actor-critic:
       why: You trade a bit of bias for much less variance.
   build:
     title: Generalised advantage estimation
-    task: 'For one episode with rewards and critic values (values has one entry more than rewards, for the state after the last step), return { advantages, targets }. The TD errors are δ[t] = r[t] + γ·V[t+1] − V[t]. The advantage is A[t] = δ[t] + γ·λ·A[t+1], with 0 after the end. targets are A[t] + V[t].'
+    task: 'For one episode with rewards and critic values (values has one entry more than rewards, for the state after the last step), return { advantages, targets }. Each TD error is the reward plus the discounted next value, minus the value here. Each advantage is its TD error plus the discounted, lambda-faded advantage of the next step, with nothing after the end. Each target is the advantage plus the value here.'
     fn: gae(rewards, values, gamma, lambda)
     example: [[[1, 1], [0, 0, 0], 0.5, 1], { advantages: [1.5, 1], targets: [1.5, 1] }]
     more: [[[0, 0, 10], [1, 2, 5, 0], 0.9, 0.95], [[1, 2], [3, 4, 5], 0.9, 0]]
@@ -769,7 +772,7 @@ actor-critic:
   drills:
     steps:
       - title: "The surprise"
-        task: "Return the TD error: reward + gamma × value of the next state − value of this state. After the end the next value is 0."
+        task: "Return the TD error: what you got plus the discounted value of the next state, minus the value of this state. After the end the next value is 0."
         fn: "surprise(reward, value, nextValue, gamma, done)"
         example: [[1,5,4,0.9,false], -0.4]
         more: [[1,5,4,0.9,true],[0,2,2,1,false]]
@@ -778,7 +781,7 @@ actor-critic:
         hint: "What you got plus what you still expect, minus what you had expected."
         learned: "Better than expected is positive, worse is negative, and as expected teaches nothing."
       - title: "The critic runs away from the truth"
-        task: "criticStep should move the estimate towards what really happened: value + rate × surprise. The estimates get worse with each step."
+        task: "criticStep should move the estimate a share `rate` of the way the surprise points. The estimates get worse with each step."
         fn: "criticStep(value, surprise, rate)"
         example: [[5,-2,0.5], 4]
         more: [[0,3,0.1],[1,0,1]]
@@ -789,7 +792,7 @@ actor-critic:
         hint: "Try it with a surprise of −2."
         learned: "A negative surprise means that the estimate was too high, so it must fall."
       - title: "Look a few steps further"
-        task: "Return the n-step target for step t: the discounted rewards of up to n steps from t on, plus gamma^n × values[t + n] if the episode is that long. values has one entry per step, and after the last step nothing follows."
+        task: "Return the n-step target for step t: the discounted rewards of up to n steps from t on, plus the value of the state n steps on, discounted by those n steps, if the episode is that long. values has one entry per step, and after the last step nothing follows."
         fn: "nStepTarget(rewards, values, t, n, gamma)"
         example: [[[1,1,1,1],[5,5,5,5],0,2,0.9], 5.95]
         more: [[[1,1,1,1],[5,5,5,5],3,2,0.9],[[2,4],[0,10],0,1,0.5]]
@@ -845,11 +848,11 @@ ppo-clipped-policy-gradient:
       why: The updates run too far from the policy that collected the data.
   build:
     title: The full PPO loss
-    task: 'Each sample is { newLog, oldLog, advantage, value, target, entropy }, with log-probabilities. Normalise the advantages over the batch (subtract the mean, divide by the standard deviation + 1e-8). Return { loss, clipFraction }: loss = −mean(min(ratio·A, clipped ratio·A)) + 0.5 × mean((value − target)²) − 0.01 × mean(entropy). clipFraction is the share with |ratio − 1| > clip.'
+    task: 'Each sample is { newLog, oldLog, advantage, value, target, entropy }, with log-probabilities. Normalise the advantages over the batch (subtract the mean, divide by the standard deviation + 1e-8). Return { loss, clipFraction }. The loss is minus the mean of the more pessimistic of the plain and clipped ratio times advantage, plus half the mean squared critic error, minus a hundredth of the mean entropy. clipFraction is the share whose ratio moved from 1 by more than clip.'
     fn: ppoLoss(samples, clip)
     example: [[[{ newLog: 0, oldLog: 0, advantage: 1, value: 1, target: 2, entropy: 1 }, { newLog: 0, oldLog: 0, advantage: -1, value: 0, target: 0, entropy: 1 }], 0.2], { loss: 0.24, clipFraction: 0 }]
     more: [[[{ newLog: -0.5, oldLog: -1, advantage: 2, value: 1, target: 1.5, entropy: 0.7 }, { newLog: -2, oldLog: -1, advantage: 0, value: 0, target: 1, entropy: 0.6 }, { newLog: -1, oldLog: -1.1, advantage: -1, value: 2, target: 1, entropy: 0.5 }], 0.2]]
-    hints: ['ratio = e^(newLog − oldLog).', Normalise the advantages before you use them., 'The policy part is minus a mean, because we minimise.']
+    hints: ['The ratio comes from the difference of the two log-probabilities.', Normalise the advantages before you use them., 'The policy part is minus a mean, because we minimise.']
     solution: |
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
       const raw = samples.map(({ advantage }) => advantage);
@@ -868,7 +871,7 @@ ppo-clipped-policy-gradient:
     warmups:
       ppo-clip-ratio-bounds:
         task: "Keep the ratio inside the allowed band. The limits are already computed."
-        hint: "Values in the band stay as they are. Math.min and Math.max together do the rest."
+        hint: "Values in the band stay as they are. Anything outside is pulled back to the nearer edge."
     steps:
       - title: "How much has the policy changed?"
         task: "Return the ratio between the new and the old chance of an action, given their natural logs."
@@ -880,7 +883,7 @@ ppo-clipped-policy-gradient:
         hint: "Dividing chances means subtracting logs."
         learned: "Logs are stored because products of small chances would vanish."
       - title: "Bad actions are not limited"
-        task: "objective should return the smaller one of ratio × A and clipped ratio × A. For a negative advantage the code picks the wrong side."
+        task: "objective should return the smaller of the plain and the clipped ratio, each times the advantage. For a negative advantage the code picks the wrong side."
         fn: "objective(ratio, advantage, clip)"
         example: [[1.5,-2,0.2], -3]
         more: [[1.5,2,0.2],[0.5,-2,0.2]]
@@ -925,11 +928,12 @@ reward-shaping:
       digits: 2
       traps: { 0: 'The next potential is discounted, so the two do not cancel.', a: 'The bonus is a difference of potentials.' }
       steps: ['Bonus = discount × next potential − potential here.', '{g} × {a} − {a}.', '{= g*a-a}. Waiting costs a little, so nothing is gained by standing still.']
-    - ask: 'The agent goes from a potential of {a} to {b} and back again, with a discount of 1. What do the two bonuses add up to?'
-      with: { a: [1, 3], b: [6, 8] }
-      answer: 0
-      traps: { b - a: 'Count the way back as well.' }
-      steps: ['There: {= b-a}.', 'Back: {= a-b}.', 'Sum: 0. Going in circles does not pay.']
+    - ask: 'The agent goes from a potential of {a} to {b} and back again, with a discount of {g}. What do the two shaping bonuses add up to, before the bonuses themselves are discounted as rewards?'
+      with: { a: [1, 3], b: [6, 8], g: [0.9, 0.5] }
+      answer: (g - 1) * (a + b)
+      digits: 2
+      traps: { 0: 'They cancel only with a discount of 1. Below that, each leg is charged for the potential it leaves.', b - a: 'Count the way back as well.' }
+      steps: ['There: {g} × {b} − {a} = {= g*b-a}.', 'Back: {g} × {a} − {b} = {= g*a-b}.', 'Sum: {= (g-1)*(a+b)}. Going in circles costs, it never pays.']
     - ask: You pay +1 for every step closer to the ball and nothing for stepping away. What will the agent learn?
       pick: To step back and forth
       not:
@@ -944,11 +948,11 @@ reward-shaping:
       why: Such bonuses cancel along any path except for start and end.
   build:
     title: Does your shaping change the task?
-    task: 'A path is a list of states and `reward` pays rewards[state] when a state is entered. Return { plain, shaped, sameWinner }: the discounted returns of each path without and with the bonus γ·Φ(next) − Φ(current) per step, where the last state of a path is terminal and has Φ = 0. sameWinner tells whether the best path is the same in both lists. All paths start in the same state.'
+    task: 'A path is a list of states and `reward` pays rewards[state] when a state is entered. Return { plain, shaped, sameWinner }: the discounted returns of each path without and with the per-step bonus of the discounted potential of the next state minus the potential here, where the last state of a path is terminal and has no potential. sameWinner tells whether the best path is the same in both lists. All paths start in the same state.'
     fn: compareShaping(paths, rewards, potential, gamma)
     example: [[[[s, a, g], [s, b]], { g: 10, b: 6 }, { s: 1, a: 5, b: 0, g: 9 }, 0.5], { plain: [5, 6], shaped: [4, 5], sameWinner: true }]
     more: [[[[s, x, y, g], [s, y, g], [s, h]], { g: 1, h: 0.5 }, { s: 0, x: 3, y: 7 }, 0.9]]
-    hints: ['Missing rewards and potentials count as 0.', 'The reward of step t is discounted by γ^t, starting with t = 0.', 'Every shaped return should equal the plain one minus Φ(start).']
+    hints: ['Missing rewards and potentials count as 0.', 'The first step is undiscounted, and each later step is discounted once more.', 'Every shaped return should equal the plain one minus the potential of the shared start.']
     solution: |
       const total = (path, shaping) => path.slice(1).reduce((sum, state, step) => {
         const last = step === path.length - 2;
@@ -962,7 +966,7 @@ reward-shaping:
   drills:
     steps:
       - title: "A bonus from a potential"
-        task: "Return the bonus for moving from one state to the next: gamma × potential of next − potential of here."
+        task: "Return the bonus for moving from one state to the next: the discounted potential of the next state, minus the potential here."
         fn: "bonus(here, next, gamma)"
         example: [[2,5,1], 3]
         more: [[5,2,1],[4,4,0.9]]
@@ -979,7 +983,7 @@ reward-shaping:
           return distances.slice(1).reduce((sum, distance, i) => sum + Math.max(0, distances[i] - distance), 0);
         solution: |
           return distances.slice(1).reduce((sum, distance, i) => sum + distances[i] - distance, 0);
-        hint: "What does Math.max(0, …) do with a step backwards?"
+        hint: "What happens to a step backwards in this code?"
         learned: "Back and forth earned 2 points before and now earns 1, the real progress."
       - title: "Can you earn money by going in circles?"
         task: "rewards[i] is the bonus for the step from state i to the next one on a loop. Return \"exploitable\" if a round pays more than 1e-9, otherwise \"safe\"."
@@ -1031,11 +1035,11 @@ grpo-reasoning:
       why: Larger groups show a contrast more often. The best mix depends on difficulty.
   build:
     title: One GRPO step
-    task: 'groups is a list of groups of { reward, newLog, oldLog }. Compute the advantages inside each group ((reward − mean) ÷ standard deviation, 0 if it is 0). The objective of an answer is min(ratio·A, clip(ratio, 1 − c, 1 + c)·A). Return { objective, useful }: the mean over all answers, and the number of groups with different rewards.'
+    task: 'groups is a list of groups of { reward, newLog, oldLog }. Compute the advantages inside each group: distance from the group mean, scaled by the group standard deviation, and 0 when there is no spread. The objective of an answer is the more pessimistic of the plain and clipped ratio, each times its advantage, with the ratio clipped a share c either side of 1. Return { objective, useful }: the mean over all answers, and the number of groups with different rewards.'
     fn: grpo(groups, clip)
     example: [[[[{ reward: 1, newLog: 0, oldLog: 0 }, { reward: 0, newLog: 0.1, oldLog: 0 }], [{ reward: 0, newLog: 0, oldLog: 0 }, { reward: 0, newLog: 0, oldLog: 0 }]], 0.2], { objective: -0.0263, useful: 1 }]
     more: [[[[{ reward: 1, newLog: -1, oldLog: -2 }, { reward: 0, newLog: -1, oldLog: -1 }, { reward: 0, newLog: -3, oldLog: -1 }]], 0.2]]
-    hints: ['Here the advantages are 1 and −1, and the second ratio is e^0.1.', Groups without contrast add 0 but still count in the mean., Use flatMap to get one list of objectives.]
+    hints: ['Work group by group: the mean and spread never mix answers to different questions.', Groups without contrast add 0 but still count in the mean., 'Gather every answer into one list before averaging.']
     solution: |
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
       let useful = 0;
@@ -1105,12 +1109,12 @@ dapo-reasoning-rl:
         - ['It gives all of its answers a high advantage', 'They are all equal, so the advantage is 0.']
         - ['It counts it twice', 'Twice nothing is still nothing.']
       why: Every group in the batch should teach something.
-    - ask: Each answer is right with probability {p}. What is the chance that all {n} are wrong, so the group is useless?
-      with: { p: [0.05, 0.1], n: [4, 8, 16] }
-      answer: (1 - p) ^ n
+    - ask: Each answer is right with probability {p}. What is the chance that a group of {n} is useful, holding both right and wrong answers?
+      with: { p: [0.2, 0.5], n: [4, 8] }
+      answer: 1 - p ^ n - (1 - p) ^ n
       digits: 3
-      traps: { 1 - p: 'That is one answer.' }
-      steps: ['One wrong: {= 1-p}.', 'All {n}: {= 1-p}^{n}.', '{= (1-p)^n}.']
+      traps: { '(1 - p) ^ n': 'That is the all-wrong case, the opposite of useful.', '1 - (1 - p) ^ n': 'All right is useless too. Take that case away as well.' }
+      steps: ['All right: {= p^n}. All wrong: {= (1-p)^n}.', 'Everything else has a contrast.', 'Useful: {= 1-p^n-(1-p)^n}. Dynamic sampling keeps only these groups.']
     - ask: 'A rare good answer has probability {p}. With an upper clip of {c}, up to which probability does one batch push it?'
       with: { p: [0.01, 0.05], c: [0.2, 0.28] }
       answer: p * (1 + c)
@@ -1131,11 +1135,11 @@ dapo-reasoning-rl:
       why: The penalty grows smoothly as an answer runs into its budget.
   build:
     title: DAPO token objective
-    task: 'Each group is a list of { correct, tokens }, where tokens is a list of { newLog, oldLog }. The reward is 1 or −1, plus the length penalty min(0, −(length − expected) ÷ overlap). Skip groups in which all answers are correct or all are wrong. Advantage = (reward − group mean) ÷ group standard deviation. A token adds min(ratio·A, clip(ratio, 1 − low, 1 + high)·A). Return the mean over all tokens that were kept, or 0 if there are none.'
+    task: 'Each group is a list of { correct, tokens }, where tokens is a list of { newLog, oldLog }. The reward is 1 or −1, less a length penalty that grows evenly once an answer passes the expected length, by one point for every `overlap` extra tokens, and never turns into a bonus. Skip groups in which all answers are correct or all are wrong. Each advantage is the distance from the group mean, scaled by the group standard deviation. A token adds the more pessimistic of the plain and clipped ratio, each times its advantage, with the ratio clipped `low` below 1 and `high` above it. Return the mean over all tokens that were kept, or 0 if there are none.'
     fn: dapo(groups, settings)
     example: [[[[{ correct: true, tokens: [{ newLog: 0.5, oldLog: 0 }] }, { correct: false, tokens: [{ newLog: 0, oldLog: 0 }, { newLog: 0, oldLog: 0 }] }]], { low: 0.2, high: 0.28, expected: 5, overlap: 2 }], -0.24]
     more: [[[[{ correct: true, tokens: [{ newLog: 0, oldLog: 0 }] }]], { low: 0.2, high: 0.28, expected: 5, overlap: 2 }], [[[{ correct: true, tokens: [{ newLog: -1, oldLog: -1 }, { newLog: -1, oldLog: -2 }, { newLog: 0, oldLog: 0 }] }, { correct: false, tokens: [{ newLog: -2, oldLog: -1 }] }]], { low: 0.2, high: 0.28, expected: 1, overlap: 4 }]]
-    hints: ['In the example the good token is clipped at 1.28 and the two bad ones give −1 each.', Whether a group is skipped depends on correct and not on the reward., Average over tokens and not over answers.]
+    hints: ['The two clip limits are not symmetric: rare good answers may grow further than bad ones may shrink.', Whether a group is skipped depends on correct and not on the reward., Average over tokens and not over answers.]
     solution: |
       const { low, high, expected, overlap } = settings;
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
@@ -1157,7 +1161,7 @@ dapo-reasoning-rl:
   drills:
     steps:
       - title: "Clip with two limits"
-        task: "Return the ratio clipped to the range from 1 − low to 1 + high."
+        task: "Return the ratio clipped to the band that runs `low` below 1 and `high` above it."
         fn: "clipRatio(ratio, low, high)"
         example: [[1.5,0.2,0.28], 1.28]
         more: [[0.5,0.2,0.28],[1.1,0.2,0.28]]
@@ -1176,7 +1180,7 @@ dapo-reasoning-rl:
         solution: |
           const all = losses.flat();
           return all.reduce((sum, loss) => sum + loss, 0) / all.length;
-        hint: "Put all tokens into one list."
+        hint: "Pool every token first, then average once."
         learned: "An average of averages is not the average. In the broken version a token of the long answer had only a third of the weight."
       - title: "A soft limit for the length"
         task: "Return the penalty for an answer: 0 up to `budget − margin` tokens, then falling evenly to −1 at `budget`, and −1 beyond."
