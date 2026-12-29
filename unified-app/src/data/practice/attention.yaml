@@ -689,11 +689,11 @@ flash-attention:
         - ['The formula, which it replaces by a fast approximation', 'The result is the same apart from rounding.']
         - ['The number of tokens each query reads', 'Every query still reads every token. It is not sparse attention.']
       why: It works in tiles that fit into fast on-chip memory and never writes out the full score matrix.
-    - ask: A sequence has {n} thousand tokens. How many million entries does the full score matrix have for one head?
+    - ask: 'A sequence has {n} thousand tokens and scores take 2 bytes each. Writing the full score matrix for one head to memory and reading it back moves how many megabytes?'
       with: { n: [2, 8, 16] }
-      answer: n ^ 2
-      traps: { n: 'The matrix has one row and one column per token, so square the length.' }
-      steps: ['Rows: {n} thousand. Columns: {n} thousand.', '{n} × {n} = {= n^2}.', 'Thousand × thousand = million, so {= n^2} million.']
+      answer: 4 * n ^ 2
+      traps: { 2 * n ^ 2: 'That is only one direction; the matrix is written and then read.', n ^ 2: 'That counts entries in millions, before bytes and the return trip.' }
+      steps: ['Entries: {n} thousand squared is {= n^2} million.', 'At 2 bytes each, one pass moves {= 2*n^2} megabytes.', 'Written and read back: {= 4*n^2} megabytes.']
     - ask: You process {n} queries and {n} keys in tiles of {b} × {b}. How many tiles are there?
       with: { n: [1024, 4096], b: [128, 256] }
       answer: (n / b) ^ 2
@@ -717,7 +717,7 @@ flash-attention:
     fn: streamAttention(blocks)
     example: [[[{ scores: [0], values: [[2, 0]] }, { scores: [0], values: [[0, 4]] }]], [1, 2]]
     more: [[[{ scores: [1, 3], values: [[1], [2]] }, { scores: [5, -2], values: [[3], [4]] }]], [[{ scores: [800], values: [[1, 1]] }, { scores: [801, 700], values: [[2, 0], [5, 5]] }]]]
-    hints: ['When the maximum rises from m to M, multiply the total and the output by e^(m − M).', 'Then add e^(score − M) for each new score.', Divide the output by the total only once at the end.]
+    hints: ['When the maximum rises, the running total and output were measured against the old one and must be rescaled to the new one.', 'New scores are measured against the current maximum before they join the total.', Divide the output by the total only once at the end.]
     solution: |
       let highest = -Infinity;
       let total = 0;
@@ -775,7 +775,7 @@ flash-attention:
             }
           }
           return max + Math.log(total);
-        hint: "When a new maximum appears, rescale the total first. e^(−Infinity) is 0, so the start works as well."
+        hint: "When a new maximum appears, rescale the total first. Starting from no maximum at all should contribute nothing."
         learned: "Two numbers replace a whole row of scores, however long it is."
 spec-sparse-attention:
   recall:
@@ -822,7 +822,7 @@ spec-sparse-attention:
     fn: planPass(draft, target, rowBlocks)
     example: [[[7, 8, 9], [7, 8, 4, 1], [[0, 1], [0, 2], [0, 1], [0, 3]]], { accepted: 2, produced: 3, blocksLoaded: 4 }]
     more: [[[1], [2, 3], [[0], [0]]], [[1, 2], [1, 2, 3], [[5, 6], [6, 7], [8]]]]
-    hints: [findIndex gives the position of the first mismatch., 'It returns −1 when everything matches.', A Set counts distinct blocks.]
+    hints: ['Scan from the start and stop at the first mismatch; everything after it is discarded.', 'A draft that matches everywhere still earns the target token after it.', 'Count each distinct block once, however many rows read it.']
     solution: |
       const mismatch = draft.findIndex((token, index) => token !== target[index]);
       const accepted = mismatch === -1 ? draft.length : mismatch;
@@ -883,12 +883,11 @@ turboquant:
       digits: 2
       traps: { a / b: 'The scale needs room, too.' }
       steps: ['Before: 64 × {a} = {= 64*a} bits.', 'After: 64 × {b} + 16 = {= 64*b+16} bits.', '{= 64*a/(64*b+16)} times. The fewer bits you use, the more the extras count.']
-    - ask: You quantise the range −1 to 1 with {b} bits, so there are 2^{b} evenly spaced levels including both ends. How large is one step?
-      with: { b: [2, 3, 4] }
-      answer: 2 / (2 ^ b - 1)
-      digits: 3
-      traps: { 2 / 2 ^ b: 'Between n levels there are only n − 1 gaps.', 1 / (2 ^ b - 1): 'The range from −1 to 1 is 2 wide.' }
-      steps: ['Levels: 2^{b} = {= 2^b}.', 'Gaps between them: {= 2^b-1}.', '2 ÷ {= 2^b-1} = {= 2/(2^b-1)}.']
+    - ask: 'A true dot product is {s}. The mean-squared quantiser alone estimates {m} on average, always shrinking it. Adding the one-bit residual sketch, what is the expected estimate?'
+      with: { s: [10, 6], m: [8, 5] }
+      answer: s
+      traps: { m: 'That is the biased estimate before the residual sketch is added.', (s + m) / 2: 'The sketch corrects the shrinkage; it does not average with it.' }
+      steps: ['The quantiser systematically underestimates by {= s-m}.', 'The residual sketch is built to add that missing part back on average.', 'Expected estimate: {s}, the true value.']
     - ask: One number in each key is 50 times larger than the rest. After 4-bit quantisation the small ones all become 0. What helps?
       pick: Rotating the vectors first to spread the energy
       not:
@@ -907,7 +906,7 @@ turboquant:
     fn: dotError(query, key, bits, limit)
     example: [[[1, 1], [0.9, -0.2], 1, 1], 0.7]
     more: [[[1, 2, 3], [0.3, -0.8, 0.5], 3, 1], [[1, 0], [5, 0], 4, 2]]
-    hints: ['Step = 2 × limit ÷ (2^bits − 1).', 'Level number = round((value + limit) ÷ step).', Clip before rounding.]
+    hints: ['The levels span the whole range including both ends, so count the gaps between them, not just the levels.', 'Shift a value so the lowest level sits at zero before rounding it to a level number.', Clip before rounding.]
     solution: |
       const step = (2 * limit) / (2 ** bits - 1);
       const restore = (value) => {
@@ -1004,7 +1003,7 @@ native-sparse-attention:
     fn: readPositions(length, blockSize, blockScores, k, windowSize)
     example: [[8, 2, [0.1, 0.9, 0.2, 0.3], 1, 2], [2, 3, 6, 7]]
     more: [[7, 3, [5, 1, 9], 1, 1], [6, 2, [1, 2, 3], 3, 2], [5, 5, [1], 0, 3]]
-    hints: ['Sort the block numbers by score, not the scores.', 'Collect the positions in a Set to avoid duplicates.', 'Use Math.min(length, start + blockSize) as the end of a block.']
+    hints: ['Sort the block numbers by score, not the scores.', 'Collect the positions so overlaps between window and blocks are read once.', 'The last block may end before a full block would, at the end of the text.']
     solution: |
       const positions = new Set();
       const add = (start, end) => {
@@ -1045,7 +1044,7 @@ native-sparse-attention:
             .sort((a, b) => scores[b] - scores[a])
             .slice(0, k)
             .sort((a, b) => a - b);
-        hint: "By what does sort() order the indexes right now?"
+        hint: "The indexes are being ordered by the wrong key. What should decide, and what order should the result be in?"
         learned: "Two different orders are needed: by score to choose, by position to read."
       - title: "How sparse is it?"
         task: "A query reads one summary per block, k full blocks and a window of the last `window` tokens. Return what share of the full text this is, in percent. The parts may overlap, so just add them."
@@ -1073,11 +1072,12 @@ multi-head-latent-attention:
         - ['The full keys and values of every head', 'That is ordinary attention, whose cache it wants to shrink.']
         - ['The attention weights of earlier steps', 'Weights depend on the new query, so storing them would not help.']
       why: Keys and values are rebuilt from the compressed vector when needed.
-    - ask: Normal attention stores 2 × {h} heads × {s} numbers per token and layer. The latent has {c} numbers. How many times smaller is the cache?
-      with: { h: [32, 64], s: [128], c: [512, 256] }
-      answer: 2 * h * s / c
-      traps: { h * s / c: 'Keys and values are both stored, so there is a factor of 2.' }
-      steps: ['Before: 2 × {h} × {s} = {= 2*h*s}.', 'After: {c}.', '{= 2*h*s} ÷ {c} = {= 2*h*s/c}.']
+    - ask: In the absorbed path, what happens to the per-head key rebuilding at decode time?
+      pick: It is folded into the query once
+      not:
+        - ['It runs for every cached token and head', 'That is the explicit path the shortcut exists to avoid.']
+        - ['It is skipped because keys no longer matter', 'Scores still decide attention; they are just computed against the latent.']
+      why: Folding the up-projection into the query lets each query meet the small latent directly.
     - ask: A token keeps a latent of {c} numbers and a small position key of {r}. Normal attention would store a key and a value of {s} numbers for each of {h} heads. How many times smaller is the cache?
       with: { c: [256, 128], r: [32, 64], s: [64], h: [8, 16] }
       answer: 2 * h * s / (c + r)
@@ -1102,7 +1102,7 @@ multi-head-latent-attention:
     fn: latentAttention(query, latents, keyUp, valueUp)
     example: [[[1, 0], [[1], [2]], [[1, 0]], [[3, 1]]], [5.0098, 1.6699]]
     more: [[[1, 2], [[1, 0], [0, 1], [1, 1]], [[1, 0], [0, 1]], [[1], [2]]]]
-    hints: ['Write row × matrix as a small helper.', Rebuild keys and values first and then run normal attention., The softmax runs over the cached tokens.]
+    hints: ['Write row times matrix as a small helper.', 'Either rebuild keys and values, or fold the key rebuilding into the query and attend to the latents; both must agree.', The softmax runs over the cached tokens.]
     solution: |
       const times = (row, matrix) => matrix[0].map((_, column) => row.reduce((sum, value, index) => sum + value * matrix[index][column], 0));
       const keys = latents.map((latent) => times(latent, keyUp));
@@ -1142,5 +1142,5 @@ multi-head-latent-attention:
         more: [[[3],[[2],[4]]]]
         solution: |
           return up.map((row) => row.reduce((sum, value, i) => sum + value * query[i], 0));
-        hint: "Write query · (latent × up) as a sum and sort it by the entries of the latent."
+        hint: "Expand the score as a sum over the latent entries and collect what multiplies each one."
         learned: "Do this once per query and compare it directly with the small latents. Rotating the keys would break this trick."

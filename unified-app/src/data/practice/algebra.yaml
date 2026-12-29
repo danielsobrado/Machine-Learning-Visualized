@@ -20,11 +20,11 @@ matrix-multiplication:
       answer: a * b + 4
       traps: { b + 2: 'That is row 1, column 1.', 12: 'That is row 2, column 2.' }
       steps: ['Row 2 of A: [{a}, 4]. Column 1 of B: [{b}, 1].', '{a} × {b} = {= a*b} and 4 × 1 = 4.', 'Sum: {= a*b+4}.']
-    - ask: A is {m} × {n} and B is {n} × {p}. How many single multiplications does the product need?
-      with: { m: [2, 10], n: [3, 20], p: [4, 5] }
-      answer: m * n * p
-      traps: { m * p: 'That is the number of entries. Each one needs several multiplications.' }
-      steps: ['Entries: {m} × {p} = {= m*p}.', 'Multiplications per entry: {n}.', '{= m*n*p}.']
+    - ask: 'A has columns [1, {a}] and [2, 1]. One column of B is [{b}, -1]. What is the first entry of that column of A × B?'
+      with: { a: [3, 5], b: [2, 4, 6] }
+      answer: b - 2
+      traps: { b + 2: 'The second amount is -1, so the second column is subtracted.', a * b - 1: 'That is the second entry of the column.' }
+      steps: ['The column is {b} times the first column of A, minus the second.', 'First entry: {b} × 1 - 2 = {= b-2}.', 'The amounts come from B; the columns being mixed come from A.']
     - ask: Your code computes B × A instead of A × B. Both are square, so nothing crashes. What do you see?
       pick: 'Different numbers, most of the time'
       not:
@@ -43,7 +43,7 @@ matrix-multiplication:
     fn: multiplyChain(A, B, C)
     example: [[[[1, 2]], [[1, 0], [0, 1]], [[3], [4]]], { product: [[11]], cost: 6 }]
     more: [[[[1], [2]], [[3, 4]], [[1, 0, 2], [0, 1, 1]]], [[[1, 2], [3, 4]], [[1, 1], [0, 1]], [[2], [1]]]]
-    hints: ['A product of m × n and n × p costs m·n·p.', Work out both costs from the shapes before you multiply., Write matmul as a helper.]
+    hints: ['Each entry of a product pairs one row with one column, so count entries and the length of each pairing.', Work out both costs from the shapes before you multiply., Write matmul as a helper.]
     solution: |
       const matmul = (X, Y) => X.map((row) => Y[0].map((_, j) => row.reduce((sum, value, k) => sum + value * Y[k][j], 0)));
       const [m, n, p, q] = [A.length, B.length, C.length, C[0].length];
@@ -111,18 +111,18 @@ matrix-decompositions:
     - ["Why do you rarely compute an inverse in practice?", "Solving with a factorisation is faster and more exact. You usually need the solution, not the inverse."]
     - ["How do you choose a decomposition?", "Look at the shape, the symmetry and the goal: solve (LU, Cholesky), fit (QR), or compress and analyse (SVD)."]
   path:
-    - ask: What is the point of splitting a matrix into factors?
-      pick: The factors are easier to work with
+    - ask: You factored A once and a new right-hand side arrives. Why is the second solve cheap?
+      pick: Only two triangular solves remain
       not:
-        - ['The factors hold more information than the matrix', 'Their product is the same matrix.']
-        - ['The matrix becomes smaller', 'Exact factors often need as many numbers.']
-      why: Triangular, orthogonal and diagonal matrices make solving and analysing simple.
+        - ['The factors already contain the new solution', 'They record the elimination, not any one answer.']
+        - ['Triangular matrices need no arithmetic at all', 'They still need substitution, just far less of it.']
+      why: Elimination is the expensive part, and the factors are its reusable record.
     - ask: 'L has the rows [1, 0] and [{l}, 1]. U has the rows [{a}, {b}] and [0, 5]. What is the bottom-right entry of L × U?'
       with: { l: [2, 3], a: [4, 1], b: [1, -2] }
       answer: l * b + 5
       traps: { l * a: 'That is the bottom-left entry.', 5: 'The first row of U contributes too.' }
       steps: ['Row 2 of L: [{l}, 1]. Column 2 of U: [{b}, 5].', '{l} × {b} = {= l*b}, plus 5.', '{= l*b+5}.']
-    - ask: Solving with LU takes about n³/3 steps once and 2n² for each right-hand side. With n = {n} and {k} right-hand sides, how many million steps is that?
+    - ask: 'With n = {n} and {k} right-hand sides, about how many million steps does factoring once with LU and reusing it take in total?'
       with: { n: [300, 600], k: [10, 100] }
       answer: (n ^ 3 / 3 + 2 * n ^ 2 * k) / 1000000
       traps: { k * (n ^ 3 / 3 + 2 * n ^ 2) / 1000000: 'The factors are computed only once.' }
@@ -145,7 +145,7 @@ matrix-decompositions:
     fn: solve(A, b)
     example: [[[[0, 2], [4, 1]], [4, 9]], [1.75, 2]]
     more: [[[[2, 1, -1], [-3, -1, 2], [-2, 1, 2]], [8, -11, -3]], [[[5]], [10]]]
-    hints: ['Append b to A as an extra column, so that swaps affect both.', 'Subtract factor × pivot row, with factor = row[column] ÷ pivot.', Solve from the last row upwards.]
+    hints: ['Append b to A as an extra column, so that swaps affect both.', 'Each row below the pivot loses the multiple of the pivot row that clears its entry in this column.', Solve from the last row upwards.]
     solution: |
       const rows = A.map((row, index) => [...row, b[index]]);
       const n = rows.length;
@@ -274,7 +274,7 @@ fundamental-subspaces:
     fn: nullSpace(A)
     example: [[[[1, 2, 3], [2, 4, 6]]], { rank: 1, nullity: 2, basis: [[-2, 1, 0], [-3, 0, 1]] }]
     more: [[[[1, 0], [0, 1]]], [[[0, 1, 2], [0, 0, 3]]], [[[1, 1, 1], [1, 2, 3], [2, 3, 4]]]]
-    hints: ['In reduced form each pivot is 1 and stands alone in its column.', 'For a free column f, the entry at pivot column p is −(value in row of p, column f).', Remember which column belongs to each pivot row.]
+    hints: ['In reduced form each pivot is 1 and stands alone in its column.', 'Each pivot row states its pivot variable in terms of the free ones; read the signs from that equation.', Remember which column belongs to each pivot row.]
     solution: |
       const rows = A.map((row) => [...row]);
       const width = A[0].length;
@@ -326,7 +326,7 @@ fundamental-subspaces:
           return u.every((value, i) => Math.abs(value / v[i] - ratio) < 1e-9);
         solution: |
           return u.every((a, i) => v.every((_, j) => Math.abs(a * v[j] - u[j] * v[i]) < 1e-9));
-        hint: "u[i] / v[i] = u[j] / v[j] can be written without any division."
+        hint: "Equal ratios can be checked by multiplying crosswise, with no division anywhere."
         learned: "Multiply crosswise instead of dividing, and zeros stop being a special case."
       - title: "Count the independent rows"
         task: "Return the rank of A. Clear one column at a time, always using the largest entry that is left in that column. Treat values below 1e-9 as 0."
@@ -395,7 +395,7 @@ least-squares-projection:
     fn: fitLine(x, y)
     example: [[[0, 1, 2], [1, 3, 4]], { slope: 1.5, intercept: 1.1667, leftover: [-0.1667, 0.3333, -0.1667], checks: [0, 0] }]
     more: [[[1, 2, 3, 4], [2, 1, 4, 3]], [[-1, 1], [0, 2]]]
-    hints: ['Slope = Σ(x − x̄)(y − ȳ) ÷ Σ(x − x̄)².', The line passes through the point of the averages., The checks are the right-angle conditions.]
+    hints: ['Centre both lists first; the slope then comes from the centred points, as in the first drill.', The line passes through the point of the averages., The checks are the right-angle conditions.]
     solution: |
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
       const [centreX, centreY] = [mean(x), mean(y)];
@@ -419,7 +419,7 @@ least-squares-projection:
         hint: "If the target is 5 and the prediction 3, the miss is +2."
     steps:
       - title: "The best line through zero"
-        task: "Return the slope w of y = w × x with the smallest sum of squared misses. Weight every point by its x."
+        task: "Return the slope w of y = w × x with the smallest sum of squared misses."
         fn: "bestSlope(x, y)"
         example: [[[1,2],[3,4]], 2.2]
         more: [[[1,2,3],[2,4,6]],[[-1,2],[1,1]]]
@@ -479,11 +479,11 @@ pseudoinverse:
         - ['When the matrix is too large for the memory', 'Size alone is no reason.']
         - ['When the entries are negative', 'Signs do not matter.']
       why: It gives the best possible answer where no exact inverse exists.
-    - ask: A has the singular values {a} and 0. What is the largest singular value of its pseudoinverse?
-      with: { a: [2, 4, 5] }
-      answer: 1 / a
-      traps: { a: 'The values that are not 0 get inverted.' }
-      steps: ['{a} becomes 1 ÷ {a} = {= 1/a}.', '0 stays 0. It is not inverted.', 'The largest is {= 1/a}.']
+    - ask: A has the singular values {a}, {b} and 0. What is the largest singular value of its pseudoinverse?
+      with: { a: [4, 5], b: [2, 0.5] }
+      answer: 1 / b
+      traps: { 1 / a: 'That inverts the largest value; the smallest non-zero one gives the largest result.', a / b: 'That is the spread of A, not a value of its pseudoinverse.' }
+      steps: ['Non-zero values are inverted: {= 1/a} and {= 1/b}.', '0 stays 0. It is not inverted.', 'The largest is {= 1/b}, from the smallest non-zero value.']
     - ask: 'x + y = {s} has endless solutions. The pseudoinverse picks the shortest one. What is x?'
       with: { s: [2, 6, 10] }
       answer: s / 2
@@ -503,11 +503,11 @@ pseudoinverse:
       why: Small weights are a mild form of regularisation. Still check on new data.
   build:
     title: Pseudoinverse of a rank-1 or full 2-column matrix
-    task: 'A has two columns. If the columns are independent, return (AᵀA)⁻¹Aᵀ. Otherwise return Aᵀ ÷ (sum of all squared entries), which is right for rank 1. Treat a determinant of AᵀA below 1e-9 as 0.'
+    task: 'A has two columns. Return its pseudoinverse, whether the columns are independent or one is a multiple of the other. Treat a determinant of AᵀA below 1e-9 as dependent.'
     fn: pinv(A)
     example: [[[[1, 1], [1, 1]]], [[0.25, 0.25], [0.25, 0.25]]]
     more: [[[[1, 0], [0, 2], [0, 0]]], [[[1, 2], [3, 4], [5, 6]]], [[[2, 4]]]]
-    hints: ['AᵀA is a 2 × 2 matrix [[a, b], [b, d]].', 'Its inverse is [[d, −b], [−b, a]] ÷ (ad − b²).', 'The result has 2 rows and as many columns as A has rows.']
+    hints: ['The two columns only meet through their dot products with each other.', 'Independent columns go through the inverse of that small square; dependent ones need the rank-1 form instead.', 'The result has 2 rows and as many columns as A has rows.']
     solution: |
       const dot = (i, j) => A.reduce((sum, row) => sum + row[i] * row[j], 0);
       const [a, b, d] = [dot(0, 0), dot(0, 1), dot(1, 1)];
@@ -534,7 +534,7 @@ pseudoinverse:
         solution: |
           const length2 = a.reduce((sum, value) => sum + value * value, 0);
           return a.map((value) => (value * b) / length2);
-        hint: "x = a × factor. Which factor makes a · x equal b?"
+        hint: "x is a multiple of a. Which multiple makes the equation hold?"
         learned: "Anything at right angles to a would only make x longer without helping."
       - title: "Rounding noise takes over"
         task: "invertValues should invert singular values and turn those that are only rounding noise into 0. Noise means less than 1e-10 times the largest value. The result contains huge numbers."
@@ -576,11 +576,11 @@ change-of-basis:
         - ['It gets longer or shorter with the new axes', 'The arrow stays where it is.']
         - ['It rotates', 'Your axes moved, not the arrow.']
       why: It is the same arrow, described with other axes.
-    - ask: 'The new basis is [2, 0] and [0, {k}]. A vector is [{x}, {= k*3}] in the usual coordinates. What is its first new coordinate?'
-      with: { k: [4, 5], x: [6, 10, -8] }
-      answer: x / 2
-      traps: { x * 2: 'A longer axis needs fewer steps.' }
-      steps: ['You need c with c × [2, 0] = [{x}, 0].', 'c = {x} ÷ 2.', '{= x/2}.']
+    - ask: 'The new basis is [2, 0] and [0, {k}]. A vector is [{x}, {y}] in the usual coordinates. What is its second new coordinate?'
+      with: { k: [4, 5], x: [6, 10, -8], y: [20, 15, -10] }
+      answer: y / k
+      traps: { x / 2: 'That is the first coordinate, along the other axis.', y * k: 'A longer axis needs fewer steps, not more.' }
+      steps: ['The second axis is [0, {k}], so it alone must supply the {y}.', 'Steps along it: {y} ÷ {k}.', '{= y/k}.']
     - ask: 'The basis vectors are [1, 1] and [1, −1]. The new coordinates are ({a}, {b}). What is the first number in the usual coordinates?'
       with: { a: [3, 5], b: [1, 2, -4] }
       answer: a + b
@@ -604,7 +604,7 @@ change-of-basis:
     fn: changeBasis(A, B, v)
     example: [[[[2, 1], [1, 2]], [[1, 1], [1, -1]], [3, 1]], { coordinates: [2, 1], matrix: [[3, 0], [0, 1]] }]
     more: [[[[1, 2], [3, 4]], [[2, 0], [0, 1]], [4, 5]], [[[0, -1], [1, 0]], [[1, 1], [0, 1]], [1, 1]]]
-    hints: ['The inverse of [[a, b], [c, d]] is [[d, −b], [−c, a]] ÷ (ad − bc).', 'Treat v as a matrix with one column, and one helper is enough.', 'Read B⁻¹AB from right to left: into the old basis, transform, and back.']
+    hints: ['Undoing B is a small square solve; its determinant decides whether that is possible at all.', 'Treat v as a matrix with one column, and one helper is enough.', 'Read the similarity product from right to left: into the old basis, transform, and back.']
     solution: |
       const matmul = (X, Y) => X.map((row) => Y[0].map((_, j) => row.reduce((sum, value, k) => sum + value * Y[k][j], 0)));
       const [[a, b], [c, d]] = B;
@@ -669,11 +669,11 @@ condition-number:
         - ['The matrix has entries that are too large to store exactly', 'You can scale a matrix without changing this number.']
         - ['The matrix has many rows', 'Size does not matter.']
       why: It is the worst-case factor between relative errors.
-    - ask: The largest singular value is {a} and the smallest is {b}. What is the condition number?
-      with: { a: [100, 50], b: [0.5, 0.01, 2] }
-      answer: a / b
-      traps: { a * b: 'Divide the largest by the smallest.' }
-      steps: ['Largest ÷ smallest.', '{a} ÷ {b}.', '{= a/b}.']
+    - ask: 'The largest singular value is {a} and the smallest is {b}. The input has a relative error of {e} percent. About how large, in percent, can the relative error of the solution become?'
+      with: { a: [100, 50], b: [0.5, 0.01, 2], e: [0.1, 0.01] }
+      answer: a / b * e
+      traps: { e: 'That ignores the amplification entirely.', a * e: 'The weakest direction matters too, not only the strongest.' }
+      steps: ['Condition number: {a} ÷ {b} = {= a/b}.', 'Worst case multiplies the input error by that.', '{= a/b} × {e} = {= a/b*e} percent.']
     - ask: You compute with 16 digits, and the condition number is 10^{k}. About how many digits of the result can you trust?
       with: { k: [3, 5, 6, 12] }
       answer: 16 - k
@@ -697,7 +697,7 @@ condition-number:
     fn: conditionReport(A, b, db)
     example: [[[[1, 0], [0, 0.1]], [1, 0], [0, 0.1]], { condition: 10, relativeChange: 1 }]
     more: [[[[1, 1], [1, 1.01]], [2, 2.01], [0, 0.01]], [[[2, 0], [0, 2]], [1, 1], [0.1, 0]]]
-    hints: ['For [[p, q], [q, r]] the eigenvalues are (p + r)/2 ± √(((p − r)/2)² + q²).', 'Δx solves A × Δx = db, so one solver is enough.', Compare relativeChange with ‖db‖ ÷ ‖b‖ to see the amplification.]
+    hints: ['A symmetric square has its eigenvalues centred on half its diagonal sum, spread by its off-diagonal part.', 'The change in the solution solves the same system with the changed right side, so one solver is enough.', 'Compare the relative change in the solution with the relative change in the input to see the amplification.']
     solution: |
       const [[a, c], [d, e]] = A;
       const [p, q, r] = [a * a + d * d, a * c + d * e, c * c + e * e];
@@ -747,7 +747,7 @@ condition-number:
         more: [[5,2],[1,1e-20]]
         solution: |
           return Math.max(0, Math.floor(16 - Math.log10(largest / smallest)));
-        hint: "Divide, take log10, subtract, round down."
+        hint: "The spread of the stretching, counted in powers of ten, is what you lose."
         learned: "A condition number of 10¹² leaves about 4 digits, however many the screen shows."
 determinant-volume:
   recall:
@@ -764,7 +764,7 @@ determinant-volume:
       pick: How much areas grow
       not:
         - ['How far single points move', 'A rotation moves points and has determinant 1.']
-        - ['The sum of all entries', 'It is ad − bc.']
+        - ['The sum of all entries', 'That ignores how the columns lean towards each other.']
       why: A unit square becomes a shape with that area. A minus sign means it was flipped.
     - ask: 'What is the determinant of [[{a}, {b}], [{c}, {d}]]?'
       with: { a: [3, 5], b: [1, 2], c: [2, -1], d: [4] }
@@ -819,7 +819,7 @@ determinant-volume:
     warmups:
       det2-basic:
         task: "Return the determinant of the 2 × 2 matrix M. Test your idea with the identity matrix, which must give 1."
-        hint: "Multiply along both diagonals."
+        hint: "One diagonal product counts for the area, the other against it. Which sign survives a swap?"
       det2-area-scale:
         task: "A shape has an area of 1. Return its area after the matrix M was applied to it."
         hint: "An area is never negative, but a determinant can be."
@@ -877,11 +877,11 @@ projection-matrices:
       answer: (3 * a + 4 * b) / 25 * 3
       traps: { (3 * a + 4 * b) / 5 * 3: 'Divide by the squared length, 25.', (3 * a + 4 * b) / 25: 'That is the factor. Multiply it by the direction.' }
       steps: ['Dot product: {= 3*a+4*b}. Squared length: 25.', 'Factor: {= (3*a+4*b)/25}.', 'First number: {= (3*a+4*b)/25*3}.']
-    - ask: P projects onto a {r}-dimensional subspace of a {n}-dimensional space. What is the sum of the diagonal of P?
+    - ask: P projects onto a {r}-dimensional subspace of a {n}-dimensional space. What is the sum of the diagonal of I − P?
       with: { r: [2, 3], n: [5, 10] }
-      answer: r
-      traps: { n: 'That would be the identity.', n - r: 'That belongs to the projection onto the rest.' }
-      steps: ['The eigenvalues are 1 ({r} times) and 0.', 'The diagonal sum equals the sum of the eigenvalues.', 'So it is {r}.']
+      answer: n - r
+      traps: { r: 'That is the diagonal sum of P itself.', n: 'That would be the identity, before anything is removed.' }
+      steps: ['I − P projects onto everything P leaves out.', 'That rest has {n} − {r} dimensions.', 'Its diagonal sum is {= n-r}.']
     - ask: Your matrix satisfies P × P = P but is not symmetric. What kind of projection is it?
       pick: A slanted one
       not:
@@ -900,7 +900,7 @@ projection-matrices:
     fn: project(v, basis)
     example: [[[1, 2, 3], [[1, 0, 0], [1, 1, 0]]], { projection: [1, 2, 0], rest: [0, 0, 3] }]
     more: [[[2, 0], [[1, 1]]], [[1, 1, 1, 1], [[1, 0, 1, 0], [0, 2, 1, 0]]]]
-    hints: ['To make a vector orthogonal, subtract its projection onto each earlier one.', 'The projection of v onto u is (v·u ÷ u·u) × u.', Add up the projections onto the right-angled vectors.]
+    hints: ['To make a vector orthogonal, subtract its projection onto each earlier one.', 'A shadow along one direction is fixed by how far v reaches along it and by the length of that direction.', Add up the projections onto the right-angled vectors.]
     solution: |
       const dot = (a, b) => a.reduce((sum, value, index) => sum + value * b[index], 0);
       const alongAll = (vector, directions) => vector.map((_, axis) => (
@@ -927,7 +927,7 @@ projection-matrices:
         solution: |
           const length2 = u.reduce((sum, value) => sum + value * value, 0);
           return u.map((a) => u.map((b) => (a * b) / length2));
-        hint: "Entry (i, j) contains u[i] × u[j]. Correct for the length of u."
+        hint: "Every row is built from u alone. Correct for the length of u, so that doubling u changes nothing."
         learned: "Every row is a multiple of u, so the matrix has rank 1."
       - title: "Too much was removed"
         task: "removeDirection should return v without its part along u. With u = [1, 0] it works, with u = [2, 0] it overshoots."
@@ -1004,7 +1004,7 @@ low-rank-approximation:
     fn: rankOne(A, rounds)
     example: [[[[2, 0], [0, 1]], 30], { strength: 2, approximation: [[2, 0], [0, 0]] }]
     more: [[[[1, 2], [2, 4]], 5], [[[3, 1, 2], [1, 0, 1]], 40]]
-    hints: ['Aᵀ·u adds up the rows of A, weighted by u.', Dividing by the length keeps the numbers from exploding., 'The entry (i, j) of the result is (A·v)[i] × v[j].']
+    hints: ['Aᵀ·u adds up the rows of A, weighted by u.', Dividing by the length keeps the numbers from exploding., 'The result is one column times one row; each entry mixes one number from each.']
     solution: |
       const forward = (v) => A.map((row) => row.reduce((sum, value, j) => sum + value * v[j], 0));
       const backward = (u) => A[0].map((_, j) => A.reduce((sum, row, i) => sum + row[j] * u[i], 0));
@@ -1210,7 +1210,7 @@ eigenvalue:
     fn: strongestEigen(A, tolerance)
     example: [[[[2, 1], [1, 2]], 0.000001], { value: 3, vector: [0.7071, 0.7071], rounds: 2 }]
     more: [[[[3, 0], [0, 1]], 0.0001], [[[4, 1, 0], [1, 3, 1], [0, 1, 2]], 0.001]]
-    hints: ['The start vector is not scaled, so the first round always changes it.', Compare the new vector with the old one entry by entry., 'Math.hypot(...v) is the length.']
+    hints: ['The start vector is not scaled, so the first round always changes it.', Compare the new vector with the old one entry by entry., 'Scale by the length of the new vector before comparing it with the old one.']
     solution: |
       const apply = (v) => A.map((row) => row.reduce((sum, value, index) => sum + value * v[index], 0));
       let vector = A.map(() => 1);
@@ -1276,7 +1276,7 @@ eigenvalue:
           const inside = sum * sum - 4 * product;
           if (inside < 0) return null;
           return [(sum + Math.sqrt(inside)) / 2, (sum - Math.sqrt(inside)) / 2];
-        hint: "It is a quadratic equation: λ² − sum·λ + product = 0."
+        hint: "Two numbers with a given sum and product are the roots of one quadratic equation."
         learned: "A rotation has no real eigenvalues, because it leaves no line in place."
 svd:
   recall:
