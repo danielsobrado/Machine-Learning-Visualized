@@ -1186,36 +1186,36 @@ recommender-systems-ranking-track:
         - ['The first step ranks all items, then the second one removes any duplicates', 'Ranking comes last, because it is expensive.']
         - ['Each stage serves a different group of users', 'Every request goes through both.']
       why: The precise model is too slow to score every item.
-    - ask: A user liked {r} items in total. Your top 10 contains {h} of them. What is recall@10?
-      with: { r: [8, 20, 5], h: [2, 4] }
-      answer: h / r
-      traps: { h / 10: 'That is precision@10. Recall divides by all liked items.' }
-      steps: ['Found: {h}.', 'All liked items: {r}.', '{h} ÷ {r} = {= h/r}.']
+    - ask: '{r} items are relevant to a user. Retrieval returns 500 candidates holding {h} of them, and the ranker is perfect. What is the highest recall@10 it can reach?'
+      with: { r: [20, 40, 25], h: [12, 30, 15] }
+      answer: min(10, h) / r
+      traps: { h / r: 'That is the retrieval recall ceiling. Only 10 slots are shown, so recall@10 caps lower.' }
+      steps: ['Relevant items the ranker can ever show: {h}.', 'Slots shown: 10, so at most {= min(10, h)} relevant items appear.', '{= min(10, h)} ÷ {r} = {= min(10, h)/r}.']
     - ask: DCG divides the value of a hit at rank k by log2(k + 1). How many times more does a hit count at rank 1 than at rank {k}?
       with: { k: [3, 7, 10] }
       answer: log2(k + 1)
       digits: 2
       traps: { k: 'The discount grows with the logarithm of the rank and not with the rank.' }
       steps: ['Rank 1: 1 ÷ log2(2) = 1.', 'Rank {k}: 1 ÷ log2({= k+1}) = {= 1/log2(k+1)}.', '{= log2(k+1)} times.']
-    - ask: Training only on clicks makes the system push items that were already shown on top. What causes this?
-      pick: Position decides much of who gets clicked
+    - ask: 20% of shown items are relevant. An item is examined with probability {e} and clicked 80% of the time when examined and relevant; irrelevant items are never clicked. What share of unclicked impressions are actually relevant?
+      with: { e: [0.5, 0.1, 0.25] }
+      answer: (0.2 * (1 - e * 0.8)) / (0.2 * (1 - e * 0.8) + 0.8)
+      digits: 3
+      traps: { '0': 'Unclicked is not irrelevant. Relevant items that were never examined, or examined and not clicked, land in the same pool.', '0.2 * (1 - e * 0.8)': 'That is the joint share of relevant-and-unclicked. The question conditions on unclicked, so divide by all unclicked impressions.' }
+      steps: ['Relevant and unclicked: 0.2 × (1 − {e} × 0.8).', 'Irrelevant and unclicked: 0.8.', 'Share = {= (0.2 * (1 - e * 0.8)) / (0.2 * (1 - e * 0.8) + 0.8)}.']
+    - ask: A new policy promotes items the logging policy never showed. Offline NDCG on logged clicks looks great. What settles whether the new policy is actually better?
+      pick: Randomized exploration traffic that gives those items logged support
       not:
-        - ['Click data does not record the time of each click', 'Even with timestamps the problem remains.']
-        - ['Users never scroll through the results', 'Some do, but far less often than they see the top.']
-      why: Items lower down had less chance. Correct for position or show some items at random.
-    - ask: Clicks went up 5% but people cancel more subscriptions. What is the best next step?
-      pick: Add long-term satisfaction to the objective
-      not:
-        - ['Ship it, since clicks are the metric', 'Clicks were a stand-in for value, and here they part ways.']
-        - ['Train a deeper model on the same clicks', 'It would chase the same wrong goal better.']
-      why: A ranking model optimises what you measure.
+        - ['A larger offline test set from the same logging policy', 'More rows of the same exposure still contain zero impressions of the promoted items.']
+        - ['Inverse-propensity weighting with the propensities clipped', 'Clipping cannot fix a propensity of exactly zero. There is nothing to reweight.']
+      why: Actions with zero logging propensity have no offline estimate. Support has to be bought with exploration before it can be measured.
   build:
     title: NDCG for one user
     task: 'Return NDCG@k. DCG adds (2^relevance − 1) / log2(rank + 1), with ranks starting at 1. Divide it by the DCG of the best possible order. Return 0 if nothing is relevant.'
     fn: ndcg(relevance, k)
     example: [[[0, 1], 2], 0.6309]
     more: [[[3, 2, 0, 1], 3], [[0, 0], 2], [[1, 2, 3], 10]]
-    hints: ['Write DCG as a helper that takes a list.', 'The best order is the full list sorted from high to low, before cutting at k.', 'With index i starting at 0, the discount is log2(i + 2).']
+    hints: ['Write DCG as a helper that takes a list.', 'The best order is the full list sorted from high to low, before cutting at k.', 'Ranks start at 1 while list indexes start at 0. Keep the two apart.']
     solution: |
       const dcg = (list) => list.slice(0, k).reduce((sum, value, index) => sum + (2 ** value - 1) / Math.log2(index + 2), 0);
       const best = dcg([...relevance].sort((left, right) => right - left));
@@ -1250,7 +1250,7 @@ recommender-systems-ranking-track:
         more: [[[{"position":2,"clicked":1}],[1,0.5,0.25]]]
         solution: |
           return clicks.reduce((sum, { position, clicked }) => sum + clicked / seen[position], 0) / clicks.length;
-        hint: "Each click gets a weight of 1 ÷ the chance to be seen."
+        hint: "A click from a rarely seen position is stronger evidence than the same click at the top."
         learned: "A click at a place that few people see counts more. Without this the top results confirm themselves for ever."
 efficient-inference-compression-track:
   recall:

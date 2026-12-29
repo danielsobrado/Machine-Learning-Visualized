@@ -89,8 +89,10 @@ export function rankingMetrics(ranking, topK) {
 
   return {
     precision: relevantTop.length / Math.max(1, k),
-    recall: relevantTop.length / Math.max(1, relevantCatalog.length),
-    ndcg: dcg(top.map((item) => item.relevance)) / Math.max(EPSILON, idealDcg),
+    // No relevant items in the catalog: recall and NDCG are undefined,
+    // not zero. The page renders null as an em dash.
+    recall: relevantCatalog.length > 0 ? relevantTop.length / relevantCatalog.length : null,
+    ndcg: idealDcg > 0 ? dcg(top.map((item) => item.relevance)) / idealDcg : null,
     diversity: categoryCount / Math.max(1, k),
     novelty,
   };

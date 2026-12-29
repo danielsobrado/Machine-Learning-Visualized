@@ -2,10 +2,11 @@ import React, { useMemo, useState } from 'react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
 import { BarTrack, ControlBench, Note, NoteRow, Plate, Readouts, Slider, Steps } from '../_shared/notebook';
 import PositionBiasLab from './PositionBiasLab.jsx';
+import RecommenderAuditLab from './RecommenderAuditLab.jsx';
 import { CONTROL_LIMITS, DEFAULT_SCENARIO, MODEL_DEFINITIONS, SCENARIO_PRESETS } from './recommenderConfig.js';
 import { buildRecommenderLab } from './recommenderModel.js';
 
-const pct = (value) => `${(value * 100).toFixed(0)}%`;
+const pct = (value) => (value === null ? '—' : `${(value * 100).toFixed(0)}%`);
 const metric = (value) => Number.isFinite(value) ? value.toFixed(3) : '—';
 
 export default function RecommenderSystemsRankingTrackAnimation() {
@@ -17,10 +18,10 @@ export default function RecommenderSystemsRankingTrackAnimation() {
 
   return (
     <div className="nb-lesson">
-      <Plate label="Ranking workbench" title="Recommender Systems & Ranking" note="A recommender is a ranked exposure system. Learn relevance, cold start, exploration, feedback loops, and the bias hidden inside logged clicks.">
+      <Plate label="Ranking workbench" title="Recommenders: Retrieval Caps, Clicks Mislead" note="A recommender is a ranked exposure system over a 12-item catalog it can see whole here. Retrieval ceilings, cold start, exploration, feedback loops, and the bias hidden inside logged clicks are priced in the audit plate below.">
         <NoteRow>
           <Note label="Baseline" title="Popularity is the opponent"><p>Personalization should beat a simple popularity ranking before it earns complexity.</p></Note>
-          <Note label="Metric" title="Order matters"><p>nDCG@K rewards putting the strongest items near the top; precision and recall alone cannot see position.</p></Note>
+          <Note label="Metric" title="Order matters"><p>nDCG@K rewards putting the strongest items near the top, with exponential gain (2^relevance − 1) here; precision and recall alone cannot see position. Relevant means relevance ≥ 0.78 in this toy.</p></Note>
           <Note label="Data" title="Exposure becomes labels"><p>What the system shows affects what users can click, so tomorrow's training data depends on today's ranking.</p></Note>
         </NoteRow>
       </Plate>
@@ -78,6 +79,8 @@ export default function RecommenderSystemsRankingTrackAnimation() {
       </Plate>
 
       <PositionBiasLab />
+
+      <RecommenderAuditLab />
 
       <Note tone="accent" label="Takeaway" title="Recommendation quality is ranking plus exposure plus learning"><p>Evaluate ordered relevance, test cold start, measure exploration and concentration, and remember that logged clicks are shaped by position and exposure. They are not automatically unbiased relevance labels.</p></Note>
       <AssessmentPanel lessonId="recommender-systems-ranking-track" title="Recommender systems check" />

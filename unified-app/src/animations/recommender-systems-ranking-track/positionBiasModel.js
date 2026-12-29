@@ -13,7 +13,7 @@ function requirePositiveInteger(value, name) {
 function expectedItem({ id, rank, relevance, examination, impressions }) {
   const observedCtr = relevance * examination;
   const expectedClicks = impressions * observedCtr;
-  const correctedPreference = examination > 0 ? observedCtr / examination : 0;
+  const correctedPreference = examination > 0 ? observedCtr / examination : null;
   return {
     id,
     rank,
@@ -59,7 +59,9 @@ export function positionBiasExperiment({
 
   const trueWinner = itemA.relevance >= itemB.relevance ? itemA.id : itemB.id;
   const naiveWinner = itemA.observedCtr >= itemB.observedCtr ? itemA.id : itemB.id;
-  const correctedWinner = itemA.correctedPreference >= itemB.correctedPreference ? itemA.id : itemB.id;
+  const correctedWinner = itemA.correctedPreference === null || itemB.correctedPreference === null
+    ? null
+    : itemA.correctedPreference >= itemB.correctedPreference ? itemA.id : itemB.id;
 
   return {
     itemA,

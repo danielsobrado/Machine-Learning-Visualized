@@ -4,7 +4,7 @@ import { BarTrack, Plate, Readouts, Slider } from '../_shared/notebook';
 import { POSITION_BIAS_DEFAULTS, POSITION_BIAS_LIMITS } from './positionBiasConstants.js';
 import { positionBiasExperiment } from './positionBiasModel.js';
 
-const pct = (value) => `${(value * 100).toFixed(1)}%`;
+const pct = (value) => (value === null ? 'undefined' : `${(value * 100).toFixed(1)}%`);
 
 export default function PositionBiasLab() {
   const [secondExamination, setSecondExamination] = useState(POSITION_BIAS_DEFAULTS.secondExamination);
@@ -39,7 +39,7 @@ export default function PositionBiasLab() {
           <Readouts columns={3} items={[
             { label: 'True preference winner', value: `Item ${result.trueWinner}`, detail: 'What we want the ranker to learn' },
             { label: 'Naive CTR winner', value: `Item ${result.naiveWinner}`, detail: result.naiveRankingWrong ? 'Wrong because exposure differs' : 'Agrees in this setting' },
-            { label: 'Propensity-corrected winner', value: `Item ${result.correctedWinner}`, detail: 'Divides click rate by examination propensity' },
+            { label: 'Propensity-corrected winner', value: result.correctedWinner === null ? 'undefined' : `Item ${result.correctedWinner}`, detail: 'Divides click rate by examination propensity' },
           ]} />
         </div>
 
