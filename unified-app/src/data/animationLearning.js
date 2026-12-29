@@ -369,12 +369,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by computing an exponential median from its rate and naming which trap gives the mean instead.',
   ),
   'time-series-forecasting-track': cardSet(
-    'Time series forecasting solves the problem of predicting future values when rows are ordered and dependent over time.',
-    'The past is allowed to inform the future, but the future must never leak into training features or validation.',
-    'The math uses rolling windows, lagged values, seasonal terms, exogenous variables, and horizon-specific metrics.',
-    'Manipulate seasonality, leakage risk, and rolling backtests to see when a forecast workflow is credible.',
-    'Mistake to avoid: random row splits can leak temporal information and overstate forecast performance.',
-    'Check understanding by explaining why every feature must be knowable at prediction time.',
+    'Forecasting predicts future values when rows are ordered and dependent over time; baselines and evaluation discipline come before model complexity.',
+    'Seasonal naive is biased low by slope times period under trend, MAPE pays for low forecasts, and MASE compares to an in-sample scale.',
+    'Interval width follows the process: h-step sd is √h only for a random walk and bounded for stationary AR(1), so √h widths overcover.',
+    'Move persistence, seasonality and horizon, and watch baseline crossover, coverage and metric traps move.',
+    'Mistake to avoid: reading MASE below 1 or 100% coverage of an 80% interval as proof the forecast is good.',
+    'Check understanding by pricing the MAPE-optimal forecast for outcomes 50/150 and the coverage a √h width gives at φ = 0.5.',
   ),
   'recommender-systems-ranking-track': cardSet(
     'Recommenders retrieve candidates, rank them, and learn from the exposure they caused.',

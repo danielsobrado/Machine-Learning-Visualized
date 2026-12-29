@@ -1740,19 +1740,18 @@ time-series-forecasting-track:
         - ['The most complex model that is available', 'You need to know whether complexity pays at all.']
         - ['The average of all years', 'It ignores trend and season.']
       why: Simple rules are surprisingly hard to beat.
-    - ask: Exponential smoothing mixes {a} of the newest value with {= 1-a} of the old level each day. What weight does the value from {k} days before the newest one still have?
-      with: { a: [0.5, 0.2], k: [2, 3, 4] }
-      answer: a * (1 - a) ^ k
-      digits: 4
-      traps: { (1 - a) ^ k: 'It entered with a weight of {a} on its own day.' }
-      steps: ['It entered with weight {a}.', 'Each day since then kept {= 1-a} of it.', '{a} × {= 1-a}^{k} = {= a*(1-a)^k}.']
-    - ask: The model is off by {m} units on average. The rule "same as last week" is off by {n}. What percentage of the error does the model remove?
-      with: { m: [4, 9], n: [10, 12] }
-      answer: 100 * (1 - m / n)
-      unit: '%'
-      digits: 1
-      traps: { 100 * m / n: 'That is the part of the error that is left.' }
-      steps: ['Left over: {m} ÷ {n} = {= m/n}.', '1 − {= m/n} = {= 1-m/n}.', '{= 100*(1-m/n)}%. If this were negative, the simple rule would win.']
+    - ask: A series trends up by {b} units per step with period {p} and no noise. Seasonal naive repeats the value from one period ago. By how many units is it low at every horizon?
+      with: { b: [0.25, 0.5], p: [12, 7] }
+      answer: b * p
+      digits: 2
+      traps: { b * (p - 1): 'The repeated value is a full period old, not a period minus one step.', b * p / 2: 'That is the average naive error over the horizon, not the seasonal-naive bias.' }
+      steps: ['The repeated value was observed {p} steps ago.', 'The level has risen {b} per step since then.', '{b} × {p} = {= b*p} units low, at every horizon.']
+    - ask: A model has out-of-sample MAE {m}. The in-sample seasonal-naive scale is {s}. What is its MASE, and does below 1 prove it beat seasonal naive out of sample?
+      with: { m: [3, 6], s: [4, 8] }
+      answer: m / s
+      digits: 3
+      traps: { s / m: 'That is the reciprocal: scale over error instead of error over scale.' }
+      steps: ['MASE divides out-of-sample MAE by the in-sample scale.', '{m} ÷ {s} = {= m/s}.', 'Below 1 compares against the in-sample scale only; seasonal naive out of sample could still be better.']
     - ask: The test error is tiny, but the live forecast is poor. The feature was "7-day average centred on the day". What is wrong?
       pick: It uses the next three days
       not:
@@ -1771,7 +1770,7 @@ time-series-forecasting-track:
     fn: backtest(series, start, season, window)
     example: [[[1, 5, 1, 5, 1, 5], 2, 2, 2], { seasonal: 0, average: 2, winner: seasonal }]
     more: [[[1, 2, 3, 4, 5, 6, 7], 3, 3, 1], [[4, 4, 4], 1, 1, 1]]
-    hints: ['series.slice(t − window, t) ends right before t.', Both methods must be scored on the same days., Collect the errors first and average at the end.]
+    hints: ['Each forecast may only read values before its own day.', Both methods must be scored on the same days., Collect the errors first and average at the end.]
     solution: |
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
       const days = series.map((_, index) => index).slice(start);
@@ -1808,16 +1807,17 @@ time-series-forecasting-track:
           });
         hint: "slice stops before its second argument. Which day is the last one allowed?"
         learned: "One index too far, and the test error looks wonderful. This is the most common leak in forecasting."
-      - title: "Better than naive?"
-        task: "Return the mean absolute error of the forecast divided by the mean absolute error of the naive forecast."
-        fn: "scaledError(actual, forecast, naive)"
-        example: [[[10,12],[11,12],[8,10]], 0.25]
-        more: [[[5,5],[5,7],[4,5]],[[3],[3],[4]]]
+      - title: "MAPE at a zero actual"
+        task: "Return the mean absolute percentage error as a percentage, or null when any actual value is zero, since the ratio is undefined there rather than droppable."
+        fn: "mape(actual, forecast)"
+        example: [[[100, 50], [110, 40]], 15]
+        more: [[[0, 100], [10, 100]], [[200], [150]]]
         solution: |
-          const error = (guess) => actual.reduce((sum, value, i) => sum + Math.abs(value - guess[i]), 0) / actual.length;
-          return error(forecast) / error(naive);
-        hint: "One helper for the error, used twice."
-        learned: "Below 1 you beat the naive rule. The number has no unit, so you can compare different series."
+          if (actual.some((value) => value === 0)) return null;
+          const total = actual.reduce((sum, value, i) => sum + Math.abs((value - forecast[i]) / value), 0);
+          return (100 * total) / actual.length;
+        hint: "Check for the undefined case before averaging anything."
+        learned: "Dropping zero actuals silently biases MAPE toward the surviving points; undefined must stay undefined."
 data-engineering-for-ml-track:
   recall:
     - ["What is a feature store for?", "Training and live use read the same features with the same definition."]

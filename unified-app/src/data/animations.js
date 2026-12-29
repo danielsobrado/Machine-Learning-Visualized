@@ -330,7 +330,7 @@ export const categories = [
       { id: 'regularization', name: 'Regularization: Shrinkage by Direction', icon: ShieldCheck, description: 'Ridge filters weak singular directions, lasso selects, elastic net groups: effective dof, lambda scaling with n, early stopping and exact augmentation equivalence' },
       { id: 'knn-naive-bayes-svm', name: 'kNN, Naive Bayes, SVM: Geometry Is the Model', icon: Target, description: 'Neighbor voting, distance concentration and hubness, probabilistic assumptions, and margin classifiers' },
       { id: 'tree-ensembles', name: 'Tree Ensembles: Greedy, Biased, Flat', icon: GitBranch, description: 'Greedy XOR failure, split-search and importance bias, pruning, instability, leaf calibration and flat extrapolation' },
-      { id: 'time-series-forecasting-track', name: 'Time Series & Forecasting', icon: LineChart, description: 'Rolling splits, lag features, autocorrelation, seasonality, leakage, metrics, and backtesting' },
+      { id: 'time-series-forecasting-track', name: 'Forecasting: Baselines First, Intervals Honest', icon: LineChart, description: 'Seasonal-naive trend bias, MAPE and MASE traps, random-walk interval widths, coverage resolution and decomposition identifiability priced exactly' },
       { id: 'data-engineering-for-ml-track', name: 'Data Engineering for ML', icon: Database, description: 'Point-in-time joins, watermarks, idempotent backfills, schema contracts, freshness, and train/serve skew measured on a seeded event stream' },
       { id: 'dbscan', name: 'DBSCAN: Density, Not Centres', icon: CircleDot, description: 'Core, border and noise points, density-reachability and chaining, varying-density failure and k-distance eps choice scored against known labels' },
     ],
@@ -1155,9 +1155,9 @@ const CURRICULUM_OVERRIDES = {
     learningObjectives: [
       'Use rolling train/test splits for chronological evaluation',
       'Build lag, seasonality, and exogenous features without future leakage',
-      'Choose forecasting metrics and backtests that match deployment',
+      'Price MAPE asymmetry, the MASE in-sample scale, and √h interval widths against the process',
     ],
-    commonMisconception: 'A random train/test split is usually not an honest forecasting evaluation because future patterns can leak backward.',
+    commonMisconception: 'MASE below 1 and 100% coverage of an 80% interval are not evidence of a good forecast: one compares to an in-sample scale, the other means the interval is too wide.',
   },
   'recommender-systems-ranking-track': {
     difficulty: 'advanced',

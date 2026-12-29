@@ -14,7 +14,16 @@ const REGIME_SHIFT_INDEX = SERIES_LENGTH - 24;
 const EPSILON = 1e-9;
 
 function mean(values) {
-  return values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
+  if (values.length === 0) throw new RangeError('mean requires at least one value.');
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+// Mean of fold metrics, or null when any fold metric is undefined: an
+// undefined MAPE/MASE must not average away into a plausible number.
+function meanOrNull(values) {
+  return values.some((value) => value === null || !Number.isFinite(value))
+    ? null
+    : round(mean(values));
 }
 
 function round(value, digits = 3) {
@@ -96,12 +105,17 @@ export function forecastAtOrigin(series, origin, horizon, modelId) {
   });
 }
 
+// MASE scale: in-sample seasonal-naive MAE (one-season differences), the
+// seasonal convention. Null when there is no full season to difference or
+// the training series is constant at seasonal lag: MASE is then undefined,
+// not an epsilon-inflated huge number.
 function scaleError(training) {
-  if (training.length < 2) return 1;
-  const differences = training.slice(1).map(
+  if (training.length <= SEASON_PERIOD) return null;
+  const differences = training.slice(SEASON_PERIOD).map(
     (point, index) => Math.abs(point.value - training[index].value),
   );
-  return Math.max(EPSILON, mean(differences));
+  const scale = mean(differences);
+  return scale <= EPSILON ? null : scale;
 }
 
 export function pinballLoss(actual, quantileForecast, quantile) {
@@ -117,16 +131,19 @@ export function calculateMetrics(actual, predicted, training) {
   const errors = actual.map((point, index) => point.value - predicted[index].value);
   const absoluteErrors = errors.map(Math.abs);
   const squaredErrors = errors.map((error) => error ** 2);
-  const percentageErrors = actual
-    .map((point, index) => Math.abs(point.value) <= EPSILON ? null : Math.abs(errors[index] / point.value) * 100)
-    .filter((value) => value !== null);
+  // MAPE is undefined if any actual is zero; dropping those points silently
+  // would bias the metric toward the surviving points.
+  const mape = actual.some((point) => Math.abs(point.value) <= EPSILON)
+    ? null
+    : round(mean(actual.map((point, index) => Math.abs(errors[index] / point.value) * 100)));
   const mae = mean(absoluteErrors);
+  const scale = scaleError(training);
 
   return {
     mae: round(mae),
     rmse: round(Math.sqrt(mean(squaredErrors))),
-    mape: percentageErrors.length ? round(mean(percentageErrors)) : Number.NaN,
-    mase: round(mae / scaleError(training)),
+    mape,
+    mase: scale === null ? null : round(mae / scale),
     bias: round(mean(errors)),
   };
 }
@@ -218,8 +235,8 @@ export function summarizeBacktests(backtests) {
       ...model,
       mae: round(mean(maes)),
       rmse: round(mean(foldMetrics.map((metrics) => metrics.rmse))),
-      mape: round(mean(foldMetrics.map((metrics) => metrics.mape))),
-      mase: round(mean(foldMetrics.map((metrics) => metrics.mase))),
+      mape: meanOrNull(foldMetrics.map((metrics) => metrics.mape)),
+      mase: meanOrNull(foldMetrics.map((metrics) => metrics.mase)),
       pinball90: round(mean(foldMetrics.map((metrics) => metrics.pinball90))),
       intervalCoverage: round(mean(foldMetrics.map((metrics) => metrics.intervalCoverage))),
       bestMae: round(Math.min(...maes)),
@@ -241,9 +258,9 @@ function summarizeHorizon(backtests, modelId, horizon) {
     });
     const errors = observations.map((item) => item.actual - item.predicted);
     const absoluteErrors = errors.map(Math.abs);
-    const mapeValues = observations
-      .map((item, index) => Math.abs(item.actual) <= EPSILON ? null : Math.abs(errors[index] / item.actual) * 100)
-      .filter((value) => value !== null);
+    const mape = observations.some((item) => Math.abs(item.actual) <= EPSILON)
+      ? null
+      : round(mean(observations.map((item, index) => Math.abs(errors[index] / item.actual) * 100)));
     const coverage = observations.filter((item) => (
       item.actual >= item.interval.lower && item.actual <= item.interval.upper
     )).length / observations.length;
@@ -255,7 +272,7 @@ function summarizeHorizon(backtests, modelId, horizon) {
       horizon: step + 1,
       mae: round(mean(absoluteErrors)),
       rmse: round(Math.sqrt(mean(errors.map((error) => error ** 2)))),
-      mape: mapeValues.length ? round(mean(mapeValues)) : Number.NaN,
+      mape,
       pinball90: round(pinball90),
       intervalCoverage: round(coverage),
     };

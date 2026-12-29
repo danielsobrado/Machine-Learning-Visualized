@@ -11,6 +11,7 @@ import {
   Steps,
 } from '../_shared/notebook';
 import ForecastChart from './ForecastChart';
+import ForecastingAuditLab from './ForecastingAuditLab';
 import {
   CONTROL_LIMITS,
   DEFAULT_SCENARIO,
@@ -65,7 +66,7 @@ export default function TimeSeriesForecastingTrackAnimation() {
     <div className="nb-lesson">
       <Plate
         label="Forecasting workbench"
-        title="Time Series & Forecasting"
+        title="Forecasting: Baselines First, Intervals Honest"
         note="Build a forecast the way it would run in production: establish a baseline, freeze a future holdout, backtest across multiple cutoffs, inspect horizon-specific error and interval coverage, then distrust anything that uses information unavailable at prediction time."
       >
         <NoteRow>
@@ -76,7 +77,7 @@ export default function TimeSeriesForecastingTrackAnimation() {
             <p>A q=0.90 forecast is punished nine times more for underpredicting than overpredicting by the same amount.</p>
           </Note>
           <Note label="Intervals" title="Coverage is horizon-specific">
-            <p>An 80% prediction interval should contain roughly 80% of future observations over repeated forecast origins, not necessarily every point in one holdout.</p>
+            <p>An 80% prediction interval should contain roughly 80% of future observations over repeated forecast origins, not necessarily every point in one holdout. The half-width here grows as √h, the random-walk rule, so on a stationary seasonal series it overcovers — priced in the audit plate below.</p>
           </Note>
         </NoteRow>
       </Plate>
@@ -137,7 +138,7 @@ export default function TimeSeriesForecastingTrackAnimation() {
           { label: 'Holdout MAPE', value: formatPercent(lab.selected.metrics.mape), detail: 'Relative error; fragile near zero' },
           { label: 'q90 pinball', value: metricValue(lab.selected.metrics.pinball90), detail: 'Asymmetric upper-quantile loss' },
           { label: '80% interval coverage', value: `${(lab.selected.metrics.intervalCoverage * 100).toFixed(0)}%`, detail: 'One holdout only; use backtests for evidence' },
-          { label: 'Rolling MASE', value: metricValue(lab.selectedBacktest.mase), detail: '< 1 beats one-step naive scale' },
+          { label: 'Rolling MASE', value: metricValue(lab.selectedBacktest.mase), detail: 'vs in-sample seasonal-naive scale; < 1 is not beating it out of sample' },
           { label: 'Backtest winner', value: lab.winner.label, detail: `Mean MAE ${metricValue(lab.winner.mae)}` },
         ]} />
 
@@ -254,6 +255,8 @@ export default function TimeSeriesForecastingTrackAnimation() {
       <Note tone="accent" label="Takeaway" title="Forecasting is an evaluation discipline first">
         <p>Choose the metric from the business loss, preserve chronology, reproduce the production recursion path, prove every feature is available at prediction time, evaluate every deployment horizon separately, and score uncertainty as well as point accuracy.</p>
       </Note>
+
+      <ForecastingAuditLab />
 
       <AssessmentPanel lessonId="time-series-forecasting-track" title="Forecasting check" />
     </div>
