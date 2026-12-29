@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { allAnimations } from '../unified-app/src/data/animations.js';
-import { toStaticRouteDirectories } from '../unified-app/scripts/static-route-plan.mjs';
+import { materializeStaticRoutePages } from '../unified-app/scripts/static-route-plan.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '..');
@@ -235,26 +235,13 @@ function restoreRetainedAssets() {
   fs.rmSync(retainedAssetsDir, { recursive: true, force: true });
 }
 
-function writeStaticSpaRoutePages() {
-  const indexFile = path.join(deployDir, 'index.html');
-  if (!fs.existsSync(indexFile)) {
-    throw new Error(`Cannot materialize SPA routes without ${indexFile}`);
-  }
-
-  for (const routeParts of toStaticRouteDirectories()) {
-    const directory = path.join(deployDir, ...routeParts);
-    fs.mkdirSync(directory, { recursive: true });
-    fs.copyFileSync(indexFile, path.join(directory, 'index.html'));
-  }
-}
-
 function copyDist() {
   if (!fs.existsSync(distDir)) {
     throw new Error(`Build output not found: ${distDir}`);
   }
 
   fs.cpSync(distDir, deployDir, { recursive: true });
-  writeStaticSpaRoutePages();
+  materializeStaticRoutePages(deployDir);
   writeStaticAnimationEntryPages();
   fs.writeFileSync(path.join(deployDir, '.nojekyll'), '');
 
