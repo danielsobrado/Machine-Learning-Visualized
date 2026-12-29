@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { qLearningTarget, qUpdate } from './qLearningModel.js';
 
 export default function AlgorithmPanel() {
     // Simple scenario: State A -> State B
@@ -7,11 +8,23 @@ export default function AlgorithmPanel() {
     const [qNextMax, setQNextMax] = useState(5.0);
     const [alpha, setAlpha] = useState(0.5); // Learning Rate
     const [gamma, setGamma] = useState(0.9); // Discount Factor
+    const [terminal, setTerminal] = useState(false);
 
-    // Bellman Calculation
-    const target = reward + gamma * qNextMax;
-    const tdError = target - qOld;
-    const qNew = qOld + alpha * tdError;
+    // Bellman calculation through the lesson model, which rejects
+    // out-of-range alpha/gamma and non-finite inputs instead of
+    // silently showing NaN or an impossible update.
+    let target = null;
+    let tdError = null;
+    let qNew = null;
+    let inputError = null;
+    try {
+        target = qLearningTarget({ reward, gamma, nextActionValues: [qNextMax], terminal });
+        tdError = target - qOld;
+        qNew = qUpdate({ current: qOld, target, alpha });
+    } catch (error) {
+        inputError = error.message;
+    }
+    const show = (value) => (value === null ? '—' : value.toFixed(2));
 
     return (
         <div className="p-8 h-full flex flex-col items-center overflow-y-auto">
@@ -54,6 +67,11 @@ export default function AlgorithmPanel() {
                             <input type="number" step="0.1" min="0" max="1" value={gamma} onChange={e => setGamma(parseFloat(e.target.value))} className="w-full bg-slate-900 border border-orange-900/50 rounded p-2 text-white" />
                         </div>
                     </div>
+                    <label className="flex items-center gap-2 text-sm text-slate-200">
+                        <input type="checkbox" checked={terminal} onChange={e => setTerminal(e.target.checked)} />
+                        Episode ends here (terminal: target is the reward alone)
+                    </label>
+                    {inputError && <p className="text-sm font-bold text-red-400">Invalid input: {inputError}. α and γ must be in [0, 1].</p>}
                 </div>
 
                 {/* Visualization */}
@@ -63,7 +81,7 @@ export default function AlgorithmPanel() {
                         <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
                         <h4 className="text-sm text-slate-800 uppercase tracking-wider mb-2">1. The Target (Reality + Promise)</h4>
                         <div className="font-mono text-xl text-white">
-                            {reward} + {gamma} × {qNextMax} = <span className="text-blue-600 font-bold">{target.toFixed(2)}</span>
+                            {terminal ? `${reward} (terminal: no bootstrap)` : `${reward} + ${gamma} × ${qNextMax}`} = <span className="text-blue-600 font-bold">{show(target)}</span>
                         </div>
                         <p className="text-xs text-slate-700 mt-2">Reward + Discounted Future Value</p>
                     </div>
@@ -73,7 +91,7 @@ export default function AlgorithmPanel() {
                         <div className="absolute top-0 left-0 w-1 h-full bg-red-500"></div>
                         <h4 className="text-sm text-slate-800 uppercase tracking-wider mb-2">2. The Surprise (TD Error)</h4>
                         <div className="font-mono text-xl text-white">
-                            {target.toFixed(2)} - {qOld} = <span className="text-red-400 font-bold">{tdError.toFixed(2)}</span>
+                            {show(target)} - {qOld} = <span className="text-red-400 font-bold">{show(tdError)}</span>
                         </div>
                         <p className="text-xs text-slate-700 mt-2">Target - Old Expectation</p>
                     </div>
@@ -83,7 +101,7 @@ export default function AlgorithmPanel() {
                         <div className="absolute top-0 left-0 w-1 h-full bg-green-500"></div>
                         <h4 className="text-sm text-slate-800 uppercase tracking-wider mb-2">3. The New Value</h4>
                         <div className="font-mono text-xl text-white">
-                            {qOld} + {alpha} × {tdError.toFixed(2)} = <span className="text-green-400 font-bold text-3xl">{qNew.toFixed(2)}</span>
+                            {qOld} + {alpha} × {show(tdError)} = <span className="text-green-400 font-bold text-3xl">{show(qNew)}</span>
                         </div>
                         <p className="text-xs text-slate-700 mt-2">Nudging the old value towards the target</p>
                     </div>

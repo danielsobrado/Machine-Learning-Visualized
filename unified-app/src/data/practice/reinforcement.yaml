@@ -432,30 +432,30 @@ q-learning:
       answer: q + a * (r + 0.9 * n - q)
       traps: { r + 0.9 * n: 'That is the target. Move only a part of the way.', q + a * (r + n - q): 'Discount the next value.' }
       steps: ['Target: {r} + 0.9 × {n} = {= r+0.9*n}.', 'Gap: {= r+0.9*n-q}. Step: {= a*(r+0.9*n-q)}.', '{= q+a*(r+0.9*n-q)}.']
-    - ask: The step ends the episode with a reward of {r}. Q is {q} and the learning rate is {a}. What is the new Q?
-      with: { q: [2, 4], r: [10, -5], a: [0.5, 0.2] }
-      answer: q + a * (r - q)
-      traps: { q + a * r: 'Move towards the target. Subtract the old value.' }
-      steps: ['There is no next state, so the target is {r}.', 'Gap: {= r-q}.', '{= q+a*(r-q)}.']
-    - ask: The agent always takes its best known action. It finds a small reward and never the big one behind it. What is missing?
-      pick: Random moves from time to time
+    - ask: 'Two actions both truly worth 0. Noisy estimates come in pairs: ({a}, {b}) and ({c}, {d}). Each action averages 0, so what does the maximum average?'
+      with: { a: [1, 2], b: [-1, -2], c: [-1, -2], d: [1, 2] }
+      answer: (max(a, b) + max(c, d)) / 2
+      traps: { '0': 'Each action is unbiased, but the max picks the lucky error each time.', '(a + b + c + d) / 4': 'That averages all estimates; the target takes the largest per pair first.' }
+      steps: ['Pair maxima: {= max(a, b)} and {= max(c, d)}.', 'Their average is {= (max(a, b) + max(c, d)) / 2}, above the true 0.']
+    - ask: Training with a fixed learning rate and fixed exploration never quite settles, and the table keeps jittering around good values. What is the main reason?
+      pick: 'Constant step size keeps a noise floor; exact convergence needs decaying steps'
       not:
-        - ['A higher learning rate', 'It would learn the small reward faster.']
-        - ['A larger table', 'The table has room for the big reward.']
-      why: What was never tried cannot be learned.
-    - ask: Q-learning learns about the best policy while acting randomly. SARSA learns about what it does. Next to a cliff, which one walks at the edge?
-      pick: Q-learning
+        - ['The discount is below one, so values keep shrinking forever', 'Gamma below one is what makes the fixed point finite.']
+        - ['Exploration makes the target policy different from the behaviour', 'That is off-policy learning working as designed, not jitter.']
+      why: A constant rate is an exponential average with finite memory, so target noise never averages away. Decaying steps plus infinite coverage is the convergence regime.
+    - ask: A network approximates Q, updates bootstrap from its own estimates, and data comes from an older behaviour policy. Values start diverging. Which change attacks the cause rather than the symptom?
+      pick: 'Break one leg of the triad: tabular or on-policy data, or stop bootstrapping'
       not:
-        - ['SARSA', 'It counts its own random slips and keeps its distance.']
-        - ['Both', 'They learn different values.']
-      why: Q-learning assumes perfect moves later on, even if it still slips during training.
+        - ['Raise the learning rate so it converges before it can diverge', 'Larger steps amplify the same unstable feedback.']
+        - ['Add more actions so the maximum has better options to pick', 'More actions raise maximisation bias; the instability is structural.']
+      why: Function approximation, bootstrapping and off-policy data together can diverge; target networks and replay damp it, removing a leg removes it.
   build:
     title: Q-learning from a log
     task: 'Go through the log of steps { state, action, reward, next, done } `passes` times, updating Q from 0. The target is reward + γ × the best Q in the next state, or the reward alone if done. The best Q of a state is taken over the actions in `actions`. Return the greedy action per state that appears as `state` in the log (first in a tie).'
     fn: learnFromLog(log, actions, rate, gamma, passes)
     example: [[[{ state: a, action: right, reward: 0, next: b, done: false }, { state: b, action: right, reward: 1, next: end, done: true }, { state: a, action: left, reward: 0.1, next: end, done: true }], [left, right], 0.5, 0.9, 20], { a: right, b: right }]
     more: [[[{ state: s, action: x, reward: -1, next: s, done: false }, { state: s, action: y, reward: -2, next: end, done: true }], [x, y], 0.3, 0.9, 200]]
-    hints: ['Store Q in a Map with a key such as `${state}|${action}`.', A missing entry counts as 0., Q-learning does not need to know how the actions in the log were chosen.]
+    hints: ['Keep one value per state-action pair; unseen pairs start at the stated initial value.', 'A missing entry counts as that initial value, not as a missing action.', 'Q-learning does not need to know how the actions in the log were chosen.']
     solution: |
       const table = new Map();
       const read = (state, action) => table.get(`${state}|${action}`) ?? 0;
@@ -471,15 +471,17 @@ q-learning:
       ]));
   drills:
     steps:
-      - title: "Learn from one step"
-        task: "Return the new Q value: move from q towards target by the share rate."
-        fn: "towards(q, target, rate)"
-        example: [[2,10,0.5], 6]
-        more: [[0,-1,0.1],[5,5,0.9]]
+      - title: "Select with one table, evaluate with the other"
+        task: "Return the double-Q target: one table chooses the best next action, the other table values that same action. If the episode is over, only the reward counts."
+        fn: "doubleTarget(reward, selectQ, evaluateQ, gamma, done)"
+        example: [[1,[5,8],[7,2],0.9,false], 2.8]
+        more: [[1,[5,8],[7,2],0.9,true],[0,[3,3],[4,9],0.5,false]]
         solution: |
-          return q + rate * (target - q);
-        hint: "Take the gap and walk a part of it."
-        learned: "The rate says how much you trust a single experience."
+          if (done) return reward;
+          const chosen = selectQ.indexOf(Math.max(...selectQ));
+          return reward + gamma * evaluateQ[chosen];
+        hint: "The action index comes from one table; the value at that index comes from the other."
+        learned: "Decoupling selection from evaluation removes the optimistic max feedback."
       - title: "The end of the episode is ignored"
         task: "target should be reward + gamma × the best next Q, but only the reward if the episode is over. Values near the end are far too high."
         fn: "target(reward, nextQ, gamma, done)"

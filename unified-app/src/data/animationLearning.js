@@ -1073,12 +1073,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by explaining when m=1 modified policy iteration is exactly value iteration and when it is not.',
   ),
   'q-learning': cardSet(
-    'Q-learning solves the problem of learning action values from sampled experience without needing the full transition model.',
-    'Each step compares what happened with what the Q-table expected, then nudges that state-action value toward the new target.',
-    'The math updates old Q by alpha times the temporal-difference error: reward plus discounted best future Q minus old Q.',
-    'Edit the Bellman update inputs and predict the target, TD error, and new Q-value before reading the result.',
-    'Mistake to avoid: Q-learning backs up toward the greedy future action even when exploration sampled a different action.',
-    'Check understanding by explaining why gamma controls delayed reward while alpha controls update size.',
+    'Q-learning: off-policy, optimistic max — action values learned from sampled experience, priced against exact Q*.',
+    'Each step nudges Q toward reward plus discounted best future Q, whoever chose the action actually taken; exploration buys table coverage at online cost, and the max over noisy estimates is biased upward.',
+    'The math prices maximisation bias by action count, double estimation underestimating when the gap is small, the constant-alpha noise floor, and terminal bootstrapping inflating r to r/(1-gamma).',
+    'Sweep epsilon in the cliff lab and compare table RMSE against exact Q* with the online return; then read the audit plate.',
+    'Mistake to avoid: an already-optimal greedy policy does not mean the table is right, and fixed alpha/epsilon tracks rather than converges.',
+    'Check understanding by explaining why gamma controls delayed reward while alpha controls update size and noise floor.',
   ),
   'rl-exploration': cardSet(
     'Exploration buys information about actions the current estimates cannot rank, and cumulative regret prices every exploratory pull against the best arm.',

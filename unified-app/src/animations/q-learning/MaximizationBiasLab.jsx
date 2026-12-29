@@ -33,7 +33,7 @@ export default function MaximizationBiasLab() {
           <div className="rounded-xl border bg-white p-4"><span className="text-xs text-slate-500">Mean Q(B)</span><strong className="mt-1 block text-2xl">{single.actionMeans[1].toFixed(2)}</strong></div>
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-4"><span className="text-xs text-rose-700">E[max Q]</span><strong className="mt-1 block text-2xl">{single.meanOfMax.toFixed(2)}</strong></div>
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-4"><span className="text-xs text-rose-700">Max bias</span><strong className="mt-1 block text-2xl">+{single.bias.toFixed(2)}</strong></div>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4"><span className="text-xs text-emerald-700">Independent select/evaluate mean</span><strong className="mt-1 block text-2xl">{doubleMean.toFixed(2)}</strong></div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4"><span className="text-xs text-emerald-700">Cross-paired select/evaluate mean</span><strong className="mt-1 block text-2xl">{doubleMean.toFixed(2)}</strong></div>
         </div>
 
         <div className="mt-4 overflow-x-auto rounded-xl border bg-white">
@@ -43,7 +43,7 @@ export default function MaximizationBiasLab() {
           </table>
         </div>
 
-        <p className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong>Double Q idea:</strong> use one estimator to choose the action and another independent estimator to evaluate it. Decoupling those jobs reduces the positive feedback created by maximizing the same noisy values used for evaluation.</p>
+        <p className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong>Double Q idea:</strong> use one estimator to choose the action and another independent estimator to evaluate it. (This toy cross-pairs the same four rows for selection and evaluation, which already averages to 0; a real Double Q keeps two separately updated tables.) Decoupling those jobs reduces the positive feedback created by maximizing the same noisy values used for evaluation.</p>
       </section>
     </div>
   );

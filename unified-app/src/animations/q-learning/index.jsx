@@ -6,6 +6,7 @@ const MaximizationBiasLab = lazy(() => import('./MaximizationBiasLab'));
 const TablePanel = lazy(() => import('./TablePanel'));
 const AlgorithmPanel = lazy(() => import('./AlgorithmPanel'));
 const TrainingPanel = lazy(() => import('./TrainingPanel'));
+const QLearningAuditLab = lazy(() => import('./QLearningAuditLab'));
 
 const tabs = [
   { id: 'bias', label: '0. Max Bias', icon: AlertTriangle },
@@ -54,6 +55,9 @@ export default function QLearningAnimation() {
 
       <div className="flex-1 overflow-auto">
         {renderPanel()}
+        <div className="px-8 pb-8">
+          <Suspense fallback={<LoadingPanel />}><QLearningAuditLab /></Suspense>
+        </div>
         <div className="px-8 pb-8">
           <AssessmentPanel lessonId="q-learning" title="Q-Learning check" />
         </div>

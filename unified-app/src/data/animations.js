@@ -395,7 +395,7 @@ export const categories = [
       { id: 'mdp-formalism', name: 'MDP Formalism', icon: Workflow, description: 'States, actions, rewards, transitions, and discounting' },
       { id: 'value-iteration', name: 'Value Iteration', icon: Calculator, description: 'Bellman backups for planning with a known model' },
       { id: 'policy-iteration', name: 'Policy Iteration', icon: GitBranch, description: 'Alternate policy evaluation and policy improvement' },
-      { id: 'q-learning', name: 'Q-Learning', icon: Brain, description: 'Value-based learning algorithm' },
+      { id: 'q-learning', name: 'Q-Learning: Off-Policy, Optimistic Max', icon: Brain, description: 'Off-policy TD control priced against exact Q*: exploration coverage, maximisation bias growing with action count, constant-alpha noise floor, terminal phantom and the deadly triad' },
       { id: 'rl-exploration', name: 'Exploration vs Exploitation', icon: Shuffle, description: 'The exploration-exploitation tradeoff' },
       { id: 'policy-gradients', name: 'Policy Gradients', icon: TrendingUp, description: 'Improve action probabilities using returns and log-probability gradients' },
       { id: 'actor-critic', name: 'Actor-Critic', icon: Users, description: 'Pair a policy actor with a value critic for lower-variance updates' },
@@ -2101,6 +2101,12 @@ const CURRICULUM_OVERRIDES = {
     difficulty: 'intermediate',
     estimatedMinutes: 20,
     prerequisites: ['value-iteration', 'expected-value-variance'],
+    learningObjectives: [
+      'Explain why the target policy can differ from the behaviour policy',
+      'Price maximisation bias and what double estimation trades it for',
+      'State the coverage and step-size conditions exact convergence needs',
+    ],
+    commonMisconception: 'A learned greedy policy that already acts optimally does not mean the Q-table is right; untried actions can still hold optimistic stale values.',
   },
   'policy-gradients': {
     difficulty: 'intermediate',

@@ -126,13 +126,15 @@ function ReplayCard({ transition }) {
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="State → action" value={`[${transition.state.join(',')}] ${action.label}`} detail={`reward ${transition.reward}`} />
         <Metric label="Next state" value={`[${transition.nextState.join(',')}]`} detail={transition.hitCliff ? 'cliff hit → reset' : transition.terminal ? 'terminal goal' : `next behavior ${nextBehavior?.label ?? '—'}`} />
-        <Metric label="Bootstrap" value={bootstrapAction ? `${bootstrapAction.label} · ${transition.bootstrapValue.toFixed(2)}` : '0.00'} detail={transition.algorithm === 'q-learning' ? 'greedy next action' : 'actual next behavior action'} />
+        <Metric label="Bootstrap" value={bootstrapAction ? `${bootstrapAction.label} · ${transition.bootstrapValue.toFixed(2)}` : '0.00'} detail={transition.terminal ? 'terminal: not read' : transition.algorithm === 'q-learning' ? 'greedy next action' : 'actual next behavior action'} />
         <Metric label="TD error" value={transition.tdError.toFixed(2)} detail={`target ${transition.target.toFixed(2)} − old Q ${transition.currentValue.toFixed(2)}`} />
       </div>
 
       <div className="mt-4 rounded-xl bg-slate-950 p-4 font-mono text-sm leading-7 text-cyan-100">
-        target = {targetRule}<br />
-        target = {transition.reward.toFixed(2)} + γ × {transition.bootstrapValue.toFixed(2)} = {transition.target.toFixed(2)}<br />
+        target = {transition.terminal ? 'r (terminal: no bootstrap)' : targetRule}<br />
+        target = {transition.terminal
+          ? `${transition.reward.toFixed(2)} = ${transition.target.toFixed(2)}`
+          : `${transition.reward.toFixed(2)} + γ × ${transition.bootstrapValue.toFixed(2)} = ${transition.target.toFixed(2)}`}<br />
         Q ← {transition.currentValue.toFixed(2)} + α × ({transition.target.toFixed(2)} − {transition.currentValue.toFixed(2)}) = {transition.updatedValue.toFixed(2)}
       </div>
     </div>

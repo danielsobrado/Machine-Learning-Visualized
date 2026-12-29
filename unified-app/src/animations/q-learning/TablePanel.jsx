@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
+import { exactGridQ } from './qLearningAuditModel.js';
 
 export default function TablePanel() {
     // 3x3 Grid
@@ -26,16 +27,10 @@ export default function TablePanel() {
         setQTable(newTable);
     };
 
-    // Pre-fill with a learned policy
+    // Exact Q* for the stated MDP, solved by value iteration in the
+    // audit model — not hand-typed "learned" values.
     const loadLearned = () => {
-        const newTable = JSON.parse(JSON.stringify(qTable));
-        // Path to goal (2,2)
-        newTable[0][0].right = 5; newTable[0][0].down = 5;
-        newTable[0][1].right = 6;
-        newTable[0][2].down = 7;
-        newTable[1][2].down = 8;
-        newTable[2][2] = { up: 0, down: 0, left: 0, right: 0 }; // Goal
-        setQTable(newTable);
+        setQTable(exactGridQ());
     };
 
     return (
@@ -46,6 +41,8 @@ export default function TablePanel() {
                     The agent's brain is a table of values: <strong>Q(State, Action)</strong>.
                     <br />
                     "If I am in State S and take Action A, how much total reward do I expect?"
+                    <br />
+                    <span className="text-sm">Exact Q* below assumes deterministic moves (walls clamp), step reward −1, goal reward +10 and terminal, γ=0.9.</span>
                 </p>
             </div>
 
@@ -105,7 +102,7 @@ export default function TablePanel() {
                         onClick={loadLearned}
                         className="mt-6 px-6 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg font-bold shadow-lg"
                     >
-                        Load Learned Policy
+                        Load exact Q*
                     </button>
                 </div>
 
