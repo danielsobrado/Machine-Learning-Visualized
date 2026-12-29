@@ -306,7 +306,7 @@ export const categories = [
       { id: 'svd', name: 'SVD: Optimal, Not Unique', icon: ArrowRightLeft, description: 'Eckart-Young norms, sign and degeneracy, centering, randomized sketches, noise floor' },
       { id: 'qr-decomposition', name: 'QR Decomposition: Orthogonality Is Earned', icon: Boxes, description: 'Gram-Schmidt stability variants, Householder sign, pivoting, Kahan rank trap, least squares vs normal equations' },
       { id: 'gradient-descent', name: 'Gradient Descent: Conditioning Sets the Budget', icon: TrendingUp, description: 'Stability limit 2/L, condition number, momentum square root, SGD noise floor' },
-      { id: 'optimization', name: 'Optimization Landscape', icon: Target, description: 'Exploring loss surfaces and minima' },
+      { id: 'optimization', name: 'Optimization: Geometry Before Updates', icon: Target, description: 'Convexity, saddle odds and escape, Newton cost and failure modes, KKT constraints and penalty pricing' },
       { id: 'linear-regression', name: 'Linear Regression: BLUE, With Conditions', icon: LineChart, description: 'OLS assumptions, influence, heteroscedasticity, attenuation and collinearity' },
     ],
   },

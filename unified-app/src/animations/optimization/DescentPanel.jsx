@@ -38,7 +38,10 @@ export default function DescentPanel() {
         if (!isRunning) return;
 
         const interval = setInterval(() => {
-            setStep(s => s + 1);
+            setStep(s => {
+                if (s >= 300) setIsRunning(false);
+                return s + 1;
+            });
 
             // SGD Update
             setSgdPath(prev => {
@@ -168,9 +171,9 @@ export default function DescentPanel() {
             <div className="max-w-3xl w-full text-center mb-8">
                 <h2 className="text-3xl font-bold text-emerald-600 mb-4">SGD vs Adam</h2>
                 <p className="text-lg text-slate-300 leading-relaxed">
-                    <strong>SGD (Red)</strong>: Gets stuck bouncing back and forth in steep valleys (jittery).
+                    <strong>SGD (Red)</strong>: Crawls along the shallow direction; push the rate past 0.25 and it starts bouncing across the steep one, past 0.5 it diverges.
                     <br />
-                    <strong>Adam (Green)</strong>: Uses <em>Momentum</em> and <em>Adaptive Rates</em> to smooth out the path and accelerate.
+                    <strong>Adam (Green)</strong>: Steps about one learning rate per coordinate whatever the gradient scale, so a shared rate is not a fair race — the update-rule comparison lives in the Optimizers lesson.
                 </p>
             </div>
 
@@ -185,7 +188,7 @@ export default function DescentPanel() {
                             <span className="font-mono font-bold text-emerald-600">{learningRate.toFixed(3)}</span>
                         </div>
                         <input
-                            type="range" min="0.001" max="0.1" step="0.001"
+                            type="range" min="0.001" max="0.6" step="0.001"
                             value={learningRate}
                             onChange={(e) => setLearningRate(parseFloat(e.target.value))}
                             className="w-full accent-emerald-400"
@@ -214,7 +217,7 @@ export default function DescentPanel() {
                     <div className="bg-slate-900 p-4 rounded-lg text-sm text-slate-300 space-y-2">
                         <div className="flex items-center gap-2">
                             <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                            <span><strong>SGD:</strong> Simple gradient descent. Struggles with different scales (steep Y, shallow X).</span>
+                            <span><strong>SGD:</strong> Simple gradient descent. One rate must serve both scales (steep Y, shallow X).</span>
                         </div>
                         <div className="flex items-center gap-2">
                             <div className="w-3 h-3 rounded-full bg-emerald-500"></div>

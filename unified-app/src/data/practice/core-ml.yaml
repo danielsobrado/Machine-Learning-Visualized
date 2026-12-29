@@ -137,12 +137,12 @@ optimization:
       answer: 0 - k * d ^ 2
       traps: { k * d ^ 2: 'The y part has a minus sign, so this direction leads down.' }
       steps: ['x stays 0, so only −{k}y² matters.', '−{k} × {d}² = {= 0-k*d^2}.', 'Moving in x would raise the loss instead. Up one way and down the other is a saddle.']
-    - ask: The loss is {s}x² + {l}y². With too large a learning rate, each step lands further from the valley than it started. What is the largest rate that just avoids this?
-      with: { s: [2, 3], l: [10, 40, 100] }
-      answer: 1 / l
-      digits: 3
-      traps: { 1 / s: 'The steepest direction sets the limit.', 2 / l: 'The gradient of {l}y² is {= 2*l}y.' }
-      steps: ['A step in y gives y − rate × {= 2*l}y = (1 − {= 2*l} × rate) × y.', 'It stays in reach while {= 2*l} × rate is at most 2.', 'Rate = 2 ÷ {= 2*l} = {= 1/l}. The flat x direction then crawls.']
+    - ask: Minimise ½[(x − {a})² + (y − {a})²] subject to x + y ≤ {c}. The optimum sits on the boundary at ({= c/2}, {= c/2}). What is the KKT multiplier λ?
+      with: { a: [2, 3], c: [1, 2] }
+      answer: a - c / 2
+      digits: 2
+      traps: { a - c: 'The boundary point is c/2 in each coordinate, not c.', c / 2: 'That is the optimum coordinate, not the multiplier balancing the gradient.' }
+      steps: ['At the optimum the gradient is ({= c/2} − {a}, {= c/2} − {a}).', 'Stationarity needs gradient + λ(1, 1) = 0, so λ = {a} − {= c/2} = {= a-c/2}.', 'The gradient is not zero: every feasible step is uphill, and λ prices tightening the constraint.']
     - ask: Two runs with different seeds end with different weights and the same loss. What does that tell you?
       pick: The landscape has many equally good spots
       not:
@@ -156,21 +156,21 @@ optimization:
         - ['Count the right answers instead of the wrong ones', 'That is just as flat.']
       why: A count is a staircase and has no slope to follow.
   build:
-    title: Compare optimisers on a narrow valley
-    task: 'The loss is ½(a·x² + b·y²). From [x, y] run `steps` steps of v = momentum·v + gradient, then position −= rate·v, with v starting at 0. Return the final loss.'
-    fn: valleyLoss(start, a, b, rate, momentum, steps)
-    example: [[[1, 1], 1, 10, 0.1, 0, 1], 0.405]
-    more: [[[1, 1], 1, 10, 0.1, 0.9, 50], [[2, -1], 1, 100, 0.03, 0, 5]]
-    hints: ['The gradient is [a·x, b·y].', Each coordinate has its own velocity., Momentum 0 is plain gradient descent.]
+    title: Projected gradient descent on a box
+    task: 'Minimise ½‖x − target‖² over the box [lo, hi] in each coordinate. From `start`, run `steps` rounds of a gradient step of size `rate` followed by projection back into the box. Return the final point.'
+    fn: projectedDescent(start, target, rate, steps, lo, hi)
+    example: [[[0, 0], [2, -2], 0.5, 1, -1, 1], [1, -1]]
+    more: [[[0, 0], [0.5, 0.5], 0.5, 2, -1, 1], [[1, 1], [0, 0], 0.25, 3, -1, 1]]
+    hints: ['The gradient at x points from the target to x.', Projection onto a box acts coordinate by coordinate., 'If the target is inside the box, the constraint eventually stops mattering.']
     solution: |
-      const curvature = [a, b];
-      let position = [...start];
-      let velocity = [0, 0];
+      let point = [...start];
       for (let step = 0; step < steps; step += 1) {
-        velocity = velocity.map((value, axis) => momentum * value + curvature[axis] * position[axis]);
-        position = position.map((value, axis) => value - rate * velocity[axis]);
+        point = point.map((value, axis) => {
+          const stepped = value - rate * (value - target[axis]);
+          return Math.min(hi, Math.max(lo, stepped));
+        });
       }
-      return position.reduce((sum, value, axis) => sum + 0.5 * curvature[axis] * value ** 2, 0);
+      return point;
   drills:
     warmups:
       optimizer-sgd-update:
@@ -188,17 +188,17 @@ optimization:
           return a < 0 && b < 0 ? 'maximum' : 'saddle';
         hint: "Look at the signs only."
         learned: "With a million directions, all of them would have to curve upwards for a minimum. Saddles are far more common."
-      - title: "It works until it explodes"
-        task: "On a bowl with the given curvatures, gradient descent stays stable below 2 ÷ curvature for each direction. maxRate should return the limit that is safe for all directions."
-        fn: "maxRate(curvatures)"
-        example: [[[1,10]], 0.2]
-        more: [[[4]],[[0.5,2,8]]]
+      - title: "Newton needs the curvature too"
+        task: "One Newton step on the loss x⁴ from the point x, using both slope and curvature. Return the next point."
+        fn: "newtonQuartic(x)"
+        example: [[3], 2]
+        more: [[-3],[0.75]]
         broken: |
-          return 2 / Math.min(...curvatures);
+          return x - 4 * x ** 3;
         solution: |
-          return 2 / Math.max(...curvatures);
-        hint: "Try the result on the steepest direction."
-        learned: "The steepest direction sets the speed limit, and the flat ones have to crawl along. Momentum and scaling fight exactly this."
+          return x - (4 * x ** 3) / (12 * x * x);
+        hint: "The broken version steps by the slope alone, as if the curvature were 1."
+        learned: "Newton divides slope by curvature. On x⁴ that only shrinks x by a third each step, because the curvature vanishes at the optimum."
       - title: "Find a rate that works"
         task: "The loss is w⁴ with gradient 4w³. Start with `rate` and halve it until one step from w really lowers the loss. Return that rate."
         fn: "backtrack(w, rate)"

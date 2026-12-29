@@ -59,7 +59,13 @@ export function classifyTrace(trace) {
 
   const escapingParameterSpace = lastMagnitude > firstMagnitude * 1.5
     && Math.abs(last) > Math.abs(first) * 2 + 0.1;
-  if (!Number.isFinite(last) || maxMagnitude > 50 || escapingParameterSpace) return 'diverged';
+  if (!Number.isFinite(last)) return 'diverged';
+  // Running away while the objective falls is escaping a saddle into a region
+  // unbounded below, not diverging: the iterates are doing their job on a
+  // problem with no minimizer in that direction.
+  if (maxMagnitude > 50 && last < first) return 'unbounded below';
+  if (escapingParameterSpace && last < first) return 'escaped downhill';
+  if (maxMagnitude > 50 || escapingParameterSpace) return 'diverged';
   if (last < first * 0.1) return 'converging';
   if (last < first) return 'improving slowly';
   return 'not improving';

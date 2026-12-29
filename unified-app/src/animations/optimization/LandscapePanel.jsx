@@ -106,9 +106,9 @@ export default function LandscapePanel() {
         <div className="w-full min-h-[500px] overflow-hidden relative border border-[var(--ds-rule)] bg-[var(--ds-paper)]">
             <div className="absolute top-4 left-4 z-10 border border-[var(--ds-rule)] bg-[var(--ds-paper)]/90 p-4 text-[var(--ds-ink)] pointer-events-none max-w-sm">
                 <h3 className="font-bold text-lg text-[var(--ds-accent)]">The Loss Landscape</h3>
-                <p className="text-sm">The surface rotates slowly to reveal the training objective.</p>
+                <p className="text-sm">An illustrative non-convex surface, f(x, y) = 0.2(x² + y²) − 0.5·cos(2x)·cos(2y), rotating for inspection. No optimizer runs on it here.</p>
                 <p className="text-xs text-[var(--ds-mute)] mt-2">
-                    Training moves parameters toward the lowest visible region.
+                    The marker sits at the global minimum (0, 0), f = −0.5. The ripples are local minima and saddles a local method can meet first.
                 </p>
             </div>
             <div ref={containerRef} className="min-h-[500px]" />

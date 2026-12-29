@@ -65,6 +65,7 @@ export default function OptimizationBoundaryLab() {
               })}
             </div>
             <div className="mt-3 flex items-center justify-between font-mono text-xs text-slate-400"><span>step 0</span><ArrowRight size={16} /><span>step 18</span></div>
+            <p className="mt-2 text-xs leading-5 text-slate-400">Bars are log-scaled |loss| and saturate at the top of the chart; hover a bar for its exact value. Escaping a saddle downhill is success on an unbounded problem, not divergence.</p>
           </section>
         </div>
       </section>
