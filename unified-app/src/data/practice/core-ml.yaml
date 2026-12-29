@@ -344,11 +344,11 @@ train-validation-test-split:
         - ['Fitting the weights', 'That is the training set.']
         - ['Reporting the final result', 'That is the test set.']
       why: Every choice you make on a set uses it up a little.
-    - ask: You have {n} rows and use {a}% for training and {b}% for validation. How many are left for the test?
-      with: { n: [1000, 20000], a: [70, 80], b: [10, 15] }
-      answer: n * (100 - a - b) / 100
-      traps: { n * (100 - a) / 100: 'Take off the validation part, too.' }
-      steps: ['Left: 100 − {a} − {b} = {= 100-a-b}%.', '{n} × {= (100-a-b)/100}.', '{= n*(100-a-b)/100} rows.']
+    - ask: Your test set has {n} rows and accuracy near 50%. What is the standard error of the accuracy, in points?
+      with: { n: [100, 400, 10000] }
+      answer: 50 / sqrt(n)
+      traps: { 25 / sqrt(n): 'That is the variance of one row, not its square root scaled.', 50 / n: 'Precision improves with the square root of rows, not linearly.' }
+      steps: ['One row at 50% has variance 0.25, so the mean of {n} has variance 0.25/{n}.', 'Standard error is the square root, times 100 for points.', '50/√{n} = {= 50/sqrt(n)} points.']
     - ask: A test set of {n} rows gives a margin of error of ±{m} points. How many rows do you need for ±{= m/2} points?
       with: { n: [500, 1000], m: [2, 4] }
       answer: 4 * n
@@ -360,19 +360,19 @@ train-validation-test-split:
         - ['30 scans are far too many for one patient', 'More scans are good, if they stay together.']
         - ['Scans of patients cannot be used for training', 'They can.']
       why: Split by patient and not by scan.
-    - ask: You looked at the test score, changed the model and tested again, ten times. What do you have now?
-      pick: A second validation set
+    - ask: Recipe frozen, you refit on train+validation and test once. What does the test score estimate, and what did validation estimate?
+      pick: Test judges the refit; validation judged the smaller train-only model
       not:
-        - ['A more reliable test score', 'It is more optimistic with every look.']
-        - ['A larger training set', 'No weights were fitted on it.']
-      why: You need fresh data for an honest final number.
+        - ['Both estimate the shipped refit equally well', 'Validation never saw the refit; it scored the train-only model.']
+        - ['The refit is invalid because validation rows were trained on', 'That is allowed once the recipe is frozen; only the monitor is lost.']
+      why: Refitting gains data but spends the held-out monitor; an untouched test stays honest, deciding to refit from it would not.
   build:
     title: Split by group
     task: 'Rows have a `group`. Go through the groups in order of first appearance, and put each into the set that is furthest below its target share in rows. Targets are { train, validation, test } fractions of all rows. Ties go in that order. Return the row indexes of each set.'
     fn: splitByGroup(rows, targets)
     example: [[[{ group: a }, { group: a }, { group: b }, { group: c }], { train: 0.5, validation: 0.25, test: 0.25 }], { train: [0, 1], validation: [2], test: [3] }]
     more: [[[{ group: x }, { group: y }, { group: x }, { group: z }, { group: z }, { group: w }], { train: 0.6, validation: 0.2, test: 0.2 }]]
-    hints: ['Missing rows of a set = target × all rows − rows it already has.', Collect the row indexes of every group in a Map., 'Compare with >, so that the first set wins a tie.']
+    hints: ['Track how far each set still is below its target share of all rows.', 'Group the row indexes first, then place whole groups one at a time.', 'On a tie, the earlier set in the order wins.']
     solution: |
       const groups = new Map();
       rows.forEach(({ group }, index) => groups.set(group, [...(groups.get(group) ?? []), index]));
@@ -389,17 +389,15 @@ train-validation-test-split:
         task: "Return false if any row belongs to more than one of the three sets."
         hint: "Training rows must not turn up in either of the other two sets."
     steps:
-      - title: "How many rows for each part?"
-        task: "Return { train, validation, test } as numbers of rows. Round the first two down, and give the rest to the test set."
-        fn: "splitSizes(rows, trainShare, validationShare)"
-        example: [[1000,0.7,0.15], {"train":700,"validation":150,"test":150}]
-        more: [[7,0.6,0.2],[10,0.5,0.5]]
+      - title: "Size the test by precision"
+        task: "Return the smallest whole number of test rows whose 95% interval half-width is at most the given value, at worst-case accuracy. The multiplier is 1.96."
+        fn: "requiredTestRows(halfWidth)"
+        example: [[0.01], 9604]
+        more: [[0.02],[0.05]]
         solution: |
-          const train = Math.floor(rows * trainShare);
-          const validation = Math.floor(rows * validationShare);
-          return { train, validation, test: rows - train - validation };
-        hint: "Do not round three times. One part has to absorb the remainder."
-        learned: "Computing the last part as the rest makes sure that no row is lost."
+          return Math.ceil((1.96 * 1.96 * 0.25) / (halfWidth * halfWidth));
+        hint: "Worst case is accuracy one half; rows must round up, never down."
+        learned: "A percentage recipe cannot promise precision; the row count does."
       - title: "The model has seen the future"
         task: "Rows are { time, value } in random order. splitByTime should put the earliest share of the rows into train and the later ones into test. Return the times. Right now the two parts overlap in time."
         fn: "splitByTime(rows, trainShare)"

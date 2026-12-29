@@ -316,7 +316,7 @@ export const categories = [
     icon: Target,
     color: 'from-cyan-600 to-blue-600',
     items: [
-      { id: 'train-validation-test-split', name: 'Train / Validation / Test Split', icon: Shuffle, description: 'Separating data for learning, tuning, and honest evaluation' },
+      { id: 'train-validation-test-split', name: 'Split: Proportions Are Not Precision', icon: Shuffle, description: 'Test-size precision, stratification variance, grouped effective n, embargo, refit caveat and exact test-reuse optimism' },
       { id: 'cross-validation', name: 'Cross-Validation: Estimator, Not Oracle', icon: GitBranch, description: 'K bias, exact LOOCV, selection leakage, corrected fold SE and the one-SE rule' },
       { id: 'data-leakage-deep-dive', name: 'Data Leakage: Every Leak Has a Price', icon: ShieldCheck, description: 'Target, duplicate, temporal and test-selection leaks priced against the honest score' },
       { id: 'feature-scaling-preprocessing', name: 'Feature Scaling: Units Are a Prior', icon: Scale, description: 'Standardization, min-max and robust scaling, tree invariance, ridge penalty rescaling, fit-on-test leakage and one-hot scaling' },
@@ -801,11 +801,11 @@ const CURRICULUM_OVERRIDES = {
     estimatedMinutes: 15,
     prerequisites: ['linear-regression'],
     learningObjectives: [
-      'Explain why training, validation, and test data must stay separate',
-      'Choose split sizes that preserve enough examples for learning and evaluation',
-      'Identify how repeated test-set tuning creates data leakage',
+      'Size a test set from the interval the decision needs, not from a percentage recipe',
+      'Price stratification, grouping, embargo and distribution shift in effective rows',
+      'State what refitting on train+validation gains and what its validation score no longer estimates',
     ],
-    commonMisconception: 'A high test score is not trustworthy if the test set influenced model choices during development.',
+    commonMisconception: '80/10/10 is not a precision guarantee: 10% of 1,000 rows is a ±9.8-point interval, while 1% of 100,000 is ±3.1 points.',
   },
   'cross-validation': {
     difficulty: 'beginner',

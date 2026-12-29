@@ -45,8 +45,11 @@ export function splitCounts(total, validationPercent = DEFAULT_SPLIT.validation,
     throw new RangeError('validationPercent + testPercent must be less than 1');
   }
 
-  const test = Math.max(1, Math.round(total * testPercent));
-  const validation = Math.max(1, Math.round(total * validationPercent));
+  const test = Math.round(total * testPercent);
+  const validation = Math.round(total * validationPercent);
+  if (test < 1 || validation < 1) {
+    throw new RangeError('split ratios round to an empty validation or test partition; use larger shares or more rows');
+  }
   const train = total - validation - test;
   if (train < 1) {
     throw new RangeError('split ratios leave no training rows after rounding');
@@ -68,13 +71,13 @@ export function assignByMode(mode, validationPercent, testPercent, rows = TRAIN_
 
 export function positiveRate(rows) {
   if (!Array.isArray(rows)) throw new TypeError('rows must be an array');
-  if (!rows.length) return 0;
+  if (!rows.length) return null;
   return rows.filter((row) => row.y === 1).length / rows.length;
 }
 
 export function meanX(rows) {
   if (!Array.isArray(rows)) throw new TypeError('rows must be an array');
-  if (!rows.length) return 0;
+  if (!rows.length) return null;
   return rows.reduce((sum, row) => sum + row.x, 0) / rows.length;
 }
 
@@ -249,7 +252,7 @@ function stratifiedSplit(rows, counts) {
   const remaining = { ...counts };
   const groups = [...new Set(rows.map((row) => row.y))]
     .sort((a, b) => a - b)
-    .map((label) => rows.filter((row) => row.y === label));
+    .map((label) => rows.filter((row) => row.y === label).sort((a, b) => randomRank(a) - randomRank(b)));
 
   groups.forEach((group, groupIndex) => {
     const allocation = groupIndex === groups.length - 1

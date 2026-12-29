@@ -202,11 +202,11 @@ export const LEARNING_CARD_OVERRIDES = {
   ),
   'train-validation-test-split': cardSet(
     'Data splitting solves the problem of measuring generalization without letting evaluation data shape the model.',
-    'Training is practice, validation is coaching, and the test set is the final exam.',
-    'The math separates D into train, validation, and test slices with different jobs.',
-    'Manipulate validation and test percentages and watch how much data remains for fitting.',
-    'Mistake to avoid: repeated test-set tuning quietly turns the test set into validation data.',
-    'Check understanding by identifying which split should guide threshold or hyperparameter choices.',
+    'Training is practice, validation is coaching, and the test set is the final exam — sized by the precision the decision needs.',
+    'The math separates D into train, validation, and test slices; accuracy standard error is sqrt(p(1-p)/n_test), so proportions say nothing without n.',
+    'Manipulate test rows and watch the interval shrink with the square root; 10% of 1,000 is ±9.8 points, 1% of 100,000 is ±3.1.',
+    'Mistake to avoid: stratification fixes label counts only — entities, time and shift still drift, and repeated test tuning turns test into validation.',
+    'Check understanding: compute the test rows for a ±1-point interval (9,604) and the exact best-of-20 test-reuse optimism.',
   ),
   'cross-validation': cardSet(
     'Cross-validation estimates generalization by rotating held-out folds, but the estimate itself has bias and variance.',

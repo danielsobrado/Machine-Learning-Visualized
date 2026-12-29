@@ -4,6 +4,7 @@ import PreprocessingLeakageLab from './PreprocessingLeakageLab.jsx';
 import SplitStrategyLab from './SplitStrategyLab.jsx';
 import TestContaminationLab from './TestContaminationLab.jsx';
 import TrainServeSkewLab from './TrainServeSkewLab.jsx';
+import SplitAuditLab from './SplitAuditLab.jsx';
 import {
   DEFAULT_SPLIT,
   PREPROCESSING_LEAKAGE_DEMO,
@@ -37,7 +38,7 @@ export default function TrainValidationTestWorkbench() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-black uppercase tracking-wide text-slate-500">Evaluation foundations</p>
-            <h2 className="mt-1 text-2xl font-black text-slate-950">Train / Validation / Test Split</h2>
+            <h2 className="mt-1 text-2xl font-black text-slate-950">Split: Proportions Are Not Precision</h2>
             <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-700">
               A split is an independence contract, not an 80/10/10 recipe. The boundary must match deployment, development feedback must stay out of the final test, learned preprocessing must respect the boundary, and production must compute the same inputs evaluated offline.
             </p>
@@ -67,6 +68,7 @@ export default function TrainValidationTestWorkbench() {
         onTestSizeChange={setTestSize}
       />
       <TrainServeSkewLab contractId={contractId} onContractChange={setContractId} />
+      <SplitAuditLab />
 
       <section className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-5">

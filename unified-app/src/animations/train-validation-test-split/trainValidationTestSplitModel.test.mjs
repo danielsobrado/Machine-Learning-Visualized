@@ -121,3 +121,11 @@ test('legacy diagnostics remain stable and interpretable', () => {
   assert.ok(positiveRate(splits.train) >= 0 && positiveRate(splits.train) <= 1);
   assert.ok(driftGap(splits.train, splits.test) > 0);
 });
+
+test('audit fixes: empty partitions and empty rates are explicit, stratification is not time-ordered', () => {
+  assert.throws(() => splitCounts(24, 0.01, 0.2), RangeError);
+  assert.equal(positiveRate([]), null);
+  const splits = assignByMode('stratified', 0.2, 0.2);
+  const testTimes = splits.test.map((row) => row.time);
+  assert.ok(Math.min(...testTimes) < 20, 'stratified test rows must not be only the latest rows');
+});
