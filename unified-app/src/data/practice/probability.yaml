@@ -132,19 +132,19 @@ conditional-probability:
         - ['Yes, since the share of survivors with a belt is so high', 'Almost everyone wears one.']
         - ['No, belts have no effect', 'That does not follow either.']
       why: You need P(survive | belt) against P(survive | no belt).
-    - ask: Two events are independent. What does learning about one tell you about the other?
-      pick: Nothing
+    - ask: 'An ad was shown only to people a model expected to click. From those logs you estimate how often everyone would click if shown it. What goes wrong?'
+      pick: 'The logs only cover likely clickers, so the estimate runs high'
       not:
-        - ['That it cannot happen', 'That would be mutually exclusive, which is strong dependence.']
-        - ['That it is more likely', 'Then they would not be independent.']
-      why: 'P(A | B) = P(A).'
+        - ['Nothing, as long as the log has many rows', 'More rows from the same selected group keep the same bias.']
+        - ['The estimate runs low, since keen clickers were left out', 'Keen clickers are exactly who was let in.']
+      why: 'You measured the chance of a click given being selected, not given being shown the ad. The condition is part of the number.'
   build:
     title: Conditional probability from data
-    task: 'Return { conditional, independent } for the events `event` and `given`, which are objects such as { sky: "grey" }. A row matches if all its listed values are equal. conditional = P(event | given), or null if no row matches given. independent is true if |P(event and given) − P(event) × P(given)| < 0.01.'
+    task: 'Return { conditional, independent } for the events `event` and `given`, which are objects such as { sky: "grey" }. A row matches if all its listed values are equal. conditional = P(event | given), or null if no row matches given. independent is true if the share with both differs from the product of the two separate shares by less than 0.01.'
     fn: condition(rows, event, given)
     example: [[[{ sky: grey, rain: true }, { sky: grey, rain: false }, { sky: blue, rain: false }, { sky: blue, rain: false }], { rain: true }, { sky: grey }], { conditional: 0.5, independent: false }]
     more: [[[{ a: 1, b: 1 }, { a: 1, b: 2 }, { a: 2, b: 1 }, { a: 2, b: 2 }], { a: 1 }, { b: 2 }], [[{ a: 1 }], { a: 1 }, { a: 7 }]]
-    hints: [Object.entries lists the wanted keys and values., Count three things. Rows with event, rows with given, rows with both., Handle the empty group first.]
+    hints: ['A row matches when every listed key has the wanted value.', Count three things. Rows with event, rows with given, rows with both., Handle the empty group first.]
     solution: |
       const matches = (wanted) => (row) => Object.entries(wanted).every(([key, value]) => row[key] === value);
       const share = (test) => rows.filter(test).length / rows.length;
@@ -209,11 +209,13 @@ bayes-rule-ml:
       digits: 1
       traps: { s: 'That is how often sick people test positive.', 100 - f: 'That ignores how rare the disease is.' }
       steps: ['Of 10,000 people, sick and positive: {= p*s}.', 'Healthy and positive: {= (100-p)*f}.', '{= p*s} ÷ {= p*s+(100-p)*f} = {= 100*p*s/(p*s+(100-p)*f)}%.']
-    - ask: 'The odds of an event are {a} to 1 against. The evidence is {l} times more likely if the event is true. What are the new odds in favour?'
+    - ask: 'The odds of an event are {a} to 1 against. The evidence is {l} times more likely if the event is true. What is the new probability, in percent?'
       with: { a: [10, 99], l: [20, 5, 50] }
-      answer: l / a
-      traps: { l: 'Multiply it by the odds you had before.' }
-      steps: ['Odds before: 1 ÷ {a} = {= 1/a}.', '× {l}.', '{= l/a} to 1.']
+      answer: 100 * l / (l + a)
+      unit: '%'
+      digits: 1
+      traps: { 100 * l / a: 'Those are the new odds written as a percent. Odds still need turning into a probability.', 100 / (a + 1): 'That is the probability before the evidence.' }
+      steps: ['Odds before: 1 to {a}. The evidence multiplies them by {l}.', 'New odds: {l} to {a} in favour.', 'As a probability: {l} out of {= l+a} cases, {= 100*l/(l+a)}%.']
     - ask: A model trained on a set with 50% fraud is used where fraud is 0.1%. Its probabilities are far too high. Why?
       pick: It learned the wrong starting belief
       not:
@@ -232,7 +234,7 @@ bayes-rule-ml:
     fn: updateBelief(prior, evidence, goal)
     example: [[0.01, [{ ifTrue: 0.9, ifFalse: 0.05 }, { ifTrue: 0.9, ifFalse: 0.05 }], 0.5], { history: [0.1538, 0.766], needed: 2 }]
     more: [[0.5, [{ ifTrue: 0.1, ifFalse: 0.8 }], 0.9], [0.9, [{ ifTrue: 0.5, ifFalse: 0.5 }], 0.8]]
-    hints: ['New belief = belief × ifTrue ÷ (belief × ifTrue + (1 − belief) × ifFalse).', Each belief feeds into the next., findIndex gives −1 if the goal is never reached.]
+    hints: ['Weigh each case by how well it explains the evidence, then rescale the two weights so they add to one.', Each belief feeds into the next., 'The first position that reaches the goal may not exist. Mind that case.']
     solution: |
       let belief = prior;
       const history = evidence.map(({ ifTrue, ifFalse }) => {
@@ -697,7 +699,7 @@ expected-value-variance:
       answer: k * sqrt(v)
       traps: { k ^ 2 * v: 'That is the variance. Take its root.', k * v: 'Turn the variance into a standard deviation first.' }
       steps: ['Standard deviation of X: √{v} = {= sqrt(v)}.', 'Stretching by {k} stretches the spread by {k}.', '{= k*sqrt(v)}. The variance would grow by {= k^2}.']
-    - ask: 'Someone adds up variances of two shares that always move together: Var(X + Y) = Var(X) + Var(Y). What is missing?'
+    - ask: 'Someone adds up the variances of two shares that always move together, and nothing else. What is missing?'
       pick: Twice the covariance
       not:
         - ['The product of the means', 'Means do not affect the variance.']
@@ -715,7 +717,7 @@ expected-value-variance:
     fn: portfolio(scenarios, weights)
     example: [[[{ probability: 0.5, returns: [10, 0] }, { probability: 0.5, returns: [0, 10] }], [1, 0]], { mean: 5, sd: 5, bestWeight: 0.5 }]
     more: [[[{ probability: 0.2, returns: [-10, 4] }, { probability: 0.5, returns: [5, 2] }, { probability: 0.3, returns: [20, 1] }], [0.4, 0.6]]]
-    hints: [Turn each scenario into one portfolio return first., 'Variance = Σ probability × (return − mean)².', Loop over whole numbers from 0 to 10 and divide by 10.]
+    hints: [Turn each scenario into one portfolio return first., 'The variance is the probability-weighted average of the squared distances from the mean.', Loop over whole numbers from 0 to 10 and divide by 10.]
     solution: |
       const measure = (mix) => {
         const outcomes = scenarios.map(({ probability, returns }) => ({
@@ -740,7 +742,7 @@ expected-value-variance:
         hint: "Weight each value by its chance."
         learned: "It is a balance point, and often not a value that can happen."
       - title: "Negative variance?"
-        task: "variance should return E[x²] − (E[x])². Sometimes the result is negative, which cannot be."
+        task: "variance should return the expected square minus the square of the expected value. Sometimes the result is negative, which cannot be."
         fn: "variance(outcomes)"
         example: [[[{"value":10,"probability":0.5},{"value":0,"probability":0.5}]], 25]
         more: [[[{"value":0.5,"probability":1}]],[[{"value":-1,"probability":0.5},{"value":1,"probability":0.5}]]]
@@ -752,10 +754,10 @@ expected-value-variance:
           const mean = outcomes.reduce((sum, { value, probability }) => sum + value * probability, 0);
           const square = outcomes.reduce((sum, { value, probability }) => sum + value * value * probability, 0);
           return square - mean * mean;
-        hint: "Compare the formula in the task with the last line."
+        hint: "The last line subtracts the mean itself. What should it subtract instead?"
         learned: "An impossible result, such as a negative variance, is a gift. It proves that there is a bug."
       - title: "Two shares in one basket"
-        task: "A share of w goes into A and the rest into B. Return the standard deviation of the basket. The covariance is correlation × sdA × sdB."
+        task: "A share of w goes into A and the rest into B. Return the standard deviation of the basket. The correlation and the two standard deviations are given."
         fn: "basketRisk(w, sdA, sdB, correlation)"
         example: [[0.5,10,10,1], 10]
         more: [[0.5,10,10,0],[0.5,10,10,-1],[0.3,20,10,0.2]]
@@ -763,7 +765,7 @@ expected-value-variance:
           const a = w * sdA;
           const b = (1 - w) * sdB;
           return Math.sqrt(Math.max(0, a * a + b * b + 2 * correlation * a * b));
-        hint: "Var(X + Y) = Var(X) + Var(Y) + 2 × Cov(X, Y)."
+        hint: "Each part contributes its own variance, and moving together adds a shared term twice."
         learned: "Risk falls whenever the correlation is below 1. That is the point of a mixed basket."
 entropy:
   recall:
@@ -782,11 +784,12 @@ entropy:
         - ['How large the observed numbers are', 'Only probabilities matter.']
         - ['How many values you observed', 'It belongs to the distribution, not to the sample size.']
       why: It is the average surprise, or the average number of yes/no questions you need.
-    - ask: A wheel has {n} equally likely fields. What is its entropy in bits?
-      with: { n: [4, 8, 32, 6] }
-      answer: log2(n)
-      traps: { n: 'Take log2 of the number of options.' }
-      steps: ['Each field has a chance of {= 1/n}.', 'Entropy = log2({n}).', '{= log2(n)} bits.']
+    - ask: 'One outcome has probability 1/2, and the other half is split equally among {k} outcomes. What is the entropy in bits?'
+      with: { k: [2, 4, 8] }
+      answer: 1 + log2(k) / 2
+      digits: 2
+      traps: { log2(k + 1): 'That treats all outcomes as equally likely. One of them holds half the probability.', 'log2(k) / 2': 'The common outcome still contributes its own surprise.' }
+      steps: ['The common outcome: half the time, one bit of surprise, so it adds 0.5.', 'The rest together also hold half, spread over {k} outcomes, and add half of {= 1+log2(k)}.', 'Together {= 1+log2(k)/2} bits, less than the {= log2(k+1)} bits of {k} plus one equal outcomes.']
     - ask: A coin shows heads with probability {p}. What is its entropy in bits?
       with: { p: [0.9, 0.75, 0.99] }
       answer: -(p * log2(p) + (1 - p) * log2(1 - p))
@@ -807,11 +810,11 @@ entropy:
       why: Purity alone rewards columns with many values.
   build:
     title: Best question for a decision tree
-    task: 'Return { column, gain }: the column with the highest information gain about `target` (first if tied). gain = entropy of target in bits − the weighted average entropy within each value of the column.'
+    task: 'Return { column, gain }: the column with the highest information gain about `target` (first if tied). The gain is how much the entropy of the target, in bits, falls once you know the column: compare it with the average entropy left within each value of the column, weighted by group size.'
     fn: bestQuestion(rows, columns, target)
     example: [[[{ wet: 1, big: 1, out: yes }, { wet: 1, big: 0, out: yes }, { wet: 0, big: 1, out: no }, { wet: 0, big: 0, out: no }], [big, wet], out], { column: wet, gain: 1 }]
     more: [[[{ a: 1, y: 1 }, { a: 1, y: 0 }, { a: 2, y: 1 }], [a], y]]
-    hints: [Write an entropy helper that takes a list of labels., Count labels with a Map so that zero counts never appear., Weights are group size ÷ all rows.]
+    hints: [Write an entropy helper that takes a list of labels., 'Count only the labels that actually appear, so zero counts never reach a logarithm.', 'A group counts in proportion to its share of all rows.']
     solution: |
       const entropy = (labels) => {
         const counts = new Map();
@@ -837,7 +840,7 @@ entropy:
         more: [[[1,0]],[[0.5,0.25,0.25]]]
         solution: |
           return probabilities.reduce((sum, p) => (p > 0 ? sum - p * Math.log2(p) : sum), 0);
-        hint: "The surprise of an event is −log2(p). Weight it by p."
+        hint: "Surprise grows as an outcome gets rarer, on a log scale. Average it over the outcomes, weighted by how often each happens."
         learned: "Each bit is one yes/no question that you need on average."
       - title: "Tiny groups count too much"
         task: "After a split, each group is a list of class counts. splitEntropy should return the entropy in bits that is left on average per example. One example in a pure group already halves the result."
@@ -1088,7 +1091,7 @@ spearman-correlation:
       answer: 1
       traps: { 0: 'The relation is curved, but the order is the same.' }
       steps: ['When x grows, y grows, too.', 'Both columns have the ranks 1, 2, 3, 4.', 'So it is exactly 1.']
-    - ask: Two rankings of {n} items agree, except that two neighbours are swapped. Spearman is 1 − 6 × (sum of squared rank differences) ÷ (n(n² − 1)). What is it here?
+    - ask: Two rankings of {n} items agree, except that two neighbours are swapped. What is the Spearman correlation?
       with: { n: [3, 4, 5] }
       answer: 1 - 12 / (n * (n ^ 2 - 1))
       digits: 3
@@ -1112,7 +1115,7 @@ spearman-correlation:
     fn: spearman(x, y)
     example: [[[1, 2, 2, 9], [1, 3, 2, 4]], 0.9487]
     more: [[[1, 2, 3], [3, 2, 1]], [[5, 5], [1, 2]], [[10, 20, 30, 40, 50], [1, 4, 9, 16, 2]]]
-    hints: ['The rank of v is (number of smaller values) + (number of equal values + 1) ÷ 2.', 'Pearson = covariance ÷ √(variance × variance).', The number of values cancels.]
+    hints: ['Equal values sit in the middle of the places they occupy together.', 'Centre both rank lists, then compare how they move together against how much each moves alone.', 'A column of equal values has no spread to compare against.']
     solution: |
       const rank = (list) => list.map((value) => (
         list.filter((other) => other < value).length + (list.filter((other) => other === value).length + 1) / 2
@@ -1205,11 +1208,11 @@ markov-chains:
       why: With longer states the chain knows more context, but it needs far more data.
   build:
     title: Learn a chain and find its balance
-    task: 'Count the transitions in the sequence and return { states, matrix, steady }. states is sorted, and matrix[i][j] is the share of moves from i that go to j (a state without moves stays where it is). Find steady by starting from equal shares and applying `rounds` steps of new = 0.5 × old + 0.5 × old × matrix.'
+    task: 'Count the transitions in the sequence and return { states, matrix, steady }. states is sorted, and matrix[i][j] is the share of moves from i that go to j (a state without moves stays where it is). Find steady by starting from equal shares and applying `rounds` steps, each moving the shares halfway towards where one step of the chain would take them.'
     fn: learnChain(sequence, rounds)
     example: [[[a, a, b, a], 200], { states: [a, b], matrix: [[0.5, 0.5], [1, 0]], steady: [0.6667, 0.3333] }]
     more: [[[x, y, x, y], 50], [[p, q, r], 100]]
-    hints: [A move is a pair of neighbours in the sequence., 'Row vector × matrix: new[j] = Σ old[i] × matrix[i][j].', Mixing half of the old state makes even swinging chains settle.]
+    hints: [A move is a pair of neighbours in the sequence., 'Each state collects what arrives from every state that can move into it.', Mixing half of the old state makes even swinging chains settle.]
     solution: |
       const states = [...new Set(sequence)].sort();
       const counts = states.map(() => states.map(() => 0));
@@ -1377,12 +1380,12 @@ pagerank:
       digits: 3
       traps: { r / n: 'Only 85% of the rank is passed on along links.', 0.85 * r: 'It is shared among the links.' }
       steps: ['Passed on: 0.85 × {r} = {= 0.85*r}.', 'Shared by {n} links.', '{= 0.85*r/n}.']
-    - ask: The web has {n} pages. What rank does a page without any incoming link get, with damping 0.85?
-      with: { n: [5, 10, 100] }
-      answer: 0.15 / n
+    - ask: 'The web has {n} pages and damping 0.85. One page has no outgoing links and rank {r}. What rank does a page with no incoming links get?'
+      with: { n: [5, 10, 100], r: [0.2, 0.1] }
+      answer: (0.15 + 0.85 * r) / n
       digits: 4
-      traps: { 0: 'The surfer sometimes jumps to a random page.' }
-      steps: ['The surfer jumps at random 15% of the time.', 'Each of {n} pages is equally likely.', '{= 0.15/n} (if every page has links).']
+      traps: { 0.15 / n: 'That counts only the random jumps. The dead end also spreads its rank over all pages.', 0.85 * r / n: 'That counts only the dead end. Random jumps land here too.' }
+      steps: ['Random jumps: 15% of the time, shared by {n} pages.', 'The dead end passes 85% of its {r} on, also shared by {n} pages.', 'Together {= (0.15+0.85*r)/n}. No incoming link does not mean no rank.']
     - ask: In your code the total rank shrinks in every round. What did you forget?
       pick: Pages without outgoing links
       not:
@@ -1397,7 +1400,7 @@ pagerank:
       why: They only pass on the tiny rank from random jumps.
   build:
     title: PageRank with dead ends
-    task: 'links[i] lists the pages that page i links to. Start with equal ranks. In each round, new = (1 − d) ÷ n + d × (rank received along links + rank of dead ends ÷ n). Stop when no rank changes by more than 1e-9, or after 1000 rounds. Return the ranks.'
+    task: 'links[i] lists the pages that page i links to. Start with equal ranks. In each round a page keeps the share of random jumps that land on it, plus a share `d` of what reaches it along links and of the rank of dead ends, which is spread over all pages. Stop when no rank changes by more than 1e-9, or after 1000 rounds. Return the ranks.'
     fn: pageRank(links, d)
     example: [[[[1], [0]], 0.85], [0.5, 0.5]]
     more: [[[[1, 2], [2], []], 0.85], [[[1], [2], [0], [0]], 0.5]]
@@ -1430,7 +1433,7 @@ pagerank:
         hint: "Go through the givers and add to the receivers."
         learned: "A link from a page with few links is worth more than one from a link farm."
       - title: "Rank leaks away"
-        task: "step should return the new ranks: 0.15 ÷ n + 0.85 × (received + rank of dead ends ÷ n). The total must stay 1, but it falls when a page has no links."
+        task: "step should return the new ranks with damping 0.85: every page gets its share of the random jumps, plus 85% of what it receives along links and of the dead-end rank spread over all pages. The total must stay 1, but it falls when a page has no links."
         fn: "step(ranks, links)"
         example: [[[0.5,0.5],[[1],[]]], [0.2875,0.7125]]
         more: [[[0.4,0.6],[[1],[0]]],[[0.2,0.3,0.5],[[1,2],[],[]]]]
@@ -1462,5 +1465,5 @@ pagerank:
             .filter(({ matches }) => matches > 0)
             .sort((a, b) => b.matches * b.rank - a.matches * a.rank)
             .map(({ id }) => id);
-        hint: "Filter, sort, keep the ids. filter already makes a copy."
+        hint: "Drop the pages without a match first, then order the rest by their combined score."
         learned: "PageRank alone would show the same famous pages for every question."

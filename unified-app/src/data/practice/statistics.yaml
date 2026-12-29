@@ -21,11 +21,12 @@ model-debugging:
       unit: '%'
       traps: { (a + b) / 2: 'The groups are not equally large.' }
       steps: ['Slice: {= s/100} × {a} = {= s*a/100}.', 'Rest: {= 1-s/100} × {b} = {= (100-s)*b/100}.', '{= (s*a+(100-s)*b)/100}%.']
-    - ask: You fix this slice completely, down to {b}%. By how many points does the overall error fall, if it had {a}% before and makes up {s}%?
-      with: { s: [10, 20], a: [40, 50], b: [5, 10] }
-      answer: s * (a - b) / 100
-      traps: { a - b: 'That is the gain inside the slice.' }
-      steps: ['Gain in the slice: {= a-b} points.', 'Its share: {s}%.', '{= s*(a-b)/100} points.']
+    - ask: 'Two disjoint slices make up {s}% and {t}% of the data. Fixing them would cut their errors by {g} and {h} points. By how many points does the overall error fall if you fix both?'
+      with: { s: [10, 20], t: [30, 50], g: [30, 10], h: [4, 6] }
+      answer: (s * g + t * h) / 100
+      digits: 2
+      traps: { g + h: 'Those are gains inside the slices. Each counts only for its share of the data.', '(g + h) / 2': 'The slices are not equally large, and neither is the whole data.' }
+      steps: ['First slice: {s}% of the data gaining {g} points adds {= s*g/100} overall.', 'Second: {t}% gaining {h} points adds {= t*h/100}.', 'Together {= (s*g+t*h)/100} points. A small gain on a large slice can beat a large gain on a small one.']
     - ask: A new network cannot even learn 10 examples by heart. What does this tell you?
       pick: There is a bug
       not:
@@ -40,7 +41,7 @@ model-debugging:
       why: Read 100 errors, sort them into causes, and start with the largest.
   build:
     title: Find the slice that hurts most
-    task: 'Each row has features and a boolean `wrong`. For every value of the given columns, compute { slice, size, errorRate, impact }, with slice as "column=value" and impact = size × (errorRate − overall error rate) ÷ all rows. Return the one with the highest impact among slices of at least `minimum` rows (first if tied), or null.'
+    task: 'Each row has features and a boolean `wrong`. For every value of the given columns, compute { slice, size, errorRate, impact }, with slice as "column=value". The impact is how much of the overall error rate the slice accounts for beyond being average: its share of all rows times how far its error rate sits above the overall rate. Return the one with the highest impact among slices of at least `minimum` rows (first if tied), or null.'
     fn: worstSlice(rows, columns, minimum)
     example: [[[{ os: a, wrong: true }, { os: a, wrong: true }, { os: b, wrong: false }, { os: b, wrong: false }], [os], 2], { slice: os=a, size: 2, errorRate: 1, impact: 0.25 }]
     more: [[[{ x: 1, y: 1, wrong: true }, { x: 1, y: 2, wrong: false }, { x: 2, y: 2, wrong: true }], [x, y], 2], [[{ x: 1, wrong: true }], [x], 5]]
@@ -145,7 +146,7 @@ model-interpretability:
       }
     example: [[[age, income, debt]], { age: 8, income: 6, debt: 4 }]
     more: [[[income]], [[age, debt]]]
-    hints: ['A recursive function can list all orders.', 'Walk through an order and compare value(before) with value(before + feature).', 'The values add up to value(all) − value(none).']
+    hints: ['List every order the features can join in.', 'Walk through an order and note what each feature adds to those already present.', 'The shares must add up to what all features together add over none. That is a free check.']
     solution: |
       const orders = (items) => (items.length < 2 ? [items] : items.flatMap((item) => (
         orders(items.filter((other) => other !== item)).map((rest) => [item, ...rest])
@@ -166,7 +167,7 @@ model-interpretability:
         more: [[0.5,{"x":0.5}]]
         solution: |
           return Object.fromEntries(Object.entries(after).map(([name, error]) => [name, error - before]));
-        hint: "Object.entries and Object.fromEntries make this one line."
+        hint: "Keep each column name and turn its shuffled error into a rise over the error before."
         learned: "A small negative value is noise. The model does not need the column."
       - title: "Two equal columns look useless"
         task: "Two columns carry the same information. Shuffling one hardly hurts, because the model uses the other. groupImportance should use the error after shuffling both together."
@@ -208,7 +209,7 @@ model-monitoring:
         - ['The weights of the model change by themselves over time', 'Weights stay fixed.']
         - ['Data gets lost on the way', 'That is a pipeline failure.']
       why: A model is only tested on what it has seen.
-    - ask: A column has two bins. The first one goes from {a}% to {b}% of the data. PSI adds up (new − old) × ln(new ÷ old) over all bins, with shares instead of percent. What is it?
+    - ask: A column has two bins. The first one goes from {a}% to {b}% of the data. What is the PSI?
       with: { a: [50, 60], b: [30, 80] }
       answer: (b - a) / 100 * ln(b / a) + (a - b) / 100 * ln((100 - b) / (100 - a))
       digits: 3
@@ -233,11 +234,11 @@ model-monitoring:
       why: They are early signs. Confirm them later with real outcomes.
   build:
     title: Drift alarm
-    task: 'Return { psi, alarm }. Count both samples in bins split at `edges` (bin i holds values ≥ edges[i−1] and < edges[i], the outer bins are open). Add 0.5 to each count and divide by (n + 0.5 × number of bins). psi = Σ (new − old) × ln(new ÷ old). alarm is true above 0.2.'
+    task: 'Return { psi, alarm }. Count both samples in bins split at `edges` (bin i holds values ≥ edges[i−1] and < edges[i], the outer bins are open). Smooth the shares by adding half a case to every bin before turning counts into shares, so no bin is empty. The psi adds up, over all bins, how far each share moved weighted by the logarithm of its ratio. alarm is true above 0.2.'
     fn: driftAlarm(reference, current, edges)
     example: [[[1, 2, 3, 4], [5, 6, 7, 8], [4.5]], { psi: 3.5156, alarm: true }]
     more: [[[1, 2, 3], [1, 2, 3], [2]], [[0, 0, 1, 1], [0, 1, 1, 1], [0.5]]]
-    hints: ['The bin of a value is the number of edges that are ≤ it.', There is one bin more than there are edges., The added 0.5 avoids ln(0).]
+    hints: ['The bin of a value is set by how many edges it has passed.', There is one bin more than there are edges., 'The smoothing keeps an empty bin from breaking the logarithm.']
     solution: |
       const bins = edges.length + 1;
       const shares = (sample) => {
@@ -252,7 +253,7 @@ model-monitoring:
     warmups:
       drift-standardized-mean-shift:
         task: "Return how far the mean has moved, counted in standard deviations of the old data. The sign shows the direction."
-        hint: "A mean that went from 10 to 14 with a deviation of 2 has moved by +2."
+        hint: "Measure the move in units of the old spread, and keep its direction."
     steps:
       - title: "Into bins"
         task: "Return the share of values in each bin. Bin i holds values from edges[i − 1] up to but not including edges[i], and the outer bins are open."
@@ -266,7 +267,7 @@ model-monitoring:
         hint: "The bin number is the number of edges that a value has passed."
         learned: "Fix the edges on the training data. If they move with the data, you will never see a drift."
       - title: "An empty bin breaks the alarm"
-        task: "psi should add up (new − old) × ln(new ÷ old). Shares of 0 give Infinity. Raise all shares below 0.0001 to 0.0001 first."
+        task: "psi should add up, over all bins, how far each share moved weighted by the logarithm of its ratio. Shares of 0 give Infinity. Raise all shares below 0.0001 to 0.0001 first."
         fn: "psi(oldShares, newShares)"
         example: [[[0.5,0.5],[0,1]], 4.6043]
         more: [[[0.5,0.5],[0.5,0.5]],[[0.2,0.8],[0.4,0.6]]]
@@ -278,7 +279,7 @@ model-monitoring:
             const [before, after] = [safe(old), safe(newShares[i])];
             return sum + (after - before) * Math.log(after / before);
           }, 0);
-        hint: "ln(0) is −Infinity. Protect both lists."
+        hint: "A share of zero makes the logarithm blow up. Protect both lists, not just one."
         learned: "Below 0.1 is calm, above 0.25 is worth a look. Those are habits and not laws."
       - title: "Fewer false alarms"
         task: "values holds one measurement per day. Return the first day of the first run of `days` days in a row above `limit`, or −1."
@@ -311,12 +312,12 @@ model-fairness:
         - ['Yes, it can no longer know the gender of a person', 'Job titles or shopping can give it away.']
         - ['Yes, if accuracy stays the same', 'Accuracy says nothing about groups.']
       why: You need the column for testing, even if the model does not use it.
-    - ask: '{a}% of group A get a loan. By the four-fifths rule, a lower rate is a warning sign if it is below 80% of the highest one. What is the lowest rate for group B without a warning, in percent?'
-      with: { a: [60, 45, 30] }
-      answer: 0.8 * a
-      unit: '%'
-      traps: { a - 20: 'The rule compares the rates by division and not by difference.', 80: 'It is 80% of the other rate, not 80% of all people.' }
-      steps: ['The highest rate is {a}%.', '80% of it: 0.8 × {a}.', '{= 0.8*a}%.']
+    - ask: '{a}% of group A and {b}% of group B get a loan. By how many points must the rate for B rise to pass the four-fifths rule?'
+      with: { a: [60, 75], b: [40, 45] }
+      answer: 0.8 * a - b
+      digits: 1
+      traps: { a - b: 'B need not match A. The rule only asks for four fifths of the highest rate.', 80 - b: 'Four fifths of the highest rate, not 80% of all people.' }
+      steps: ['The highest rate is {a}%, and four fifths of it is {= 0.8*a}%.', 'B is at {b}%.', 'It must rise {= 0.8*a-b} points. Passing the rule is a warning light going out, not proof of fairness.']
     - ask: 'Among people who would repay, group A is approved {a} of {n} times and group B {b} of {m} times. How large is the gap in this rate, in points?'
       with: { a: [90, 80], n: [100], b: [30, 35], m: [50] }
       answer: abs(100 * a / n - 100 * b / m)
@@ -336,11 +337,11 @@ model-fairness:
       why: Accuracy measures agreement with the labels. Look for better labels, such as real outcomes.
   build:
     title: Fairness report
-    task: 'Rows have { group, actual, predicted } with values 0 or 1. Return { groups, selectionRatio, recallGap }. groups maps each group to { selected, recall }: the share predicted 1, and the share predicted 1 among actual 1 (each group has at least one). selectionRatio = lowest ÷ highest selected, and recallGap = highest − lowest recall.'
+    task: 'Rows have { group, actual, predicted } with values 0 or 1. Return { groups, selectionRatio, recallGap }. groups maps each group to { selected, recall }: the share predicted 1, and the share predicted 1 among actual 1 (each group has at least one). selectionRatio compares the lowest selected share with the highest as a ratio, and recallGap is how far the highest recall sits above the lowest.'
     fn: fairnessReport(rows)
     example: [[[{ group: a, actual: 1, predicted: 1 }, { group: a, actual: 0, predicted: 1 }, { group: b, actual: 1, predicted: 0 }, { group: b, actual: 1, predicted: 1 }]], { groups: { a: { selected: 1, recall: 1 }, b: { selected: 0.5, recall: 0.5 } }, selectionRatio: 0.5, recallGap: 0.5 }]
     more: [[[{ group: x, actual: 1, predicted: 1 }, { group: y, actual: 1, predicted: 1 }, { group: y, actual: 0, predicted: 0 }, { group: z, actual: 1, predicted: 0 }, { group: z, actual: 0, predicted: 1 }]]]
-    hints: [The mean of a list of 0s and 1s is a share., 'For recall, filter the rows with actual = 1 first.', Object.fromEntries builds the groups object.]
+    hints: [The mean of a list of 0s and 1s is a share., 'Recall only looks at rows that really are positive.', 'Work group by group, then compare the finished groups.']
     solution: |
       const share = (list) => list.reduce((sum, { predicted }) => sum + predicted, 0) / list.length;
       const names = [...new Set(rows.map(({ group }) => group))];
@@ -420,7 +421,7 @@ uncertainty-estimation:
       answer: v + ((a - b) / 2) ^ 2
       traps: { v: 'The models also disagree with each other.', ((a - b) / 2) ^ 2: 'That is the disagreement. The noise comes on top.' }
       steps: ['The mean is {= (a+b)/2}, and each model is {= abs(a-b)/2} away.', 'Disagreement: {= ((a-b)/2)^2}.', 'Noise {v} + {= ((a-b)/2)^2} = {= v+((a-b)/2)^2}. More data shrinks only the second part.']
-    - ask: You want intervals that hold {c}% of new cases and have {n} held-out errors. Conformal prediction uses the error at rank ⌈(n + 1) × c⌉. Which rank is that?
+    - ask: You want intervals that hold {c}% of new cases and have {n} held-out errors. Which rank of the sorted errors does conformal prediction use?
       with: { c: [90, 80], n: [99, 199, 50] }
       answer: ceil((n + 1) * c / 100)
       traps: { ceil(n * c / 100) - 1: 'Use n + 1.' }
@@ -439,11 +440,11 @@ uncertainty-estimation:
       why: Knowing when not to answer is worth a lot.
   build:
     title: Conformal prediction intervals
-    task: 'From held-out predictions and truths take the absolute errors. Let q be the error at rank ⌈(n + 1) × coverage⌉ in ascending order (Infinity if the rank is above n). Return { width: 2q, intervals }, with [prediction − q, prediction + q] for each new prediction.'
+    task: 'From held-out predictions and truths take the absolute errors. Let q be the error at the conformal rank for the given coverage: the coverage share of one more than the number of errors, rounded up, counting from the smallest error (Infinity if that rank is above the number of errors). Return the width of the intervals and, for each new prediction, the interval that reaches q to either side of it.'
     fn: conformal(predictions, truths, coverage, fresh)
     example: [[[1, 2, 3, 4], [1.5, 2, 2, 6], 0.6, [10]], { width: 2, intervals: [[9, 11]] }]
     more: [[[0, 0, 0], [1, -2, 3], 0.5, [5, -5]]]
-    hints: ['Here the errors are 0.5, 0, 1, 2 and the rank is ⌈5 × 0.6⌉ = 3.', Sort numbers with a comparison function., 'Rank 1 is index 0.']
+    hints: ['The new case counts as one more error when you work out the rank.', 'Sort the errors as numbers, smallest first.', 'Ranks count from one, positions in a list from zero.']
     solution: |
       const errors = predictions.map((value, index) => Math.abs(value - truths[index])).sort((left, right) => left - right);
       const q = errors[Math.ceil((errors.length + 1) * coverage) - 1] ?? Infinity;
@@ -462,7 +463,7 @@ uncertainty-estimation:
         hint: "Mean first, then the typical distance from it."
         learned: "Models tend to agree where they saw data and to disagree where they are guessing."
       - title: "The interval is too narrow"
-        task: "errors holds absolute errors on held-out data. reach should return the error at rank ⌈(n + 1) × coverage⌉ in ascending order. Fewer cases than promised fall inside."
+        task: "errors holds absolute errors on held-out data. reach should return the error at the conformal rank for the given coverage: that share of one more than the number of errors, rounded up, counting from the smallest. Fewer cases than promised fall inside."
         fn: "reach(errors, coverage)"
         example: [[[5,1,4,2,3,9,7,8,6],0.9], 9]
         more: [[[10,2,30],0.5],[[1,2,3,4],0.8]]
@@ -472,7 +473,7 @@ uncertainty-estimation:
         solution: |
           const sorted = [...errors].sort((a, b) => a - b);
           return sorted[Math.ceil((sorted.length + 1) * coverage) - 1];
-        hint: "Compare the rank in the code with the one in the task."
+        hint: "Does the rank count the new case, and does it round the right way?"
         learned: "The + 1 stands for the new case. With it the promise holds even for small samples."
       - title: "When to call a person"
         task: "cases are { sure, correct }, with sure from 0 to 1. Answer only the cases with sure ≥ limit. Return { answered, accuracy }: the share of cases answered, and the accuracy among them or null if there are none."
@@ -509,11 +510,12 @@ ml-security-robustness-track:
       answer: e * (abs(a) + abs(b))
       traps: { e * (a + b): 'The attacker picks the direction for each input, so use the sizes.' }
       steps: ['First input: {e} × {= abs(a)} = {= e*abs(a)}.', 'Second: {e} × {= abs(b)} = {= e*abs(b)}.', 'Together: {= e*(abs(a)+abs(b))}.']
-    - ask: An image has {n} pixels, and each weight has a size of {w}. Every pixel may change by {e}. How far can the score move?
-      with: { n: [10000, 50000], w: [0.01], e: [0.01, 0.02] }
-      answer: n * w * e
-      traps: { w * e: 'Many tiny changes add up.' }
-      steps: ['Per pixel: {w} × {e} = {= w*e}.', '× {n} pixels.', '{= n*w*e}.']
+    - ask: 'An image has {n} pixels, and each weight has a size of {w}. Every pixel may change by {e}. The score sits {m} below the threshold for the wrong class. By how much can the attacker overshoot it?'
+      with: { n: [10000, 50000], w: [0.01], e: [0.01, 0.02], m: [0.4, 0.8] }
+      answer: n * w * e - m
+      digits: 2
+      traps: { n * w * e: 'That is how far the score can move. The margin to the threshold comes off it.', 'w * e - m': 'Many tiny changes add up over all the pixels.' }
+      steps: ['Per pixel: {w} × {e} = {= w*e}, and over {n} pixels the score can move {= n*w*e}.', 'The threshold is {m} away.', 'So the attacker can overshoot it by {= n*w*e-m}. A comfortable margin is what the budget has to eat through.']
     - ask: A spam filter learns from "not spam" clicks. Suddenly one kind of spam gets through. What do you suspect?
       pick: Spammers click "not spam" on their own mails
       not:
@@ -528,7 +530,7 @@ ml-security-robustness-track:
       why: A defence that only works while it is secret is not a defence.
   build:
     title: Attack a classifier
-    task: 'The probability of class 1 is σ(w·x + b). Move every input by `epsilon` in the direction that raises the loss for the true label (0 or 1), then clip to 0…1. An input whose weight is 0 stays. Return { attacked, before, after }: the new input and the probability of the true label before and after.'
+    task: 'The probability of class 1 is the sigmoid of the weighted sum of the input plus the bias. Move every input by `epsilon` in the direction that raises the loss for the true label (0 or 1), then clip to 0…1. An input whose weight is 0 stays. Return { attacked, before, after }: the new input and the probability of the true label before and after.'
     fn: attack(x, label, w, b, epsilon)
     example: [[[0.5, 0.5], 1, [2, -2], 0, 0.25], { attacked: [0.25, 0.75], before: 0.5, after: 0.2689 }]
     more: [[[0.1, 0.9, 0.5], 0, [1, 3, 0], -1, 0.2]]
@@ -577,7 +579,7 @@ ml-security-robustness-track:
           for (const label of last.values()) votes.set(label, (votes.get(label) ?? 0) + 1);
           const ranked = [...votes].sort((a, b) => b[1] - a[1]);
           return ranked.length > 1 && ranked[0][1] === ranked[1][1] ? 'unclear' : ranked[0][0];
-        hint: "A Map from source to label keeps only the last report."
+        hint: "Let later reports overwrite earlier ones from the same source before you count."
         learned: "Without this rule one busy source could teach your filter whatever it likes."
 ab-testing-foundations:
   recall:
@@ -965,11 +967,12 @@ confounding-simpsons-paradox:
       unit: '%'
       traps: { (a + b) / 2: 'Weight by the number of patients.' }
       steps: ['Mild: {= 1-s/100} × {a} = {= (100-s)*a/100}.', 'Severe: {= s/100} × {b} = {= s*b/100}.', '{= ((100-s)*a+s*b)/100}%.']
-    - ask: 'A beats B by {m} points in mild and {v} points in severe cases. In the whole population {s}% are severe. What is the adjusted advantage of A, in points?'
-      with: { m: [5, 10], v: [15, 20], s: [30, 50] }
-      answer: ((100 - s) * m + s * v) / 100
-      traps: { (m + v) / 2: 'Weight by how common each group is in the population.' }
-      steps: ['Mild: {= 1-s/100} × {m} = {= (100-s)*m/100}.', 'Severe: {= s/100} × {v} = {= s*v/100}.', '{= ((100-s)*m+s*v)/100} points.']
+    - ask: 'A cures {a}% of mild and {b}% of severe cases; B cures {c}% and {d}%. In the whole population {s}% are severe. What is the adjusted advantage of A, in points?'
+      with: { a: [90, 95], b: [60, 70], c: [85, 80], d: [50, 55], s: [30, 50] }
+      answer: ((100 - s) * (a - c) + s * (b - d)) / 100
+      digits: 2
+      traps: { ((a - c) + (b - d)) / 2: 'Weight each group by how common it is in the population, not equally.', 'a - c': 'That is only the mild group. The severe group counts too.' }
+      steps: ['Mild: A leads by {= a-c} points, and mild cases are {= 100-s}% of the population.', 'Severe: A leads by {= b-d} points, on {s}% of the population.', 'Adjusted advantage: {= ((100-s)*(a-c)+s*(b-d))/100} points, both treatments judged on the same mix.']
     - ask: A is better in both groups but worse overall. Which numbers do you trust, if severe cases were sent to A?
       pick: Those within each group
       not:
@@ -984,11 +987,11 @@ confounding-simpsons-paradox:
       why: Adjust for what comes before the treatment and affects both sides.
   build:
     title: Adjust for a confounder
-    task: 'Rows are { group, treated, outcome }. Return { naive, adjusted }. naive = mean outcome of treated minus untreated. adjusted = the same difference within each group, weighted by the group''s share of all rows. Every group has both kinds.'
+    task: 'Rows are { group, treated, outcome }. Return { naive, adjusted }. naive is the mean outcome of the treated minus that of the untreated. adjusted is the same difference taken within each group and then averaged with each group weighted by its share of all rows. Every group has both kinds.'
     fn: adjustedEffect(rows)
     example: [[[{ group: mild, treated: false, outcome: 1 }, { group: mild, treated: false, outcome: 1 }, { group: mild, treated: true, outcome: 1 }, { group: severe, treated: true, outcome: 1 }, { group: severe, treated: true, outcome: 0 }, { group: severe, treated: false, outcome: 0 }]], { naive: 0, adjusted: 0.25 }]
     more: [[[{ group: x, treated: true, outcome: 5 }, { group: x, treated: false, outcome: 3 }, { group: y, treated: true, outcome: 1 }, { group: y, treated: false, outcome: 1 }, { group: y, treated: false, outcome: 2 }]]]
-    hints: [Write a helper that computes the difference for any list of rows., Apply it once to all rows and once to each group., Weights are group size ÷ all rows.]
+    hints: [Write a helper that computes the difference for any list of rows., Apply it once to all rows and once to each group., A group counts in proportion to its share of all rows.]
     solution: |
       const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
       const difference = (list) => {
@@ -1037,7 +1040,7 @@ confounding-simpsons-paradox:
         hint: "Add up the people first, then divide once."
         learned: "78% against 83%: overall the treatment looks worse, because it got the hard cases. That is Simpson’s paradox."
       - title: "Compare like with like"
-        task: "groups are { size, treated, untreated } with the two rates. Return the effect (treated − untreated) averaged over the groups, weighted by their size."
+        task: "groups are { size, treated, untreated } with the two rates. Return the effect, treated rate minus untreated rate, averaged over the groups and weighted by their size."
         fn: "adjustedEffect(groups)"
         example: [[[{"size":357,"treated":0.931,"untreated":0.8667},{"size":343,"treated":0.73,"untreated":0.6875}]], 0.0536]
         more: [[[{"size":1,"treated":0.5,"untreated":0.5}]]]
