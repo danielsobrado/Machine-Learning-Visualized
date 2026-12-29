@@ -753,12 +753,12 @@ export const LEARNING_CARD_OVERRIDES = {
     'Check understanding by matching continuation, instruction following, and preference shaping to the right objective.',
   ),
   'transformer-token-generation': cardSet(
-    'Token generation solves the problem of turning a trained transformer into text one next-token decision at a time.',
-    'The model reads the current context, scores possible next tokens, chooses one, appends it, and repeats.',
-    'The math applies softmax to logits divided by temperature, then filters candidates before selecting a token.',
-    'Manipulate temperature, top-k, and top-p to see which tokens remain eligible for the next step.',
-    'Mistake to avoid: generation is not a single full-sentence prediction; every sampled token changes the next context.',
-    'Check understanding by tracing how one selected token becomes part of the KV cache for the following step.',
+    'Token generation turns a trained transformer into text one decision at a time, and each decision pays full price: all weights and the whole KV cache re-read for one token.',
+    'Prefill processes the prompt in parallel and emits the first token; each decode step then runs one row, attends over the cached context, samples from the logits and appends — errors included, since nothing is taken back.',
+    'The math: causal pairs P(P+1)/2 in prefill plus a growing row per decode step; clean-run probability q^n; EOS length geometric with cap truncation (1-e)^cap; decode intensity about batch-size FLOP/byte.',
+    'Step the loop, then check the audit plate: cache pair ratio, bandwidth floor, compounding, EOS versus cap, eviction and padding waste, all computed from stated sizes.',
+    'Mistake to avoid: a length-cap stop is a truncation, not a finished answer; and slow typing is decode bandwidth, not the sampler.',
+    'Check understanding by pricing a 1,000-token prompt plus 100 generated tokens with and without the cache, and by explaining why 99% per-token reliability still fails half of 70-token runs.',
   ),
   'kv-cache': cardSet(
     'KV cache solves one-token-at-a-time generation reprojecting every old token at every step: cached decoding is exactly the same computation, not an approximation.',

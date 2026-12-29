@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Database, RotateCcw, SlidersHorizontal, StepForward } from 'lucide-react';
 import AssessmentPanel from '../../components/animation-shell/AssessmentPanel';
+import TokenGenerationAuditLab from './TokenGenerationAuditLab.jsx';
 import {
   BASE_CONTEXT,
   TOKEN_GENERATION_DEFAULTS,
@@ -10,10 +11,6 @@ import {
   buildDistribution,
   generationPhase,
 } from './tokenGenerationModel.js';
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
 
 function Stat({ label, value, detail }) {
   return (
@@ -61,7 +58,7 @@ export default function TransformerTokenGeneration() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Autoregressive decoding</p>
-            <h2 className="mt-1 text-2xl font-black text-slate-950">Transformer Token Generation Loop</h2>
+            <h2 className="mt-1 text-2xl font-black text-slate-950">Token Generation: One Token, Full Price</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
               Prefill processes the prompt and writes its keys and values once. Each decode step then processes only the newest token, attends to the cached K/V rows plus the new row, produces next-token logits, filters and renormalizes the distribution, selects one token, and appends it.
             </p>
@@ -205,7 +202,7 @@ export default function TransformerTokenGeneration() {
                   <div className="h-8 rounded bg-slate-100">
                     <div
                       className={`h-8 rounded ${row.kept ? 'bg-blue-500' : 'bg-slate-300'} ${selected ? 'ring-2 ring-blue-900' : ''}`}
-                      style={{ width: `${clamp(displayProbability * 100, 3, 100)}%` }}
+                      style={{ width: `${displayProbability * 100}%` }}
                     />
                   </div>
                   <span className="text-right font-mono text-xs text-slate-700">
@@ -218,7 +215,7 @@ export default function TransformerTokenGeneration() {
             })}
           </div>
           <p className="mt-4 text-sm leading-6 text-slate-600">
-            The first percentage is the model probability before truncation; the second is the probability used for the final draw after filtering and renormalization. The sample mode uses a reproducible seeded draw so the lesson is deterministic while still selecting by probability mass. Greedy always chooses the highest surviving probability.
+            The logits here are a scripted stand-in (fixed scores, a small step wobble and a repeat penalty), not a trained model — the loop mechanics are real, the preferences are not. The first percentage is the model probability before truncation; the second is the probability used for the final draw after filtering and renormalization. The sample mode uses a reproducible seeded draw so the lesson is deterministic while still selecting by probability mass. Greedy always chooses the highest surviving probability.
           </p>
         </section>
       </div>
@@ -252,7 +249,22 @@ export default function TransformerTokenGeneration() {
         </p>
       </section>
 
-      <AssessmentPanel lessonId="transformer-token-generation" title="Token Generation Loop check" />
+      {generated.length >= TOKEN_GENERATION_DEFAULTS.maxGeneratedTokens && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+          Stopped by the length cap ({TOKEN_GENERATION_DEFAULTS.maxGeneratedTokens} tokens), not by an
+          end-of-sequence token. In production that stop reason means a truncated answer, and the caller —
+          not the model — decides whether to continue, retry or surface it.
+        </p>
+      )}
+
+      <TokenGenerationAuditLab />
+
+      <p className="text-sm leading-6 text-slate-600">
+        Continue with sampling-strategies for what the filters do to this distribution, kv-cache for cache
+        bytes and eviction damage, and efficient-llm-serving for batching and throughput.
+      </p>
+
+      <AssessmentPanel lessonId="transformer-token-generation" title="Token Generation check" />
     </div>
   );
 }

@@ -293,24 +293,24 @@ transformer-token-generation:
       answer: p + (n - 1) * t
       traps: { p + n * t: 'The first token already comes out of the prompt pass.', n * t: 'You left out reading the prompt.' }
       steps: ['Token 1 arrives after {p} ms.', 'The other {= n-1} tokens take {= (n-1)*t} ms.', 'Total: {= p+(n-1)*t} ms.']
-    - ask: Three tokens in a row have probabilities {a}, 0.5 and {b}. How likely is the whole sequence?
-      with: { a: [0.8, 0.4], b: [0.5, 0.9] }
-      answer: a * 0.5 * b
+    - ask: Each generated token keeps the answer on track with probability {q}, and a mistake stays in the context. How likely is a clean run of {n} tokens?
+      with: { q: [0.99, 0.95], n: [50, 20] }
+      answer: q^n
       digits: 3
-      traps: { (a + 0.5 + b) / 3: 'Do not average. Each step depends on the one before, so multiply.' }
-      steps: ['Multiply the steps.', '{a} × 0.5 = {= a*0.5}.', '{= a*0.5} × {b} = {= a*0.5*b}.']
+      traps: { '1 - n * (1 - q)': 'That subtracts the error rate once per token as if errors could not overlap; independent steps multiply, and this formula can even go negative.', q: 'That is one token. Every appended token is conditioned on all previous ones, mistakes included, so the probabilities compound.' }
+      steps: ['Each token must stay on track, so multiply the per-token probabilities.', '{q} multiplied by itself {n} times is {q}^{n}.', 'That is {= q^n} — far below the per-token figure.']
     - ask: The model answers well but then keeps going and invents a new user question. What is missing?
       pick: Stopping at the end-of-turn token
       not:
         - ['A longer context window', 'The text fits. The problem is that nothing ends it.']
         - ['A higher temperature', 'That adds randomness and does not stop the loop.']
       why: Generation only ends when your loop sees a stop token or a length limit.
-    - ask: Users complain about the wait before the first word, not about typing speed. What do you optimise?
-      pick: Processing of the prompt
+    - ask: Typing speed is slow at batch size 1 but the GPU arithmetic units sit mostly idle. What raises tokens per second most?
+      pick: Batching more sequences per decode step
       not:
-        - ['Time per generated token', 'That is the typing speed, which users accept.']
-        - ['Length of the answers', 'Shorter answers do not make the first word arrive sooner.']
-      why: Time to first token is mostly prompt processing. Shorten the prompt or reuse its cache.
+        - ['Lowering the temperature', 'Sampling settings reshape the distribution; the step still re-reads every weight and the whole cache for one token.']
+        - ['A larger context window', 'A bigger window means more cache to re-read each step. It cannot speed up decode.']
+      why: Decode re-reads all weights per step for one row of arithmetic, so it is bandwidth-bound near 1 FLOP/byte. Batching shares that weight read across sequences and lifts arithmetic intensity in proportion.
   build:
     title: The generation loop
     task: 'Start from the prompt and repeatedly append the most likely next token according to nextScores(tokens). Stop after `maxNew` new tokens or right after producing `stop`. Return only the new tokens, without the stop token.'
@@ -362,18 +362,17 @@ transformer-token-generation:
           return end === -1 ? tokens : tokens.slice(0, end);
         hint: "What does indexOf return when nothing is found? And what does slice do with it?"
         learned: "indexOf returns −1 when it finds nothing, and slice(0, −1) drops the last item. A classic trap."
-      - title: "Keep two ideas alive"
-        task: "beams are { tokens, score }, and options[b] lists the log-probability of each next token for beam b. Extend every beam by each token, add the scores, and return the `width` best beams, best first."
-        fn: "beamStep(beams, options, width)"
-        example: [[[{"tokens":[1],"score":0},{"tokens":[2],"score":-1}],[[-3,-2],[-0.5,-4]],2], [{"tokens":[2,0],"score":-1.5},{"tokens":[1,1],"score":-2}]]
-        more: [[[{"tokens":[],"score":0}],[[-1,-0.5,-2]],1]]
+      - title: "Price the padding"
+        task: "lengths lists the prompt lengths in one batch. Return the fraction of padded positions that are padding when every prompt is padded to the longest."
+        fn: "paddingWaste(lengths)"
+        example: [[[128,1024,256,512]], 0.53125]
+        more: [[[5,5]],[[10,100]]]
         solution: |
-          return beams
-            .flatMap(({ tokens, score }, b) => options[b].map((logP, id) => ({ tokens: [...tokens, id], score: score + logP })))
-            .sort((a, b) => b.score - a.score)
-            .slice(0, width);
-        hint: "Make all the extensions first, then sort and cut."
-        learned: "In the example the weaker start wins in the end. Greedy decoding would have missed it."
+          const real = lengths.reduce((sum, n) => sum + n, 0);
+          const padded = Math.max(...lengths) * lengths.length;
+          return 1 - real / padded;
+        hint: "Compare the rectangle you compute with the tokens you actually have."
+        learned: "Over half the positions here are padding. Sorting by length or packing sequences is free throughput."
 sampling-strategies:
   recall:
     - ["What does greedy decoding do?", "It always takes the most likely token."]
