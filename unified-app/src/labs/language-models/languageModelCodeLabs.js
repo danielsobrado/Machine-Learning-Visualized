@@ -1654,4 +1654,110 @@ return results;`,
 }`,
     explanation: 'Pricing serving in shifts the optimum to smaller models trained longer.',
   },
+  {
+    id: 'ssm-discretize',
+    stepLabel: '86.1',
+    group: 'State-space step',
+    title: 'Discretize one mode',
+    concept: 'Zero-order hold turns a continuous mode into decay and write strength.',
+    objective: 'Return [abar, bbar] for rate a and step size delta.',
+    difficulty: 'warmup',
+    starterCode: `function discretize(a, delta) {
+  // TODO: exact zero-order hold, not an Euler step.
+  return [1, delta];
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual[0] - expected[0]) < 1e-9 && Math.abs(actual[1] - expected[1]) < 1e-9 });
+}
+check('slow mode', discretize(-0.5, 0.2), [0.9048374180359595, 0.19032516392808096]);
+check('fast mode', discretize(-10, 0.5), [0.006737946999085467, 0.09932620530009145]);
+return results;`,
+    hints: ['Both values come from exp(delta * a).'],
+    solution: `function discretize(a, delta) {
+  const abar = Math.exp(delta * a);
+  return [abar, (abar - 1) / a];
+}`,
+    explanation: 'abar stays in (0,1) for any delta; bbar approaches delta only for slow modes.',
+  },
+  {
+    id: 'ssm-scan',
+    stepLabel: '86.2',
+    group: 'State-space step',
+    title: 'Scan one mode',
+    concept: 'The recurrence decays the state, then writes the input.',
+    objective: 'Return the final state scanning xs at fixed delta for rate a.',
+    difficulty: 'core',
+    starterCode: `function scanFinal(xs, delta, a) {
+  // TODO: decay-then-write at every step.
+  return 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('impulse decays', scanFinal([1, 0, 0], 0.2, -0.5), 0.15582506479252806);
+check('silence stays zero', scanFinal([0, 0], 0.2, -0.5), 0);
+return results;`,
+    hints: ['Fixed delta means one abar/bbar pair reused every step.'],
+    solution: `function scanFinal(xs, delta, a) {
+  const abar = Math.exp(delta * a);
+  const bbar = (abar - 1) / a;
+  let h = 0;
+  xs.forEach((x) => { h = abar * h + bbar * x; });
+  return h;
+}`,
+    explanation: 'With fixed delta this scan equals convolution with kernel bbar * abar^lag.',
+  },
+  {
+    id: 'ssm-kernel',
+    stepLabel: '86.3',
+    group: 'State-space step',
+    title: 'Kernel weight at a lag',
+    concept: 'A fixed-Delta SSM weights past tokens by lag only.',
+    objective: 'Return the kernel weight lag steps ago for rate a and delta.',
+    difficulty: 'core',
+    starterCode: `function kernelWeight(lag, delta, a) {
+  // TODO: write strength decayed over the lag.
+  return 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('lag zero is the write', kernelWeight(0, 0.2, -0.5), 0.19032516392808096);
+check('lag two decays twice', kernelWeight(2, 0.2, -0.5), 0.15582506479252806);
+return results;`,
+    hints: ['The token was written once, then decayed once per later step.'],
+    solution: `function kernelWeight(lag, delta, a) {
+  const abar = Math.exp(delta * a);
+  return ((abar - 1) / a) * abar ** lag;
+}`,
+    explanation: 'Lag-only weights are exactly what selectivity gives up for content gating.',
+  },
+  {
+    id: 'ssm-state-bytes',
+    stepLabel: '86.4',
+    group: 'State-space step',
+    title: 'Decode state bytes',
+    concept: 'SSM decode state is fixed in context length.',
+    objective: 'Return state bytes for layers, width, state size and bytes per value.',
+    difficulty: 'core',
+    starterCode: `function stateBytes(layers, width, stateSize, bytesPerValue) {
+  // TODO: no context length appears.
+  return 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('frontier shape', stateBytes(32, 4096, 16, 2), 4194304);
+check('small shape', stateBytes(12, 768, 16, 2), 294912);
+return results;`,
+    hints: ['Multiply the four stated quantities.'],
+    solution: `function stateBytes(layers, width, stateSize, bytesPerValue) {
+  return layers * width * stateSize * bytesPerValue;
+}`,
+    explanation: 'Four MiB at a frontier shape, against 512 KiB of KV per token.',
+  },
 ];

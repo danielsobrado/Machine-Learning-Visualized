@@ -65,4 +65,5 @@ export const SHOWPIECE_SIMS = {
   'graph-neural-networks': () => import('./sims/messagePassing.js'),
   'scaling-laws': () => import('./sims/isoFlop.js'),
   'contrastive-learning': () => import('./sims/sphereSpread.js'),
+  'state-space-models': () => import('./sims/stateRibbon.js'),
 };

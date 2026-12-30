@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'ssm-vs-attention-vs-lstm',
+    lessonIds: ['state-space-models', 'kv-cache', 'lstm'],
+    title: 'Fixed selective state, growing cache, or gated cell',
+    left: 'Selective SSM (Mamba): fixed state, input-dependent Delta',
+    right: 'Attention with KV cache, or LSTM gated recurrence',
+    leftSummary: 'Decode state is constant in context and training is a parallel scan, but history is compressed into N numbers per channel and exact copy beyond capacity fails.',
+    rightSummary: 'Attention keeps every token for exact retrieval at linear memory per token; an LSTM also has fixed state but sequential training and gate horizons set by forget-gate products.',
+    commonMistake: 'Calling the SSM state a compressed KV cache with equivalent recall, or assuming selectivity restores arbitrary exact retrieval.',
+    diagnostic: 'Ask for decode bytes at 8192 context for both, and recall RMSE when stored values exceed state size.',
+    glossaryTerms: [],
+  },
+  {
     id: 'infonce-vs-alignment-vs-clip',
     lessonIds: ['contrastive-learning', 'clip-encoder', 'embeddings'],
     title: 'Batch negatives, no negatives, or cross-modal pairs',

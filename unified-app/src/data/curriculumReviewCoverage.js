@@ -42,6 +42,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['graph-neural-networks'],
   ['scaling-laws'],
   ['contrastive-learning'],
+  ['state-space-models'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

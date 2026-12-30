@@ -135,6 +135,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'graph-neural-networks': { source: 'nn', groups: ['Message passing step'] },
   'scaling-laws': { source: 'lm', groups: ['Scaling law step'] },
   'contrastive-learning': { source: 'nn', groups: ['Contrastive step'] },
+  'state-space-models': { source: 'lm', groups: ['State-space step'] },
   'gaussian-processes': { source: 'prob', groups: ['GP posterior step'] },
   'knn-naive-bayes-svm': { source: 'core', groups: ['kNN predict'] },
   'tree-ensembles': { source: 'core', groups: ['Ensemble predict'] },

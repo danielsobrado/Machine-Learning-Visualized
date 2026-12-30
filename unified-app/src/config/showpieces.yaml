@@ -1284,3 +1284,14 @@ contrastive-learning:
     seed: 7
     aspect: 1.7
     seconds: 7
+state-space-models:
+  title: Write once, then refuse to forget
+  caption: The real diagonal SSM scan on a planted stream, rows are modes from slow to fast, gold column is the marked target. In selective mode Delta is full on the target then a hundred times smaller, so the written state survives the distractors; switch to fixed Delta and every distractor overwrites. Recall error is the best possible linear readout, computed exactly.
+  controls:
+    - { id: delta, type: range, label: Step size Delta, min: 0.02, max: 1, step: 0.01, value: 0.2, digits: 2 }
+    - { id: stateSize, type: range, label: State size N, min: 2, max: 16, step: 1, value: 16, digits: 0 }
+    - { id: mode, type: choice, label: Step size rule, value: selective, options: [{ id: selective, label: Selective (Mamba) }, { id: lti, label: Fixed Delta (S4) }] }
+  sim:
+    seed: 11
+    aspect: 1.7
+    seconds: 6

@@ -29353,6 +29353,79 @@ CONCEPT_MAPS['contrastive-learning'] = makeTargetedConceptMap('contrastive-learn
   ],
 });
 
+CONCEPT_MAPS['state-space-models'] = makeTargetedConceptMap('state-space-models', {
+  short: 'A diagonal SSM keeps a fixed state per channel; Mamba makes Delta input-dependent so content gates what is written and forgotten.',
+  intuition: 'A notebook with N lines: small Delta barely writes and barely erases, large Delta overwrites the page.',
+  formula: 'abar = exp(Delta a), bbar = (abar - 1)/a, K_j = C abar^j bbar',
+  why: 'Linear-time sequence modelling with constant decode state, if the task tolerates compressed history.',
+  trap: 'The state is not a lossless KV cache: exact copy is capped by N and arbitrary recall is not guaranteed.',
+  practice: 'Predict recall in both modes when the marker moves but values stay identical.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('state-space-models', 'lstm-prereq', 'LSTM horizons', 'lstm', {
+      short: 'Gated recurrence whose memory horizon is a product of forget gates.',
+      intuition: 'SSMs replace learned gates with a structured linear recurrence plus selective Delta.',
+      trap: 'Assuming fixed state alone gives long exact memory.',
+      practice: 'Compare forget-gate half-life with mode half-life ln2/(|a| Delta).',
+    }),
+    linkedSimpleNode('state-space-models', 'kv-prereq', 'KV cache', 'kv-cache', {
+      short: 'Attention decode stores K and V for every past token.',
+      intuition: 'Exact retrieval is bought with memory growing in context.',
+      trap: 'Comparing SSM state bytes with KV bytes at one short context only.',
+      practice: 'Find the crossover context where KV bytes pass SSM state bytes.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('state-space-models', 'zoh-mechanism', 'Zero-order hold', {
+      short: 'Discretizing h′ = Ah + Bx with step Delta gives abar = exp(Delta a) and bbar = (abar − 1)/a per mode.',
+      intuition: 'Delta is the ratio of token spacing to mode timescale.',
+      formula: 'abar = exp(Delta a), bbar = (abar - 1)/a',
+      trap: 'Using Euler abar = 1 + Delta a, which can go negative or unstable for fast modes.',
+      practice: 'Compute abar and bbar for a slow and a fast mode at one Delta.',
+    }),
+    simpleNode('state-space-models', 'selective-mechanism', 'Selectivity breaks the kernel', {
+      short: 'Input-dependent Delta, B, C mean the weight of a token depends on content, not only lag.',
+      intuition: 'The system can write on marked tokens and freeze through noise.',
+      formula: 'Delta_t = f(x_t), no fixed K_j exists',
+      trap: 'Trying to train selective SSMs as a plain convolution.',
+      practice: 'Move the marker with values fixed and explain the output change.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('state-space-models', 'spectrum-intuition', 'Timescale spectrum', {
+      short: 'Modes with different rates remember over different horizons; HiPPO motivates covering many timescales.',
+      intuition: 'Slow modes are the long memory, fast modes are the recent detail.',
+      trap: 'One timescale cannot serve both copy-now and recall-later.',
+      practice: 'Read slowest and fastest half-lives at two Delta values.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('state-space-models', 'ssm-code', 'Selective scan in code', {
+      short: 'Per step and mode: decay the state by abar, add bbar times the input, read out with C.',
+      intuition: 'Parallel scan reassociates this recurrence for training; decode runs it directly.',
+      code: 'abar = exp(delta_t * a)\\nh = abar * h + ((abar - 1) / a) * x_t',
+      trap: 'Forgetting that small Delta also shrinks the write bbar.',
+      practice: 'Build the scan and check fixed Delta against convolution.',
+    }),
+  ],
+  traps: [
+    simpleNode('state-space-models', 'capacity-trap', 'Fixed state, hard capacity', {
+      short: 'Storing more independent values than state dimensions cannot be read back exactly, by rank.',
+      intuition: 'Compression is the price of constant decode memory.',
+      trap: 'Expecting needle-in-haystack exactness at arbitrary context from state alone.',
+      practice: 'Copy 32 values into N=16 and read the RMSE floor.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('state-space-models', 'sparse-link', 'Sparse attention hybrids', 'native-sparse-attention', {
+      short: 'Hybrid architectures keep some attention for exact retrieval and SSM or sparse layers for cheap length.',
+      intuition: 'Each mechanism covers the other failure mode.',
+      trap: 'Treating SSM versus attention as all-or-nothing.',
+      practice: 'Say which layers you would keep as attention for exact copy tasks.',
+    }),
+  ],
+});
+
 for (const animation of allAnimations) {
   if (!CONCEPT_MAPS[animation.id]) {
     CONCEPT_MAPS[animation.id] = makeGeneratedConceptMap(animation);

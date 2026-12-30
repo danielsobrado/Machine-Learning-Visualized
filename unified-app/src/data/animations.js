@@ -43,7 +43,8 @@ import {
   Scale,
   Scissors,
   AlertTriangle,
-  Code2
+  Code2,
+  Waves
 } from 'lucide-react';
 
 // Animation categories and their items
@@ -83,6 +84,7 @@ export const categories = [
       { id: 'grouped-query-attention', name: 'Grouped-Query Attention: Share KV, Keep Queries', icon: Users, description: 'MHA/GQA/MQA sharing: exact params, cache and bandwidth, attention MACs unchanged, conversion pooling and the aligned-token bottleneck' },
       { id: 'kv-cache', name: 'KV Cache: Exact, Memory-Bound', icon: Database, description: 'Cached decoding is exact; the cost is storing and re-reading K/V for every token, layer and sequence' },
       { id: 'flash-attention', name: 'FlashAttention: Exact, IO-Aware', icon: Zap, description: 'Tiled online softmax: same dense attention, less HBM traffic, linear stored state' },
+      { id: 'state-space-models', name: 'State-Space Models: Fixed State, Selective Memory', icon: Waves, description: 'Exact diagonal SSM: zero-order-hold discretization, recurrence equals convolution until selectivity breaks it, Delta as memory horizon, copy capacity capped by state size, fixed decode state versus growing KV cache' },
       {
         id: 'spec-sparse-attention',
         name: 'SpecSA / SpecAttn: Draft Many Tokens, Read Fewer KV Blocks',
@@ -879,6 +881,18 @@ const CURRICULUM_OVERRIDES = {
       'Explain alignment versus uniformity and why negatives, or predictor plus stop-gradient, are needed',
     ],
     commonMisconception: 'A plateaued contrastive loss is not proof of bad embeddings: same-class negatives floor the loss, bigger batches raise the floor, and weak augmentation can give low loss with a useless probe.',
+  },
+  'state-space-models': {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['lstm', 'kv-cache', 'self-attention'],
+    learningObjectives: [
+      'Discretize a diagonal SSM with zero-order hold and read Delta as a timescale',
+      'Show why fixed Delta equals a convolution and selective Delta cannot',
+      'Price memory horizon, copy capacity and decode state against a KV cache',
+      'Choose SSM, attention or hybrid from recall and context requirements',
+    ],
+    commonMisconception: 'An SSM state is not a compressed KV cache with the same recall: it is a fixed-size summary, exact copy is capped by state dimension, and selectivity decides what survives rather than guaranteeing retrieval.',
   },
   'graph-neural-networks': {
     difficulty: 'intermediate',
@@ -2341,7 +2355,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'transformer-architecture-families', 'grouped-query-attention', 'kv-cache',
     'flash-attention', 'spec-sparse-attention', 'multi-head-latent-attention',
     'native-sparse-attention', 'bert', 'gpt2-comprehensive', 'joint-attention',
-    'frontier-llm-architecture-overview', 'scaling-laws',
+    'frontier-llm-architecture-overview', 'scaling-laws', 'state-space-models',
   ],
   sequence: [
     'bag-of-words', 'tokenization', 'lstm', 'transformer-token-generation',

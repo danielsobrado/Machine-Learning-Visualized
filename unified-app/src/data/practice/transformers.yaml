@@ -1445,3 +1445,111 @@ scaling-laws:
           return Math.log(reducible1 / reducible2) / Math.log(N2 / N1);
         hint: "Reducible loss is a power law in N; ratios become differences in log space."
         learned: "Exponents are identified by ratios across scales, which is why narrow ranges identify them weakly."
+state-space-models:
+  recall:
+    - ["What does Delta control in an SSM?", "The discretization timescale: small Delta retains state and barely writes new input, large Delta writes strongly and forgets fast."]
+    - ["Why is a fixed-Delta SSM a convolution?", "It is linear time-invariant, so each token's weight depends only on lag through kernel K_j = C abar^j bbar."]
+    - ["What does selectivity change in Mamba?", "Delta, B and C become functions of the input, so content gates writing and forgetting and no fixed kernel exists."]
+    - ["How is a selective SSM trained if not by convolution?", "With a hardware-aware parallel scan of the recurrence; decode runs the same recurrence one token at a time."]
+    - ["What is the decode state size of an SSM?", "Layers times width times state size N values, independent of context length, unlike a KV cache growing per token."]
+    - ["Why can exact copy fail in an SSM?", "History is compressed into N numbers per channel; storing more independent values than dimensions cannot be read back exactly, by rank."]
+    - ["What does HiPPO contribute?", "A principled state matrix whose state tracks polynomial-projection coefficients of history across timescales; S4D and Mamba use diagonal approximations."]
+    - ["Small Delta on a distractor does what?", "abar stays near 1 so state is retained, and bbar is near Delta so the distractor barely writes."]
+    - ["When is attention still the right tool?", "Arbitrary exact retrieval from long context, where keeping every token beats a fixed-size compressed state; hybrids mix both."]
+  path:
+    - ask: In Mamba, what makes the SSM selective?
+      pick: Delta, B and C are functions of the input token, so content gates memory
+      not:
+        - ['The state size grows when important tokens arrive', 'State size is fixed; selectivity changes step size and projections, not dimension.']
+        - ['Attention heads select which past tokens to read', 'There is no per-token retrieval; history lives only in the fixed state.']
+      why: Selectivity is input-dependent discretization and projections, breaking time invariance.
+    - ask: 'A mode has rate magnitude {r} and step size {d}. About how many steps is its half-life?'
+      with: { r: [0.1, 0.5, 2], d: [0.2, 0.1, 0.05] }
+      answer: ln(2) / (r * d)
+      digits: 1
+      traps: { ln(2) / r: 'That is the continuous-time half-life; steps divide by Delta as well.', 1 / (r * d): 'That is the e-folding time in steps, not the half-life.' }
+      steps: ['Retention per step is exp(-{r} times {d}).', 'Solve retention to the power steps equals one half.', 'Half-life: {= ln(2)/(r*d)} steps.']
+    - ask: 'An SSM decode state is {s} MiB and attention KV costs {k} KiB per token. At what context do KV bytes pass the SSM state?'
+      with: { s: [4, 8, 2], k: [512, 256, 512] }
+      answer: s * 1024 / k
+      digits: 0
+      traps: { s * 1000 / k: 'MiB to KiB is a factor 1024, not 1000.', s / k: 'Units differ by 1024; convert MiB to KiB first.' }
+      steps: ['State in KiB: {= s*1024}.', 'Divide by KV KiB per token {k}.', 'Crossover: {= s*1024/k} tokens.']
+    - ask: Input values are identical in two runs but the marker moves, and selective output changes. What does that prove?
+      pick: No fixed convolution kernel can reproduce the selective system
+      not:
+        - ['The discretization must be numerically unstable', 'Rates are negative and abar stays in (0,1); the change is content gating, not instability.']
+        - ['The state size is too small for the sequence', 'Capacity limits recall quality, but a fixed kernel would still give identical outputs for identical values.']
+      why: A kernel sees only values and lags; selectivity also sees which token is marked.
+    - ask: You need streaming inference over very long context plus exact recall of arbitrary earlier values. Best architecture bet?
+      pick: Hybrid SSM layers for length with some attention layers for exact retrieval
+      not:
+        - ['Pure SSM with larger Delta, since faster writing improves recall', 'Larger Delta forgets faster; exact arbitrary recall is capped by fixed state dimension.']
+        - ['Pure attention, since KV memory is constant per sequence', 'KV memory grows linearly with context; that is the cost the SSM avoids.']
+      why: Fixed state buys constant decode memory; kept tokens buy exact retrieval. Hybrids price both.
+  build:
+    title: Selective scan, one mode
+    task: 'xs holds input values, deltas holds the step size chosen for each position, and a is the negative mode rate. Return the final state after scanning with exact zero-order-hold discretization, starting from zero.'
+    fn: selectiveScan(xs, deltas, a)
+    example: [[[1, 0, 0], [0.2, 0.02, 0.02], -0.5], 0.187]
+    more: [[[0, 1], [0.5, 0.5], -1], [[2, -1, 0.5], [0.1, 0.3, 0.05], -0.25]]
+    hints: ['Each position has its own decay and write strength from its delta.', 'Decay multiplies the old state; the write term adds the new input.', 'Small delta after writing is what makes the value survive.']
+    solution: |
+      let h = 0;
+      xs.forEach((x, t) => {
+        const abar = Math.exp(deltas[t] * a);
+        h = abar * h + ((abar - 1) / a) * x;
+      });
+      return h;
+  drills:
+    warmups:
+      ssm-discretize:
+        task: "Return the zero-order-hold decay and write strength for a mode rate and step size."
+        hint: "Decay is exponential in rate times delta; write strength follows from the same exponential."
+      ssm-scan:
+        task: "Return the final state of one mode scanning inputs at a fixed step size."
+        hint: "Repeat decay-then-write; fixed delta means the same pair every step."
+      ssm-kernel:
+        task: "Return the kernel weight of a token a given lag ago for one mode."
+        hint: "Write strength times decay raised to the lag."
+      ssm-state-bytes:
+        task: "Return decode state bytes for layers, width, state size and bytes per value."
+        hint: "No context length appears; that absence is the point."
+    steps:
+      - title: "Discretize one mode"
+        task: "Return [abar, bbar] for rate a and step size delta under zero-order hold."
+        fn: "discretize(a, delta)"
+        example: [[-0.5, 0.2], [0.905, 0.19]]
+        more: [[-1, 0.1], [-0.1, 1]]
+        solution: |
+          const abar = Math.exp(delta * a);
+          return [abar, (abar - 1) / a];
+        hint: "Both quantities come from one exponential; bbar is not delta except approximately for slow modes."
+        learned: "Exact ZOH keeps abar in (0,1) for any delta, unlike Euler steps."
+      - title: "Euler step in disguise"
+        task: "scanFinal should scan inputs through one mode at fixed delta with exact discretization. It currently uses an Euler decay that can go negative for fast modes."
+        fn: "scanFinal(xs, delta, a)"
+        example: [[[1, 0, 0], 0.2, -0.5], 0.156]
+        more: [[[1, 1], 0.1, -1], [[0, 0, 2], 0.5, -0.25]]
+        broken: |
+          let h = 0;
+          const abar = 1 + delta * a;
+          xs.forEach((x) => { h = abar * h + delta * x; });
+          return h;
+        solution: |
+          let h = 0;
+          const abar = Math.exp(delta * a);
+          const bbar = (abar - 1) / a;
+          xs.forEach((x) => { h = abar * h + bbar * x; });
+          return h;
+        hint: "Decay must stay between zero and one however fast the mode is."
+        learned: "Euler discretization breaks exactly where modes are fast; ZOH does not."
+      - title: "KV crossover context"
+        task: "Return the context length where KV cache bytes equal SSM state bytes, given state bytes and KV bytes per token."
+        fn: "crossoverTokens(stateBytes, kvBytesPerToken)"
+        example: [[4194304, 524288], 8]
+        more: [[8388608, 262144], [1048576, 524288]]
+        solution: |
+          return stateBytes / kvBytesPerToken;
+        hint: "One side is constant, the other grows per token; divide."
+        learned: "At frontier shapes the crossover is a handful of tokens; beyond it fixed state wins memory by orders of magnitude."

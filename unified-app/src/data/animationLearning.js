@@ -133,6 +133,7 @@ const EQUATION_OVERRIDES = {
   pca: 'X_c^TX_c v_i=\\lambda_i v_i',
   dbscan: '\\text{core}(p)\\iff |N_{\\varepsilon}(p)|\\ge\\text{minPts},\\quad \\text{noise}=-1',
   'contrastive-learning': '\\mathcal{L}=-\\log\\frac{e^{\\operatorname{sim}(z,z^+)/\\tau}}{\\sum_j e^{\\operatorname{sim}(z,z_j)/\\tau}},\\quad I\\ge\\log K-\\mathcal{L}',
+  'state-space-models': 'h_t=\\bar A h_{t-1}+\\bar B x_t,\\quad \\bar A=e^{\\Delta A},\\quad \\bar B=A^{-1}(\\bar A-I)B,\\quad K_j=C\\bar A^j\\bar B',
   'graph-neural-networks': 'H^{(l+1)}=\\sigma(\\tilde D^{-1/2}\\tilde A\\tilde D^{-1/2}H^{(l)}W^{(l)}),\\quad E(H)=\\frac{1}{|E|}\\sum_{(i,j)\\in E}\\|h_i-h_j\\|^2',
   'em-gaussian-mixtures': 'r_{ik}=\\frac{\\pi_k\\mathcal{N}(x_i\\mid\\mu_k,\\Sigma_k)}{\\sum_j\\pi_j\\mathcal{N}(x_i\\mid\\mu_j,\\Sigma_j)},\\quad \\mu_k=\\frac{\\sum_i r_{ik}x_i}{\\sum_i r_{ik}}',
   'gaussian-processes': '\\mu_*=K_*^T(K+\\sigma_n^2I)^{-1}y,\\quad \\sigma_*^2=k_{**}-K_*^T(K+\\sigma_n^2I)^{-1}K_*,\\quad EI=(f_{best}-\\mu)\\Phi(z)+\\sigma\\phi(z)',
@@ -708,6 +709,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag augmentation strength from identical views to destroyed label, then remove the negatives and watch uniformity and rank collapse.',
     'Mistake to avoid: reading a plateaued loss as bad embeddings — false negatives and batch size move the floor; judge by held-out probe accuracy.',
     'Check understanding by predicting probe accuracy at strength 0, 1 and 2 before dragging there.',
+  ),
+  'state-space-models': cardSet(
+    'A state-space model compresses history into a fixed state per channel; Mamba makes the step size Delta depend on the input so content gates memory.',
+    'Think of a notebook with N lines per channel: small Delta means barely write and barely erase, large Delta means overwrite the page with the new token.',
+    'Fixed Delta is a convolution with kernel C abar^j bbar; selective Delta breaks that equivalence, which is why Mamba trains with a parallel scan.',
+    'Switch fixed to selective and watch recall error collapse, then shrink N until exact copy fails.',
+    'Mistake to avoid: treating the state as a lossless KV cache — copy capacity is capped by state dimension and arbitrary exact recall is not guaranteed.',
+    'Check understanding by predicting recall when the marker moves but input values stay identical, in both modes.',
   ),
   'graph-neural-networks': cardSet(
     'A graph neural network updates each node by aggregating neighbour embeddings; stacking layers widens the receptive field one hop at a time.',
