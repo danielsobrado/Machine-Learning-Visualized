@@ -29879,6 +29879,85 @@ CONCEPT_MAPS['hidden-markov-models'] = makeTargetedConceptMap('hidden-markov-mod
   ],
 });
 
+
+CONCEPT_MAPS['distributed-training'] = makeTargetedConceptMap('distributed-training', {
+  short: 'Shard Adam state and synchronise gradients, activations or stages across GPUs, each axis with its own tax.',
+  intuition: 'Replicate the bench, shard the cabinet, split the line, route to specialists; each layout idles or shouts differently.',
+  formula: 'state 16 B/param; all-reduce 2(N-1)/N x message; bubble (p-1)/(m+p-1); compute 6 x params x tokens',
+  why: 'Frontier training is memory- and bandwidth-bound before it is FLOP-bound; axis choice decides MFU.',
+  trap: 'ZeRO-1 floors at 4 B/param replicated; strong scaling saturates; tensor parallel cannot cross nodes.',
+  practice: 'Price 70B on 64 GPUs by memory floor, all-reduce seconds and bubble before choosing axes.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('distributed-training', 'training-loop-prereq', 'The step being split', 'training-loop-dynamics', {
+      short: 'Batch, schedule and clipping define the synchronous step that parallelism replicates or shards.',
+      intuition: 'Same optimiser step, more hands, one barrier.',
+      trap: 'Growing the global batch for weak scaling and calling it the same optimisation.',
+      practice: 'Say what changes when tokens per step octuple with GPUs.',
+    }),
+    linkedSimpleNode('distributed-training', 'scaling-prereq', 'FLOPs before hardware', 'scaling-laws', {
+      short: '6ND prices the run; distributed accounting prices how much of peak hardware actually delivers.',
+      intuition: 'Budget first, then the tax on spending it.',
+      trap: 'Quoting peak FLOPs as achieved throughput without an MFU bound.',
+      practice: 'Convert an MFU claim into effective tokens per second.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('distributed-training', 'zero-mechanism', 'ZeRO floors', {
+      short: 'ZeRO-1 leaves 4 B/param replicated (280 GB at 70B), ZeRO-2 leaves 2, ZeRO-3 divides all 16 and fits 70B from degree 14.',
+      intuition: 'Sharding helps only what it shards; the rest is a floor.',
+      formula: 'zero1 4 + 12/N; zero2 2 + 14/N; zero3 16/N',
+      trap: 'Adding GPUs to ZeRO-1 expecting an eventual fit.',
+      practice: 'Compute the floor before the degree.',
+    }),
+    linkedSimpleNode('distributed-training', 'moe-mechanism', 'Expert axis', 'moe', {
+      short: 'Expert parallelism all-to-alls tokens to expert owners; capacity and load balance become communication terms.',
+      intuition: 'Route the job to the specialist, pay the courier.',
+      trap: 'Counting expert FLOPs saved without token dispatch bytes.',
+      practice: 'Name the collective each axis pays and its frequency.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('distributed-training', 'saturation-intuition', 'Bytes saturate, compute divides', {
+      short: 'Ring all-reduce approaches twice the gradient size and stops; at fixed batch compute per GPU falls as 1/N, so strong-scaling efficiency here falls 55% to 13% at 8x GPUs.',
+      intuition: 'The shout stays the same size while each worker job shrinks.',
+      trap: 'Extrapolating small-scale speedup linearly.',
+      practice: 'Predict efficiency at 8x GPUs, fixed versus grown batch.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('distributed-training', 'bubble-code', 'Bubble arithmetic', {
+      short: 'Idle slots over total slots in a GPipe schedule is (p-1)/(m+p-1); 8 stages and 8 microbatches idle 47%.',
+      intuition: 'Fill and drain time is paid every step.',
+      code: 'bubble = (stages - 1) / (microbatches + stages - 1)',
+      trap: 'Counting only steady-state slots and forgetting fill/drain.',
+      practice: 'Solve microbatches for a 10% bubble at 8 stages.',
+    }),
+  ],
+  traps: [
+    simpleNode('distributed-training', 'tp-trap', 'Tensor parallel stays in-node', {
+      short: 'Four all-reduces per layer per microbatch move about 38 GB per GPU in the lesson shape; inter-node bandwidth makes that several times compute.',
+      intuition: 'Chatty axes need the fast room.',
+      trap: 'Placing tensor degree across nodes because memory arithmetic allows it.',
+      practice: 'Compare collective frequency per axis before bandwidth.',
+    }),
+    simpleNode('distributed-training', 'straggler-trap', 'Slowest GPU sets the step', {
+      short: 'Synchronous steps end at the slowest GPU; 10% lognormal spread costs about 28% efficiency at 1,024 GPUs in the seeded model.',
+      intuition: 'The convoy moves at the slowest ship.',
+      trap: 'Diagnosing MFU decay as communication when it is synchrony.',
+      practice: 'Check per-GPU step-time spread before adding bandwidth.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('distributed-training', 'serving-link', 'Serving splits differently', 'efficient-llm-serving', {
+      short: 'Serving replicates weights and shards requests or KV; the tax is bandwidth per token, not gradient synchrony.',
+      intuition: 'Training synchronises learners; serving routes customers.',
+      trap: 'Importing training parallelism intuition into decode latency.',
+      practice: 'Name what synchronises in each regime and how often.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

@@ -78,6 +78,7 @@ export const categories = [
       { id: 'transformer-architecture-families', name: 'Transformer Architecture Families', icon: GitBranch, description: 'Encoder-only, decoder-only, and encoder-decoder model patterns' },
       { id: 'llm-training-objectives', name: 'LLM Training Objectives', icon: BookOpen, description: 'Pretraining, instruction tuning, and preference optimization signals' },
       { id: 'scaling-laws', name: 'Scaling Laws: Split the Budget', icon: TrendingUp, description: 'Chinchilla loss law and isoFLOP optimum, Kaplan versus Chinchilla allocation, printed-versus-refit coefficients, narrow-range fitting extrapolation, repeated-data saturation and inference-aware overtraining' },
+      { id: 'distributed-training', name: 'Distributed Training: Parallelism Moves the Bottleneck', icon: Network, description: 'Exact memory and communication accounting: 16 bytes per parameter of Adam state, ZeRO-1/2 floors that never fit, ring all-reduce saturation, pipeline bubble, tensor-parallel per-layer collectives, strong vs weak scaling, straggler tax and MFU bounds' },
       { id: 'transformer-token-generation', name: 'Token Generation: One Token, Full Price', icon: MessageSquare, description: 'Prefill vs decode cost, error compounding, EOS and cap truncation, eviction and batching waste' },
       { id: 'sampling-strategies', name: 'Sampling: Truncation Is a Bias', icon: Dice1, description: 'Greedy, temperature, top-k/top-p/min-p/typical and beam decoding: order of operations, renormalisation inflation, penalty conventions, nucleus size vs entropy' },
       { id: 'coconut-latent-reasoning', name: 'Coconut: Chain of Continuous Thought', icon: Brain, description: 'Reasoning in hidden-state space instead of language tokens' },
@@ -1437,6 +1438,18 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'Twenty tokens per parameter is not a law of nature: it drifts with budget, depends on fitted coefficients that disagree between printings, and stops being optimal once inference is priced in.',
   },
+  'distributed-training': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['training-loop-dynamics', 'scaling-laws', 'efficient-llm-serving'],
+    learningObjectives: [
+      'Account Adam training state at 16 bytes per parameter and price ZeRO stages by their floors',
+      'Compute ring all-reduce bytes and explain why strong scaling collapses while weak scaling holds',
+      'Price the pipeline bubble and tensor-parallel per-layer collectives against compute',
+      'Compose parallelism axes by bandwidth domain and bound MFU from the accounting',
+    ],
+    commonMisconception: 'More GPUs at fixed batch keep helping and ZeRO-1 eventually fits any model: all-reduce bytes saturate near twice the gradient size while compute divides, and ZeRO-1 floors at 4 bytes per parameter replicated, 280 GB at 70B however large the group.',
+  },
   'llm-training-objectives': {
     difficulty: 'intermediate',
     estimatedMinutes: 18,
@@ -2434,7 +2447,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'transformer-architecture-families', 'grouped-query-attention', 'kv-cache',
     'flash-attention', 'spec-sparse-attention', 'multi-head-latent-attention',
     'native-sparse-attention', 'bert', 'gpt2-comprehensive', 'joint-attention',
-    'frontier-llm-architecture-overview', 'scaling-laws', 'state-space-models',
+    'frontier-llm-architecture-overview', 'scaling-laws', 'state-space-models', 'distributed-training',
   ],
   sequence: [
     'bag-of-words', 'tokenization', 'lstm', 'transformer-token-generation',

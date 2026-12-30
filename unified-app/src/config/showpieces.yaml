@@ -1359,3 +1359,14 @@ hidden-markov-models:
     seed: 7
     aspect: 1.7
     seconds: 6
+distributed-training:
+  title: Parallelism moves the bottleneck; it does not remove it
+  caption: "Pipeline schedule grid from the lesson exact accounting model, stages against time slots, filled cells working on a microbatch, dark cells the bubble. At the shipped defaults (8 stages, 8 microbatches) about 47% of slots idle; raise microbatches and the bubble shrinks toward 10%, paid in activation memory the accounting excludes. Readouts price the same defaults: step efficiency at inter-node bandwidth and ZeRO-3 state per GPU against 1,120 GB replicated."
+  controls:
+    - { id: stages, type: range, label: Pipeline stages, min: 1, max: 16, step: 1, value: 8, digits: 0 }
+    - { id: microbatches, type: range, label: Microbatches, min: 1, max: 128, step: 1, value: 8, digits: 0 }
+    - { id: bandwidthGBs, type: range, label: Effective bandwidth GB/s, min: 10, max: 450, step: 10, value: 50, digits: 0 }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

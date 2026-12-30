@@ -1760,4 +1760,114 @@ return results;`,
 }`,
     explanation: 'Four MiB at a frontier shape, against 512 KiB of KV per token.',
   },
+  {
+    id: 'dist-memory',
+    stepLabel: '90.1',
+    group: 'Distributed training step',
+    title: 'Fully sharded state per GPU',
+    concept: 'ZeRO-3/FSDP divides all 16 bytes per parameter by the degree.',
+    objective: 'Return gigabytes of model state per GPU for paramsB billions at the given degree.',
+    difficulty: 'warmup',
+    starterCode: `function zero3GB(paramsB, degree) {
+  // TODO: total Adam state, fully sharded.
+  return paramsB * 16;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('70B on 64', zero3GB(70, 64), 17.5);
+check('7B on 8', zero3GB(7, 8), 14);
+return results;`,
+    hints: ['Sixteen bytes per parameter, divided by degree.'],
+    solution: `function zero3GB(paramsB, degree) {
+  return (paramsB * 16) / degree;
+}`,
+    explanation: 'Nothing stays replicated under ZeRO-3, unlike the ZeRO-1 floor of 4 bytes per parameter.',
+  },
+  {
+    id: 'dist-allreduce',
+    stepLabel: '90.2',
+    group: 'Distributed training step',
+    title: 'Ring all-reduce bytes',
+    concept: 'Reduce-scatter plus all-gather moves 2(N-1)/N of the message per GPU.',
+    objective: 'Return gigabytes moved per GPU for a messageGB all-reduce over gpus GPUs.',
+    difficulty: 'core',
+    starterCode: `function allReduceGB(messageGB, gpus) {
+  // TODO: both ring phases, saturating near twice the message.
+  return messageGB;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('140 GB on 64', allReduceGB(140, 64), 275.625);
+check('two GPUs', allReduceGB(140, 2), 140);
+check('single GPU', allReduceGB(140, 1), 0);
+return results;`,
+    hints: ['Each of the two phases moves (N-1)/N of the message.'],
+    solution: `function allReduceGB(messageGB, gpus) {
+  if (gpus === 1) return 0;
+  return (2 * messageGB * (gpus - 1)) / gpus;
+}`,
+    explanation: 'Bytes saturate near twice the gradient size while compute divides, which caps strong scaling.',
+  },
+  {
+    id: 'dist-bubble',
+    stepLabel: '90.3',
+    group: 'Distributed training step',
+    title: 'Pipeline bubble fraction',
+    concept: 'Fill and drain idle p-1 of m+p-1 slots per stage.',
+    objective: 'Return the idle fraction for stages and microbatches.',
+    difficulty: 'core',
+    starterCode: `function pipelineBubble(stages, microbatches) {
+  // TODO: idle slots over total slots.
+  return 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('8 by 8', pipelineBubble(8, 8), 7 / 15);
+check('8 by 64', pipelineBubble(8, 64), 7 / 71);
+check('one stage', pipelineBubble(1, 8), 0);
+return results;`,
+    hints: ['Idle slots scale with stages; total slots add microbatches.'],
+    solution: `function pipelineBubble(stages, microbatches) {
+  if (stages === 1) return 0;
+  return (stages - 1) / (microbatches + stages - 1);
+}`,
+    explanation: 'More microbatches shrink the bubble, paid in activation memory in flight.',
+  },
+  {
+    id: 'dist-choose',
+    stepLabel: '90.4',
+    group: 'Distributed training step',
+    title: 'Choose the parallelism that fits',
+    concept: 'Least invasive strategy whose state floor fits the GPU.',
+    objective: 'Return data, zero1, zero3 or tensor-pipeline for paramsB, gpus and gpuGB.',
+    difficulty: 'core',
+    starterCode: `function chooseParallelism(paramsB, gpus, gpuGB) {
+  // TODO: replicated, then optimizer-sharded, then fully sharded.
+  return 'data';
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('70B on 64', chooseParallelism(70, 64, 80), 'zero3');
+check('7B on 8', chooseParallelism(7, 8, 80), 'zero1');
+check('small model', chooseParallelism(1, 1, 80), 'data');
+check('70B on 8', chooseParallelism(70, 8, 80), 'tensor-pipeline');
+return results;`,
+    hints: ['ZeRO-1 divides only the 12 optimizer bytes; the other 4 are a floor.'],
+    solution: `function chooseParallelism(paramsB, gpus, gpuGB) {
+  const total = paramsB * 16;
+  if (total <= gpuGB) return 'data';
+  if (paramsB * (4 + 12 / gpus) <= gpuGB) return 'zero1';
+  if (total / gpus <= gpuGB) return 'zero3';
+  return 'tensor-pipeline';
+}`,
+    explanation: 'Floors decide first; bandwidth domain decides among the layouts that fit.',
+  },
 ];

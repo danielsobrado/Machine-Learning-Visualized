@@ -89,6 +89,7 @@ const EQUATION_OVERRIDES = {
   'transformer-architecture-families': 'Q_{dec}K_{enc}^T\\in\\mathbb{R}^{m\\times n},\\quad \\text{layer}=12d^2\\;(16d^2\\text{ with cross-attn})',
   'llm-training-objectives': '\\mathcal{L}=-\\log p_\\theta(target\\mid context)',
   'scaling-laws': 'L(N,D)=E+\\frac{A}{N^{\\alpha}}+\\frac{B}{D^{\\beta}},\\quad C\\approx 6ND,\\quad \\alpha\\frac{A}{N^{\\alpha}}=\\beta\\frac{B}{D^{\\beta}}',
+  'distributed-training': '\\text{state}\\approx16\\,\\text{B/param},\\quad \\text{all-reduce}=\\frac{2(N-1)}{N}\\times\\text{message},\\quad \\text{bubble}=\\frac{p-1}{m+p-1}',
   'sampling-strategies': 'x_{t+1}\\sim \\operatorname{Sample}(\\operatorname{TopP}(\\operatorname{TopK}(\\operatorname{softmax}(z/\\tau))))',
   'fine-tuning': 'W^{\\prime}=W+BA\\quad or\\quad \\max_\\theta\\log p_\\theta(y_{chosen})-\\log p_\\theta(y_{rejected})',
   'frontier-llm-architecture-overview': '\\text{total}=\\text{embed}+\\text{attn}+\\text{all experts},\\quad \\text{active}=\\text{total}-\\text{inactive experts},\\quad \\text{KV/token}=L\\cdot2H_{kv}d_h',
@@ -843,6 +844,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag the allocation along the isoFLOP curve, switch coefficient sets, then price inference volume into the same budget.',
     'Mistake to avoid: copying printed coefficients without checking the allocation they imply, and calling 20 tokens per parameter a law instead of a local fit.',
     'Check understanding by predicting which way the optimum moves when served tokens grow, and why repeated epochs cannot substitute forever.',
+  ),
+  'distributed-training': cardSet(
+    'Distributed training splits one optimisation across GPUs along data, tensor, pipeline and expert axes, each buying memory or throughput with a different communication tax.',
+    'Think of a workshop: replicate the whole bench per worker, shard the tool cabinet, split the assembly line into stations, or route each job to a specialist; each layout idles or shouts in its own way.',
+    'Adam state is about 16 bytes per parameter; ring all-reduce moves 2(N-1)/N times the gradient bytes per GPU; the pipeline bubble is (p-1)/(m+p-1); compute is 6 x params x tokens.',
+    'Drag model size, GPU count and bandwidth and watch ZeRO floors, all-reduce saturation and the bubble trade against compute.',
+    'Mistake to avoid: assuming ZeRO-1 fits eventually, strong scaling keeps helping, or tensor parallelism can cross nodes; floors, saturation and per-layer collectives forbid all three.',
+    'Check understanding by predicting efficiency when GPUs octuple at fixed batch versus octupled batch, before moving the slider.',
   ),
   'llm-training-objectives': cardSet(
     'LLM training objectives solve the problem of turning raw text, demonstrations, and preferences into different learning signals.',

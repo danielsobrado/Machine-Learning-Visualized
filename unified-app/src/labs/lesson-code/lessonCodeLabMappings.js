@@ -137,6 +137,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'scaling-laws': { source: 'lm', groups: ['Scaling law step'] },
   'contrastive-learning': { source: 'nn', groups: ['Contrastive step'] },
   'state-space-models': { source: 'lm', groups: ['State-space step'] },
+  'distributed-training': { source: 'lm', groups: ['Distributed training step'] },
   'gaussian-processes': { source: 'prob', groups: ['GP posterior step'] },
   'mcmc': { source: 'prob', groups: ['MCMC step'] },
   'kalman-filter': { source: 'prob', groups: ['Kalman filter step'] },

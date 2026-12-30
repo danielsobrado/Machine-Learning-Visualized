@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'parallelism-axes',
+    lessonIds: ['distributed-training', 'scaling-laws', 'efficient-llm-serving'],
+    title: 'Split the budget, split the model, split the serving',
+    left: 'Distributed training: axes that shard state and pay communication taxes',
+    right: 'Scaling laws choose params vs tokens; serving splits decode across requests',
+    leftSummary: 'Data/ZeRO all-reduces gradients once a step and saturates near twice the gradient size; tensor parallel all-reduces activations four times per layer and stays in-node; pipeline idles in a (p-1)/(m+p-1) bubble. ZeRO-1 floors at 280 GB for 70B and never fits 80 GB.',
+    rightSummary: 'Scaling laws price the same 6ND FLOPs before hardware is chosen; serving parallelism replicates weights and shards KV or requests, where the tax is bandwidth per token, not gradient synchrony.',
+    commonMistake: 'Treating GPU count as a pure multiplier: strong scaling collapses efficiency from 55% to 13% here because communication saturates while compute divides.',
+    diagnostic: 'Ask what is sharded, how often it synchronises, and which bandwidth domain the collective crosses.',
+    glossaryTerms: [],
+  },
+  {
     id: 'hmm-vs-kalman-vs-markov',
     lessonIds: ['hidden-markov-models', 'kalman-filter', 'markov-chains'],
     title: 'Discrete regimes, Gaussian state, or observed chain',

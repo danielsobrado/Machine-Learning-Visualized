@@ -1553,3 +1553,104 @@ state-space-models:
           return stateBytes / kvBytesPerToken;
         hint: "One side is constant, the other grows per token; divide."
         learned: "At frontier shapes the crossover is a handful of tokens; beyond it fixed state wins memory by orders of magnitude."
+distributed-training:
+  recall:
+    - ["How many bytes per parameter does mixed-precision Adam state take, and what is in it?", "About 16: bf16 weights 2, bf16 gradients 2, fp32 master weights 4, Adam moments 8; activations and transient buffers come on top, so 16 is a floor."]
+    - ["Why can ZeRO-1 never fit a 70B model on 80 GB GPUs?", "It shards only optimizer state; weights plus gradients stay replicated at 4 bytes per parameter, a 280 GB floor at 70B however large the group grows. ZeRO-2 floors at 140 GB; only ZeRO-3/FSDP or splitting the model fits."]
+    - ["How many bytes does ring all-reduce move per GPU?", "2(N-1)/N times the message, approaching twice the gradient size as N grows and then saturating; latency adds 2(N-1) steps."]
+    - ["Why does strong scaling collapse while weak scaling holds?", "At fixed global batch compute per GPU falls as 1/N while all-reduce bytes saturate, so efficiency here falls from 55% to 13% at 8x GPUs; growing the batch with GPUs keeps compute per GPU constant and efficiency holds, at the price of a different optimisation problem."]
+    - ["What is the pipeline bubble and how is it shrunk?", "Idle slots during fill and drain, fraction (p-1)/(m+p-1) for p stages and m microbatches; more microbatches or interleaved schedules shrink it, paid in activation memory and extra communication."]
+    - ["Why is tensor parallelism confined to the node?", "It all-reduces activations four times per layer per microbatch, about 38 GB per GPU in the lesson shape; that is about half of microbatch compute on NVLink-class bandwidth and several times compute across nodes."]
+    - ["What does each parallelism axis synchronise, and how often?", "Data/ZeRO synchronises gradients once per step, tensor parallel activations every layer, pipeline activations per microbatch boundary, expert parallel tokens per MoE layer; frequency times bytes over bandwidth is the tax."]
+    - ["What is MFU and why does it decay with scale?", "Achieved FLOPs over GPUs times peak FLOPs; communication saturation, pipeline bubbles and the synchronous slowest-GPU tax all grow or persist with scale while per-GPU compute shrinks."]
+    - ["What is the straggler tax?", "A synchronous step ends at the slowest GPU; with 10% lognormal step-time spread the expected maximum costs about 13% efficiency at 8 GPUs and about 28% at 1,024 in the seeded model, before communication."]
+  path:
+    - ask: A 70B model must train on 80 GB GPUs. Which statement about memory is sound?
+      pick: ZeRO-3 or model splitting is required to fit
+      not:
+        - ['ZeRO-1 fits once the group is large enough', 'ZeRO-1 floors at weights plus gradients, 4 bytes per parameter or 280 GB at 70B, at any group size.']
+        - ['Data parallel fits because gradients shard by data', 'Data parallelism replicates weights, gradients and optimizer state on every GPU: 1,120 GB at 70B before activations.']
+      why: Adam state is about 16 bytes per parameter. Only sharding the weights themselves, or splitting layers or matrices across GPUs, brings the per-GPU floor under 80 GB at 70B.
+    - ask: Through what mechanism does adding GPUs at fixed global batch stop helping?
+      pick: All-reduce bytes saturate while compute divides
+      not:
+        - ['Gradient bytes grow linearly with GPU count', 'Ring all-reduce bytes per GPU approach twice the message and stop; they do not grow with N, which is exactly why the ratio turns against compute.']
+        - ['Each GPU recomputes the full global batch', 'Data parallelism splits the batch; compute per GPU falls as 1/N, and that fall against constant communication is the mechanism.']
+      why: Communication per GPU is roughly constant in N while useful compute per GPU shrinks, so the step becomes communication-bound and efficiency collapses, 55% to 13% at 8x GPUs in the lesson.
+    - ask: 'A pipeline has {p} stages and runs {m} microbatches per step. What fraction of stage slots idle in the bubble?'
+      with: { p: [8, 16], m: [24, 56] }
+      answer: (p - 1) / (m + p - 1)
+      digits: 3
+      traps: { '(p - 1) / m': 'That divides idle slots by microbatches instead of by total slots including fill and drain.', 'p / (m + p)': 'That counts every stage as idle once and every microbatch slot once; the bubble is p-1 slots over m+p-1 total.', '(m - 1) / (m + p - 1)': 'That swaps the roles of stages and microbatches; idle slots scale with stages, not microbatches.' }
+      steps: ['Fill and drain idle {= p-1} slots per stage.', 'Total slots per stage are {= m+p-1}.', 'Idle fraction is {= p-1} over {= m+p-1}, which is {= (p-1)/(m+p-1)}.']
+    - ask: MFU decays as the job scales, yet measured all-reduce time matches the accounting. What is the sound next diagnosis?
+      pick: Check slowest-GPU spread and pipeline idle slots
+      not:
+        - ['Assume peak FLOPs per GPU was understated', 'Peak is a ceiling, not an estimate; decay against a correct communication accounting points at synchrony and idle time, not at the ceiling.']
+        - ['Add tensor parallelism across the node boundary', 'Tensor parallel all-reduces every layer; crossing nodes with it multiplies the tax that already matches accounting.']
+      why: 'Synchrony taxes scale twice: the step ends at the slowest GPU (about 28% at 1,024 GPUs with 10% spread in the lesson) and pipeline stages idle in the bubble. Both hide outside collective timings.'
+    - ask: You must train 70B across 8-GPU nodes with fast in-node links and slower inter-node links. What is the sound layout?
+      pick: Tensor in-node, pipeline and ZeRO across nodes
+      not:
+        - ['Tensor parallel across all GPUs in the cluster', 'Per-layer all-reduces at inter-node bandwidth cost several times compute; tensor degree is capped by the node.']
+        - ['Pure data parallel with ZeRO-1 everywhere', 'ZeRO-1 floors at 280 GB per GPU at 70B and never fits 80 GB, whatever the layout of collectives.']
+      why: 'Compose axes by bandwidth domain and memory floor: chatty tensor collectives stay on NVLink, pipeline boundaries and once-per-step gradient synchronisation cross nodes, and ZeRO-3 or splitting satisfies the memory floor.'
+  build:
+    title: Choose the parallelism that fits
+    task: 'paramsB is model size in billions, gpus the group size and gpuGB memory per GPU. Return the least invasive strategy whose model state fits: data if replicated state fits, else zero1 if sharding optimizer state fits, else zero3 if sharding everything fits, else tensor-pipeline. Adam state is 16 bytes per parameter split as weights 2, gradients 2, master 4 and moments 8; activations are excluded.'
+    fn: chooseParallelism(paramsB, gpus, gpuGB)
+    example: [[70, 64, 80], zero3]
+    more: [[7, 8, 80], [1, 1, 80], [70, 8, 80]]
+    hints: ['Compute per-GPU gigabytes for each strategy in order and return the first that fits.', 'Replicated state never divides by group size; ZeRO-1 divides only the optimizer part, so it has a floor.', 'If even fully sharded state exceeds the GPU, no data-parallel variant helps and the model itself must split.']
+    solution: |
+      const total = paramsB * 16;
+      if (total <= gpuGB) return 'data';
+      if (paramsB * (4 + 12 / gpus) <= gpuGB) return 'zero1';
+      if (total / gpus <= gpuGB) return 'zero3';
+      return 'tensor-pipeline';
+  drills:
+    warmups:
+      dist-memory:
+        task: "Return fully sharded model-state gigabytes per GPU from parameter count in billions and shard degree."
+        hint: "Adam state per parameter is fixed; sharding everything divides it by the degree."
+      dist-allreduce:
+        task: "Return ring all-reduce gigabytes moved per GPU from message gigabytes and GPU count."
+        hint: "Reduce-scatter plus all-gather: each phase moves most of the message, and the total saturates as the group grows."
+      dist-bubble:
+        task: "Return the pipeline bubble fraction from stage count and microbatch count."
+        hint: "Idle slots come from fill and drain; total slots include both work and idle."
+      dist-choose:
+        task: "Return the least invasive parallelism label that fits model state on the GPU."
+        hint: "Try replicated, then optimizer-sharded, then fully sharded; mind the floors that never divide."
+    steps:
+      - title: "Fully sharded state per GPU"
+        task: "paramsB is model size in billions and degree the shard group size. Adam state is 16 bytes per parameter and everything is sharded. Return gigabytes of model state per GPU."
+        fn: "zero3GB(paramsB, degree)"
+        example: [[70, 64], 17.5]
+        more: [[7, 8], [405, 128]]
+        solution: |
+          return (paramsB * 16) / degree;
+        hint: "Total state is parameters times bytes per parameter; full sharding divides the whole thing by degree."
+        learned: "ZeRO-3/FSDP is the only ZeRO stage whose memory keeps falling with degree, because nothing stays replicated."
+      - title: "The all-reduce that forgets all-gather"
+        task: "allReduceGB should return gigabytes moved per GPU in a ring all-reduce of a messageGB gradient message over gpus GPUs. It currently counts only one phase of the ring."
+        fn: "allReduceGB(messageGB, gpus)"
+        example: [[140, 64], 275.625]
+        more: [[140, 2], [16, 8]]
+        broken: |
+          return (messageGB * (gpus - 1)) / gpus;
+        solution: |
+          if (gpus === 1) return 0;
+          return (2 * messageGB * (gpus - 1)) / gpus;
+        hint: "A ring all-reduce is reduce-scatter followed by all-gather; both phases move data."
+        learned: "The factor approaching two is why all-reduce time saturates instead of shrinking as GPUs are added."
+      - title: "Pipeline bubble fraction"
+        task: "stages is the pipeline depth and microbatches the number of microbatches per step. Return the fraction of stage slots that idle during fill and drain."
+        fn: "pipelineBubble(stages, microbatches)"
+        example: [[8, 8], 0.4666666666666667]
+        more: [[8, 64], [4, 32]]
+        solution: |
+          if (stages === 1) return 0;
+          return (stages - 1) / (microbatches + stages - 1);
+        hint: "Count idle slots per stage against total slots per stage, work plus idle."
+        learned: "At 8 stages the bubble falls from 47% at 8 microbatches to about 10% at 64, paid in activation memory."
