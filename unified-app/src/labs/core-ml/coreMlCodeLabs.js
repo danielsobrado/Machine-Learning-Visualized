@@ -2271,4 +2271,137 @@ return results;`,
     hints: ['Mark core points before any expansion.', 'Unlabelled non-core points stay -1 unless an expansion reaches them.'],
     explanation: 'The full algorithm is the three drills composed; noise is what no core point reaches.',
   },
+
+  // --- EM + Gaussian mixtures: responsibility -> M-step -> floor -> iteration ---
+  {
+    id: 'em-responsibility',
+    stepLabel: '49.1',
+    group: 'Mixture EM step',
+    title: 'Responsibility share',
+    description: 'joint holds weight-times-density for every component at one point. Return the responsibility of component k.',
+    concept: 'Responsibilities normalise weight times density.',
+    objective: 'Return one component share of the joint total.',
+    difficulty: 'warmup',
+    starterCode: `function responsibility(joint, k) {
+  // TODO: this component against the total of all components.
+  return 0;
+}`,
+    solution: `function responsibility(joint, k) {
+  return joint[k] / joint.reduce((a, b) => a + b, 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('two thirds', responsibility([0.2, 0.1], 0), 2 / 3);
+check('equal split', responsibility([0.05, 0.05], 1), 0.5);
+return results;`,
+    hints: ['Responsibilities for one point sum to one.', 'Weights are already inside the joint values.'],
+    explanation: 'Overlap splits the vote by weight times density, never by distance alone.',
+  },
+  {
+    id: 'em-m-step',
+    stepLabel: '49.2',
+    group: 'Mixture EM step',
+    title: 'Weighted mean and variance',
+    description: 'Return the responsibility-weighted mean and variance of the points as { mean, variance }.',
+    concept: 'The M-step is weighted maximum likelihood.',
+    objective: 'Use responsibilities as fractional counts in both averages.',
+    difficulty: 'warmup',
+    starterCode: `function weightedStats(points, resp) {
+  // TODO: fractional counts in numerator and denominator alike.
+  return { mean: 0, variance: 0 };
+}`,
+    solution: `function weightedStats(points, resp) {
+  const total = resp.reduce((a, r) => a + r, 0);
+  const mean = points.reduce((a, x, i) => a + resp[i] * x, 0) / total;
+  const variance = points.reduce((a, x, i) => a + resp[i] * (x - mean) ** 2, 0) / total;
+  return { mean, variance };
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+const a = weightedStats([0, 10], [0.9, 0.1]);
+check('mean pulled to weight', a.mean, 1);
+check('variance around weighted mean', a.variance, 9);
+const b = weightedStats([2, 4], [0.5, 0.5]);
+check('equal weights mean', b.mean, 3);
+check('equal weights variance', b.variance, 1);
+return results;`,
+    hints: ['The denominator is the sum of responsibilities, not the point count.', 'Variance is measured around the new weighted mean.'],
+    explanation: 'Hard or unweighted averages inside EM are a different algorithm with different fixed points.',
+  },
+  {
+    id: 'em-variance-floor',
+    stepLabel: '49.3',
+    group: 'Mixture EM step',
+    title: 'Singularity guard',
+    description: 'Return the variance estimate with a floor of reg, so a component on duplicate points cannot collapse to zero.',
+    concept: 'A variance floor makes the likelihood optimum exist.',
+    objective: 'Apply the floor only below it.',
+    difficulty: 'core',
+    starterCode: `function flooredVariance(variance, reg) {
+  // TODO: the floor is a minimum.
+  return variance;
+}`,
+    solution: `function flooredVariance(variance, reg) {
+  return Math.max(variance, reg);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Object.is(actual, expected) });
+}
+check('zero floored', flooredVariance(0, 0.001), 0.001);
+check('honest variance untouched', flooredVariance(0.5, 0.001), 0.5);
+return results;`,
+    hints: ['Only estimates below the floor change.'],
+    explanation: 'Without the floor, duplicate points send likelihood to infinity and the maximum does not exist.',
+  },
+  {
+    id: 'em-iteration',
+    stepLabel: '49.4',
+    group: 'Mixture EM step',
+    title: 'One full EM iteration',
+    description: 'Compose the drills: one E-step and M-step in 1-D, returning updated weights, means and floored variances.',
+    concept: 'EM alternates soft votes with weighted updates.',
+    objective: 'Compose responsibilities, weighted stats and the variance floor.',
+    difficulty: 'build',
+    starterCode: `function emStep(points, weights, means, variances, reg) {
+  // TODO: votes first, then weighted updates, floor last.
+  return { weights, means, variances };
+}`,
+    solution: `function emStep(points, weights, means, variances, reg) {
+  const density = (x, mean, variance) =>
+    Math.exp(-((x - mean) ** 2) / (2 * variance)) / Math.sqrt(2 * Math.PI * variance);
+  const resp = points.map((x) => {
+    const joint = weights.map((w, k) => w * density(x, means[k], variances[k]));
+    const total = joint.reduce((a, b) => a + b, 0);
+    return joint.map((j) => j / total);
+  });
+  const counts = weights.map((_, k) => resp.reduce((a, r) => a + r[k], 0));
+  const nextMeans = means.map((_, k) =>
+    points.reduce((a, x, i) => a + resp[i][k] * x, 0) / counts[k]);
+  const nextVariances = variances.map((_, k) => Math.max(reg,
+    points.reduce((a, x, i) => a + resp[i][k] * (x - nextMeans[k]) ** 2, 0) / counts[k]));
+  return {
+    weights: counts.map((c) => c / points.length),
+    means: nextMeans,
+    variances: nextVariances,
+  };
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+const a = emStep([0, 2], [0.5, 0.5], [0, 2], [1, 1], 0.001);
+check('mean pulled inward', a.means[0], 0.2384);
+check('variance shrinks', a.variances[0], 0.42);
+const b = emStep([1, 1, 1], [1], [0], [1], 0.001);
+check('duplicates hit floor', b.variances[0], 0.001);
+check('mean on duplicates', b.means[0], 1);
+return results;`,
+    hints: ['Responsibilities come from the current parameters, updates from the responsibilities.', 'Apply the floor to each new variance, not to the old one.'],
+    explanation: 'The full iteration is the three drills composed; repeating it climbs likelihood monotonically to a local optimum.',
+  },
 ];

@@ -131,6 +131,7 @@ const EQUATION_OVERRIDES = {
   'cosine-similarity': '\\cos(\\theta)=\\frac{u\\cdot v}{\\lVert u\\rVert\\lVert v\\rVert}',
   pca: 'X_c^TX_c v_i=\\lambda_i v_i',
   dbscan: '\\text{core}(p)\\iff |N_{\\varepsilon}(p)|\\ge\\text{minPts},\\quad \\text{noise}=-1',
+  'em-gaussian-mixtures': 'r_{ik}=\\frac{\\pi_k\\mathcal{N}(x_i\\mid\\mu_k,\\Sigma_k)}{\\sum_j\\pi_j\\mathcal{N}(x_i\\mid\\mu_j,\\Sigma_j)},\\quad \\mu_k=\\frac{\\sum_i r_{ik}x_i}{\\sum_i r_{ik}}',
   'gaussian-processes': '\\mu_*=K_*^T(K+\\sigma_n^2I)^{-1}y,\\quad \\sigma_*^2=k_{**}-K_*^T(K+\\sigma_n^2I)^{-1}K_*,\\quad EI=(f_{best}-\\mu)\\Phi(z)+\\sigma\\phi(z)',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
@@ -696,6 +697,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move eps and minPts across moons, blobs and varying-density data and watch fragmentation, chaining merges and noise share trade against ARI.',
     'Mistake to avoid: eps is a chosen density prior with units, not a discovered truth; one bridge merges clusters and varying density defeats every single eps.',
     'Check understanding by predicting what raising eps does to a sparse cluster next to a dense one, and why no value fixes both.',
+  ),
+  'em-gaussian-mixtures': cardSet(
+    'A Gaussian mixture models data as weighted elliptical components; EM alternates soft responsibilities with weighted maximum-likelihood updates.',
+    'Think of each point splitting its vote between overlapping spotlights, and each spotlight moving to the centre of the votes it received.',
+    'The E-step computes responsibilities from weight times density; the M-step is weighted MLE, and exact EM never decreases observed-data log-likelihood.',
+    'Move covariance type, component count, initialisation and regularisation across planted mixtures and watch ARI, likelihood and BIC move together.',
+    'Mistake to avoid: monotone likelihood is not a good clustering — identical means converge to the k=1 fit and a component on duplicates sends likelihood to infinity without a variance floor.',
+    'Check understanding by predicting what spherical covariance and BIC do on elongated components, and why.',
   ),
   'gaussian-processes': cardSet(
     'A Gaussian process is Bayes over functions: a kernel prior plus observations gives a posterior mean and a distance-aware sd at every input.',

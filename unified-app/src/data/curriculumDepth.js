@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'gmm-vs-kmeans',
+    lessonIds: ['em-gaussian-mixtures', 'k-means', 'dbscan'],
+    title: 'Soft ellipses vs hard spheres vs density',
+    left: 'Responsibilities and covariance shapes',
+    right: 'Nearest centre, equal spheres',
+    leftSummary: 'A mixture prices overlap honestly: responsibilities stay soft where components cross and full covariance follows elongated, rotated shapes.',
+    rightSummary: 'k-means hardens every assignment and assumes equal spheres; DBSCAN instead follows density and allows noise.',
+    commonMistake: 'Reading monotone EM likelihood as a good clustering; identical starts converge to one component and duplicates make likelihood infinite.',
+    diagnostic: 'Ask what each method does with an elongated rotated cluster, an overlapping pair, and exact duplicate points.',
+    glossaryTerms: [],
+  },
+  {
     id: 'gp-vs-point-estimate',
     lessonIds: ['gaussian-processes', 'uncertainty-estimation', 'optimization'],
     title: 'Posterior band vs point prediction',

@@ -1239,3 +1239,14 @@ gaussian-processes:
     seed: 7
     aspect: 1.7
     draws: 5
+em-gaussian-mixtures:
+  title: Ellipses breathe, responsibilities colour the points, likelihood only climbs
+  caption: Exact EM on seeded planted mixtures with known labels. Ellipses are 2-sd covariance contours moving through the real EM snapshots; point opacity is responsibility confidence; the gold trace is log-likelihood, monotone by construction. Switch to spherical covariance on elongated data and watch the circles fail where ellipses succeed. This is the real algorithm, not a drawing of one.
+  controls:
+    - { id: dataset, type: choice, label: Dataset, value: separated, options: [{ id: separated, label: Separated }, { id: overlapping, label: Overlapping }, { id: elongated, label: Elongated }, { id: singularity, label: Duplicates }] }
+    - { id: covarianceType, type: choice, label: Covariance, value: full, options: [{ id: full, label: Full }, { id: diag, label: Diagonal }, { id: spherical, label: Spherical }, { id: tied, label: Tied }] }
+    - { id: components, type: range, label: Components, min: 1, max: 5, step: 1, value: 3, digits: 0 }
+  sim:
+    seed: 11
+    aspect: 1.7
+    seconds: 6

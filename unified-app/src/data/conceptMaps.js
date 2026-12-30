@@ -29063,6 +29063,78 @@ CONCEPT_MAPS['gaussian-processes'] = makeTargetedConceptMap('gaussian-processes'
   ],
 });
 
+CONCEPT_MAPS['em-gaussian-mixtures'] = makeTargetedConceptMap('em-gaussian-mixtures', {
+  short: 'A Gaussian mixture is weighted elliptical components; EM alternates soft responsibilities with weighted maximum-likelihood updates.',
+  intuition: 'Each point splits its vote between overlapping spotlights; each spotlight moves to the centre of the votes it received and reshapes to their spread.',
+  formula: 'r_ik=pi_k N(x_i|mu_k,Sigma_k)/sum_j pi_j N(x_i|mu_j,Sigma_j)',
+  why: 'Mixtures are the probabilistic clustering baseline and EM is the template for latent-variable maximum likelihood everywhere.',
+  trap: 'Monotone likelihood is not a good clustering: identical starts converge to k=1 and duplicates send likelihood to infinity.',
+  practice: 'Predict ARI and BIC for spherical covariance on elongated data before switching.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('em-gaussian-mixtures', 'kmeans-prereq', 'Hard assignment', 'k-means', {
+      short: 'k-means assigns each point wholly to the nearest centre and averages.',
+      intuition: 'A spherical mixture with hardened responsibilities is k-means with weights.',
+      trap: 'Hardening early throws away overlap uncertainty and shrinks covariances.',
+      practice: 'Compare spherical EM and k-means on the elongated dataset.',
+    }),
+    linkedSimpleNode('em-gaussian-mixtures', 'mle-prereq', 'Maximum likelihood', 'maximum-likelihood-estimation', {
+      short: 'EM maximises observed-data likelihood with the component label latent.',
+      intuition: 'Every MLE pathology applies: singularities, overfitting k, no finite optimum.',
+      trap: 'More components always raise training likelihood; price the count instead.',
+      practice: 'Name where the variance floor enters and what it prevents.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('em-gaussian-mixtures', 'estep-mechanism', 'E-step responsibilities', {
+      short: 'Responsibility is weight times density, normalised across components.',
+      intuition: 'Overlap regions split votes; separated regions vote unanimously.',
+      formula: 'r_ik proportional to pi_k N(x_i|mu_k,Sigma_k)',
+      trap: 'Responsibilities are posteriors under the current fit, not true memberships.',
+      practice: 'Read entropy on separated versus overlapping data.',
+    }),
+    simpleNode('em-gaussian-mixtures', 'covariance-mechanism', 'Covariance shape prior', {
+      short: 'Full, diagonal, spherical and tied allow different ellipse families at different parameter counts.',
+      intuition: 'The covariance type decides which shapes exist before data speaks.',
+      trap: 'BIC tiles an elongated shape with extra spherical components instead of admitting the shape.',
+      practice: 'Sweep covariance type on elongated data and watch ARI and BIC pick.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('em-gaussian-mixtures', 'spotlight-intuition', 'Overlapping spotlights', {
+      short: 'Components are spotlights; points vote with fractions and spotlights follow the votes.',
+      intuition: 'Ellipses breathing through EM snapshots are the M-step made visible.',
+      trap: 'A spotlight can collapse onto duplicate points and claim infinite likelihood.',
+      practice: 'Remove regularisation on the duplicates dataset and watch one ellipse vanish.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('em-gaussian-mixtures', 'em-code', 'One EM iteration', {
+      short: 'Responsibilities, then weighted means and covariances, with a variance floor.',
+      intuition: 'The floor is what makes the optimum exist near duplicates.',
+      code: 'r = responsibilities(X, pi, mu, Sigma)\nmu = (r.T @ X) / r.sum(0)\nSigma += reg * I',
+      trap: 'Updating means with hard labels inside EM; that is a different algorithm.',
+      practice: 'Trace why identical means stay identical forever.',
+    }),
+  ],
+  traps: [
+    simpleNode('em-gaussian-mixtures', 'monotone-trap', 'Monotone is not global', {
+      short: 'EM never decreases likelihood and can still converge to a useless optimum.',
+      intuition: 'Initialisation chooses the hill; EM only climbs it.',
+      trap: 'Reporting convergence as success without restarts or a likelihood comparison.',
+      practice: 'Compare identical-init likelihood with the k=1 fit.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('em-gaussian-mixtures', 'dbscan-link', 'Density alternative', 'dbscan', {
+      short: 'DBSCAN clusters by density and labels noise instead of fitting ellipses.',
+      intuition: 'Choose mixtures for elliptical overlap, density for arbitrary shapes with outliers.',
+      trap: 'Forcing ellipses onto crescents, or density onto overlapping Gaussians.',
+      practice: 'Say which dataset here each method would win and why.',
+    }),
+  ],
+});
+
 for (const animation of allAnimations) {
   if (!CONCEPT_MAPS[animation.id]) {
     CONCEPT_MAPS[animation.id] = makeGeneratedConceptMap(animation);

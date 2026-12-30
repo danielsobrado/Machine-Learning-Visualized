@@ -61,4 +61,5 @@ export const SHOWPIECE_SIMS = {
   'jev-decision-models': () => import('./sims/decisionFan.js'),
   dbscan: () => import('./sims/densityField.js'),
   'gaussian-processes': () => import('./sims/posteriorBand.js'),
+  'em-gaussian-mixtures': () => import('./sims/mixtureBreath.js'),
 };

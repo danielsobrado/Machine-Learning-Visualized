@@ -333,6 +333,7 @@ export const categories = [
       { id: 'time-series-forecasting-track', name: 'Forecasting: Baselines First, Intervals Honest', icon: LineChart, description: 'Seasonal-naive trend bias, MAPE and MASE traps, random-walk interval widths, coverage resolution and decomposition identifiability priced exactly' },
       { id: 'data-engineering-for-ml-track', name: 'Data Engineering for ML', icon: Database, description: 'Point-in-time joins, watermarks, idempotent backfills, schema contracts, freshness, and train/serve skew measured on a seeded event stream' },
       { id: 'dbscan', name: 'DBSCAN: Density, Not Centres', icon: CircleDot, description: 'Core, border and noise points, density-reachability and chaining, varying-density failure and k-distance eps choice scored against known labels' },
+      { id: 'em-gaussian-mixtures', name: 'EM + Gaussian Mixtures: Soft Assignment, Priced', icon: CircleDot, description: 'Exact EM responsibilities and M-steps, covariance shape priors, identical-init symmetry trap, singular-component likelihood explosion and BIC versus AIC component counts against planted truth' },
     ],
   },
   {
@@ -863,6 +864,18 @@ const CURRICULUM_OVERRIDES = {
       'Predict why varying density defeats a single eps and choose eps from a k-distance curve',
     ],
     commonMisconception: 'DBSCAN does not discover the true number of clusters for free: eps is a density prior with units, one bridge of core points merges separate groups, and clusters of different densities cannot both be right at any single eps.',
+  },
+  'em-gaussian-mixtures': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['k-means', 'maximum-likelihood-estimation'],
+    learningObjectives: [
+      'Compute responsibilities and one M-step for weights, means and covariances',
+      'Price covariance type as a shape prior against planted elongated truth',
+      'Explain the identical-init symmetry trap and the singular-component singularity',
+      'Choose component count with BIC and AIC and say when each misleads',
+    ],
+    commonMisconception: 'Monotone log-likelihood is not a good clustering: identical initial means converge to the k=1 fit, a component on duplicate points sends likelihood to infinity, and BIC can reject a planted component that overlaps too much to justify.',
   },
   'gaussian-processes': {
     difficulty: 'intermediate',
@@ -2265,7 +2278,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',
     'frontier-evaluation-safety', 'rag-retrieval-evaluation',
   ],
-  clustering: ['k-means', 'dbscan'],
+  clustering: ['k-means', 'dbscan', 'em-gaussian-mixtures'],
   matrix: [
     'matrix-multiplication', 'matrix-decompositions', 'fundamental-subspaces',
     'least-squares-projection', 'pseudoinverse', 'change-of-basis',

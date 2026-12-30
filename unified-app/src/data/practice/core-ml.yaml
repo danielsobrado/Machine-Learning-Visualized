@@ -2040,3 +2040,112 @@ dbscan:
           return [...seen].sort((a, b) => a - b);
         hint: "Breadth-first, but only core points extend the frontier."
         learned: "This transitivity is chaining: it bends clusters around moons and merges them across bridges."
+
+em-gaussian-mixtures:
+  recall:
+    - ["What is a responsibility?", "The posterior probability that a point belongs to a component under the current fit; responsibilities for one point sum to one."]
+    - ["What does the M-step compute?", "Weighted maximum likelihood: weights, means and covariances using responsibilities as fractional counts."]
+    - ["What does exact EM guarantee about log-likelihood?", "It never decreases. It guarantees a local climb, not a good or global optimum."]
+    - ["Why do identical initial means never separate?", "Symmetry: identical components get identical responsibilities and identical updates forever, so the fit equals k=1."]
+    - ["What is the mixture singularity?", "A component collapsing onto duplicate points sends variance to zero and likelihood to infinity; a variance floor makes the optimum exist."]
+    - ["How do covariance types differ?", "Full allows any ellipse, diagonal forbids rotation, spherical forces circles, tied shares one ellipse across components."]
+    - ["Why can BIC reject a planted component?", "If components overlap heavily, the likelihood gain does not pay the parameter penalty at that sample size."]
+    - ["Why is AIC more prone to extra components than BIC?", "Its penalty is 2 per parameter against BIC's log n, smaller once n exceeds about 7."]
+    - ["When is soft assignment better than hard labels?", "Where components overlap: responsibilities keep the uncertainty that hard labels pretend away, and covariances stay honest."]
+  path:
+    - ask: A point sits exactly where two mixture components overlap with equal weight and density. What are its responsibilities?
+      pick: Half to each component
+      not:
+        - ['All to the nearer mean', 'Equal weight times density means equal posterior; distance alone is not the vote.']
+        - ['Zero to both; it is noise', 'Mixtures assign every point across components; there is no noise label.']
+      why: Responsibilities are normalised weight-times-density, so overlap splits the vote.
+    - ask: 'Component A has weight {w} and density {a} at a point. Component B has the remaining weight and density {b}. What is the responsibility of A?'
+      with: { w: [0.5, 0.25], a: [0.4, 0.8], b: [0.2, 0.4] }
+      answer: w * a / (w * a + (1 - w) * b)
+      digits: 3
+      traps: { a / (a + b): 'That drops the weights; a rare component needs more density to win the vote.', w * a: 'That is the unnormalised joint, not a probability over components.' }
+      steps: ['Weight times density for A: {= w*a}.', 'Same for B with the remaining weight: {= (1-w)*b}.', 'Responsibility is A share of the total: {= w*a/(w*a+(1-w)*b)}.']
+    - ask: 'A full-covariance mixture in 2-D has {k} components. How many free parameters does BIC penalise?'
+      with: { k: [2, 3, 4] }
+      answer: 6 * k - 1
+      digits: 0
+      traps: { 5 * k: 'That forgets covariances have three free entries each and weights lose one to the sum.', 3 * k: 'That counts only means and weights, leaving the ellipses free.' }
+      steps: ['Weights: k minus 1 free, since they sum to one.', 'Means: two coordinates per component.', 'Full covariances: three free entries per component. Total {= 6*k-1}.']
+    - ask: EM converged with likelihood rising every iteration, yet the clustering is one blob duplicated. What happened?
+      pick: Identical initial means; symmetry never broke, so it equals the k=1 fit
+      not:
+        - ['EM diverged and needs more iterations', 'Likelihood rose and converged; more iterations keep the copies identical.']
+        - ['The components are singular', 'Singularity is variance collapsing to zero, which sends likelihood to infinity, not to the k=1 value.']
+      why: Monotone likelihood is a local guarantee; initialisation chose a useless hill.
+    - ask: Elongated rotated clusters, and BIC with spherical covariance keeps adding components. What is the sound fix?
+      pick: Allow full covariance so one ellipse can match the shape
+      not:
+        - ['Keep adding spherical components until BIC stops', 'Extra circles tile a shape the model family cannot express; parameters buy approximation, not structure.']
+        - ['Tie the covariances to share strength', 'Oppositely rotated ellipses average into a shape that fits neither.']
+      why: Covariance type is a shape prior; match the family before pricing the count.
+  build:
+    title: One full EM iteration in 1-D
+    task: 'points is a list of numbers. weights, means and variances describe the current mixture, and reg is a variance floor. Return [weights, means, variances] after one E-step and M-step, with every variance at least reg.'
+    fn: emStep(points, weights, means, variances, reg)
+    example: [[[0, 2], [0.5, 0.5], [0, 2], [1, 1], 0.001], [[0.5, 0.5], [0.2384, 1.7616], [0.42, 0.42]]]
+    more: [[[0, 0, 3], [0.5, 0.5], [0, 3], [0.5, 0.5], 0.01], [[1, 1, 1], [1], [0], [1], 0.001]]
+    hints: ['First split every point across components by weight times density, normalised.', 'Then each parameter is a responsibility-weighted average; counts are fractional.', 'Apply the variance floor last, after the weighted variance is computed.']
+    solution: |
+      const density = (x, mean, variance) =>
+        Math.exp(-((x - mean) ** 2) / (2 * variance)) / Math.sqrt(2 * Math.PI * variance);
+      const resp = points.map((x) => {
+        const joint = weights.map((w, k) => w * density(x, means[k], variances[k]));
+        const total = joint.reduce((a, b) => a + b, 0);
+        return joint.map((j) => j / total);
+      });
+      const counts = weights.map((_, k) => resp.reduce((a, r) => a + r[k], 0));
+      const nextMeans = means.map((_, k) =>
+        points.reduce((a, x, i) => a + resp[i][k] * x, 0) / counts[k]);
+      const nextVariances = variances.map((_, k) => Math.max(reg,
+        points.reduce((a, x, i) => a + resp[i][k] * (x - nextMeans[k]) ** 2, 0) / counts[k]));
+      return [counts.map((c) => c / points.length), nextMeans, nextVariances];
+  drills:
+    warmups:
+      em-responsibility:
+        task: "Return one component's responsibility from the weighted densities of all components."
+        hint: "A share of a total: this component against every component together."
+      em-m-step:
+        task: "Return the responsibility-weighted mean and variance of the points."
+        hint: "Fractional counts: responsibilities are the weights in both averages."
+      em-variance-floor:
+        task: "Return the variance with the regularisation floor applied."
+        hint: "The floor is a minimum, applied after the estimate exists."
+      em-iteration:
+        task: "Return weights, means and variances after one full EM iteration."
+        hint: "Votes first, then weighted updates, floor last."
+    steps:
+      - title: "Responsibility from weighted densities"
+        task: "joint holds weight-times-density for every component at one point. Return the responsibility of component k."
+        fn: "responsibility(joint, k)"
+        example: [[[0.2, 0.1], 0], 0.6667]
+        more: [[[0.3, 0.1, 0.1], 2], [[0.05, 0.05], 1]]
+        solution: |
+          return joint[k] / joint.reduce((a, b) => a + b, 0);
+        hint: "Responsibilities normalise the joint values so they sum to one."
+        learned: "Overlap splits the vote in proportion to weight times density, never by distance alone."
+      - title: "Unweighted M-step"
+        task: "weightedMean should return the responsibility-weighted mean of points. It currently ignores the responsibilities."
+        fn: "weightedMean(points, resp)"
+        example: [[[0, 10], [0.9, 0.1]], 1]
+        more: [[[2, 4], [0.5, 0.5]], [[0, 3, 6], [1, 0, 0]]]
+        broken: |
+          return points.reduce((a, x) => a + x, 0) / points.length;
+        solution: |
+          const total = resp.reduce((a, r) => a + r, 0);
+          return points.reduce((a, x, i) => a + resp[i] * x, 0) / total;
+        hint: "The denominator is the fractional count, not the number of points."
+        learned: "The M-step is weighted MLE; hard or unweighted averages are a different algorithm."
+      - title: "Singularity guard"
+        task: "Return the variance estimate with a floor of reg, so a component on duplicate points cannot collapse to zero variance."
+        fn: "flooredVariance(variance, reg)"
+        example: [[0, 0.001], 0.001]
+        more: [[0.5, 0.001], [0.0005, 0.01]]
+        solution: |
+          return Math.max(variance, reg);
+        hint: "The floor only bites below it; honest variances pass through unchanged."
+        learned: "Without the floor the likelihood maximum does not exist at duplicate points."

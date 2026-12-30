@@ -38,6 +38,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['dbscan'],
   // Reviewed at creation with model tests, practice, code lab and showpiece (2026-12-30).
   ['gaussian-processes'],
+  ['em-gaussian-mixtures'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([
