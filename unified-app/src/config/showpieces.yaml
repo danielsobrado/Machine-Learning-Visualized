@@ -1315,3 +1315,14 @@ tsne-umap:
     seed: 7
     aspect: 1.7
     seconds: 6
+model-based-rl-mcts:
+  title: Planning amplifies the model, errors included
+  caption: The real UCT search tree from the lesson cliff grid, growing by visits; gold is the most-visited path and rose steps onto the cliff. Tabular toy with heuristic rollouts, not a learned value network. Switch the simulator to the corrupted model and raise simulations; search finds the phantom shortcut more reliably and the chosen action gets worse in the true world, priced exactly in the readouts.
+  controls:
+    - { id: simulations, type: range, label: Simulations, min: 10, max: 1000, step: 10, value: 200, digits: 0 }
+    - { id: c, type: range, label: Exploration constant c, min: 0.05, max: 3, step: 0.05, value: 1.4, digits: 2 }
+    - { id: simulator, type: choice, label: Simulator, value: exact, options: [{ id: exact, label: True model }, { id: corrupt, label: Corrupted model }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

@@ -70,7 +70,7 @@ export const PRACTICE_FILES = Object.freeze({
     lessons: [
       'rl-foundations', 'mdp-formalism', 'value-iteration', 'policy-iteration', 'q-learning', 'rl-exploration',
       'policy-gradients', 'actor-critic', 'ppo-clipped-policy-gradient', 'reward-shaping', 'grpo-reasoning',
-      'dapo-reasoning-rl',
+      'dapo-reasoning-rl', 'model-based-rl-mcts',
     ],
   },
   retrieval: {

@@ -45,6 +45,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['state-space-models'],
   ['mcmc'],
   ['tsne-umap'],
+  ['model-based-rl-mcts'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

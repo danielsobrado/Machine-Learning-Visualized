@@ -171,6 +171,7 @@ const EQUATION_OVERRIDES = {
   'policy-iteration': '\\pi_{k+1}(s)=\\arg\\max_a\\mathbb{E}[R+\\gamma V^{\\pi_k}(s\\prime)]',
   'q-learning': "Q(s,a)\\leftarrow Q(s,a)+\\alpha[r+\\gamma\\max Q(s',a')-Q(s,a)]",
   'rl-exploration': 'R_T=\\sum_t(\\mu^*-\\mu_{a_t}),\\quad \\text{UCB: }\\hat\\mu_a+c\\sqrt{\\ln t/n_a}',
+  'model-based-rl-mcts': '\\text{UCT: }\\bar Q(s,a)+c\\sqrt{\\ln N(s)/N(s,a)},\\quad |V-\\hat V|\\le\\frac{\\epsilon_r+\\gamma\\epsilon_{TV}\\operatorname{span}(V)}{1-\\gamma}',
   'policy-gradients': '\\nabla J(\\theta)=\\mathbb{E}[G_t\\nabla_\\theta\\log\\pi_\\theta(a_t\\mid s_t)]',
   'actor-critic': '\\delta_t=r_t+\\gamma V_\\phi(s\\prime)-V_\\phi(s_t)\\quad actor:\\nabla\\log\\pi_\\theta(a_t\\mid s_t)\\delta_t',
   'ppo-clipped-policy-gradient': 'L^{clip}=\\mathbb{E}[\\min(r_tA_t,\\operatorname{clip}(r_t,1-\\epsilon,1+\\epsilon)A_t)]',
@@ -1159,6 +1160,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Compare greedy, epsilon-greedy, optimistic, UCB, Thompson and Boltzmann on identical reward tables, then sweep epsilon at two gaps and watch the optimum move.',
     'Mistake to avoid: epsilon=0.1 is a convention, not an optimum, because exploration cost scales with the gap and horizon; and UCB does not explore randomly, it deterministically pulls the highest upper bound.',
     'Check understanding by explaining why plain Thompson adapts worst after the best arm switches, and what forgetting, sliding windows and constant step sizes trade away to fix that.',
+  ),
+  'model-based-rl-mcts': cardSet(
+    'Model-based RL and MCTS plan inside a learned or given simulator: Dyna-Q rehearses transitions between real steps, UCT rehearses trajectories before acting.',
+    'Think of a chess player calculating variations: calculation is only as good as the rules in their head, and deeper calculation finds both the best move and the most seductive illegal one.',
+    'The math prices planning against exact optimum: simulation-lemma error compounding over horizon, exact regret of the model-greedy policy, UCB exploration scaled by return range, and rollout bias against Q*.',
+    'Sweep planning steps, simulations, c, model samples and the corrupted simulator, watching believed value and true value move in opposite directions.',
+    'Mistake to avoid: buying more search to fix bad decisions when the model is wrong; deeper planning exploits model error more reliably.',
+    'Check understanding by predicting chosen-action true value at 10 versus 1000 simulations in the true and corrupted simulators.',
   ),
   'policy-gradients': cardSet(
     'Policy gradients solve the problem of learning a stochastic action policy directly from returns.',

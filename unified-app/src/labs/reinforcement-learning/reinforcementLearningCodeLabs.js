@@ -2411,4 +2411,121 @@ return results;`,
 }`,
     explanation: 'A complete step function supports both simulation and diagnostics.',
   },
+  {
+    id: 'planning-uct',
+    stepLabel: '70.1',
+    group: 'Planning step',
+    title: 'UCT score',
+    description: 'mean is an action mean return, c the exploration constant, parentVisits the node visits and visits the action visits. Return the UCT score; unvisited actions come first.',
+    concept: 'Exploration bonus shrinks with visits and scales with return range.',
+    objective: 'Combine mean return with the visit-count bonus, handling zero visits.',
+    difficulty: 'warmup',
+    starterCode: `function uctScore(mean, c, parentVisits, visits) {
+  // TODO: mean plus exploration bonus; unvisited first.
+  return mean;
+}`,
+    solution: `function uctScore(mean, c, parentVisits, visits) {
+  if (visits === 0) return Infinity;
+  return mean + c * Math.sqrt(Math.log(parentVisits) / visits);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('visited action', uctScore(0.2, 1.4, 200, 25), 0.844);
+check('unvisited first', uctScore(0.2, 1.4, 200, 0) === Infinity ? 1 : 0, 1);
+check('negative mean', uctScore(-0.5, 0.7, 100, 10), -0.025);
+return results;`,
+    hints: ['The bonus grows with parent visits and shrinks with the action own visits.', 'Zero visits cannot divide; that action must be tried first.'],
+    explanation: 'c has units of return, so copying it across reward scales changes how much search explores.',
+  },
+  {
+    id: 'planning-backup',
+    stepLabel: '70.2',
+    group: 'Planning step',
+    title: 'Discounted backup',
+    description: 'Return the value at a parent node from the reward received, the discount gamma and the child return.',
+    concept: 'A reward one step deeper is worth gamma times as much at the parent.',
+    objective: 'Discount the child return before adding the immediate reward.',
+    difficulty: 'warmup',
+    starterCode: `function backupValue(reward, gamma, childReturn) {
+  // TODO: immediate reward plus discounted future.
+  return reward;
+}`,
+    solution: `function backupValue(reward, gamma, childReturn) {
+  return reward + gamma * childReturn;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('step then goal', backupValue(-0.02, 0.95, 1), 0.93);
+check('terminal reward', backupValue(1, 0.95, 0), 1);
+check('pure future', backupValue(0, 0.9, 2), 1.8);
+return results;`,
+    hints: ['The child return happens one step later than the reward.', 'Terminal children contribute no future term.'],
+    explanation: 'Undiscounted backups make deep phantom rewards look immediate, so search chases them harder.',
+  },
+  {
+    id: 'planning-dyna',
+    stepLabel: '70.3',
+    group: 'Planning step',
+    title: 'Dyna planning update',
+    description: 'q is the current value, alpha the step size, outcomes lists model outcomes with prob, reward, nextQ and terminal. Return q after one expected planning update under the model at discount gamma.',
+    concept: 'Planning rehearses the model outcome distribution, rare slips included.',
+    objective: 'Form the probability-weighted target, then move partway toward it.',
+    difficulty: 'warmup',
+    starterCode: `function dynaUpdate(q, alpha, outcomes, gamma) {
+  // TODO: expected target under the model, then a partial step.
+  return q;
+}`,
+    solution: `function dynaUpdate(q, alpha, outcomes, gamma) {
+  const target = outcomes.reduce((sum, o) => sum + o.prob * (o.reward + (o.terminal ? 0 : gamma * o.nextQ)), 0);
+  return q + alpha * (target - q);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-4 });
+}
+check('slip included', dynaUpdate(0, 0.5, [{ prob: 0.9, reward: -0.02, nextQ: 0.5, terminal: false }, { prob: 0.1, reward: -1, nextQ: 0, terminal: true }], 0.95), 0.1548);
+check('certain goal', dynaUpdate(0.2, 1, [{ prob: 1, reward: 1, nextQ: 0, terminal: true }], 0.95), 1);
+check('small step', dynaUpdate(0, 0.1, [{ prob: 1, reward: 0, nextQ: 1, terminal: false }], 0.9), 0.09);
+return results;`,
+    hints: ['Weight each outcome by its model probability.', 'Terminal outcomes have no future term, whatever nextQ says.'],
+    explanation: 'Expected updates under a count model keep the rare cliff slip in every rehearsal.',
+  },
+  {
+    id: 'planning-choose',
+    stepLabel: '70.4',
+    group: 'Planning step',
+    title: 'Choose a planner under model uncertainty',
+    description: 'candidates holds planners with believed value, rewardError and tv for their model. Given gamma and the value span, return the index with the best worst-case value: believed minus its simulation-lemma error bound. First index wins a tie.',
+    concept: 'Believed value must be discounted by how wrong the model could be.',
+    objective: 'Penalise each planner by its own compounded model-error bound.',
+    difficulty: 'core',
+    starterCode: `function choosePlanner(candidates, gamma, span) {
+  // TODO: worst-case value per planner, then the best index.
+  return 0;
+}`,
+    solution: `function choosePlanner(candidates, gamma, span) {
+  let best = 0;
+  let bestScore = -Infinity;
+  candidates.forEach((candidate, index) => {
+    const bound = (candidate.rewardError + gamma * candidate.tv * span) / (1 - gamma);
+    const score = candidate.believed - bound;
+    if (score > bestScore) { bestScore = score; best = index; }
+  });
+  return best;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('phantom loses', choosePlanner([{ believed: 1.21, rewardError: 0, tv: 0.4 }, { believed: 0.44, rewardError: 0, tv: 0.02 }], 0.9, 1), 1);
+check('accurate model wins', choosePlanner([{ believed: 0.65, rewardError: 0.01, tv: 0.01 }, { believed: 0.4, rewardError: 0, tv: 0 }], 0.9, 1), 0);
+check('single candidate', choosePlanner([{ believed: 0.3, rewardError: 0, tv: 0.1 }], 0.95, 2), 0);
+return results;`,
+    hints: ['Each planner penalty comes from its own model error.', 'The bound compounds over the horizon, so gamma appears twice.'],
+    explanation: 'A planner that believes 1.21 through a badly wrong model is worse than one that believes 0.44 through a nearly right one.',
+  },
 ];

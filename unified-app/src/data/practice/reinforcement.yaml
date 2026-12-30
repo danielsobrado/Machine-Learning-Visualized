@@ -1192,3 +1192,107 @@ dapo-reasoning-rl:
           return -Math.min(1, Math.max(0, over / margin));
         hint: "How far into the margin does the answer reach, as a share?"
         learned: "A hard cut-off tells the model nothing about how close it was. A slope does."
+model-based-rl-mcts:
+  recall:
+    - ["What makes RL model-based?", "The agent learns or is given a transition and reward model and plans inside it, instead of only learning values from real steps."]
+    - ["What does Dyna-Q add to Q-learning?", "Planning updates rehearsed from a learned model between real steps, buying sample efficiency with compute."]
+    - ["What are the four UCT phases?", "Select by UCB down the tree, expand one action, roll out to estimate the leaf, and back up the discounted return."]
+    - ["What does the exploration constant c scale with?", "The return range. It has units of return, so a value tuned for rewards in [0,1] need not fit returns spanning [-1,1]."]
+    - ["What does a rollout actually estimate?", "The value of the rollout policy from that state, not the optimal value; the gap is rollout bias."]
+    - ["How does model error compound?", "Each simulated step trusts the model again; the simulation lemma compounds per-step error by roughly 1/(1-gamma) over the horizon."]
+    - ["What is model exploitation?", "The planner finding actions the model wrongly believes are good, so deeper planning chooses worse true actions more reliably."]
+    - ["Why can believed value rise while true value falls?", "Planning optimises the model; if the model contains a phantom shortcut, more search commits harder to it."]
+    - ["What replaces rollouts in AlphaZero-style search?", "A learned value network (with a policy prior guiding selection), whose errors then play the role rollout bias plays here."]
+  path:
+    - ask: Dyna-Q planning steps rise from 0 to 50 while environment steps stay fixed. What mainly changes?
+      pick: Each real transition is rehearsed more times inside the model
+      not:
+        - ['The agent collects more real transitions from the world', 'Environment steps are fixed; planning updates are simulated, adding no new information about the world.']
+        - ['The discount factor effectively rises toward one over time', 'Gamma is unchanged; what rises is how often value propagates through the model.']
+      why: Planning reuses experience through the model. On paired streams here, 50 planning steps lifted exact policy value at 200 real steps from about -0.50 to +0.23.
+    - ask: A model predicts one step well, yet long rollouts inside it give poor values. What is the mechanism?
+      pick: Per-step transition error is trusted again at every simulated step
+      not:
+        - ['Discounting amplifies distant rewards beyond their true size', 'Discounting shrinks distant terms; it saturates error growth rather than causing it.']
+        - ['Rollouts visit states the model was never trained to represent', 'That can add error, but compounding happens even with full coverage and small per-step error.']
+      why: Value error compounds over the horizon, roughly per-step error divided by (1-gamma), until discounting and terminal states saturate it.
+    - ask: 'A root action has mean return {q} from {n} visits, the root has {N} visits, and c is {c}. What is its UCT score?'
+      with: { q: [0.2, 0.1], n: [25, 10], N: [200, 100], c: [1.4, 0.7] }
+      answer: q + c * sqrt(ln(N) / n)
+      digits: 3
+      traps: { 'q + c * sqrt(ln(n) / N)': 'The visit counts are swapped: the bonus grows with parent visits and shrinks with the action own visits.', 'q + c * ln(N) / n': 'The bonus is a square-root term, so it decays far more slowly than 1/n as visits accumulate.' }
+      steps: ['The bonus compares how often the parent was visited with how often this action was.', 'Scale that uncertainty term by c, the return-scale constant.', 'Add it to the mean {q}: {= q + c*sqrt(ln(N)/n)}.']
+    - ask: Doubling MCTS simulations makes the chosen action worse in the real environment, while its estimated value keeps rising. What is the sound diagnosis?
+      pick: Search is exploiting an error in the simulator it plans inside
+      not:
+        - ['The exploration constant is too large for the return scale', 'A large c wastes simulations, but estimates would not keep rising toward a phantom.']
+        - ['The rollout policy is too weak to evaluate leaf states well', 'Weak rollouts bias values downward here; rising estimates with worse choices point at the model.']
+      why: In the corrupted model, cliff choices rose from about 71% at 10 simulations to 100% at 1000, believed value about 1.21 against true -0.85. The optimiser found the model mistake.
+    - ask: You have a fixed compute budget and a learned model of uncertain quality. What is the sound plan?
+      pick: Price model error and cap horizon or search where error dominates
+      not:
+        - ['Spend the whole budget on deeper search inside the model', 'Deeper search exploits model error more reliably once the error is within the horizon.']
+        - ['Trust the model wherever its one-step predictions look accurate', 'One-step accuracy does not bound long-rollout error; compounding is the failure mode.']
+      why: Budget buys identification only when the simulator is right. Measure regret against held-out reality, shorten rollouts, or penalise model uncertainty before buying depth.
+  build:
+    title: Choose a planner under model uncertainty
+    task: 'candidates holds planners, each with believed value, rewardError and tv (transition error) for the model it planned in. Given gamma and span (the value range), return the index of the planner with the best worst-case value: believed value minus its simulation-lemma error bound. First index wins a tie.'
+    fn: choosePlanner(candidates, gamma, span)
+    example: [[[{ believed: 1.21, rewardError: 0, tv: 0.4 }, { believed: 0.44, rewardError: 0, tv: 0.02 }], 0.9, 1], 1]
+    more: [[[{ believed: 0.65, rewardError: 0.01, tv: 0.01 }, { believed: 0.4, rewardError: 0, tv: 0 }], 0.9, 1], [[{ believed: 0.3, rewardError: 0, tv: 0.1 }], 0.95, 2]]
+    hints: ['Each planner gets a penalty from its own model error, not a shared one.', 'The penalty compounds over the horizon, so the discount belongs in it twice over.', 'Compare worst cases, not believed values; the phantom planner should lose.']
+    solution: |
+      let best = 0;
+      let bestScore = -Infinity;
+      candidates.forEach((candidate, index) => {
+        const bound = (candidate.rewardError + gamma * candidate.tv * span) / (1 - gamma);
+        const score = candidate.believed - bound;
+        if (score > bestScore) { bestScore = score; best = index; }
+      });
+      return best;
+  drills:
+    warmups:
+      planning-uct:
+        task: "Return the UCT score of an action from its mean return, exploration constant and visit counts."
+        hint: "Unvisited actions come first; otherwise the bonus shrinks as the action is tried."
+      planning-backup:
+        task: "Return the discounted value backed up from a child return through one reward."
+        hint: "The child return is one step in the future, so it is worth less at the parent."
+      planning-dyna:
+        task: "Return one Dyna planning update of a Q value from model outcomes and a step size."
+        hint: "Average the outcomes under the model first, then move partway toward that target."
+      planning-choose:
+        task: "Return the planner index with the best worst-case value under model error."
+        hint: "Subtract each planner own error bound from its believed value before comparing."
+    steps:
+      - title: "UCT score with an unvisited action"
+        task: "mean is an action mean return, c the exploration constant, parentVisits the visits of the node and visits the visits of this action. Return its UCT score; an unvisited action must be tried before any visited one."
+        fn: "uctScore(mean, c, parentVisits, visits)"
+        example: [[0.2, 1.4, 200, 25], 0.844]
+        more: [[0.2, 1.4, 200, 0], [-0.5, 0.7, 100, 10]]
+        solution: |
+          if (visits === 0) return Infinity;
+          return mean + c * Math.sqrt(Math.log(parentVisits) / visits);
+        hint: "The bonus grows with parent visits and shrinks with the action own visits; zero visits is a special case."
+        learned: "c has units of return: the same c explores far more when returns span [-1,1] than when they span [0,1]."
+      - title: "The backup that forgets to discount"
+        task: "backupValue should return the value at a parent node from the reward received and the discounted return of the child. Deep rewards are currently worth as much as immediate ones."
+        fn: "backupValue(reward, gamma, childReturn)"
+        example: [[-0.02, 0.95, 1], 0.93]
+        more: [[1, 0.95, 0], [0, 0.9, 2]]
+        broken: |
+          return reward + childReturn;
+        solution: |
+          return reward + gamma * childReturn;
+        hint: "Which parameter is not used, and what does it say about timing?"
+        learned: "Backing up undiscounted returns makes deep phantom rewards look as good as immediate ones, so search chases them harder."
+      - title: "One Dyna planning update"
+        task: "q is the current value, alpha the step size, and outcomes lists model outcomes with prob, reward, nextQ (best next value) and terminal. Return the updated q after one expected planning update under the model."
+        fn: "dynaUpdate(q, alpha, outcomes, gamma)"
+        example: [[0, 0.5, [{ prob: 0.9, reward: -0.02, nextQ: 0.5, terminal: false }, { prob: 0.1, reward: -1, nextQ: 0, terminal: true }], 0.95], 0.1548]
+        more: [[0.2, 1, [{ prob: 1, reward: 1, nextQ: 0, terminal: true }], 0.95], [0, 0.1, [{ prob: 1, reward: 0, nextQ: 1, terminal: false }], 0.9]]
+        solution: |
+          const target = outcomes.reduce((sum, o) => sum + o.prob * (o.reward + (o.terminal ? 0 : gamma * o.nextQ)), 0);
+          return q + alpha * (target - q);
+        hint: "Weight each outcome by its model probability; terminal outcomes have no future term."
+        learned: "Expected updates under a count model rehearse the whole outcome distribution, including the rare slip a last-sample model would forget."

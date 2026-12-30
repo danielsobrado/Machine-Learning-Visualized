@@ -97,6 +97,18 @@ export const conceptComparisons = [
     glossaryTerms: [],
   },
   {
+    id: 'model-based-vs-model-free',
+    lessonIds: ['model-based-rl-mcts', 'q-learning', 'value-iteration'],
+    title: 'Planning in a model vs learning from samples',
+    left: 'Rehearse transitions, pay in model error',
+    right: 'Learn values directly, pay in environment steps',
+    leftSummary: 'Dyna-Q and MCTS reuse each real transition many times inside a model, buying sample efficiency with compute and compounding whatever the model gets wrong.',
+    rightSummary: 'Q-learning never builds a model, so it cannot exploit one; it pays for that safety with far more environment interaction to propagate value.',
+    commonMistake: 'Doubling search depth or simulations to fix bad decisions caused by a wrong model, which makes the chosen action worse.',
+    diagnostic: 'Ask for the exact regret of the model-greedy policy and what deeper planning does to believed versus true value.',
+    glossaryTerms: [],
+  },
+  {
     id: 'dbscan-vs-kmeans',
     lessonIds: ['dbscan', 'k-means'],
     title: 'Density clusters vs centroid clusters',

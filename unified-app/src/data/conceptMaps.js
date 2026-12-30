@@ -29584,6 +29584,79 @@ CONCEPT_MAPS['tsne-umap'] = makeTargetedConceptMap('tsne-umap', {
   ],
 });
 
+CONCEPT_MAPS['model-based-rl-mcts'] = makeTargetedConceptMap('model-based-rl-mcts', {
+  short: 'Plan inside a learned or given model: Dyna-Q rehearses transitions, UCT rehearses trajectories, and both amplify model error.',
+  intuition: 'A chess player calculating variations is only as good as the rules in their head; deeper calculation finds the best move and the most seductive illegal one.',
+  formula: 'UCT: Qbar(s,a) + c sqrt(ln N(s)/N(s,a)); |V - Vhat| <= (eps_r + gamma eps_TV span(V))/(1-gamma)',
+  why: 'Environment steps are often the expensive resource; a model lets each one be reused many times before acting again.',
+  trap: 'Buying more search to fix decisions caused by a wrong model; deeper planning exploits the error more reliably.',
+  practice: 'Predict chosen-action true value at 10 versus 1000 simulations in the true and corrupted simulators.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('model-based-rl-mcts', 'vi-prereq', 'Planning with a known model', 'value-iteration', {
+      short: 'Value iteration is planning when the model is exact; model-based RL asks what survives when it is learned.',
+      intuition: 'Same Bellman backups, but the transition table is now an estimate with missing slips.',
+      trap: 'Assuming convergence of planning says anything about the true MDP.',
+      practice: 'Compare regret at 1 and 100 transitions per pair.',
+    }),
+    linkedSimpleNode('model-based-rl-mcts', 'q-prereq', 'The model-free baseline', 'q-learning', {
+      short: 'Q-learning learns values from samples only; Dyna-Q adds rehearsals from a count model between real steps.',
+      intuition: 'Same update, extra simulated data; the paired-stream comparison isolates what rehearsals buy.',
+      trap: 'Comparing methods on different random streams and calling luck sample efficiency.',
+      practice: 'Read exact policy value at 200 steps for 0, 5 and 50 planning steps.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('model-based-rl-mcts', 'uct-mechanism', 'UCT allocates simulations', {
+      short: 'Selection balances mean return against an exploration bonus shrinking with visits; c has units of return.',
+      intuition: 'Too-small c locks onto early luck; larger c pays simulations to confirm the cliff is bad.',
+      formula: 'argmax_a Qbar(s,a) + c sqrt(ln N(s)/N(s,a))',
+      trap: 'Copying c = sqrt(2) from [0,1]-reward bandits into a return scale it does not fit.',
+      practice: 'Compare optimal-action share at c 0.05 and c 3, 200 simulations.',
+    }),
+    simpleNode('model-based-rl-mcts', 'compounding-mechanism', 'Model error compounds', {
+      short: 'Each rollout step trusts the model again; value error grows with horizon until discounting saturates it.',
+      intuition: 'One-step error is small; the simulation lemma compounds it by 1/(1-gamma).',
+      formula: '|V - Vhat| <= (eps_r + gamma eps_TV span(V))/(1-gamma)',
+      trap: 'Validating a model on one-step prediction and trusting long rollouts from it.',
+      practice: 'Compare rollout error at horizon 1 and 32 for epsilon 0.1.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('model-based-rl-mcts', 'rehearsal-intuition', 'Rehearsals are free, beliefs are not', {
+      short: 'Planning steps cost compute, not environment interaction, but they rehearse the model beliefs including its mistakes.',
+      intuition: 'At 200 real steps, 50 planning steps lift exact policy value from about -0.50 to +0.23 on paired streams.',
+      trap: 'Counting planning updates as experience; they add no new information about the world.',
+      practice: 'Name what extra planning can and cannot fix.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('model-based-rl-mcts', 'backup-code', 'One UCT backup', {
+      short: 'Each simulation returns a discounted return; every edge on the path updates its mean and visit count.',
+      intuition: 'Discounting applies per level, so a reward deep in the tree is worth gamma^depth at the root.',
+      code: 'value = reward + gamma * childReturn; edge.total += value; edge.visits += 1',
+      trap: 'Backing up the undiscounted rollout return at every level.',
+      practice: 'Price a +1 reward three levels down at gamma 0.95.',
+    }),
+  ],
+  traps: [
+    simpleNode('model-based-rl-mcts', 'phantom-trap', 'The phantom shortcut', {
+      short: 'A model that believes the cliff is passable floor with a treasure makes deeper planning choose the cliff.',
+      intuition: 'Believed value rises to about 1.21 while true value falls to -0.85; the optimiser found the model mistake.',
+      trap: 'More simulations as a remedy for bad decisions without checking the model.',
+      practice: 'Find the planning depth where the chosen action flips east.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('model-based-rl-mcts', 'exploration-link', 'Exploration inside search', 'rl-exploration', {
+      short: 'UCB in the tree is the bandit exploration bonus applied at every node, with the same scale sensitivity.',
+      intuition: 'Each node is a small bandit whose arms are actions and whose pulls are simulations.',
+      trap: 'Treating tree exploration as free because it happens in simulation; the budget is real compute.',
+      practice: 'Relate cliff visit share to c in the sweep.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }
