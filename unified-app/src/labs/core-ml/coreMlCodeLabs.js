@@ -2404,4 +2404,121 @@ return results;`,
     hints: ['Responsibilities come from the current parameters, updates from the responsibilities.', 'Apply the floor to each new variance, not to the old one.'],
     explanation: 'The full iteration is the three drills composed; repeating it climbs likelihood monotonically to a local optimum.',
   },
+  {
+    id: 'tsne-affinity',
+    stepLabel: '50.1',
+    group: 'Neighbour embedding step',
+    title: 'Affinity row',
+    description: 'distSq holds squared distances from one point to the others; beta is its calibrated precision. Return the normalised affinity row.',
+    concept: 'Per-point bandwidths adapt to local density.',
+    objective: 'Decay weights by squared distance and normalise the row.',
+    difficulty: 'warmup',
+    starterCode: `function affinityRow(distSq, beta) {
+  // TODO: decaying weights, normalised.
+  return distSq.map(() => 0);
+}`,
+    solution: `function affinityRow(distSq, beta) {
+  const weights = distSq.map((d) => Math.exp(-beta * d));
+  const total = weights.reduce((a, b) => a + b, 0);
+  return weights.map((w) => w / total);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('near wins', affinityRow([0, 2], 0.3466)[0], 0.6667);
+check('far share', affinityRow([0, 2], 0.3466)[1], 0.3333);
+check('equal distances', affinityRow([1, 1, 1], 2)[2], 0.3333);
+return results;`,
+    hints: ['Each weight decays exponentially in beta times squared distance.', 'The row must sum to one.'],
+    explanation: 'Beta is solved per point so this row has entropy log perplexity; dense points get larger beta.',
+  },
+  {
+    id: 'tsne-entropy',
+    stepLabel: '50.2',
+    group: 'Neighbour embedding step',
+    title: 'Entropy of an affinity row',
+    description: 'Return the Shannon entropy of a probability row in nats, the quantity perplexity calibration targets.',
+    concept: 'Perplexity is the exponential of row entropy.',
+    objective: 'Sum the uncertainty terms with the right sign, skipping zeros.',
+    difficulty: 'warmup',
+    starterCode: `function entropyOfRow(probs) {
+  // TODO: positive uncertainty, in nats.
+  return 0;
+}`,
+    solution: `function entropyOfRow(probs) {
+  return -probs.reduce((s, p) => s + (p > 0 ? p * Math.log(p) : 0), 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('coin flip', entropyOfRow([0.5, 0.5]), 0.6931);
+check('certain', entropyOfRow([1, 0]), 0);
+check('four uniform', entropyOfRow([0.25, 0.25, 0.25, 0.25]), 1.3863);
+return results;`,
+    hints: ['Each term p log p is negative or zero.', 'Entropy is the positive uncertainty; zero-probability entries contribute nothing.'],
+    explanation: 'A uniform row over m neighbours has entropy log m, which is why perplexity reads as an effective neighbour count.',
+  },
+  {
+    id: 'tsne-gradient',
+    stepLabel: '50.3',
+    group: 'Neighbour embedding step',
+    title: 'One gradient term',
+    description: 'Return one pair contribution to the t-SNE gradient from affinities p and q, kernel weight w and displacement dy along one axis.',
+    concept: 'Attraction where p exceeds q, repulsion where q exceeds p.',
+    objective: 'Combine the affinity gap, kernel weight and displacement with the right sign.',
+    difficulty: 'warmup',
+    starterCode: `function gradientTerm(p, q, w, dy) {
+  // TODO: signed force term.
+  return 0;
+}`,
+    solution: `function gradientTerm(p, q, w, dy) {
+  return 4 * (p - q) * w * dy;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('attraction', gradientTerm(0.01, 0.002, 0.5, 2), 0.032);
+check('repulsion', gradientTerm(0.001, 0.01, 0.25, -1), 0.009);
+check('matched', gradientTerm(0.005, 0.005, 0.5, 3), 0);
+return results;`,
+    hints: ['The sign flips with which affinity is larger.', 'The kernel weight scales the force; matched affinities exert none.'],
+    explanation: 'Gradient descent subtracts this term, pulling pairs with p above q together and pushing the rest apart.',
+  },
+  {
+    id: 'tsne-trustworthiness',
+    stepLabel: '50.4',
+    group: 'Neighbour embedding step',
+    title: 'Trustworthiness from neighbour lists',
+    description: 'origNeighbours and embNeighbours hold k nearest neighbour ids per point; origRanks[i][j] is the original rank of j for i, from 1. Return trustworthiness at k.',
+    concept: 'False neighbours are priced by how far away they truly were.',
+    objective: 'Penalise only embedding neighbours missing from the original list, normalised by the worst case.',
+    difficulty: 'core',
+    starterCode: `function trustworthiness(origNeighbours, embNeighbours, origRanks, k) {
+  // TODO: false-neighbour penalty, normalised.
+  return 1;
+}`,
+    solution: `function trustworthiness(origNeighbours, embNeighbours, origRanks, k) {
+  const n = origNeighbours.length;
+  let penalty = 0;
+  embNeighbours.forEach((row, i) => {
+    const orig = new Set(origNeighbours[i]);
+    row.forEach((j) => {
+      if (!orig.has(j)) penalty += origRanks[i][j] - k;
+    });
+  });
+  return 1 - (2 / (n * k * (2 * n - 3 * k - 1))) * penalty;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('one false neighbour', trustworthiness([[1], [0], [3], [2]], [[2], [0], [3], [2]], [[0, 1, 3, 2], [1, 0, 2, 3], [2, 3, 0, 1], [3, 2, 1, 0]], 1), 0.75);
+check('perfect', trustworthiness([[1], [0], [3], [2]], [[1], [0], [3], [2]], [[0, 1, 2, 3], [1, 0, 2, 3], [2, 3, 0, 1], [3, 2, 1, 0]], 1), 1);
+return results;`,
+    hints: ['Only embedding neighbours missing from the original list are penalised.', 'Each false neighbour costs its original rank minus k.'],
+    explanation: 'Trustworthiness near one means few false neighbours; pure noise still scores about 0.86, so it cannot certify clusters.',
+  },
 ];

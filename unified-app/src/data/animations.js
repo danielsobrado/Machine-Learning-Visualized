@@ -339,6 +339,7 @@ export const categories = [
       { id: 'data-engineering-for-ml-track', name: 'Data Engineering for ML', icon: Database, description: 'Point-in-time joins, watermarks, idempotent backfills, schema contracts, freshness, and train/serve skew measured on a seeded event stream' },
       { id: 'dbscan', name: 'DBSCAN: Density, Not Centres', icon: CircleDot, description: 'Core, border and noise points, density-reachability and chaining, varying-density failure and k-distance eps choice scored against known labels' },
       { id: 'em-gaussian-mixtures', name: 'EM + Gaussian Mixtures: Soft Assignment, Priced', icon: CircleDot, description: 'Exact EM responsibilities and M-steps, covariance shape priors, identical-init symmetry trap, singular-component likelihood explosion and BIC versus AIC component counts against planted truth' },
+      { id: 'tsne-umap', name: 't-SNE / UMAP: Neighbours, Not Distances', icon: ScatterChart, description: 'Exact perplexity-calibrated t-SNE and UMAP-style fuzzy graph on planted clusters, moons and pure noise: gap and area distortion, fragmentation, merging and seed variance priced by trustworthiness' },
     ],
   },
   {
@@ -942,6 +943,18 @@ const CURRICULUM_OVERRIDES = {
       'Explain why thinning and high acceptance do not create information',
     ],
     commonMisconception: 'A settled trace with high acceptance and R-hat near one is not proof of convergence: chains started in one mode agree while missing half the posterior, and Gibbs accepts every draw while correlation destroys ESS.',
+  },
+  'tsne-umap': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['pca', 'k-means', 'embeddings'],
+    learningObjectives: [
+      'Calibrate a per-point bandwidth so affinity entropy equals log perplexity',
+      'Compute trustworthiness and continuity and say what each penalises',
+      'Price gap, area and density distortion against planted cluster truth',
+      'Choose perplexity, init and seed checks before believing a cluster picture',
+    ],
+    commonMisconception: 'Cluster gaps, areas and densities in a t-SNE or UMAP plot are not data: gaps compress, dense and diffuse clusters occupy similar area, and pure noise embeds into apparent clumps with respectable trustworthiness.',
   },
   'logistic-regression': {
     difficulty: 'beginner',
@@ -2399,7 +2412,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'efficient-llm-serving', 'data-engineering-for-ml-track',
   ],
   'embedding-space': [
-    'word2vec', 'glove', 'fasttext', 'embeddings', 'pca', 'cosine-similarity',
+    'word2vec', 'glove', 'fasttext', 'embeddings', 'pca', 'tsne-umap', 'cosine-similarity',
     'rag-vector-indexing', 'vae', 'diffusion-vae', 'clip-encoder', 't5-encoder',
     'spearman-correlation',
   ],

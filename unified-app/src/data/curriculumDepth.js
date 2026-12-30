@@ -85,6 +85,18 @@ export const conceptComparisons = [
     glossaryTerms: [],
   },
   {
+    id: 'tsne-umap-vs-pca',
+    lessonIds: ['tsne-umap', 'pca', 'k-means'],
+    title: 'Neighbour embedding vs linear projection',
+    left: 'Local neighbours preserved, geometry distorted',
+    right: 'Global variance preserved, neighbours smeared',
+    leftSummary: 't-SNE and UMAP keep each point near its neighbours and sacrifice gaps, areas, densities and global distances to do it.',
+    rightSummary: 'PCA keeps the largest-variance directions exactly and linearly, so distances and areas stay interpretable while curved manifolds overlap.',
+    commonMistake: 'Ranking cluster distances or densities from a t-SNE plot, or calling noise clumps clusters without a noise control.',
+    diagnostic: 'Ask for trustworthiness, a second seed, and the same embedding run on pure noise before believing any clump.',
+    glossaryTerms: [],
+  },
+  {
     id: 'dbscan-vs-kmeans',
     lessonIds: ['dbscan', 'k-means'],
     title: 'Density clusters vs centroid clusters',

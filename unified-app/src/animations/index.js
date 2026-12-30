@@ -128,6 +128,7 @@ const animationRegistry = {
   'contrastive-learning': lazy(() => import('./contrastive-learning')),
   'state-space-models': lazy(() => import('./state-space-models')),
   'mcmc': lazy(() => import('./mcmc')),
+  'tsne-umap': lazy(() => import('./tsne-umap')),
   'logistic-regression': lazy(() => import('./logistic-regression')),
   'classification-metrics': lazy(() => import('./classification-metrics')),
   'roc-pr-curves': lazy(() => import('./roc-pr-curves')),

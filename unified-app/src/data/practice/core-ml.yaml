@@ -2149,3 +2149,108 @@ em-gaussian-mixtures:
           return Math.max(variance, reg);
         hint: "The floor only bites below it; honest variances pass through unchanged."
         learned: "Without the floor the likelihood maximum does not exist at duplicate points."
+tsne-umap:
+  recall:
+    - ["What is perplexity?", "An effective neighbour count: each point's bandwidth is solved so its affinity distribution entropy equals log perplexity."]
+    - ["Why does each point get its own bandwidth?", "Local density varies; adapting sigma per point makes neighbour probabilities comparable across dense and sparse regions, and erases density from the picture."]
+    - ["Why Student-t in the low-dimensional space?", "Its heavy tail lets moderately distant points sit far apart cheaply, avoiding the crowding a Gaussian kernel causes in 2-D."]
+    - ["What does trustworthiness penalise?", "Embedding neighbours that were far in the original space, weighted by how far: a false neighbour from rank 100 costs more than one from rank 7."]
+    - ["What does continuity penalise?", "The mirror image: original neighbours that the embedding tears apart, weighted by their embedding rank."]
+    - ["Can cluster gaps in the plot be compared?", "No. Gaps compress and rearrange; here a true gap ratio of 2.7 became about 1.5, with gap correlation 0.56."]
+    - ["Can cluster area be read as size or density?", "No. A cluster with 2.9 times the true sd occupied slightly less embedding area than the dense one, because bandwidths adapt to density."]
+    - ["What does pure noise embed into?", "Apparent clumps with gaps, trustworthiness about 0.86 and k-means silhouette about 0.36; clumpiness alone is not evidence of clusters."]
+    - ["Why prefer PCA initialisation?", "It is deterministic and reproducible; random inits land in arrangements that disagree by about a full RMS radius after optimal alignment."]
+  path:
+    - ask: Perplexity is raised from 5 to 50 on the same data. What mainly changes?
+      pick: Each point spreads affinity over more effective neighbours
+      not:
+        - ['Each point is allowed to move further per iteration', 'Step size is the learning rate; perplexity sets the affinity distribution, not the optimiser.']
+        - ['The embedding gains extra dimensions to hold structure', 'The picture stays 2-D; what changes is how local the neighbour matching is.']
+      why: Perplexity is an entropy target for the affinity row, an effective neighbour count solved per point.
+    - ask: 'A calibrated affinity row has entropy {h} nats. What perplexity was it calibrated to?'
+      with: { h: [2.3026, 1.6094, 2.9957] }
+      answer: exp(h)
+      digits: 1
+      traps: { '2^h': 'That converts bits, not nats; entropy here uses the natural logarithm.', 'h*h': 'Perplexity is the exponential of entropy, the effective count of a uniform row with that entropy.' }
+      steps: ['Calibration sets row entropy to the log of perplexity.', 'Undo the natural log on {h}.', 'Perplexity is {= exp(h)}.']
+    - ask: 'An embedding of {n} points has total false-neighbour rank penalty {s} at k = 5. What is its trustworthiness?'
+      with: { n: [150, 100, 200], s: [2130, 1840, 1920] }
+      answer: 1 - 2 * s / (n * 5 * (2 * n - 16))
+      digits: 3
+      traps: { '1 - s / (n * 5)': 'That averages penalty per neighbour slot and drops the rank normaliser that bounds the score.', '2 * s / (n * 5 * (2 * n - 16))': 'That is the penalty fraction itself; trustworthiness is one minus it.' }
+      steps: ['The worst-case penalty scale is set by n and k together.', 'Form the penalty fraction from {s} and that scale.', 'Trustworthiness is one minus the fraction: {= 1 - 2*s/(n*5*(2*n-16))}.']
+    - ask: A t-SNE plot of unlabelled data shows six tidy clumps with clear gaps. What is the sound conclusion?
+      pick: Neighbourhoods may be real; clumps need a noise control and a second seed
+      not:
+        - ['There are six clusters, sized by the clump areas shown', 'Areas hide density and size, and pure noise also produces tidy clumps with gaps.']
+        - ['The gaps rank how different the six groups truly are', 'Inter-cluster gaps compress and rearrange; gap correlation here was 0.56 against planted truth.']
+      why: Neighbours are the product; clump count, gaps and areas are packaging that noise also produces.
+    - ask: You must explore embeddings for possible subgroups and defend the picture. What is the sound plan?
+      pick: Sweep perplexity and seeds, report trustworthiness, embed matched noise as control
+      not:
+        - ['Pick the perplexity whose plot shows the cleanest separated clumps', 'Clean clumps are what the objective manufactures, including from one Gaussian.']
+        - ['Use one random init and measure cluster distances in the plot', 'Random inits rearrange clusters, and plot distances are distorted by design.']
+      why: Stability across settings plus a noise control is the evidence; one pretty picture is not.
+  build:
+    title: Trustworthiness from neighbour lists
+    task: 'origNeighbours and embNeighbours hold, for each point, its k nearest neighbour ids in the original and embedding spaces. origRanks[i][j] is the rank of j among i original neighbours, starting at 1. Return trustworthiness at that k.'
+    fn: trustworthiness(origNeighbours, embNeighbours, origRanks, k)
+    example: [[[[1, 2], [0, 2], [0, 1], [4, 5], [3, 5], [3, 4]], [[1, 3], [0, 2], [0, 1], [4, 5], [3, 5], [3, 4]], [[0, 1, 2, 5, 3, 4], [1, 0, 2, 3, 4, 5], [1, 2, 0, 3, 4, 5], [3, 4, 5, 0, 1, 2], [3, 4, 5, 1, 0, 2], [3, 4, 5, 2, 1, 0]], 2], 0.9]
+    more: [[[[1], [0], [3], [2]], [[1], [0], [3], [2]], [[0, 1, 2, 3], [1, 0, 2, 3], [2, 3, 0, 1], [3, 2, 1, 0]], 1], [[[1, 2], [0, 2], [0, 1]], [[1, 2], [0, 2], [0, 1]], [[0, 1, 2], [1, 0, 2], [1, 2, 0]], 2]]
+    hints: ['Only embedding neighbours missing from the original list are penalised.', 'Each false neighbour costs its original rank minus k.', 'Normalise by the worst case for this n and k, then subtract from one.']
+    solution: |
+      const n = origNeighbours.length;
+      let penalty = 0;
+      embNeighbours.forEach((row, i) => {
+        const orig = new Set(origNeighbours[i]);
+        row.forEach((j) => {
+          if (!orig.has(j)) penalty += origRanks[i][j] - k;
+        });
+      });
+      return 1 - (2 / (n * k * (2 * n - 3 * k - 1))) * penalty;
+  drills:
+    warmups:
+      tsne-affinity:
+        task: "Return the normalised affinity row from squared distances and a precision beta."
+        hint: "Weights fall off with squared distance; the row must sum to one."
+      tsne-entropy:
+        task: "Return the Shannon entropy of a probability row, in nats."
+        hint: "Entropy is a positive uncertainty; check the sign of your sum."
+      tsne-gradient:
+        task: "Return one t-SNE gradient term from affinities, kernel weight and displacement."
+        hint: "Attraction or repulsion depends on which affinity is larger."
+      tsne-trustworthiness:
+        task: "Return trustworthiness from neighbour lists and original ranks."
+        hint: "Penalise only false neighbours, by how far away they truly were."
+    steps:
+      - title: "Affinity row from squared distances"
+        task: "distSq holds squared distances from one point to the others and beta is its calibrated precision. Return the affinity row."
+        fn: "affinityRow(distSq, beta)"
+        example: [[[0, 2], 0.3466], [0.6667, 0.3333]]
+        more: [[[0, 0, 0], 1], [[1, 4], 0.5]]
+        solution: |
+          const weights = distSq.map((d) => Math.exp(-beta * d));
+          const total = weights.reduce((a, b) => a + b, 0);
+          return weights.map((w) => w / total);
+        hint: "Each weight decays exponentially in beta times squared distance, then the row normalises."
+        learned: "Beta is solved per point so this row has entropy log perplexity; dense points get larger beta."
+      - title: "The entropy with the wrong sign"
+        task: "entropyOfRow should return the Shannon entropy of a probability row in nats, the quantity perplexity calibration targets. It currently returns a negative value."
+        fn: "entropyOfRow(probs)"
+        example: [[[0.5, 0.5]], 0.6931]
+        more: [[[1, 0]], [[0.25, 0.25, 0.25, 0.25]]]
+        broken: |
+          return probs.reduce((s, p) => s + (p > 0 ? p * Math.log(p) : 0), 0);
+        solution: |
+          return -probs.reduce((s, p) => s + (p > 0 ? p * Math.log(p) : 0), 0);
+        hint: "Each term p log p is negative or zero; entropy is the positive uncertainty."
+        learned: "With the sign flipped, calibration chases entropy -log perplexity and no bandwidth can satisfy it."
+      - title: "One gradient term"
+        task: "Return the contribution of one pair to the t-SNE gradient: affinities p and q, kernel weight w, and displacement dy along one axis."
+        fn: "gradientTerm(p, q, w, dy)"
+        example: [[0.01, 0.002, 0.5, 2], 0.032]
+        more: [[0.001, 0.01, 0.25, -1], [0.005, 0.005, 0.5, 3]]
+        solution: |
+          return 4 * (p - q) * w * dy;
+        hint: "The sign flips with which affinity is larger; the kernel weight scales the force."
+        learned: "Pairs with p above q attract, pairs with q above p repel, and the t kernel softens distant forces."

@@ -22,7 +22,7 @@ export const PRACTICE_FILES = Object.freeze({
       'gradient-descent', 'optimization', 'linear-regression', 'train-validation-test-split', 'cross-validation',
       'data-leakage-deep-dive', 'feature-scaling-preprocessing', 'k-means', 'overfitting', 'logistic-regression',
       'classification-metrics', 'roc-pr-curves', 'calibration', 'bias-variance-tradeoff', 'regularization',
-      'knn-naive-bayes-svm', 'tree-ensembles', 'time-series-forecasting-track', 'data-engineering-for-ml-track', 'dbscan', 'em-gaussian-mixtures',
+      'knn-naive-bayes-svm', 'tree-ensembles', 'time-series-forecasting-track', 'data-engineering-for-ml-track', 'dbscan', 'em-gaussian-mixtures', 'tsne-umap',
     ],
   },
   diffusion: {

@@ -1304,3 +1304,14 @@ mcmc:
     seed: 7
     aspect: 1.7
     seconds: 6
+tsne-umap:
+  title: Neighbours settle, distances lie
+  caption: The real seeded embedding settling from its PCA initialisation, colour is the planted label never given to the method. t-SNE is exact; UMAP-style uses the real fuzzy neighbour graph but exact all-pairs repulsion instead of negative sampling, and the perplexity control reads as n_neighbors there. Switch the data to pure noise and apparent clumps appear from a single Gaussian; raise perplexity and the moons merge.
+  controls:
+    - { id: perplexity, type: range, label: Perplexity / n_neighbors, min: 2, max: 60, step: 1, value: 15, digits: 0 }
+    - { id: method, type: choice, label: Method, value: tsne, options: [{ id: tsne, label: t-SNE }, { id: umap, label: UMAP-style }] }
+    - { id: dataset, type: choice, label: Data, value: clusters, options: [{ id: clusters, label: Unequal clusters }, { id: moons, label: Two moons }, { id: noise, label: Pure noise }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

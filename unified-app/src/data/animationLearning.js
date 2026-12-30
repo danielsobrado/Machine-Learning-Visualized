@@ -138,6 +138,7 @@ const EQUATION_OVERRIDES = {
   'em-gaussian-mixtures': 'r_{ik}=\\frac{\\pi_k\\mathcal{N}(x_i\\mid\\mu_k,\\Sigma_k)}{\\sum_j\\pi_j\\mathcal{N}(x_i\\mid\\mu_j,\\Sigma_j)},\\quad \\mu_k=\\frac{\\sum_i r_{ik}x_i}{\\sum_i r_{ik}}',
   'gaussian-processes': '\\mu_*=K_*^T(K+\\sigma_n^2I)^{-1}y,\\quad \\sigma_*^2=k_{**}-K_*^T(K+\\sigma_n^2I)^{-1}K_*,\\quad EI=(f_{best}-\\mu)\\Phi(z)+\\sigma\\phi(z)',
   'mcmc': '\\alpha=\\min(1,e^{\\log p(x^\\prime)-\\log p(x)}),\\quad ESS=\\frac{n}{1+2\\sum_k\\rho_k}',
+  'tsne-umap': 'H(p(\\cdot\\mid i))=\\log(\\text{perplexity}),\\quad q_{ij}\\propto(1+\\lVert y_i-y_j\\rVert^2)^{-1},\\quad \\min KL(P\\Vert Q)',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
   'bayes-rule-ml': '\\log\\frac{P(y\\mid x)}{1-P(y\\mid x)}=\\log\\frac{P(y)}{1-P(y)}+\\log\\frac{P(x\\mid y)}{P(x\\mid \\neg y)}',
@@ -750,6 +751,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move proposal sd and sampler and watch acceptance, ESS, right-mode share against the true 50 percent, and the trace together.',
     'Mistake to avoid: high acceptance and R-hat near one from same-side starts can hide a missed mode; Gibbs accepts everything while correlation destroys ESS.',
     'Check understanding by predicting acceptance, switches and ESS at proposal sd 0.15 versus 3 before moving the slider.',
+  ),
+  'tsne-umap': cardSet(
+    't-SNE and UMAP embed high-dimensional points in 2-D by matching neighbour probabilities, not distances: perplexity or n_neighbors sets how local the matching is.',
+    'Think of seating guests so each person sits near their closest friends; where whole tables end up relative to each other is mostly arbitrary.',
+    'The math calibrates per-point bandwidths by entropy, then minimises KL or cross-entropy against a heavy-tailed low-dimensional similarity; trustworthiness prices false neighbours by their original rank.',
+    'Move perplexity, method, dataset and seed and watch trustworthiness, silhouette and the picture together, including the pure-noise data.',
+    'Mistake to avoid: reading cluster gaps, areas or densities off the plot, or trusting clumps that pure noise also produces.',
+    'Check understanding by predicting silhouette and trustworthiness at perplexity 2 versus 60 before moving the slider.',
   ),
   'k-means': cardSet(
     'K-means groups unlabeled points around a chosen number of centroids, assuming round, similarly sized clusters.',

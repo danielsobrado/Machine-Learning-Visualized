@@ -67,4 +67,5 @@ export const SHOWPIECE_SIMS = {
   'contrastive-learning': () => import('./sims/sphereSpread.js'),
   'state-space-models': () => import('./sims/stateRibbon.js'),
   'mcmc': () => import('./sims/chainWander.js'),
+  'tsne-umap': () => import('./sims/neighbourSettle.js'),
 };

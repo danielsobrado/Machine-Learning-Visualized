@@ -29511,6 +29511,79 @@ CONCEPT_MAPS['mcmc'] = makeTargetedConceptMap('mcmc', {
   ],
 });
 
+CONCEPT_MAPS['tsne-umap'] = makeTargetedConceptMap('tsne-umap', {
+  short: 't-SNE and UMAP match neighbour probabilities in 2-D; perplexity or n_neighbors sets how local the match is.',
+  intuition: 'Seat each guest near their closest friends; where whole tables land relative to each other is mostly arbitrary.',
+  formula: 'H(p(.|i))=log(perplexity), q_ij proportional to (1+||y_i-y_j||^2)^-1, minimise KL(P||Q)',
+  why: 'High-dimensional embeddings and single-cell data need a 2-D picture whose neighbourhoods can be trusted even when its geometry cannot.',
+  trap: 'Reading cluster gaps, areas or densities off the plot; pure noise clumps too.',
+  practice: 'Predict silhouette and trustworthiness at perplexity 2 and 60 before moving the slider.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('tsne-umap', 'pca-prereq', 'PCA projection and init', 'pca', {
+      short: 'PCA keeps global variance linearly and gives t-SNE a deterministic starting picture.',
+      intuition: 'Start from the honest linear map, then let neighbours rearrange it.',
+      trap: 'Treating PCA init as neutral; it already decides the global arrangement.',
+      practice: 'Compare PCA and random init arrangements after alignment.',
+    }),
+    linkedSimpleNode('tsne-umap', 'cluster-prereq', 'What a cluster claim needs', 'k-means', {
+      short: 'A clump in a picture is not a cluster until a method and a noise control agree.',
+      intuition: 'k-means on pure noise still returns clusters and a positive silhouette.',
+      trap: 'Counting t-SNE clumps as the number of clusters.',
+      practice: 'Run the noise dataset and count the apparent clumps.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('tsne-umap', 'perplexity-mechanism', 'Perplexity calibrates bandwidth', {
+      short: 'Each point solves its own sigma so affinity entropy equals log perplexity.',
+      intuition: 'Dense regions get small bandwidths, sparse regions large ones; that adaptation erases density from the picture.',
+      formula: 'H(p(.|i)) = log(perplexity)',
+      trap: 'Reading perplexity as a distance or a cluster count.',
+      practice: 'Compare sigmas in the dense and diffuse planted clusters.',
+    }),
+    simpleNode('tsne-umap', 'trust-mechanism', 'Trustworthiness prices false neighbours', {
+      short: 'Embedding neighbours that were far originally are penalised by their original rank.',
+      intuition: 'A false neighbour from rank 100 costs far more than one from rank 7.',
+      formula: 'T(k) = 1 - penalty / normaliser',
+      trap: 'Reporting trustworthiness on noise as evidence of structure; noise scores about 0.86 here.',
+      practice: 'Compute the penalty for one false neighbour at rank 50, k=5.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('tsne-umap', 'seating-intuition', 'Tables are arbitrary, seats are not', {
+      short: 'Neighbourhoods are preserved; inter-cluster gaps compress and areas equalise.',
+      intuition: 'True gap ratio 2.7x became about 1.5x; a 2.9x sd ratio became a 0.85x radius ratio.',
+      trap: 'Ranking cluster distances from the plot.',
+      practice: 'Measure the closest and farthest planted gaps in the embedding.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('tsne-umap', 'gradient-code', 'One KL gradient step', {
+      short: 'Attraction where p exceeds q, repulsion where q exceeds p, scaled by the t kernel.',
+      intuition: 'The heavy tail lets moderately distant points stay apart cheaply; a Gaussian kernel crowds them.',
+      code: 'grad_i = 4 * sum_j (p_ij - q_ij) * w_ij * (y_i - y_j)',
+      trap: 'Comparing KL across perplexities; P itself changed.',
+      practice: 'Sign the force between two points with p much larger than q.',
+    }),
+  ],
+  traps: [
+    simpleNode('tsne-umap', 'noise-trap', 'Noise clumps', {
+      short: 'One Gaussian embeds into apparent clumps with gaps and k-means silhouette about 0.36.',
+      intuition: 'The objective manufactures local structure from sampling noise.',
+      trap: 'Publishing clumps without a same-settings noise control.',
+      practice: 'Embed pure noise at perplexity 2, 15 and 60 and compare.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('tsne-umap', 'embeddings-link', 'Embedding inspection', 'embeddings', {
+      short: 'Word and item embeddings are inspected with neighbour embeddings, with the same distortions.',
+      intuition: 'Near neighbours in the plot are worth checking; cluster areas are not.',
+      trap: 'Measuring semantic distance between clusters from the picture.',
+      practice: 'Name one claim a t-SNE of embeddings can and cannot support.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }
