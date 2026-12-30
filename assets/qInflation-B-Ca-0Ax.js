@@ -1,0 +1,14 @@
+import{o as $,g as k,f as w}from"./offlineRlModel-CnexwLiW.js";import{a as L,k as N,F as x}from"./terrain-BEtCwYbK.js";const C=`#version 300 es
+precision highp float;
+uniform vec2 uResolution;
+uniform vec3 uNight;
+out vec4 outColor;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uResolution;
+  float vignette = exp(-length(uv - 0.5) * 1.4);
+  vec3 color = uNight * (0.85 + 0.5 * vignette);
+  vec2 grid = abs(fract(uv * vec2(48.0, 28.0)) - 0.5);
+  float line = 1.0 - smoothstep(0.46, 0.5, max(grid.x, grid.y));
+  color += vec3(0.45, 0.65, 0.85) * line * 0.04;
+  outColor = vec4(color, 1.0);
+}`,P=["retreat (in data)","advance (in data)","leap (never in data)"];function z({gl:i,context:e,fontFamily:R,palette:t,params:M}){const p=L(i,x,C),A=i.createVertexArray();let c=M,Q=null,s=0,o=null;const g=$(),S=()=>{const{data:a}=k({episodes:200,seed:7,quality:"medium"});o=w(a,{alpha:c.alpha})};S();const F=()=>{const a=o.history,r=Math.min(1,s/5)*(a.length-1),l=Math.floor(r),v=r-l,f=a[l].leapQ6,b=a[Math.min(a.length-1,l+1)].leapQ6;return{value:f+(b-f)*v,iteration:l+1}};return{resize(a){Q=a},setParams(a){a.alpha!==c.alpha&&(c=a,s=0,S())},restart(){s=0},finish(){s=10},update(a){return s+=a,s<6},draw(){const{width:a,height:r,pixelRatio:l}=Q,v=[i.drawingBufferWidth,i.drawingBufferHeight];i.viewport(0,0,...v),i.disable(i.BLEND),i.useProgram(p.program),i.bindVertexArray(A),i.uniform2f(p.uniform.uResolution,...v),i.uniform3fv(p.uniform.uNight,N(t.night)),i.drawArrays(i.TRIANGLES,0,3),e.setTransform(l,0,0,l,0,0),e.clearRect(0,0,a,r);const f=F(),b=[o.Q[6][0],o.Q[6][1],f.value],n=r*.62,E=r*.42/1.6,u=(a-160)/3;e.strokeStyle=t.steel,e.beginPath(),e.moveTo(40,n),e.lineTo(a-40,n),e.stroke(),b.forEach((T,h)=>{const d=80+h*u,m=T*E;e.globalAlpha=.9,e.fillStyle=h===2?t.rose:t.sky,e.fillRect(d,n-Math.max(m,0),u-50,Math.abs(m)||2),m<0&&e.fillRect(d,n,u-50,Math.abs(m));const y=g.Q[6][h]*E;e.globalAlpha=1,e.strokeStyle=t.gold,e.lineWidth=2,e.strokeRect(d-4,n-Math.max(y,0),u-42,Math.abs(y)||2),e.fillStyle=t.paper,e.font=`600 12px ${R}`,e.textAlign="center",e.fillText(P[h],d+(u-50)/2,r-30),e.fillText(`Q̂ ${T.toFixed(2)} · true ${g.Q[6][h].toFixed(2)}`,d+(u-50)/2,n-Math.max(m,y)-10)}),e.textAlign="left",e.fillStyle=t.paper,e.font=`600 12px ${R}`,e.fillText(`State 6, one step from the goal: fitted-Q iteration ${f.iteration} of 25, alpha ${c.alpha}`,14,20),e.fillStyle=t.steel,e.fillText("rose bar is the extrapolated leap value; gold outlines are exact Q*. Raise alpha and watch it sink.",14,r-12)},readouts:()=>[{label:"Exact value of learned policy",value:`${o.value.toFixed(2)} (optimum ${g.startValue.toFixed(2)})`},{label:"Q inflation, max Q̂ − Q*",value:o.inflation.toFixed(2)},{label:"States choosing an unseen action",value:`${o.oodChosen} of 7`}],dispose(){i.deleteProgram(p.program),i.deleteVertexArray(A)}}}export{z as createSimulation};
