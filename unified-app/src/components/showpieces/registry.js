@@ -70,4 +70,5 @@ export const SHOWPIECE_SIMS = {
   'tsne-umap': () => import('./sims/neighbourSettle.js'),
   'model-based-rl-mcts': () => import('./sims/searchTree.js'),
   'difference-in-differences': () => import('./sims/parallelTrends.js'),
+  'kalman-filter': () => import('./sims/kalmanTrack.js'),
 };

@@ -29729,6 +29729,78 @@ CONCEPT_MAPS['difference-in-differences'] = makeTargetedConceptMap('difference-i
   ],
 });
 
+CONCEPT_MAPS['kalman-filter'] = makeTargetedConceptMap('kalman-filter', {
+  short: 'Track a hidden state online: predict with dynamics, correct by a gain that is a variance ratio.',
+  intuition: 'Dead reckoning between fixes: trust the fix exactly as much as current uncertainty says, no more.',
+  formula: 'K = P- H^T / (H P- H^T + R); x = x- + K(y - H x-); P- = F P F^T + Q',
+  why: 'Navigation, robotics, forecasting and sensor fusion all need a state estimate with an honest band, updated as data arrives.',
+  trap: 'Gain near 1 copies observation noise; scaling Q and R together keeps estimates and breaks coverage; the smoother margin is future data.',
+  practice: 'Price assumed Q tenfold too small by RMSE, coverage and innovation autocorrelation.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('kalman-filter', 'gp-prereq', 'Gaussian conditioning, recursively', 'gaussian-processes', {
+      short: 'A GP conditions a joint Gaussian on all observations at once; the Kalman filter does the same conditioning one step at a time under Markov dynamics.',
+      intuition: 'Same Bayes, different bookkeeping: kernel matrix versus carried covariance.',
+      trap: 'Comparing filter error with a GP or smoother posterior that saw future observations.',
+      practice: 'Say which observations each method uses at time t.',
+    }),
+    linkedSimpleNode('kalman-filter', 'ssm-prereq', 'State-space form, learned or known', 'state-space-models', {
+      short: 'Both carry a fixed-size state; the Kalman filter knows F, Q, H, R and tracks uncertainty, the SSM learns its transition and step size.',
+      intuition: 'One state is a posterior, the other is a memory.',
+      trap: 'Reading a learned SSM state as a calibrated covariance.',
+      practice: 'Name what Delta gates that the Kalman gain does not.',
+    }),
+  ],
+  mechanism: [
+    linkedSimpleNode('kalman-filter', 'forecast-mechanism', 'Forecasting with a state', 'time-series-forecasting-track', {
+      short: 'Local-level and local-trend forecasters are Kalman filters; prediction intervals come from the same covariance recursion.',
+      intuition: 'The forecast band widening with horizon is P compounding through F.',
+      trap: 'Judging interval width without checking coverage against realised values.',
+      practice: 'Trace how a gap widens the forecast band step by step.',
+    }),
+    simpleNode('kalman-filter', 'gain-mechanism', 'Only the Q/R ratio sets the gain', {
+      short: 'Steady gain depends on q/R alone; scaling both leaves estimates unchanged and rescales the stated band.',
+      intuition: 'Relative trust moves the estimate, absolute trust moves the claim.',
+      formula: 'K(q, R) = K(cq, cR); P scales by c',
+      trap: 'Tuning Q and R separately as if each had its own optimum for the estimate.',
+      practice: 'Predict RMSE and coverage when both scale by ten.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('kalman-filter', 'whiteness-intuition', 'Innovations audit the specification', {
+      short: 'Correct Q and R leave white standardized innovations; assumed q tenfold too small leaves lag-1 correlation near +0.38, tenfold too large near -0.28.',
+      intuition: 'Same-signed surprises mean lagging; alternating surprises mean over-correcting.',
+      trap: 'Tuning by RMSE on labelled data when residual colour already diagnoses the direction.',
+      practice: 'Read the sign of innovation autocorrelation and say which variance to move.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('kalman-filter', 'update-code', 'One update, priced', {
+      short: 'Innovation times gain is the correction; a 6-sigma outlier pulls the estimate about 2.93 at gain 0.49.',
+      intuition: 'The filter believes every observation in proportion to the gain.',
+      code: 'x = xPred + gain * (y - xPred)',
+      trap: 'Expecting the Gaussian update to discount an impossible observation on its own.',
+      practice: 'Compute the pull for gain 0.3 and innovation 5.',
+    }),
+  ],
+  traps: [
+    simpleNode('kalman-filter', 'lockout-trap', 'Gate lockout rejects the truth', {
+      short: 'A 3-sigma gate rejects the planted outlier 89% of the time yet mean RMSE explodes to about 2.34: in 2.7% of tracks the outlier slips through and truthful fixes get gated out.',
+      intuition: 'After accepting a bad point, reality looks like the outlier.',
+      trap: 'Adding a tight gate without re-acquisition logic and judging it by rejection rate.',
+      practice: 'Compare 3-sigma and 4-sigma gates by RMSE, not rejections.',
+    }),
+  ],
+  'used-later': [
+    simpleNode('kalman-filter', 'smoother-link', 'Smoothing is offline Bayes', {
+      short: 'The RTS smoother cuts RMSE about 40% here using future observations; fixed-lag versions buy part of that at stated delay.',
+      intuition: 'Hindsight is a different estimator, not a better filter.',
+      trap: 'Reporting smoother error as online tracking performance.',
+      practice: 'State the lag whenever a smoothed estimate is benchmarked.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

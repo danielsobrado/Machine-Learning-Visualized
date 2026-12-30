@@ -1676,3 +1676,104 @@ mcmc:
           return n / tau;
         hint: "Each independent equivalent costs about tau correlated draws."
         learned: "Monte Carlo error scales with ESS, so 4,000 draws can be worth 160."
+kalman-filter:
+  recall:
+    - ["What does the Kalman gain represent?", "The share of the innovation credited to the state: predicted variance over predicted plus observation variance, so trust is a variance ratio."]
+    - ["What sets the steady-state gain?", "Only the ratio of process noise Q to observation noise R; scaling both together leaves the gain and every estimate unchanged and rescales the covariance."]
+    - ["What happens to the estimate and band during an observation gap?", "The estimate coasts on the dynamics while covariance compounds; in the lesson an 8-step gap quadruples RMSE yet coverage stays near nominal because the stated sd grows to match."]
+    - ["Why does the RTS smoother beat the filter?", "It conditions on future observations as well as past ones, cutting RMSE about 40% in the lesson; that margin is unavailable to an online tracker."]
+    - ["What do correlated innovations diagnose?", "Misspecified Q or R: positive lag-1 autocorrelation means the gain is too lazy and surprises repeat, negative means it over-corrects and surprises alternate."]
+    - ["Assumed Q is ten times too small. What breaks?", "The gain drops from about 0.49 to 0.31, RMSE rises from about 0.71 to 0.96, 95% band coverage falls to about 75%, and innovation autocorrelation reaches about +0.38."]
+    - ["Why is a gain near 1 not good tracking?", "It copies observation noise into the estimate; at assumed Q 100 times too large the gain is about 0.88 and RMSE is about 0.90, worse than the optimal 0.71."]
+    - ["What is gate lockout?", "An outlier slips under the innovation gate, corrupts velocity, and truthful observations then look impossible and get rejected; a 3-sigma gate did this in about 2.7% of lesson tracks and mean RMSE exploded."]
+    - ["RMSE is fine but coverage is 46%. What is wrong?", "The Q/R ratio is right but the absolute scale is too small: scaling both variances down leaves estimates unchanged and shrinks the band, so rescale both together."]
+  path:
+    - ask: A tracker prediction is very uncertain after a long gap, while the sensor is precise. What should the gain do at the next observation?
+      pick: Rise toward one, because the fix is now the trustworthy source
+      not:
+        - ['Fall toward zero, because gaps make observations suspect', 'The gap inflated predicted variance, which raises the gain; suspicion belongs to gating, not the gain.']
+        - ['Stay at its steady value, because gains are fixed by the sensor', 'Steady gain assumes regular observations; predicted covariance after a gap is far above steady state.']
+      why: Gain is predicted variance over predicted plus observation variance, so whichever source is relatively more certain dominates the correction.
+    - ask: Assumed process noise is far too small for how much the target manoeuvres. Through what mechanism do innovations become positively correlated?
+      pick: The lazy gain leaves the same-signed error for the next step
+      not:
+        - ['The band widens until innovations share its scale', 'Too-small assumed Q narrows the stated band; the correlation comes from persistent estimation lag.']
+        - ['Observations themselves become correlated over time', 'Observation noise stays white; the filter manufactures correlation by under-correcting each step.']
+      why: Each update removes too little of the manoeuvre, so the next innovation repeats the sign. In the lesson assumed q tenfold too small gives lag-1 autocorrelation near +0.38.
+    - ask: 'A scalar state has predicted mean {m} and predicted variance {p}. An observation {y} arrives with noise variance {r}. What is the updated mean?'
+      with: { m: [10, 4], p: [3, 1], y: [14, 7], r: [1, 3] }
+      answer: m + p / (p + r) * (y - m)
+      digits: 2
+      traps: { 'm + r / (p + r) * (y - m)': 'That gain trusts the observation more when its noise is larger; the numerator is the predicted variance.', '(m + y) / 2': 'A plain average ignores both variances; it is only right when they happen to be equal.', 'y': 'Copying the observation is gain one, which throws away the prediction and its uncertainty.' }
+      steps: ['The innovation is {y} minus {m}, which is {= y-m}.', 'The gain is predicted variance over total variance: {p} over {= p+r} gives {= p/(p+r)}.', 'Updated mean is {m} plus gain times innovation: {= m + p/(p+r)*(y-m)}.']
+    - ask: A deployed filter shows RMSE near optimal, band coverage of 46% against a 95% claim, and white innovations. What is the sound diagnosis?
+      pick: Ratio right, absolute variance scale too small
+      not:
+        - ['Assumed Q is too small, so the filter lags the target', 'Lag would colour the innovations positively and hurt RMSE; here both are clean.']
+        - ['The sensor noise grew, so observations need down-weighting', 'Changing only R would move the ratio, the gain and RMSE; the estimates are already right.']
+      why: Scaling Q and R down together leaves gain, estimates, RMSE and whiteness unchanged while shrinking the band. In the lesson both scaled by 0.1 keeps RMSE at 0.71 and drops coverage to about 46%.
+    - ask: You must ship an online tracker with occasional outliers and gaps. What is the sound design?
+      pick: Filter with whiteness-tuned ratio, wide gate plus re-acquisition, stated band
+      not:
+        - ['RTS smoother reported live, since its RMSE is 40% lower', 'The smoother uses future observations; online that margin is leakage, not performance.']
+        - ['Tight 3-sigma gate, since it rejects most outliers', 'It rejected the planted outlier 89% of the time yet mean RMSE exploded through gate lockout in about 2.7% of tracks.']
+      why: Tune the Q/R ratio by innovation whiteness, check absolute scale by coverage, gate wide with re-acquisition logic, and let the band grow honestly through gaps.
+  build:
+    title: Diagnose the misspecification from residuals
+    task: 'stats holds innovationAutocorr (lag-1 correlation of standardized innovations) and coverage (share of truths inside the stated 95% band). Return raise-ratio when autocorrelation is at least 0.15, lower-ratio when it is at most -0.15, scale-up when coverage is below 0.88, scale-down when coverage is above 0.985, and ok otherwise. Autocorrelation checks come first.'
+    fn: diagnoseFilter(stats)
+    example: [[{ innovationAutocorr: 0.38, coverage: 0.75 }], 'raise-ratio']
+    more: [[{ innovationAutocorr: -0.28, coverage: 0.96 }], [{ innovationAutocorr: 0.01, coverage: 0.46 }], [{ innovationAutocorr: 0.02, coverage: 0.95 }]]
+    hints: ['Coloured innovations indict the ratio before coverage indicts the scale.', 'Positive correlation means surprises repeat, so the gain is too lazy.', 'White innovations with a lying band mean both variances share one wrong scale.']
+    solution: |
+      if (stats.innovationAutocorr >= 0.15) return 'raise-ratio';
+      if (stats.innovationAutocorr <= -0.15) return 'lower-ratio';
+      if (stats.coverage < 0.88) return 'scale-up';
+      if (stats.coverage > 0.985) return 'scale-down';
+      return 'ok';
+  drills:
+    warmups:
+      kalman-gain:
+        task: "Return the scalar Kalman gain from predicted variance and observation noise variance."
+        hint: "Trust is a ratio: predicted uncertainty against the total uncertainty in the innovation."
+      kalman-update:
+        task: "Return the updated scalar mean from predicted mean, gain and observation."
+        hint: "Only the surprise part of the observation moves the estimate, and only by the gain share."
+      kalman-predict-covariance:
+        task: "Return predicted position variance from position variance, position-velocity covariance, velocity variance and process noise q for unit time step."
+        hint: "Velocity uncertainty leaks into position over the step, and process noise adds its own share."
+      kalman-diagnose:
+        task: "Return the diagnosis label for innovation autocorrelation and band coverage."
+        hint: "Check residual colour before band scale; the sign says which way the ratio is wrong."
+    steps:
+      - title: "Scalar gain"
+        task: "predictedVariance is the variance of the predicted scalar state and observationVariance is the sensor noise variance. Return the Kalman gain."
+        fn: "kalmanGain(predictedVariance, observationVariance)"
+        example: [[3, 1], 0.75]
+        more: [[1, 3], [2, 2]]
+        solution: |
+          return predictedVariance / (predictedVariance + observationVariance);
+        hint: "The gain grows when prediction is uncertain and shrinks when the sensor is noisy; both variances belong in the denominator."
+        learned: "Only the ratio matters for the gain, which is why scaling Q and R together cannot fix a lazy or jumpy filter."
+      - title: "The update that trusts the wrong variance"
+        task: "kalmanUpdate should return the updated scalar mean from predicted mean, predicted variance, observation and observation variance. It currently weights the innovation by the sensor share instead of the prediction share."
+        fn: "kalmanUpdate(mean, predictedVariance, observation, observationVariance)"
+        example: [[10, 3, 14, 1], 13]
+        more: [[4, 1, 7, 3], [0, 2, 2, 2]]
+        broken: |
+          const gain = observationVariance / (predictedVariance + observationVariance);
+          return mean + gain * (observation - mean);
+        solution: |
+          const gain = predictedVariance / (predictedVariance + observationVariance);
+          return mean + gain * (observation - mean);
+        hint: "Ask which variance should make the gain larger: an uncertain prediction, or a noisy sensor?"
+        learned: "Swapping the numerator inverts trust: the filter then chases noisy sensors and ignores precise ones."
+      - title: "Predict the position variance"
+        task: "cov holds position variance p00, position-velocity covariance p01 and velocity variance p11; q is process-noise spectral density for a unit time step. Return the predicted position variance after one constant-velocity step."
+        fn: "predictPositionVariance(cov, q)"
+        example: [[{ p00: 0.49, p01: 0.16, p11: 0.13 }, 0.05], 0.957]
+        more: [[{ p00: 1, p01: 0, p11: 0.25 }, 0], [{ p00: 0.5, p01: 0.1, p11: 0.2 }, 0.3]]
+        solution: |
+          return cov.p00 + 2 * cov.p01 + cov.p11 + q / 3;
+        hint: "Position after the step carries the old position, the velocity, and their covariance twice; white-noise acceleration contributes a third of q."
+        learned: "Velocity uncertainty is why bands balloon through gaps: it compounds into position every step even with no new noise."

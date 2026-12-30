@@ -138,6 +138,7 @@ const EQUATION_OVERRIDES = {
   'em-gaussian-mixtures': 'r_{ik}=\\frac{\\pi_k\\mathcal{N}(x_i\\mid\\mu_k,\\Sigma_k)}{\\sum_j\\pi_j\\mathcal{N}(x_i\\mid\\mu_j,\\Sigma_j)},\\quad \\mu_k=\\frac{\\sum_i r_{ik}x_i}{\\sum_i r_{ik}}',
   'gaussian-processes': '\\mu_*=K_*^T(K+\\sigma_n^2I)^{-1}y,\\quad \\sigma_*^2=k_{**}-K_*^T(K+\\sigma_n^2I)^{-1}K_*,\\quad EI=(f_{best}-\\mu)\\Phi(z)+\\sigma\\phi(z)',
   'mcmc': '\\alpha=\\min(1,e^{\\log p(x^\\prime)-\\log p(x)}),\\quad ESS=\\frac{n}{1+2\\sum_k\\rho_k}',
+  'kalman-filter': 'K=P^-H^T(HP^-H^T+R)^{-1},\\quad \\hat{x}=\\hat{x}^-+K(y-H\\hat{x}^-),\\quad P^-=FPF^T+Q',
   'tsne-umap': 'H(p(\\cdot\\mid i))=\\log(\\text{perplexity}),\\quad q_{ij}\\propto(1+\\lVert y_i-y_j\\rVert^2)^{-1},\\quad \\min KL(P\\Vert Q)',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
@@ -761,6 +762,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move proposal sd and sampler and watch acceptance, ESS, right-mode share against the true 50 percent, and the trace together.',
     'Mistake to avoid: high acceptance and R-hat near one from same-side starts can hide a missed mode; Gibbs accepts everything while correlation destroys ESS.',
     'Check understanding by predicting acceptance, switches and ESS at proposal sd 0.15 versus 3 before moving the slider.',
+  ),
+  'kalman-filter': cardSet(
+    'A Kalman filter tracks a hidden state through noisy observations when dynamics and noise are linear and Gaussian, carrying a mean and covariance that update exactly each step.',
+    'Think of a navigator alternating dead reckoning with fixes: prediction drifts and uncertainty grows, each fix pulls the estimate by a gain set by which source is currently more trustworthy.',
+    'The math prices the variance ratio: steady gain depends only on Q/R, scaling both leaves estimates unchanged and rescales the band, and standardized innovations are white only when Q and R are right.',
+    'Drag assumed Q and R across orders of magnitude and watch RMSE, band coverage and innovation autocorrelation move together, then open an observation gap.',
+    'Mistake to avoid: gain near 1 copies observation noise, a 3-sigma gate can lock out the truth after one accepted outlier, and the smoother margin uses future data.',
+    'Check understanding by predicting coverage and innovation correlation when assumed Q drops tenfold, before moving the slider.',
   ),
   'tsne-umap': cardSet(
     't-SNE and UMAP embed high-dimensional points in 2-D by matching neighbour probabilities, not distances: perplexity or n_neighbors sets how local the matching is.',

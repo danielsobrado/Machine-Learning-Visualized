@@ -1208,4 +1208,118 @@ return results;`,
     hints: ['Share ignores order; switches compare consecutive draws.', 'Do not sort the chain first.'],
     explanation: 'Zero switches with a bimodal target means half the posterior is unvisited.',
   },
+  {
+    id: 'kalman-gain',
+    stepLabel: '88.1',
+    group: 'Kalman filter step',
+    title: 'Scalar Kalman gain',
+    description: 'Return the scalar Kalman gain from predicted variance and observation noise variance.',
+    concept: 'Trust is a variance ratio: uncertain prediction, precise sensor, gain near one.',
+    objective: 'Divide predicted variance by the total innovation variance.',
+    difficulty: 'warmup',
+    starterCode: `function kalmanGain(predictedVariance, observationVariance) {
+  // TODO: predicted share of total variance.
+  return 0.5;
+}`,
+    solution: `function kalmanGain(predictedVariance, observationVariance) {
+  return predictedVariance / (predictedVariance + observationVariance);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('uncertain prediction', kalmanGain(3, 1), 0.75);
+check('noisy sensor', kalmanGain(1, 3), 0.25);
+check('equal variances', kalmanGain(2, 2), 0.5);
+return results;`,
+    hints: ['Both variances belong in the denominator.', 'The numerator is the prediction share, not the sensor share.'],
+    explanation: 'Only the ratio sets the gain, so scaling Q and R together changes the band, not the estimate.',
+  },
+  {
+    id: 'kalman-update',
+    stepLabel: '88.2',
+    group: 'Kalman filter step',
+    title: 'Scalar update',
+    description: 'Return the updated scalar mean from predicted mean, predicted variance, observation and observation variance.',
+    concept: 'Only the innovation moves the estimate, and only by the gain share.',
+    objective: 'Add gain times observation-minus-prediction to the predicted mean.',
+    difficulty: 'warmup',
+    starterCode: `function kalmanUpdate(mean, predictedVariance, observation, observationVariance) {
+  // TODO: gain times innovation.
+  return mean;
+}`,
+    solution: `function kalmanUpdate(mean, predictedVariance, observation, observationVariance) {
+  const gain = predictedVariance / (predictedVariance + observationVariance);
+  return mean + gain * (observation - mean);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('precise sensor', kalmanUpdate(10, 3, 14, 1), 13);
+check('noisy sensor', kalmanUpdate(4, 1, 7, 3), 4.75);
+check('no surprise', kalmanUpdate(5, 2, 5, 1), 5);
+return results;`,
+    hints: ['Compute the gain first, then the surprise.', 'An observation equal to the prediction changes nothing.'],
+    explanation: 'A 6-sigma outlier is believed in proportion to the gain; the Gaussian update has no impossibility discount.',
+  },
+  {
+    id: 'kalman-predict-covariance',
+    stepLabel: '88.3',
+    group: 'Kalman filter step',
+    title: 'Predict position variance',
+    description: 'cov holds p00, p01 and p11; q is process-noise spectral density for a unit step. Return predicted position variance after one constant-velocity step.',
+    concept: 'Velocity uncertainty compounds into position, which is why bands balloon through gaps.',
+    objective: 'Combine position, covariance, velocity and process-noise shares.',
+    difficulty: 'core',
+    starterCode: `function predictPositionVariance(cov, q) {
+  // TODO: one constant-velocity prediction step.
+  return cov.p00;
+}`,
+    solution: `function predictPositionVariance(cov, q) {
+  return cov.p00 + 2 * cov.p01 + cov.p11 + q / 3;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('lesson steady state', predictPositionVariance({ p00: 0.49, p01: 0.16, p11: 0.13 }, 0.05), 0.49 + 0.32 + 0.13 + 0.05 / 3);
+check('no process noise', predictPositionVariance({ p00: 1, p01: 0, p11: 0.25 }, 0), 1.25);
+check('correlated state', predictPositionVariance({ p00: 0.5, p01: 0.1, p11: 0.2 }, 0.3), 1.0);
+return results;`,
+    hints: ['The covariance term enters twice.', 'White-noise acceleration contributes a third of q to position variance.'],
+    explanation: 'Prediction always grows uncertainty; updates are the only steps that shrink it.',
+  },
+  {
+    id: 'kalman-diagnose',
+    stepLabel: '88.4',
+    group: 'Kalman filter step',
+    title: 'Diagnose misspecification',
+    description: 'stats holds innovationAutocorr and coverage. Return raise-ratio at autocorrelation at least 0.15, lower-ratio at most -0.15, scale-up below 0.88 coverage, scale-down above 0.985, else ok. Autocorrelation first.',
+    concept: 'Residual colour indicts the Q/R ratio; a lying band with white residuals indicts the scale.',
+    objective: 'Check autocorrelation sign before coverage.',
+    difficulty: 'core',
+    starterCode: `function diagnoseFilter(stats) {
+  // TODO: ratio first, then scale.
+  return 'ok';
+}`,
+    solution: `function diagnoseFilter(stats) {
+  if (stats.innovationAutocorr >= 0.15) return 'raise-ratio';
+  if (stats.innovationAutocorr <= -0.15) return 'lower-ratio';
+  if (stats.coverage < 0.88) return 'scale-up';
+  if (stats.coverage > 0.985) return 'scale-down';
+  return 'ok';
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('lazy gain', diagnoseFilter({ innovationAutocorr: 0.38, coverage: 0.75 }), 'raise-ratio');
+check('jumpy gain', diagnoseFilter({ innovationAutocorr: -0.28, coverage: 0.96 }), 'lower-ratio');
+check('band too narrow', diagnoseFilter({ innovationAutocorr: 0.01, coverage: 0.46 }), 'scale-up');
+check('healthy', diagnoseFilter({ innovationAutocorr: 0.02, coverage: 0.95 }), 'ok');
+return results;`,
+    hints: ['Positive correlation means surprises repeat: the gain is too lazy.', 'White residuals plus wrong coverage means one shared scale error.'],
+    explanation: 'Whiteness and coverage separate ratio errors from scale errors without needing ground truth for the first.',
+  },
 ];

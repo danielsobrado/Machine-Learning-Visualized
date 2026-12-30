@@ -1337,3 +1337,14 @@ difference-in-differences:
     seed: 7
     aspect: 1.7
     seconds: 6
+kalman-filter:
+  title: The gain is a variance ratio, and the band is a claim
+  caption: One seeded track from the lesson exact linear-Gaussian model, paper truth, sky filtered estimate inside its stated 95% band, mint dashed RTS smoother using future observations, rose observations with one 6-sigma outlier at t=30. Shipped defaults assume process noise ten times too small, so the truth keeps escaping the band and coverage reads about 75%, not 95%. Raise assumed Q toward the truth and watch the band earn its claim; open the observation gap and the band balloons while the smoother bridges it with data a live filter cannot have.
+  controls:
+    - { id: qRatioExp, type: range, label: Assumed Q (log10 x true), min: -2, max: 2, step: 0.25, value: -1, digits: 2 }
+    - { id: rRatioExp, type: range, label: Assumed R (log10 x true), min: -2, max: 2, step: 0.25, value: 0, digits: 2 }
+    - { id: gapLength, type: range, label: Observation gap length, min: 0, max: 20, step: 1, value: 8, digits: 0 }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

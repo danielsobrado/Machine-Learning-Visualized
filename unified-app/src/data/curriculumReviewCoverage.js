@@ -47,6 +47,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['tsne-umap'],
   ['model-based-rl-mcts'],
   ['difference-in-differences'],
+  ['kalman-filter'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

@@ -384,6 +384,7 @@ export const categories = [
       { id: 'bayes-rule-ml', name: 'Bayes Rule for ML', icon: GitBranch, description: 'Update class beliefs from priors, evidence quality, and false alarms' },
       { id: 'gaussian-processes', name: 'Gaussian Processes: The Band Decides', icon: Activity, description: 'Exact posterior bands, lengthscale misspecification priced by marginal likelihood and coverage, EI exploration, BO vs paired random search and the cubic wall' },
       { id: 'mcmc', name: 'MCMC: Acceptance Is Not Efficiency', icon: Shuffle, description: 'Seeded Metropolis, Gibbs and HMC on a known two-mode posterior: proposal scale, ESS, mode trapping, R-hat with dispersed starts, thinning and burn-in priced against grid truth' },
+      { id: 'kalman-filter', name: 'Kalman Filter: The Gain Is a Variance Ratio', icon: Activity, description: 'Exact linear-Gaussian tracking against planted truth: Q/R misspecification priced by RMSE, band coverage and innovation whiteness, observation gaps, outlier pull and gate lockout, smoother margin as the price of causality' },
       { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },
       { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
       { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood: Consistent, Biased, Sometimes Infinite', icon: Calculator, description: 'Exact MLE bias, invariance without unbiasedness, separable logistic data with no finite MLE, Neyman-Scott inconsistency and pseudo-true fits under misspecification' },
@@ -946,6 +947,18 @@ const CURRICULUM_OVERRIDES = {
       'Explain why thinning and high acceptance do not create information',
     ],
     commonMisconception: 'A settled trace with high acceptance and R-hat near one is not proof of convergence: chains started in one mode agree while missing half the posterior, and Gibbs accepts every draw while correlation destroys ESS.',
+  },
+  'kalman-filter': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['gaussian-processes', 'state-space-models', 'time-series-forecasting-track'],
+    learningObjectives: [
+      'Run exact predict/update and state what the Kalman gain is a ratio of',
+      'Price Q/R misspecification by RMSE, interval coverage and innovation autocorrelation',
+      'Handle missing observations and outliers, including gate lockout risk',
+      'Explain why the RTS smoother beats the filter and why that margin is unavailable online',
+    ],
+    commonMisconception: 'A gain near 1 means good tracking and the smoother is just a better filter: here gain 0.88 raises RMSE to about 0.90 from the optimal 0.71, and the smoother 40% margin is bought with future observations.',
   },
   'tsne-umap': {
     difficulty: 'intermediate',
@@ -2378,7 +2391,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'loss-functions-likelihoods', 'expected-value-variance', 'entropy',
     'cross-entropy', 'sampling-strategies', 'initialization',
   ],
-  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc'],
+  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter'],
   'roc-pr': ['roc-pr-curves'],
   calibration: [
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',

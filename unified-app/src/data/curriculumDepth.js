@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'kalman-vs-gp-vs-ssm',
+    lessonIds: ['kalman-filter', 'gaussian-processes', 'state-space-models'],
+    title: 'Recursive Bayes, kernel Bayes, or learned state',
+    left: 'Kalman filter: exact posterior over a Markov state, updated online',
+    right: 'GP conditioning over functions, or a learned selective SSM state',
+    leftSummary: 'Linear-Gaussian dynamics make the posterior a mean and covariance carried forward in constant memory; the gain is a variance ratio and innovation whiteness audits Q and R, but the smoother margin needs future data.',
+    rightSummary: 'A GP conditions jointly on all observations with a kernel prior and cubic cost; a Mamba-style SSM learns its transition and input-dependent step, trading exact uncertainty for expressive sequence modelling.',
+    commonMistake: 'Benchmarking a live filter against a smoother or GP posterior that saw the future, or reading a learned state as a calibrated posterior covariance.',
+    diagnostic: 'Ask what each method may look at when estimating time t, what its uncertainty claim is, and how misspecification shows up in residuals.',
+    glossaryTerms: [],
+  },
+  {
     id: 'ssm-vs-attention-vs-lstm',
     lessonIds: ['state-space-models', 'kv-cache', 'lstm'],
     title: 'Fixed selective state, growing cache, or gated cell',
