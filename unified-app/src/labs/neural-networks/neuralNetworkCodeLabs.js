@@ -4424,4 +4424,116 @@ return results;`,
     hints: ['Blend weights must sum to one.', 'Teleport targets the original features, not the previous layer.'],
     explanation: 'At alpha 0.2, layer 16 keeps full accuracy on planted communities instead of collapsing.',
   },
+  {
+    id: 'contrastive-infonce',
+    stepLabel: '85.1',
+    group: 'Contrastive step',
+    title: 'InfoNCE loss',
+    concept: 'Pick the positive view out of the batch: cross-entropy over similarities.',
+    objective: 'Return the InfoNCE loss for a positive similarity against negatives at a temperature.',
+    difficulty: 'warmup',
+    starterCode: `function infoNce(posSim, negSims, tau) {
+  // TODO: log-sum-exp over all logits minus the positive logit.
+  return 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('all equal', infoNce(0.5, [0.5, 0.5, 0.5], 0.2), Math.log(4));
+check('separated', infoNce(1, [-1, -1], 0.5), Math.log(1 + 2 * Math.exp(-4)));
+return results;`,
+    hints: ['Divide every similarity by tau before the softmax.'],
+    solution: `function infoNce(posSim, negSims, tau) {
+  const logits = [posSim / tau, ...negSims.map((s) => s / tau)];
+  const mx = Math.max(...logits);
+  const sum = logits.reduce((a, l) => a + Math.exp(l - mx), 0);
+  return mx + Math.log(sum) - logits[0];
+}`,
+    explanation: 'Identical candidates give log of the count; separation at small tau drives loss to zero.',
+  },
+  {
+    id: 'contrastive-weights',
+    stepLabel: '85.2',
+    group: 'Contrastive step',
+    title: 'Candidate weights',
+    concept: 'Gradient weight on each negative equals its softmax probability.',
+    objective: 'Return softmax weights over candidate similarities at a temperature.',
+    difficulty: 'warmup',
+    starterCode: `function candidateWeights(sims, tau) {
+  // TODO: softmax of sims divided by tau.
+  return sims.map(() => 1 / sims.length);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9) });
+}
+check('equal', candidateWeights([0, 0], 0.2), [0.5, 0.5]);
+check('cold', candidateWeights([0.8, 0.7], 0.05), [1 / (1 + Math.exp(-2)), Math.exp(-2) / (1 + Math.exp(-2))]);
+return results;`,
+    hints: ['Small tau concentrates weight on the largest similarity.'],
+    solution: `function candidateWeights(sims, tau) {
+  const logits = sims.map((s) => s / tau);
+  const mx = Math.max(...logits);
+  const ex = logits.map((l) => Math.exp(l - mx));
+  const sum = ex.reduce((a, b) => a + b, 0);
+  return ex.map((e) => e / sum);
+}`,
+    explanation: 'Temperature is a hardness dial because these weights are the gradient shares.',
+  },
+  {
+    id: 'contrastive-floor',
+    stepLabel: '85.3',
+    group: 'Contrastive step',
+    title: 'False-negative count',
+    concept: 'Same-class items in the batch are treated as negatives.',
+    objective: 'Return the expected same-class negatives per anchor.',
+    difficulty: 'core',
+    starterCode: `function expectedFalseNegatives(batch, classes) {
+  // TODO: negatives exclude the anchor itself.
+  return batch / classes;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('lesson default', expectedFalseNegatives(64, 6), 10.5);
+check('pair', expectedFalseNegatives(2, 2), 0.5);
+return results;`,
+    hints: ['Each of the other batch items matches with probability one over classes.'],
+    solution: `function expectedFalseNegatives(batch, classes) {
+  return (batch - 1) / classes;
+}`,
+    explanation: 'At batch 64 and 6 classes, about 10.5 negatives per anchor are secretly positive.',
+  },
+  {
+    id: 'contrastive-probe',
+    stepLabel: '85.4',
+    group: 'Contrastive step',
+    title: 'Nearest-centroid probe',
+    concept: 'Frozen embeddings are judged by a simple probe on held-out labels.',
+    objective: 'Return the fraction of embeddings whose nearest centroid has their label.',
+    difficulty: 'core',
+    starterCode: `function probeAccuracy(embeddings, labels, centroids) {
+  // TODO: nearest centroid by dot product, compare labels.
+  return 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('perfect', probeAccuracy([[1, 0], [0, 1]], [0, 1], [[1, 0], [0, 1]]), 1);
+check('half', probeAccuracy([[1, 0], [1, 0]], [0, 1], [[1, 0], [0, 1]]), 0.5);
+return results;`,
+    hints: ['Argmax over centroid dot products, then compare with the label.'],
+    solution: `function probeAccuracy(embeddings, labels, centroids) {
+  let correct = 0;
+  embeddings.forEach((z, i) => {
+    const sims = centroids.map((c) => c.reduce((s, v, k) => s + v * z[k], 0));
+    if (sims.indexOf(Math.max(...sims)) === labels[i]) correct += 1;
+  });
+  return correct / embeddings.length;
+}`,
+    explanation: 'The probe, not the training loss, is the honest verdict on embedding quality.',
+  },
 ];

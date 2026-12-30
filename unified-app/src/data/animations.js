@@ -263,6 +263,7 @@ export const categories = [
       { id: 'max-pooling', name: 'Max Pooling: Phase, Not Invariance', icon: Maximize, description: 'Argmax routing and discarded detail, plus where shift tolerance ends: window phase, noise bias, gradient sparsity, checkerboard aliasing and global max versus average' },
       { id: 'conv-relu', name: 'Conv + ReLU: The Gate Has a Price', icon: Box, description: 'Signed evidence gated by ReLU: polarity loss, paired filters and their dead zone, bias as threshold, dead channels, and exact batch-norm folding' },
       { id: 'graph-neural-networks', name: 'Graph Neural Networks: Depth Is a Budget', icon: Network, description: 'Exact message passing on planted graphs: GCN/GAT/GraphSAGE aggregation, oversmoothing energy and rank collapse, oversquashing at a bridge, heterophily inversion and the WL expressivity ceiling' },
+      { id: 'contrastive-learning', name: 'Contrastive Learning: Negatives Are the Lesson', icon: Target, description: 'Exact InfoNCE on planted clusters: temperature as hardness, batch negatives and false-negative loss floor, augmentation shortcut versus destroyed label, alignment without negatives losing uniformity and rank' },
       { id: 'neural-network', name: 'Neural Network: Symmetry, Width, Depth', icon: Network, description: 'Identical units never split, depth buys linear pieces exponentially, and test error peaks at the interpolation threshold' },
       { id: 'computation-graph-backprop', name: 'Backpropagation: Cheap Gradients, Stored Graph', icon: Workflow, description: 'Reverse vs forward mode, fan-out accumulation, broadcasting, checkpointing, gradient checks' },
       { id: 'initialization', name: 'Initialization: Variance Is a Mean', icon: Sparkles, description: 'Xavier and He gains, residual-stream accumulation, correlation and finite-width spread through depth' },
@@ -866,6 +867,18 @@ const CURRICULUM_OVERRIDES = {
       'Predict why varying density defeats a single eps and choose eps from a k-distance curve',
     ],
     commonMisconception: 'DBSCAN does not discover the true number of clusters for free: eps is a density prior with units, one bridge of core points merges separate groups, and clusters of different densities cannot both be right at any single eps.',
+  },
+  'contrastive-learning': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['embeddings', 'cosine-similarity', 'softmax'],
+    learningObjectives: [
+      'Compute InfoNCE and say what the batch negatives assume',
+      'Price the false-negative loss floor from batch size and class count',
+      'Choose augmentation strength between instance shortcut and destroyed label',
+      'Explain alignment versus uniformity and why negatives, or predictor plus stop-gradient, are needed',
+    ],
+    commonMisconception: 'A plateaued contrastive loss is not proof of bad embeddings: same-class negatives floor the loss, bigger batches raise the floor, and weak augmentation can give low loss with a useless probe.',
   },
   'graph-neural-networks': {
     difficulty: 'intermediate',
@@ -2320,7 +2333,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   'neural-network': [
     'relu', 'leaky-relu', 'neural-network', 'computation-graph-backprop',
-    'conv2d', 'max-pooling', 'conv-relu', 'dropout-batchnorm', 'graph-neural-networks',
+    'conv2d', 'max-pooling', 'conv-relu', 'dropout-batchnorm', 'graph-neural-networks', 'contrastive-learning',
     'multimodal-llm', 'omni-multimodal-architectures',
   ],
   attention: [

@@ -1272,3 +1272,15 @@ scaling-laws:
     seed: 3
     aspect: 1.7
     seconds: 6
+contrastive-learning:
+  title: Same colours gather, colours spread apart
+  caption: Real InfoNCE training of a linear projector on planted clusters, embeddings projected to 2-D by PCA. Colour is the planted class, never shown during training. Drag augmentation strength to zero and the probe collapses to the instance shortcut; switch negatives off and uniformity and rank collapse instead. This is the real algorithm, not a drawing of one.
+  controls:
+    - { id: tau, type: range, label: Temperature, min: 0.05, max: 1, step: 0.01, value: 0.2, digits: 2 }
+    - { id: batch, type: range, label: Batch size, min: 8, max: 128, step: 8, value: 64, digits: 0 }
+    - { id: strength, type: range, label: Augmentation strength, min: 0, max: 2, step: 0.05, value: 1, digits: 2 }
+    - { id: mode, type: choice, label: Objective, value: infonce, options: [{ id: infonce, label: InfoNCE }, { id: mask, label: Oracle-mask false negatives }, { id: align, label: Alignment only }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 7

@@ -132,6 +132,7 @@ const EQUATION_OVERRIDES = {
   'cosine-similarity': '\\cos(\\theta)=\\frac{u\\cdot v}{\\lVert u\\rVert\\lVert v\\rVert}',
   pca: 'X_c^TX_c v_i=\\lambda_i v_i',
   dbscan: '\\text{core}(p)\\iff |N_{\\varepsilon}(p)|\\ge\\text{minPts},\\quad \\text{noise}=-1',
+  'contrastive-learning': '\\mathcal{L}=-\\log\\frac{e^{\\operatorname{sim}(z,z^+)/\\tau}}{\\sum_j e^{\\operatorname{sim}(z,z_j)/\\tau}},\\quad I\\ge\\log K-\\mathcal{L}',
   'graph-neural-networks': 'H^{(l+1)}=\\sigma(\\tilde D^{-1/2}\\tilde A\\tilde D^{-1/2}H^{(l)}W^{(l)}),\\quad E(H)=\\frac{1}{|E|}\\sum_{(i,j)\\in E}\\|h_i-h_j\\|^2',
   'em-gaussian-mixtures': 'r_{ik}=\\frac{\\pi_k\\mathcal{N}(x_i\\mid\\mu_k,\\Sigma_k)}{\\sum_j\\pi_j\\mathcal{N}(x_i\\mid\\mu_j,\\Sigma_j)},\\quad \\mu_k=\\frac{\\sum_i r_{ik}x_i}{\\sum_i r_{ik}}',
   'gaussian-processes': '\\mu_*=K_*^T(K+\\sigma_n^2I)^{-1}y,\\quad \\sigma_*^2=k_{**}-K_*^T(K+\\sigma_n^2I)^{-1}K_*,\\quad EI=(f_{best}-\\mu)\\Phi(z)+\\sigma\\phi(z)',
@@ -699,6 +700,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move eps and minPts across moons, blobs and varying-density data and watch fragmentation, chaining merges and noise share trade against ARI.',
     'Mistake to avoid: eps is a chosen density prior with units, not a discovered truth; one bridge merges clusters and varying density defeats every single eps.',
     'Check understanding by predicting what raising eps does to a sparse cluster next to a dense one, and why no value fixes both.',
+  ),
+  'contrastive-learning': cardSet(
+    'Contrastive learning trains embeddings by picking the augmented view of the same item out of a batch of negatives.',
+    'Think of a line-up: the positive view must be identifiable against every other item, so augmentation decides what identity means.',
+    'InfoNCE is cross-entropy over cosine similarities divided by temperature; alignment pulls positives together, uniformity spreads the sphere, and same-class negatives floor the loss.',
+    'Drag augmentation strength from identical views to destroyed label, then remove the negatives and watch uniformity and rank collapse.',
+    'Mistake to avoid: reading a plateaued loss as bad embeddings — false negatives and batch size move the floor; judge by held-out probe accuracy.',
+    'Check understanding by predicting probe accuracy at strength 0, 1 and 2 before dragging there.',
   ),
   'graph-neural-networks': cardSet(
     'A graph neural network updates each node by aggregating neighbour embeddings; stacking layers widens the receptive field one hop at a time.',

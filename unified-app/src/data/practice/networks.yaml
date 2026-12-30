@@ -1666,3 +1666,113 @@ graph-neural-networks:
           return mixed.map((row, i) => row.map((v, d) => (1 - alpha) * v + alpha * original[i][d]));
         hint: "Blend toward the original features every layer, with weights summing to one."
         learned: "Teleport bounds drift from identity, which is what makes deep propagation survivable."
+contrastive-learning:
+  recall:
+    - ["What is InfoNCE classifying?", "Which candidate in the batch is the augmented view of the same item; every other item is treated as a negative."]
+    - ["Why does augmentation strength define the task?", "The embedding can only keep what survives in both views: weak views keep instance identity, strong views keep semantics, destructive views keep noise."]
+    - ["What does temperature do in InfoNCE?", "It divides similarities before softmax, concentrating gradient weight on the hardest negatives when small and spreading it when large."]
+    - ["Why do same-class negatives floor the loss?", "They are pushed away despite matching the positive, capping positive probability; with batch 64 and 6 classes about 10.5 negatives per anchor are same-class, flooring loss near log(11.5)."]
+    - ["Why are contrastive losses not comparable across batch sizes?", "More candidates raise both the mutual-information bound log K and the achievable loss floor, so a larger batch can show higher loss with equal or better embeddings."]
+    - ["What are alignment and uniformity?", "Alignment is mean squared distance between positive views; uniformity is log mean pairwise repulsion on the sphere. Good embeddings are tight on positives and spread overall."]
+    - ["Why does alignment alone collapse?", "A constant embedding aligns perfectly; without negatives, a predictor or stop-gradient, uniformity and effective rank fall and the probe suffers."]
+    - ["How do BYOL and SimSiam avoid negatives?", "A predictor network plus stop-gradient on the target branch (EMA teacher in BYOL) prevents the trivial constant solution without explicit negatives."]
+    - ["How is a contrastive embedding judged?", "By a frozen-embedding probe on held-out labelled data, not by training loss, whose floor moves with batch size and label collision."]
+  path:
+    - ask: In InfoNCE with in-batch negatives, what is the model asked to pick out?
+      pick: The augmented view of the same item, against every other item in the batch
+      not:
+        - ['The item with the same class label, against other classes', 'Labels are not used; same-class items are treated as negatives, which is the false-negative problem.']
+        - ['The most similar item overall, whatever it is', 'The target is fixed as the positive view; similarity is the score, not the label.']
+      why: InfoNCE is classification over candidates where identity, defined by augmentation, is the class.
+    - ask: 'A batch has {b} items from {c} equally likely classes. About how many negatives per anchor are secretly same-class?'
+      with: { b: [64, 128, 32], c: [6, 8, 4] }
+      answer: (b - 1) / c
+      digits: 1
+      traps: { b / c: 'Close, but the anchor itself is not a negative; subtract it first.', b - c: 'That counts items, not the expected same-class share of the negatives.' }
+      steps: ['Negatives per anchor: {= b-1}.', 'Each is same-class with probability about 1/{c}.', 'Expected false negatives: {= (b-1)/c}.']
+    - ask: 'Those false negatives match the positive similarity. Roughly what loss floor does that impose, given {f} false negatives?'
+      with: { f: [10.5, 3, 31] }
+      answer: ln(1 + f)
+      digits: 2
+      traps: { ln(f): 'The positive itself also competes; the cap is one over one plus the false negatives.', f: 'Loss is a log-probability, so the count enters through a logarithm.' }
+      steps: ['Positive probability is at most 1/(1+{f}).', 'Loss is minus log of that probability.', 'Floor: {= ln(1+f)}.']
+    - ask: Weak augmentation gives the lowest training loss but a poor held-out probe. What went wrong?
+      pick: Identical views let the embedding keep instance identity instead of class structure
+      not:
+        - ['The temperature must be too small for the batch size', 'Temperature changes hardness weighting, but the shortcut is available at any temperature when views match exactly.']
+        - ['The probe is unfair because embeddings are normalised', 'Normalisation is standard; the probe fails because neighbours encode instance, not class.']
+      why: The projector keeps what both views share; at strength 0 that includes the instance vector, so class structure is never forced.
+    - ask: You can double the batch or mask known false negatives, but not both. Loss is plateaued and probe is good. Which is the better spend?
+      pick: Mask false negatives, since they floor the loss and waste gradient on correct groupings
+      not:
+        - ['Double the batch, since more negatives always improve embeddings', 'More negatives also add more false negatives and raise the floor; gains saturate once negatives are plentiful.']
+        - ['Neither matters once loss plateaus', 'The plateau here is label collision, which masking removes directly.']
+      why: At large batch the binding constraint is false negatives, not negative count.
+  build:
+    title: Masked InfoNCE loss
+    task: 'sims holds candidate similarities with the positive at posIndex, labels holds each candidate class label, and tau is the temperature. Return the InfoNCE loss excluding negatives whose label matches the positive label.'
+    fn: maskedInfoNce(sims, posIndex, labels, tau)
+    example: [[[0.8, 0.75, 0.1], 0, [1, 1, 2], 0.2], 0.03]
+    more: [[[0.5, 0.5], 0, [3, 4], 0.5], [[0.9, 0.2, 0.85], 0, [2, 5, 2], 0.1]]
+    hints: ['Keep the positive and only negatives with a different label.', 'Work in log space: subtract the largest logit before exponentiating.', 'Loss is log-sum-exp of kept logits minus the positive logit.']
+    solution: |
+      const kept = sims.filter((s, j) => j === posIndex || labels[j] !== labels[posIndex]);
+      const logits = kept.map((s) => s / tau);
+      const mx = Math.max(...logits);
+      const sum = logits.reduce((a, l) => a + Math.exp(l - mx), 0);
+      return mx + Math.log(sum) - sims[posIndex] / tau;
+  drills:
+    warmups:
+      contrastive-infonce:
+        task: "Return the InfoNCE loss for a positive similarity against negative similarities at a temperature."
+        hint: "Log-sum-exp over all logits, minus the positive logit."
+      contrastive-weights:
+        task: "Return softmax weights over candidate similarities at a temperature."
+        hint: "Divide by temperature first, then softmax with the max subtracted."
+      contrastive-floor:
+        task: "Return the expected same-class negatives per anchor for a batch and class count."
+        hint: "Negatives exclude the anchor itself; each matches with probability one over classes."
+      contrastive-probe:
+        task: "Return nearest-centroid accuracy given embeddings, labels and centroids."
+        hint: "Pick the centroid with the largest dot product for each embedding."
+    steps:
+      - title: "InfoNCE loss"
+        task: "Return the loss for positive similarity posSim against negSims at temperature tau."
+        fn: "infoNce(posSim, negSims, tau)"
+        example: [[0.8, [0.2, 0], 0.2], 0.066]
+        more: [[0.5, [0.5, 0.5, 0.5], 0.2], [1, [-1, -1], 0.1]]
+        solution: |
+          const logits = [posSim / tau, ...negSims.map((s) => s / tau)];
+          const mx = Math.max(...logits);
+          const sum = logits.reduce((a, l) => a + Math.exp(l - mx), 0);
+          return mx + Math.log(sum) - logits[0];
+        hint: "Every candidate competes in one softmax; the positive is one of them."
+        learned: "Identical positive and negatives give log of the candidate count, whatever the temperature."
+      - title: "Temperature applied backwards"
+        task: "candidateWeights should return softmax weights over sims at temperature tau. It currently multiplies by tau, sharpening when it should soften."
+        fn: "candidateWeights(sims, tau)"
+        example: [[[0.8, 0.7, 0], 0.05], [0.881, 0.119, 0]]
+        more: [[[0, 0], 0.2], [[1, 0], 1]]
+        broken: |
+          const logits = sims.map((s) => s * tau);
+          const mx = Math.max(...logits);
+          const ex = logits.map((l) => Math.exp(l - mx));
+          const sum = ex.reduce((a, b) => a + b, 0);
+          return ex.map((e) => e / sum);
+        solution: |
+          const logits = sims.map((s) => s / tau);
+          const mx = Math.max(...logits);
+          const ex = logits.map((l) => Math.exp(l - mx));
+          const sum = ex.reduce((a, b) => a + b, 0);
+          return ex.map((e) => e / sum);
+        hint: "Small temperature must concentrate weight on the hardest candidate."
+        learned: "Gradient weight equals these probabilities, so temperature decides which negatives teach."
+      - title: "False-negative floor"
+        task: "Return the loss floor when falseNegatives same-class negatives match the positive similarity."
+        fn: "lossFloor(falseNegatives)"
+        example: [[10.5], 2.442]
+        more: [[0], [3]]
+        solution: |
+          return Math.log(1 + falseNegatives);
+        hint: "Cap the positive probability first, then take minus log."
+        learned: "A plateaued loss can be label collision arithmetic, not a bad model."

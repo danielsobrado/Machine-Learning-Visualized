@@ -29280,6 +29280,79 @@ CONCEPT_MAPS['scaling-laws'] = makeTargetedConceptMap('scaling-laws', {
   ],
 });
 
+CONCEPT_MAPS['contrastive-learning'] = makeTargetedConceptMap('contrastive-learning', {
+  short: 'Contrastive learning picks the augmented view of the same item out of a batch of negatives; augmentation defines what may be kept.',
+  intuition: 'A line-up: the positive view must stay identifiable against every other item, so identity is whatever augmentation cannot destroy.',
+  formula: 'L = -log exp(sim(z,z+)/tau) / sum_j exp(sim(z,z_j)/tau), I >= log K - L',
+  why: 'Labels are expensive; views are free. The embedding that survives augmentation transfers to downstream probes.',
+  trap: 'Same-class negatives floor the loss and weak augmentation gives low loss with a useless probe; judge by held-out probe, not loss.',
+  practice: 'Predict probe accuracy at augmentation strength 0, 1 and 2 before dragging there.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('contrastive-learning', 'cosine-prereq', 'Cosine similarity', 'cosine-similarity', {
+      short: 'Embeddings live on the unit sphere; similarity is the cosine of the angle between them.',
+      intuition: 'Only direction carries meaning once vectors are normalised.',
+      trap: 'Reading raw dot products of unnormalised vectors as similarity.',
+      practice: 'Say what sim = 1, 0 and -1 each mean geometrically.',
+    }),
+    linkedSimpleNode('contrastive-learning', 'embeddings-prereq', 'Embeddings', 'embeddings', {
+      short: 'A learned vector per item whose neighbours should mean something.',
+      intuition: 'Contrastive training shapes the neighbourhood structure directly.',
+      trap: 'Assuming nearest neighbours are semantic by default; they are whatever training made them.',
+      practice: 'Name what neighbours mean under weak versus strong augmentation.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('contrastive-learning', 'infonce-mechanism', 'InfoNCE as classification', {
+      short: 'Cross-entropy over similarities: one positive against every other item in the batch as a negative.',
+      intuition: 'Temperature divides similarities before softmax, setting how hard the classification is.',
+      formula: 'weights_j = softmax(sim_j / tau)',
+      trap: 'Small tau concentrates gradient on hardest negatives, including false ones.',
+      practice: 'Compute the weight ratio between a hard and an easy negative at two temperatures.',
+    }),
+    simpleNode('contrastive-learning', 'floor-mechanism', 'False-negative floor', {
+      short: 'Same-class items in the batch are treated as negatives, capping positive probability and flooring loss.',
+      intuition: 'The model is punished for the correct grouping.',
+      formula: 'E[same-class negatives] = (batch-1)/classes, L >= log(1 + that)',
+      trap: 'Comparing losses across batch sizes or class counts.',
+      practice: 'Oracle-mask false negatives and watch loss fall at equal probe accuracy.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('contrastive-learning', 'augmentation-intuition', 'Augmentation is the task', {
+      short: 'The projector keeps only what survives in both views: instance identity when weak, semantics when strong, noise when destructive.',
+      intuition: 'Views define the equivalence class the embedding must respect.',
+      trap: 'Tuning augmentation for lowest loss instead of best probe.',
+      practice: 'Find the strength where probe peaks and say what is shared there.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('contrastive-learning', 'contrastive-code', 'InfoNCE in code', {
+      short: 'Normalise, compute similarities, softmax with temperature, take the positive log-probability.',
+      intuition: 'Masking known false negatives is one line and removes the floor.',
+      code: 'logits = sims / tau\nloss = logsumexp(logits) - logits[pos]',
+      trap: 'Forgetting normalisation, so magnitude games the similarity.',
+      practice: 'Build the masked loss and check it against the unmasked floor.',
+    }),
+  ],
+  traps: [
+    simpleNode('contrastive-learning', 'collapse-trap', 'Alignment is not enough', {
+      short: 'Pulling positives together without negatives, predictor or stop-gradient loses uniformity and effective rank.',
+      intuition: 'A constant embedding aligns perfectly and says nothing.',
+      trap: 'Crediting alignment alone for BYOL/SimSiam results.',
+      practice: 'Switch negatives off and read uniformity, rank and probe together.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('contrastive-learning', 'clip-link', 'CLIP', 'clip-encoder', {
+      short: 'The same InfoNCE with image-text pairs as positives and the batch as negatives.',
+      intuition: 'Cross-modal positives make the shared part semantics, not pixels.',
+      trap: 'False negatives become mismatched captions that actually fit.',
+      practice: 'Say what augmentation strength means when the two views are different modalities.',
+    }),
+  ],
+});
+
 for (const animation of allAnimations) {
   if (!CONCEPT_MAPS[animation.id]) {
     CONCEPT_MAPS[animation.id] = makeGeneratedConceptMap(animation);

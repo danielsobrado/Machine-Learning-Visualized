@@ -64,4 +64,5 @@ export const SHOWPIECE_SIMS = {
   'em-gaussian-mixtures': () => import('./sims/mixtureBreath.js'),
   'graph-neural-networks': () => import('./sims/messagePassing.js'),
   'scaling-laws': () => import('./sims/isoFlop.js'),
+  'contrastive-learning': () => import('./sims/sphereSpread.js'),
 };

@@ -134,6 +134,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'em-gaussian-mixtures': { source: 'core', groups: ['Mixture EM step'] },
   'graph-neural-networks': { source: 'nn', groups: ['Message passing step'] },
   'scaling-laws': { source: 'lm', groups: ['Scaling law step'] },
+  'contrastive-learning': { source: 'nn', groups: ['Contrastive step'] },
   'gaussian-processes': { source: 'prob', groups: ['GP posterior step'] },
   'knn-naive-bayes-svm': { source: 'core', groups: ['kNN predict'] },
   'tree-ensembles': { source: 'core', groups: ['Ensemble predict'] },

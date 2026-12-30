@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'infonce-vs-alignment-vs-clip',
+    lessonIds: ['contrastive-learning', 'clip-encoder', 'embeddings'],
+    title: 'Batch negatives, no negatives, or cross-modal pairs',
+    left: 'InfoNCE against in-batch negatives',
+    right: 'Alignment only (BYOL/SimSiam machinery), or CLIP image-text pairs',
+    leftSummary: 'Negatives spread the sphere and prevent collapse, but same-class negatives floor the loss and batch size moves that floor.',
+    rightSummary: 'Without negatives, alignment alone loses uniformity and rank; BYOL/SimSiam survive via predictor plus stop-gradient. CLIP keeps InfoNCE but positives are matched image-text pairs, so false negatives are mismatched captions.',
+    commonMistake: 'Comparing contrastive losses across batch sizes, or crediting alignment alone for what the predictor and stop-gradient do.',
+    diagnostic: 'Ask for the loss floor at batch 64 with 6 classes, and probe accuracy at augmentation strength 0 versus 1.',
+    glossaryTerms: [],
+  },
+  {
     id: 'chinchilla-vs-kaplan-vs-llama',
     lessonIds: ['scaling-laws', 'llm-training-objectives', 'efficient-llm-serving'],
     title: 'Compute-optimal, Kaplan, or inference-optimal',
