@@ -48,6 +48,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['model-based-rl-mcts'],
   ['difference-in-differences'],
   ['kalman-filter'],
+  ['hidden-markov-models'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

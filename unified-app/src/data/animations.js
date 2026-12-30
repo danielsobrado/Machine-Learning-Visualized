@@ -385,6 +385,7 @@ export const categories = [
       { id: 'gaussian-processes', name: 'Gaussian Processes: The Band Decides', icon: Activity, description: 'Exact posterior bands, lengthscale misspecification priced by marginal likelihood and coverage, EI exploration, BO vs paired random search and the cubic wall' },
       { id: 'mcmc', name: 'MCMC: Acceptance Is Not Efficiency', icon: Shuffle, description: 'Seeded Metropolis, Gibbs and HMC on a known two-mode posterior: proposal scale, ESS, mode trapping, R-hat with dispersed starts, thinning and burn-in priced against grid truth' },
       { id: 'kalman-filter', name: 'Kalman Filter: The Gain Is a Variance Ratio', icon: Activity, description: 'Exact linear-Gaussian tracking against planted truth: Q/R misspecification priced by RMSE, band coverage and innovation whiteness, observation gaps, outlier pull and gate lockout, smoother margin as the price of causality' },
+      { id: 'hidden-markov-models', name: 'Hidden Markov Models: The Best Path Is Not the Best Guess', icon: Workflow, description: 'Exact forward-backward, filtering and Viterbi against planted states: joint path vs per-step marginal disagreement, Baum-Welch label switching and symmetric trap, unidentifiable emissions, geometric dwell and forward underflow' },
       { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },
       { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
       { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood: Consistent, Biased, Sometimes Infinite', icon: Calculator, description: 'Exact MLE bias, invariance without unbiasedness, separable logistic data with no finite MLE, Neyman-Scott inconsistency and pseudo-true fits under misspecification' },
@@ -959,6 +960,18 @@ const CURRICULUM_OVERRIDES = {
       'Explain why the RTS smoother beats the filter and why that margin is unavailable online',
     ],
     commonMisconception: 'A gain near 1 means good tracking and the smoother is just a better filter: here gain 0.88 raises RMSE to about 0.90 from the optimal 0.71, and the smoother 40% margin is bought with future observations.',
+  },
+  'hidden-markov-models': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['markov-chains', 'kalman-filter', 'em-gaussian-mixtures'],
+    learningObjectives: [
+      'Run exact forward-backward and state what filtering, smoothing and Viterbi each optimise',
+      'Measure joint-path versus per-step marginal disagreement against planted states',
+      'Fit Baum-Welch and handle label switching, symmetric inits and restart budgets',
+      'Diagnose unidentifiable emissions, geometric dwell mismatch and forward underflow',
+    ],
+    commonMisconception: 'The Viterbi path gives the most likely state at each time: here it disagrees with the smoothed argmax at about 21% of positions and is less accurate per step, because joint and marginal decoding answer different questions.',
   },
   'tsne-umap': {
     difficulty: 'intermediate',
@@ -2391,7 +2404,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'loss-functions-likelihoods', 'expected-value-variance', 'entropy',
     'cross-entropy', 'sampling-strategies', 'initialization',
   ],
-  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter'],
+  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models'],
   'roc-pr': ['roc-pr-curves'],
   calibration: [
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',

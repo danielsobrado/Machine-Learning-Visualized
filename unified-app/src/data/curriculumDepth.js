@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'hmm-vs-kalman-vs-markov',
+    lessonIds: ['hidden-markov-models', 'kalman-filter', 'markov-chains'],
+    title: 'Discrete regimes, Gaussian state, or observed chain',
+    left: 'HMM: exact posterior over a discrete hidden state, Viterbi for the joint path',
+    right: 'Kalman filter over a continuous Gaussian state, or a Markov chain you can see',
+    leftSummary: 'Forward-backward is exact because the state space is tiny; smoothing beats filtering with future symbols, Viterbi answers a joint question and disagrees with marginal argmax at about a fifth of positions at the defaults, and Baum-Welch labels are arbitrary.',
+    rightSummary: 'The Kalman filter is the same recursion with Gaussian beliefs and a gain that is a variance ratio; a plain Markov chain has no emission layer, so there is nothing to infer, only transitions to count.',
+    commonMistake: 'Scoring a Viterbi path as per-step predictions, or comparing fitted HMM state names across runs without alignment.',
+    diagnostic: 'Ask whether the state is discrete or Gaussian, whether it is observed, and whether the loss is per-step or joint-path.',
+    glossaryTerms: [],
+  },
+  {
     id: 'kalman-vs-gp-vs-ssm',
     lessonIds: ['kalman-filter', 'gaussian-processes', 'state-space-models'],
     title: 'Recursive Bayes, kernel Bayes, or learned state',

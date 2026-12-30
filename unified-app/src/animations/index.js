@@ -129,6 +129,7 @@ const animationRegistry = {
   'state-space-models': lazy(() => import('./state-space-models')),
   'mcmc': lazy(() => import('./mcmc')),
   'kalman-filter': lazy(() => import('./kalman-filter')),
+  'hidden-markov-models': lazy(() => import('./hidden-markov-models')),
   'tsne-umap': lazy(() => import('./tsne-umap')),
   'model-based-rl-mcts': lazy(() => import('./model-based-rl-mcts')),
   'logistic-regression': lazy(() => import('./logistic-regression')),

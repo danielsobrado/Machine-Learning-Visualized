@@ -71,4 +71,5 @@ export const SHOWPIECE_SIMS = {
   'model-based-rl-mcts': () => import('./sims/searchTree.js'),
   'difference-in-differences': () => import('./sims/parallelTrends.js'),
   'kalman-filter': () => import('./sims/kalmanTrack.js'),
+  'hidden-markov-models': () => import('./sims/hmmRibbon.js'),
 };

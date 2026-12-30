@@ -1777,3 +1777,117 @@ kalman-filter:
           return cov.p00 + 2 * cov.p01 + cov.p11 + q / 3;
         hint: "Position after the step carries the old position, the velocity, and their covariance twice; white-noise acceleration contributes a third of q."
         learned: "Velocity uncertainty is why bands balloon through gaps: it compounds into position every step even with no new noise."
+hidden-markov-models:
+  recall:
+    - ["What do filtering, smoothing and Viterbi each compute?", "Filtering gives P(state at t | symbols up to t), smoothing P(state at t | all symbols), and Viterbi the single joint path of highest probability; different conditioning, different questions."]
+    - ["Why does smoothing beat filtering per step?", "Future symbols disambiguate the present through persistence; in the lesson smoothing recovers about 65% of planted states against filtering at about 59%, a margin unavailable online."]
+    - ["Is the Viterbi state the most likely state at each time?", "No: it belongs to the best joint path, and disagrees with the smoothed argmax at about 21% of positions at lesson defaults while scoring lower per step, about 61% versus 65%."]
+    - ["What does Baum-Welch maximise, and what does it not guarantee?", "Observed-data likelihood, monotonically, to a local optimum; the fitted likelihood can beat the planted parameters (by about 10 nats in the lesson) without being closer to truth."]
+    - ["What is label switching?", "Permuting state labels leaves likelihood identical, so a permuted start converges to the permuted model; raw accuracy collapses to about 14% while relabelled accuracy is unchanged."]
+    - ["Why does a symmetric Baum-Welch start never learn?", "Identical emission rows give uniform posteriors, the M-step returns identical rows, and symmetry never breaks; in the lesson it strands about 38 nats below the good optimum."]
+    - ["When are HMM states unidentifiable?", "When emission rows are identical, observations carry no state information and the posterior stays exactly at the stationary distribution; near-identical rows are the weak practical version."]
+    - ["What dwell-time shape does an HMM force?", "Geometric, P(dwell = d) = a^(d-1)(1-a), mode at one however sticky; against a planted minimum dwell of five the mean-matched geometric still puts about 43% of dwells below five."]
+    - ["Why scale the forward recursion?", "Unscaled forward probabilities underflow to exactly zero near step 696 on the lesson sequence; row scaling with banked log scale factors keeps likelihood and posteriors finite at any length."]
+  path:
+    - ask: You must label each time step with its most likely hidden regime, offline, after seeing the whole symbol sequence. Which decoder answers that question?
+      pick: Smoothed marginal argmax at each step
+      not:
+        - ['Viterbi path state at each step instead', 'Viterbi optimises the joint path, not per-step marginals; it disagrees with the marginal winner at about 21% of positions in the lesson.']
+        - ['Filtered marginal argmax at each step', 'Filtering ignores future symbols that offline labelling may use; it recovers about 59% against smoothing at about 65% in the lesson.']
+      why: Per-step labels pay a per-step loss, so the decoder should maximise each marginal given all the data. Joint-path decoding is for coherent segmentation, a different loss.
+    - ask: Through what mechanism can the best joint path contain a state that is not the marginal winner at that time?
+      pick: Neighbouring transitions penalise the marginal winner
+      not:
+        - ['The backward pass overwrites the forward result', 'Smoothing combines both passes into exact marginals; nothing is overwritten, and Viterbi is a separate max-product recursion.']
+        - ['Emission probabilities stop mattering after smoothing', 'Emissions weight every step of both recursions; weak emissions are exactly when disagreement grows, to about 47% in the lesson.']
+      why: A marginal sums over all paths through a state, while a joint path must pay transition costs to enter and leave it. A state can win the sum yet lose every single complete path.
+    - ask: 'A two-state model has forward values alpha = [{a}, {c}] and backward values beta = [{b}, {d}] at one time. What is the smoothed probability of state 0?'
+      with: { a: [0.7, 0.6], c: [0.3, 0.4], b: [0.2, 0.5], d: [0.9, 0.4] }
+      answer: a * b / (a * b + c * d)
+      digits: 3
+      traps: { 'a * b': 'That is the unnormalised joint weight; smoothed probabilities must be renormalised over states.', 'a / (a + c)': 'That ignores the backward values, so it is the filtered answer, not the smoothed one.', '(a + b) / (a + b + c + d)': 'Forward and backward values multiply because they weight independent past and future evidence; adding them mixes scales.' }
+      steps: ['State 0 weight is {a} times {b}, which is {= a*b}.', 'State 1 weight is {c} times {d}, which is {= c*d}.', 'Normalise over states: {= a*b} over {= a*b+c*d} gives {= a*b/(a*b+c*d)}.']
+    - ask: Two Baum-Welch runs on the same data reach identical log-likelihood, but state 0 in one run matches state 2 in the other. What is the sound diagnosis?
+      pick: Label switching; align states before comparing
+      not:
+        - ['One run found a better optimum than the other', 'Identical likelihood means neither optimum is better; the models are the same up to relabelling.']
+        - ['The data changed between the two runs somehow', 'Same data and same likelihood with permuted parameters is the signature of arbitrary labels, not changed data.']
+      why: State names carry no information until anchored. In the lesson a permuted start converges to the permuted model at identical likelihood, raw accuracy about 14%, aligned accuracy unchanged.
+    - ask: You must ship regime segmentation on long sequences where regimes last at least five steps. What is the sound design?
+      pick: Scaled inference, restarts with alignment, explicit durations
+      not:
+        - ['Plain HMM, unscaled forward, one symmetric start', 'Unscaled forward underflows near step 700, a symmetric start never learns, and geometric dwell cannot promise a five-step minimum.']
+        - ['Plain HMM, Viterbi labels, compare state names raw', 'Viterbi answers a joint question and state names are arbitrary across runs; durations stay geometric however sticky the chain.']
+      why: Scaling keeps long sequences finite, restarts plus alignment handle local optima and labels, and a minimum dwell needs an explicit-duration model because no transition matrix bends the geometric shape.
+  build:
+    title: Complete the scaled forward likelihood
+    task: 'observations is an array of symbol indices; pi is the initial state distribution, A the transition matrix and B the emission matrix with one row per state. Return the log-likelihood of the whole sequence under the model, computed so that long sequences stay finite instead of underflowing to zero.'
+    fn: forwardLogLikelihood(observations, pi, A, B)
+    example: [[[0, 0, 1], [0.6, 0.4], [[0.9, 0.1], [0.2, 0.8]], [[0.8, 0.2], [0.3, 0.7]]], -2.1445562287691358]
+    more: [[[1, 1], [0.5, 0.5], [[0.9, 0.1], [0.2, 0.8]], [[0.8, 0.2], [0.3, 0.7]]], [[0], [0.6, 0.4], [[0.9, 0.1], [0.2, 0.8]], [[0.8, 0.2], [0.3, 0.7]]]]
+    hints: ['Carry a probability vector over states, never the raw joint probability of the whole sequence.', 'Each step, predict through the transitions, weight by how well each state explains the new symbol, then renormalise.', 'The amount you renormalise by is the predictive probability of that symbol; bank its logarithm and add them up.']
+    solution: |
+      const K = pi.length;
+      let alpha = pi.map((p, i) => p * B[i][observations[0]]);
+      let scale = alpha.reduce((s, v) => s + v, 0);
+      let logLikelihood = Math.log(scale);
+      alpha = alpha.map((v) => v / scale);
+      for (let t = 1; t < observations.length; t += 1) {
+        const row = Array.from({ length: K }, (_, j) =>
+          alpha.reduce((s, a, i) => s + a * A[i][j], 0) * B[j][observations[t]]);
+        scale = row.reduce((s, v) => s + v, 0);
+        logLikelihood += Math.log(scale);
+        alpha = row.map((v) => v / scale);
+      }
+      return logLikelihood;
+  drills:
+    warmups:
+      hmm-forward-step:
+        task: "Return the normalised forward vector after one step, from the previous forward vector, the transition matrix and the emission probabilities of the new symbol."
+        hint: "Predict through the transitions first, then let each state vote with how well it explains the symbol, then renormalise."
+      hmm-viterbi-step:
+        task: "Return the Viterbi scores after one step, from previous scores, log transition probabilities and log emission probabilities of the new symbol."
+        hint: "Each state keeps only its best predecessor; scores add in log space, they never average."
+      hmm-smooth-step:
+        task: "Return the smoothed marginal at one time, from the forward and backward vectors at that time."
+        hint: "Past evidence and future evidence weight the same state jointly, then the result must be a distribution again."
+      hmm-diagnose:
+        task: "Return the diagnosis label for a fitted HMM from its restart spread, emission separation and dwell mismatch."
+        hint: "Check whether labels can be compared at all before pricing optima or duration shape."
+    steps:
+      - title: "One forward step"
+        task: "prevAlpha is the normalised forward vector, A the transition matrix, and emission holds each state's probability of the new symbol. Return the normalised forward vector for the new step."
+        fn: "forwardStep(prevAlpha, A, emission)"
+        example: [[[0.7, 0.3], [[0.9, 0.1], [0.2, 0.8]], [0.8, 0.3]], [0.8558139534883721, 0.14418604651162792]]
+        more: [[[0.5, 0.5], [[0.8, 0.2], [0.1, 0.9]], [0.6, 0.6]], [[1, 0], [[0.9, 0.1], [0.2, 0.8]], [0.5, 0.5]]]
+        solution: |
+          const row = emission.map((e, j) =>
+            prevAlpha.reduce((s, a, i) => s + a * A[i][j], 0) * e);
+          const scale = row.reduce((s, v) => s + v, 0);
+          return row.map((v) => v / scale);
+        hint: "Two moves in order: mix the previous vector through the transitions, then weight each destination by its emission probability before renormalising."
+        learned: "Renormalising every step is the scaling that keeps forward-backward finite on long sequences; the scale factor itself is banked for the likelihood."
+      - title: "The Viterbi step that averages paths"
+        task: "viterbiStep should return the best joint-path log scores after one step, from previous scores, log transition matrix and log emission probabilities. It currently sums over predecessors like the forward pass instead of keeping the best one."
+        fn: "viterbiStep(prevDelta, logA, logEmission)"
+        example: [[[-0.5, -1.2], [[-0.10536051565782628, -2.302585092994046], [-1.6094379124341003, -0.2231435513142097]], [-0.2231435513142097, -1.2039728043259361]], [-0.828504066972036, -2.627116355640146]]
+        more: [[[-0.2, -0.9], [[-0.10536051565782628, -2.302585092994046], [-1.6094379124341003, -0.2231435513142097]], [-0.5108256237659907, -0.5108256237659907]], [[0, -3], [[-0.6931471805599453, -0.6931471805599453], [-0.6931471805599453, -0.6931471805599453]], [0, 0]]]
+        broken: |
+          return logEmission.map((e, j) =>
+            Math.log(prevDelta.reduce((s, d, i) => s + Math.exp(d + logA[i][j]), 0)) + e);
+        solution: |
+          return logEmission.map((e, j) =>
+            Math.max(...prevDelta.map((d, i) => d + logA[i][j])) + e);
+        hint: "Forward sums over predecessors because it wants total probability; a best path keeps exactly one predecessor per state."
+        learned: "Max-product versus sum-product is the whole difference between joint-path and marginal decoding, and why their answers disagree."
+      - title: "Smooth one marginal"
+        task: "alpha and beta are the forward and backward vectors at the same time step. Return the smoothed marginal distribution over states at that time."
+        fn: "smoothedMarginal(alpha, beta)"
+        example: [[[0.7, 0.3], [0.2, 0.9]], [0.34146341463414626, 0.6585365853658537]]
+        more: [[[0.6, 0.4], [0.5, 0.4]], [[0.5, 0.5], [1, 1]]]
+        solution: |
+          const row = alpha.map((a, i) => a * beta[i]);
+          const scale = row.reduce((s, v) => s + v, 0);
+          return row.map((v) => v / scale);
+        hint: "A state must explain both the past and the future, so the two weights combine jointly before renormalising."
+        learned: "Smoothing can overturn the filtered favourite: here state 0 leads the filter at 0.7 and loses the smoothed marginal once future evidence votes."

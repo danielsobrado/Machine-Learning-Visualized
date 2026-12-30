@@ -1348,3 +1348,14 @@ kalman-filter:
     seed: 7
     aspect: 1.7
     seconds: 6
+hidden-markov-models:
+  title: The best path is not the best guess at each step
+  caption: One seeded sequence from the lesson exact discrete-state model, smoothed posterior heatmap over three states, gold dots on the planted truth, paper Viterbi path. At the shipped defaults the path leaves the brightest cell at about a fifth of positions and smoothed accuracy beats Viterbi, because joint and marginal decoding answer different questions. Raise emission match toward one and watch disagreement collapse; lower it toward a third and the posterior goes honestly diffuse.
+  controls:
+    - { id: emissionMatch, type: range, label: Emission match probability, min: 0.36, max: 0.95, step: 0.01, value: 0.55, digits: 2 }
+    - { id: selfTransition, type: range, label: Self-transition probability, min: 0.4, max: 0.98, step: 0.01, value: 0.85, digits: 2 }
+    - { id: length, type: range, label: Sequence length, min: 30, max: 120, step: 10, value: 60, digits: 0 }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

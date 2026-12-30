@@ -139,6 +139,7 @@ const EQUATION_OVERRIDES = {
   'gaussian-processes': '\\mu_*=K_*^T(K+\\sigma_n^2I)^{-1}y,\\quad \\sigma_*^2=k_{**}-K_*^T(K+\\sigma_n^2I)^{-1}K_*,\\quad EI=(f_{best}-\\mu)\\Phi(z)+\\sigma\\phi(z)',
   'mcmc': '\\alpha=\\min(1,e^{\\log p(x^\\prime)-\\log p(x)}),\\quad ESS=\\frac{n}{1+2\\sum_k\\rho_k}',
   'kalman-filter': 'K=P^-H^T(HP^-H^T+R)^{-1},\\quad \\hat{x}=\\hat{x}^-+K(y-H\\hat{x}^-),\\quad P^-=FPF^T+Q',
+  'hidden-markov-models': '\\alpha_t(j)\\propto B_j(y_t)\\sum_i\\alpha_{t-1}(i)A_{ij},\\quad \\gamma_t\\propto\\alpha_t\\beta_t,\\quad \\delta_t(j)=\\log B_j(y_t)+\\max_i[\\delta_{t-1}(i)+\\log A_{ij}]',
   'tsne-umap': 'H(p(\\cdot\\mid i))=\\log(\\text{perplexity}),\\quad q_{ij}\\propto(1+\\lVert y_i-y_j\\rVert^2)^{-1},\\quad \\min KL(P\\Vert Q)',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
@@ -770,6 +771,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag assumed Q and R across orders of magnitude and watch RMSE, band coverage and innovation autocorrelation move together, then open an observation gap.',
     'Mistake to avoid: gain near 1 copies observation noise, a 3-sigma gate can lock out the truth after one accepted outlier, and the smoother margin uses future data.',
     'Check understanding by predicting coverage and innovation correlation when assumed Q drops tenfold, before moving the slider.',
+  ),
+  'hidden-markov-models': cardSet(
+    'A hidden Markov model tracks a discrete hidden state through noisy symbols: forward-backward gives exact filtered and smoothed marginals, Viterbi the best joint path, Baum-Welch the parameters.',
+    'Think of hearing muffled weather reports from a regime that mostly persists: each symbol votes, persistence pools the votes, and hindsight revises earlier guesses.',
+    'The math separates three questions: filtering conditions on the past, smoothing on everything, Viterbi maximises joint path probability, so the best path need not contain the best per-step guesses.',
+    'Drag emission match and stickiness and watch smoothed, filtered and Viterbi accuracy plus their disagreement move together against planted truth.',
+    'Mistake to avoid: reporting Viterbi as per-step most likely states, comparing fitted state labels across runs without alignment, and trusting dwell shapes the geometric law cannot bend.',
+    'Check understanding by predicting disagreement and smoothed accuracy when emission match drops toward one third, before moving the slider.',
   ),
   'tsne-umap': cardSet(
     't-SNE and UMAP embed high-dimensional points in 2-D by matching neighbour probabilities, not distances: perplexity or n_neighbors sets how local the matching is.',

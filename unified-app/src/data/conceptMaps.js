@@ -29801,6 +29801,84 @@ CONCEPT_MAPS['kalman-filter'] = makeTargetedConceptMap('kalman-filter', {
   ],
 });
 
+CONCEPT_MAPS['hidden-markov-models'] = makeTargetedConceptMap('hidden-markov-models', {
+  short: 'Track a discrete hidden state through noisy symbols with exact forward-backward, Viterbi and Baum-Welch.',
+  intuition: 'Muffled reports from a persistent regime: symbols vote, persistence pools votes, hindsight revises.',
+  formula: 'alpha_t(j) propto B_j(y_t) sum_i alpha_{t-1}(i) A_ij; gamma_t propto alpha_t beta_t; delta_t(j) = log B_j(y_t) + max_i [delta_{t-1}(i) + log A_ij]',
+  why: 'Speech, genomics, regime detection and activity recognition all decode hidden discrete states from noisy observations.',
+  trap: 'Viterbi is the best joint path, not the best state at each step; fitted labels are arbitrary; dwell is geometric.',
+  practice: 'Price emission match 0.40 versus 0.90 by smoothed accuracy and path-versus-marginal disagreement.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('hidden-markov-models', 'markov-prereq', 'The chain underneath', 'markov-chains', {
+      short: 'An HMM is a Markov chain you cannot see, plus an emission layer that makes inference necessary.',
+      intuition: 'Same transitions, now with a curtain and noisy witnesses.',
+      trap: 'Counting symbol transitions as if they were state transitions.',
+      practice: 'Say what the emission matrix adds to a plain chain.',
+    }),
+    linkedSimpleNode('hidden-markov-models', 'kalman-prereq', 'Same recursion, Gaussian state', 'kalman-filter', {
+      short: 'Filtering and smoothing here are the discrete twins of Kalman predict/update and the RTS smoother.',
+      intuition: 'One carries a probability vector, the other a mean and covariance.',
+      trap: 'Benchmarking a live filter against a smoother that saw the future, in either lesson.',
+      practice: 'Name the HMM analogue of the Kalman gain.',
+    }),
+  ],
+  mechanism: [
+    linkedSimpleNode('hidden-markov-models', 'em-mechanism', 'Baum-Welch is EM', 'em-gaussian-mixtures', {
+      short: 'Expected state counts replace responsibilities; likelihood climbs monotonically to a local optimum.',
+      intuition: 'Soft assignment over time, with transitions coupling the assignments.',
+      trap: 'Symmetric initialisation never breaks symmetry, in mixtures and HMMs alike.',
+      practice: 'Predict the symmetric-init fit before running it.',
+    }),
+    simpleNode('hidden-markov-models', 'scaling-mechanism', 'Scaling makes it exist', {
+      short: 'Unscaled forward probabilities underflow to exactly zero near step 696 on the lesson sequence; row scaling plus log scale factors stays finite.',
+      intuition: 'Keep the shape, bank the magnitude in logs.',
+      formula: 'log-likelihood = sum_t log(scale_t)',
+      trap: 'Shipping the textbook recursion without scaling and getting 0/0 posteriors on real lengths.',
+      practice: 'Estimate the underflow step from per-step predictive probability.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('hidden-markov-models', 'disagreement-intuition', 'Joint is not marginal', {
+      short: 'Viterbi disagrees with smoothed argmax at about 21% of positions at the defaults and is less accurate per step, about 61% versus 65%.',
+      intuition: 'The best story need not win every scene.',
+      trap: 'Scoring a joint path with a per-step loss, or stitching marginal winners into an impossible path.',
+      practice: 'Choose decoder by the loss you actually pay.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('hidden-markov-models', 'forward-code', 'One forward step', {
+      short: 'Predict through transitions, weight by emission, renormalise; the scale factor is the predictive probability of the symbol.',
+      intuition: 'Vote, pool, normalise, bank the log.',
+      code: 'alpha = normalize(B[:, y] * (A.T @ alpha))',
+      trap: 'Forgetting the emission weight, or normalising away the likelihood without banking it.',
+      practice: 'Compute one step by hand for a two-state chain.',
+    }),
+  ],
+  traps: [
+    simpleNode('hidden-markov-models', 'label-trap', 'Labels are arbitrary', {
+      short: 'A permuted Baum-Welch start converges to the permuted model at identical likelihood; raw accuracy collapses to about 14%, aligned accuracy is unchanged.',
+      intuition: 'State names are coat hooks, not coats.',
+      trap: 'Comparing state 0 across runs or seeds without alignment.',
+      practice: 'Align by emission rows before comparing fits.',
+    }),
+    simpleNode('hidden-markov-models', 'dwell-trap', 'Dwell is geometric', {
+      short: 'P(dwell = d) = a^(d-1)(1-a) has mode one; against a planted minimum dwell of five the mean-matched geometric still puts about 43% of dwells below five.',
+      intuition: 'Memoryless exit cannot promise a minimum stay.',
+      trap: 'Tuning stickiness to fix a duration shape problem.',
+      practice: 'Check empirical dwell against geometric before trusting segmentation lengths.',
+    }),
+  ],
+  'used-later': [
+    simpleNode('hidden-markov-models', 'ssm-link', 'Learned state, exact state', {
+      short: 'State-space models learn the transition an HMM is given; the HMM keeps exact posterior uncertainty the learned state gives up.',
+      intuition: 'One state is a posterior, the other is a memory.',
+      trap: 'Reading a learned SSM state as calibrated state probabilities.',
+      practice: 'Name what selectivity buys that exact inference cannot.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

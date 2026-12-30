@@ -140,6 +140,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'gaussian-processes': { source: 'prob', groups: ['GP posterior step'] },
   'mcmc': { source: 'prob', groups: ['MCMC step'] },
   'kalman-filter': { source: 'prob', groups: ['Kalman filter step'] },
+  'hidden-markov-models': { source: 'prob', groups: ['HMM inference step'] },
   'knn-naive-bayes-svm': { source: 'core', groups: ['kNN predict'] },
   'tree-ensembles': { source: 'core', groups: ['Ensemble predict'] },
   'time-series-forecasting-track': { source: 'core', groups: ['Forecast smooth'] },

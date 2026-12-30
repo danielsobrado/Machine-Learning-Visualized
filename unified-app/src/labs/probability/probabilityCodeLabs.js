@@ -1322,4 +1322,124 @@ return results;`,
     hints: ['Positive correlation means surprises repeat: the gain is too lazy.', 'White residuals plus wrong coverage means one shared scale error.'],
     explanation: 'Whiteness and coverage separate ratio errors from scale errors without needing ground truth for the first.',
   },
+  {
+    id: 'hmm-forward-step',
+    stepLabel: '89.1',
+    group: 'HMM inference step',
+    title: 'One forward step',
+    description: 'Return the normalised forward vector after one step, from the previous forward vector, transition matrix and emission probabilities of the new symbol.',
+    concept: 'Predict through transitions, weight by emission, renormalise; scaling keeps long sequences finite.',
+    objective: 'Mix, weight, then renormalise the forward vector.',
+    difficulty: 'warmup',
+    starterCode: `function forwardStep(prevAlpha, A, emission) {
+  // TODO: predict, weight, renormalise.
+  return prevAlpha;
+}`,
+    solution: `function forwardStep(prevAlpha, A, emission) {
+  const row = emission.map((e, j) =>
+    prevAlpha.reduce((s, a, i) => s + a * A[i][j], 0) * e);
+  const scale = row.reduce((s, v) => s + v, 0);
+  return row.map((v) => v / scale);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9) });
+}
+check('sticky and loud', forwardStep([0.7, 0.3], [[0.9, 0.1], [0.2, 0.8]], [0.8, 0.3]), [0.8558139534883721, 0.14418604651162792]);
+check('silent symbol', forwardStep([0.5, 0.5], [[0.8, 0.2], [0.1, 0.9]], [0.6, 0.6]), [0.45, 0.55]);
+check('certain start', forwardStep([1, 0], [[0.9, 0.1], [0.2, 0.8]], [0.5, 0.5]), [0.9, 0.1]);
+return results;`,
+    hints: ['Transitions mix first, emissions weight second.', 'The result must sum to one again.'],
+    explanation: 'Renormalising each step is the scaling that stops forward probabilities underflowing to zero near step 700.',
+  },
+  {
+    id: 'hmm-viterbi-step',
+    stepLabel: '89.2',
+    group: 'HMM inference step',
+    title: 'One Viterbi step',
+    description: 'Return best joint-path log scores after one step, from previous scores, log transition matrix and log emission probabilities.',
+    concept: 'Max-product keeps one best predecessor per state; sum-product is the forward pass.',
+    objective: 'Maximise over predecessors in log space, then add emission.',
+    difficulty: 'warmup',
+    starterCode: `function viterbiStep(prevDelta, logA, logEmission) {
+  // TODO: best predecessor per state.
+  return prevDelta;
+}`,
+    solution: `function viterbiStep(prevDelta, logA, logEmission) {
+  return logEmission.map((e, j) =>
+    Math.max(...prevDelta.map((d, i) => d + logA[i][j])) + e);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9) });
+}
+check('lesson step', viterbiStep([-0.5, -1.2], [[Math.log(0.9), Math.log(0.1)], [Math.log(0.2), Math.log(0.8)]], [Math.log(0.8), Math.log(0.3)]), [-0.828504066972036, -2.627116355640146]);
+check('equal emissions', viterbiStep([-0.2, -0.9], [[Math.log(0.9), Math.log(0.1)], [Math.log(0.2), Math.log(0.8)]], [Math.log(0.6), Math.log(0.6)]), [-0.2 + Math.log(0.9) + Math.log(0.6), -0.9 + Math.log(0.8) + Math.log(0.6)]);
+check('certain start', viterbiStep([0, -3], [[Math.log(0.5), Math.log(0.5)], [Math.log(0.5), Math.log(0.5)]], [0, 0]), [Math.log(0.5), Math.log(0.5)]);
+return results;`,
+    hints: ['Scores add in log space.', 'Keep the best predecessor, never the average.'],
+    explanation: 'Max versus sum over predecessors is why the best joint path disagrees with per-step marginal winners.',
+  },
+  {
+    id: 'hmm-smooth-step',
+    stepLabel: '89.3',
+    group: 'HMM inference step',
+    title: 'Smooth one marginal',
+    description: 'alpha and beta are forward and backward vectors at one time. Return the smoothed marginal distribution.',
+    concept: 'Past and future evidence weight the same state jointly.',
+    objective: 'Combine forward and backward weights and renormalise.',
+    difficulty: 'core',
+    starterCode: `function smoothedMarginal(alpha, beta) {
+  // TODO: combine past and future evidence.
+  return alpha;
+}`,
+    solution: `function smoothedMarginal(alpha, beta) {
+  const row = alpha.map((a, i) => a * beta[i]);
+  const scale = row.reduce((s, v) => s + v, 0);
+  return row.map((v) => v / scale);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9) });
+}
+check('future overturns filter', smoothedMarginal([0.7, 0.3], [0.2, 0.9]), [0.34146341463414626, 0.6585365853658537]);
+check('mild future', smoothedMarginal([0.6, 0.4], [0.5, 0.4]), [0.3 / 0.46, 0.16 / 0.46]);
+check('no future information', smoothedMarginal([0.5, 0.5], [1, 1]), [0.5, 0.5]);
+return results;`,
+    hints: ['Both vectors describe the same time step.', 'Renormalise so the marginal is a distribution.'],
+    explanation: 'Smoothing overturns the filtered favourite when future symbols vote the other way; that margin is hindsight, not online skill.',
+  },
+  {
+    id: 'hmm-diagnose',
+    stepLabel: '89.4',
+    group: 'HMM inference step',
+    title: 'Diagnose the fitted HMM',
+    description: 'stats holds labelsAligned, restartSpread, emissionSeparation and dwellMismatch. Return align-labels when labels are unaligned, more-restarts when spread exceeds 10, unidentifiable when separation is below 0.05, explicit-duration when dwell mismatch exceeds 0.3, else ok. Labels first.',
+    concept: 'Arbitrary labels, local optima, silent emissions and geometric dwell are separate failures with separate repairs.',
+    objective: 'Check alignment before optima, identifiability and duration shape.',
+    difficulty: 'core',
+    starterCode: `function diagnoseHmm(stats) {
+  // TODO: labels first, then spread, separation, dwell.
+  return 'ok';
+}`,
+    solution: `function diagnoseHmm(stats) {
+  if (!stats.labelsAligned) return 'align-labels';
+  if (stats.restartSpread > 10) return 'more-restarts';
+  if (stats.emissionSeparation < 0.05) return 'unidentifiable';
+  if (stats.dwellMismatch > 0.3) return 'explicit-duration';
+  return 'ok';
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('unaligned labels', diagnoseHmm({ labelsAligned: false, restartSpread: 28, emissionSeparation: 0.3, dwellMismatch: 0.5 }), 'align-labels');
+check('wide restart spread', diagnoseHmm({ labelsAligned: true, restartSpread: 28, emissionSeparation: 0.3, dwellMismatch: 0.1 }), 'more-restarts');
+check('silent emissions', diagnoseHmm({ labelsAligned: true, restartSpread: 2, emissionSeparation: 0.01, dwellMismatch: 0.1 }), 'unidentifiable');
+check('dwell mismatch', diagnoseHmm({ labelsAligned: true, restartSpread: 2, emissionSeparation: 0.3, dwellMismatch: 0.56 }), 'explicit-duration');
+check('healthy', diagnoseHmm({ labelsAligned: true, restartSpread: 2, emissionSeparation: 0.3, dwellMismatch: 0.1 }), 'ok');
+return results;`,
+    hints: ['Unaligned labels make every other comparison meaningless.', 'Each remaining check names a different repair.'],
+    explanation: 'Label switching, local optima, unidentifiability and geometric dwell look alike in accuracy and need different fixes.',
+  },
 ];
