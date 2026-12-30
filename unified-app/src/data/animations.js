@@ -105,6 +105,7 @@ export const categories = [
       { id: 'gpt2-comprehensive', name: 'GPT-2 Comprehensive', icon: MessageSquare, description: 'Exact checkpoint counting, verified BPE ids, masked softmax, top-p renormalisation, KV-cache bytes' },
       { id: 'moe', name: 'Mixture of Experts', icon: GitBranch, description: 'Scaling models with conditional computation' },
       { id: 'fine-tuning', name: 'Fine-Tuning: Freeze Most, Price the Rest', icon: Settings, description: 'Optimizer-state memory, LoRA rank and alpha, forgetting, duplicates, imbalance, eval leakage' },
+      { id: 'in-context-learning', name: 'In-Context Learning: The Prompt Is a Dataset', icon: Sparkles, description: 'Exact toys, not an LLM: constructed linear attention equals one GD step, Bayesian task posterior concentrates with shots, label flips degrade monotonically, random labels keep only the input channel, recency breaks order invariance' },
     ],
   },
   {
@@ -1507,6 +1508,18 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'Fine-tuning is not a single method and it is not the same as retrieval; it updates model behavior using gradients from demonstrations, adapters, or preference signals.',
   },
+  'in-context-learning': {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['self-attention', 'bayes-rule-ml', 'fine-tuning'],
+    learningObjectives: [
+      'Show how constructed linear attention implements one gradient-descent step and iterated heads approach the ridge solution',
+      'Update an exact posterior over planted tasks and read the shots curve against known truth',
+      'Price label flips, random labels and the input-distribution channel separately',
+      'Diagnose prompt-order sensitivity as a departure from exact Bayesian updating, and choose prompt versus fine-tune',
+    ],
+    commonMisconception: 'Demonstrations update the weights, or scrambled labels must destroy few-shot learning completely: here weights never move, random labels keep a small input-distribution gain while losing almost everything, and fully flipped labels are worse than zero-shot.',
+  },
   'frontier-llm-architecture-overview': {
     difficulty: 'advanced',
     estimatedMinutes: 40,
@@ -2431,7 +2444,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'loss-functions-likelihoods', 'expected-value-variance', 'entropy',
     'cross-entropy', 'sampling-strategies', 'initialization',
   ],
-  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models'],
+  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models', 'in-context-learning'],
   'roc-pr': ['roc-pr-curves'],
   calibration: [
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',

@@ -95,7 +95,7 @@ export const PRACTICE_FILES = Object.freeze({
       'transformer', 'transformer-architecture-families', 'llm-training-objectives', 'transformer-token-generation',
       'sampling-strategies', 'coconut-latent-reasoning', 'residual-stream', 'bert', 'gpt2-comprehensive', 'moe',
       'fine-tuning', 'eagle-3-1-speculative-decoding', 'recommender-systems-ranking-track',
-      'efficient-inference-compression-track', 'scaling-laws', 'state-space-models', 'distributed-training',
+      'efficient-inference-compression-track', 'scaling-laws', 'state-space-models', 'distributed-training', 'in-context-learning',
     ],
   },
 });

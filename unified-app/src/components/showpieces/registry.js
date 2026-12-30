@@ -74,4 +74,5 @@ export const SHOWPIECE_SIMS = {
   'hidden-markov-models': () => import('./sims/hmmRibbon.js'),
   'distributed-training': () => import('./sims/pipelineGrid.js'),
   'active-learning': () => import('./sims/poolQuery.js'),
+  'in-context-learning': () => import('./sims/posteriorSharpen.js'),
 };

@@ -1654,3 +1654,123 @@ distributed-training:
           return (stages - 1) / (microbatches + stages - 1);
         hint: "Count idle slots per stage against total slots per stage, work plus idle."
         learned: "At 8 stages the bubble falls from 47% at 8 microbatches to about 10% at 64, paid in activation memory."
+in-context-learning:
+  recall:
+    - ["What changes during in-context learning, and what does not?", "Activations and behaviour change with the demonstrations; the weights do not, so the lesson leaves with the context."]
+    - ["How can one attention head implement a gradient step?", "With linear attention and constructed weights: key is the example input, query is step size times query input, value is the prediction residual, and the output added to the query prediction equals one GD step on least squares."]
+    - ["What assumptions does the attention-equals-GD construction need?", "No softmax normalisation, prediction residuals already available in the tokens, and exact arithmetic; it is an existence proof, not evidence training installs those weights."]
+    - ["What does the Bayesian view say demonstrations do?", "They are evidence about which latent task this is: each demo multiplies task odds by a likelihood ratio, the posterior concentrates, and prediction is the posterior mixture."]
+    - ["Why do shots show diminishing returns?", "Early demonstrations rule out whole task families while the posterior is spread; once one task dominates, extra shots mostly confirm it."]
+    - ["What happens as demonstration labels are flipped?", "Degradation is monotone in flip share here, and fully flipped labels are worse than zero-shot because systematically wrong evidence points at a different task."]
+    - ["Why do random labels hurt less than expected?", "Format, label space and the input distribution still identify the task family; in the toy random labels keep a small gain over zero-shot but lose almost all of the clean gain."]
+    - ["What does prompt-order sensitivity imply?", "Exact Bayesian updating is order-invariant, so order effects mean the model is approximating inference, for example with recency weighting, not doing exact Bayes."]
+    - ["When is prompting better than fine-tuning, and when not?", "Prompting wins for rare, shifting or per-user tasks with no training run; fine-tuning wins at volume on a stable task because it stops paying context cost per call, at the risk of forgetting."]
+  path:
+    - ask: A frozen model answers a new task correctly after four worked examples in the prompt, then fails again in a fresh chat without them. What happened?
+      pick: The demonstrations steered the forward pass for that context; no weights changed, so the skill left with the prompt
+      not:
+        - ['The examples fine-tuned the model temporarily, and the fresh chat restored the checkpoint', 'No gradient update runs at inference; behaviour change without weight change is the defining feature here.']
+        - ['The model memorised the examples into its weights but needs the prompt as a retrieval key', 'Weights are frozen during inference; the effect is computed in activations, not stored parameters.']
+      why: In-context learning is behaviour change from context alone, which is why it is rented per request rather than owned.
+    - ask: In the constructed linear-attention head that equals one gradient step, what plays the role of the gradient direction?
+      pick: Each demonstration contributes its prediction residual weighted by query-example input similarity
+      not:
+        - ['The softmax probabilities over demonstrations, which sum to one like a gradient', 'Softmax normalisation breaks the exact identity; the construction uses unnormalised linear attention scores.']
+        - ['The value vectors alone, since attention output is always a convex mix of values', 'That is softmax attention; here scores can be any real number and values are residuals, so the mix is a signed sum.']
+      why: 'The head adds step size times the sum of similarity-weighted residuals to the query prediction, which is exactly the GD update dotted with the query.'
+    - ask: 'Two candidate tasks have prior probability {p} on the first, and the demonstrations are {lr} times as likely under the first task as under the second. What is the posterior probability of the first task?'
+      with: { p: [0.5, 0.25, 0.8], lr: [9, 3, 4] }
+      answer: (p * lr) / (p * lr + (1 - p))
+      digits: 3
+      traps: { 'p * lr': 'That is unnormalised posterior mass; probabilities over tasks must sum to one.', 'lr / (lr + 1)': 'That drops the prior, as if both tasks started equally likely regardless of p.' }
+      steps: ['Weight each task by prior times likelihood, using the ratio for relative likelihood.', 'Normalise the two weights so they sum to one.', 'Posterior is {= (p * lr) / (p * lr + (1 - p))}.']
+    - ask: Your few-shot prompt works, but moving one wrong demonstration from the start to the end of the prompt breaks it, while exact Bayesian updating would not care. What does that diagnose?
+      pick: The model weights recent demonstrations more heavily, so it approximates inference rather than doing exact Bayes
+      not:
+        - ['The wrong demonstration became more wrong by being later in the token stream', 'Its content is unchanged; only its position changed, so position-dependent weighting is the mechanism.']
+        - ['Exact Bayes also depends on order once there are enough demonstrations', 'Likelihood factors multiply commutatively; exact posterior updating is order-invariant at any shot count.']
+      why: Recency weighting makes a late flipped demo far more damaging than the same flip early, exactly as measured in the toy.
+    - ask: A stable classification task will run a million calls a day for a year, and a 16-shot prompt currently handles it. What is the sound design?
+      pick: Fine-tune on the task and keep a small prompt only if evaluation shows it still helps
+      not:
+        - ['Keep the 16-shot prompt forever, since prompting never risks forgetting anything', 'It also pays context and compute on every one of a billion calls for a task that no longer changes.']
+        - ['Fine-tune and also keep all 16 demonstrations, since more signal is always better', 'Once the task is in the weights the demonstrations mostly cost context; keep them only on measured benefit.']
+      why: Prompting rents the task per call and suits rare or shifting tasks; volume plus stability is exactly when buying it into weights pays.
+  build:
+    title: Bayesian in-context prediction
+    task: 'tasks hold objects with mu (input centre array) and w (weight array); demos hold x and y. Return the posterior-mixture prediction at xq, using a uniform prior over tasks, Gaussian input likelihood with standard deviation inputSd around each mu, and Gaussian label likelihood with standard deviation labelSd around each task prediction.'
+    fn: inContextPredict(tasks, demos, xq, inputSd, labelSd)
+    example: [[[{ mu: [0], w: [1] }, { mu: [2], w: [-1] }], [{ x: [0.1], y: 0.1 }, { x: [-0.1], y: -0.1 }], [3], 1, 1], 2.896]
+    more: [[[{ mu: [0, 0], w: [1, 0] }, { mu: [1, 1], w: [0, 1] }], [], [2, 3], 1, 1], [[{ mu: [0], w: [2] }], [{ x: [1], y: 5 }], [4], 0.5, 0.5]]
+    hints: ['Work in log space per task, then normalise across tasks before mixing predictions.', 'Both channels count: where the demo inputs sit, and how well each task predicts their labels.', 'With no demonstrations the posterior is the prior, so the prediction averages all tasks.']
+    solution: |
+      const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+      const logp = tasks.map(() => Math.log(1 / tasks.length));
+      for (const demo of demos) {
+        tasks.forEach((task, k) => {
+          const dist2 = demo.x.reduce((s, v, j) => s + (v - task.mu[j]) ** 2, 0);
+          const resid = demo.y - dot(task.w, demo.x);
+          logp[k] += -dist2 / (2 * inputSd * inputSd) - (resid * resid) / (2 * labelSd * labelSd);
+        });
+      }
+      const max = Math.max(...logp);
+      const exp = logp.map((v) => Math.exp(v - max));
+      const total = exp.reduce((a, b) => a + b, 0);
+      return tasks.reduce((s, task, k) => s + (exp[k] / total) * dot(task.w, xq), 0);
+  drills:
+    warmups:
+      icl-attention-step:
+        task: "Return the query prediction after one constructed linear-attention step over the demonstrations."
+        hint: "Similarity-weighted residuals, scaled by the step size, added to the current prediction."
+      icl-posterior-update:
+        task: "Return the normalised posterior over tasks from log priors and summed log-likelihoods."
+        hint: "Add in log space, exponentiate safely, then normalise."
+      icl-mixture-predict:
+        task: "Return the posterior-mixture prediction at a query input."
+        hint: "Average the task weight vectors by posterior mass first."
+      icl-context-predict:
+        task: "Return the Bayesian in-context prediction from tasks and demonstrations."
+        hint: "Input channel and label channel both update the posterior."
+    steps:
+      - title: "One attention step equals one GD step"
+        task: "w is the current weight array, examples hold x and y, xq is the query input and eta the step size. Return the query prediction after the constructed linear-attention head runs over the examples."
+        fn: "attentionStep(w, examples, xq, eta)"
+        example: [[[0, 0], [{ x: [1, 0], y: 2 }, { x: [0, 1], y: -1 }], [1, 1], 0.1], 0.1]
+        more: [[[1, 2], [{ x: [1, 1], y: 5 }], [2, 0], 0.5], [[3, 4], [], [1, 2], 0.1]]
+        solution: |
+          const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+          const attended = examples.reduce(
+            (s, ex) => s + dot(xq, ex.x) * (ex.y - dot(w, ex.x)), 0,
+          );
+          return dot(w, xq) + eta * attended;
+        hint: "Each demonstration votes with its residual, weighted by how similar its input is to the query."
+        learned: "That signed, unnormalised sum is exactly a gradient step; softmax weights summing to one would break the identity."
+      - title: "The posterior that never exponentiates"
+        task: "taskPosteriorUpdate should return the normalised posterior over tasks from logPrior and summed log-likelihoods logLiks. It currently returns values that can be negative and do not sum to one."
+        fn: "taskPosteriorUpdate(logPrior, logLiks)"
+        example: [[[-0.6931, -0.6931], [-0.1, -2]], [0.8699, 0.1301]]
+        more: [[[0, 0], [0, 0]], [[-1.3863, -0.2877], [-3, -0.5]]]
+        broken: |
+          const logp = logPrior.map((v, k) => v + logLiks[k]);
+          const total = logp.reduce((a, b) => a + b, 0);
+          return logp.map((v) => v / total);
+        solution: |
+          const logp = logPrior.map((v, k) => v + logLiks[k]);
+          const max = Math.max(...logp);
+          const exp = logp.map((v) => Math.exp(v - max));
+          const total = exp.reduce((a, b) => a + b, 0);
+          return exp.map((v) => v / total);
+        hint: "Log-probabilities must be exponentiated before normalising; subtract the max first for safety."
+        learned: "Normalising logs directly gives negative pseudo-probabilities; the posterior lives on the simplex only after exponentiation."
+      - title: "Mixture prediction over tasks"
+        task: "posterior holds task probabilities, taskWs the weight array of each task, and x the query input. Return the posterior-mixture prediction."
+        fn: "mixturePredict(posterior, taskWs, x)"
+        example: [[[0.25, 0.75], [[1, 0], [0, 2]], [2, 1]], 2]
+        more: [[[1, 0], [[3, 1], [0, 5]], [1, 1]], [[0.5, 0.5], [[2], [-2]], [4]]]
+        solution: |
+          const mean = x.map((_, j) => taskWs.reduce(
+            (s, w, k) => s + posterior[k] * w[j], 0,
+          ));
+          return mean.reduce((s, v, j) => s + v * x[j], 0);
+        hint: "Average the weight vectors by posterior mass, then take the dot product with the query."
+        learned: "Mixture prediction hedges while the posterior is spread and commits as demonstrations concentrate it."

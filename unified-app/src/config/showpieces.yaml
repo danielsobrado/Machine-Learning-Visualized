@@ -1380,3 +1380,12 @@ active-learning:
     seed: 7
     aspect: 1.7
     seconds: 6
+in-context-learning:
+  title: Demonstrations sharpen the task posterior; the weights never move
+  caption: "Exact Bayes over 16 planted linear tasks from the lesson model (a toy, not an LLM): each demonstration multiplies the posterior by its likelihood, and the gold true-task bar grows as evidence accumulates, reaching about 0.95 after 24 clean demonstrations with exact test MSE near 0.004. Raise the flipped-label share to 50% and the mass stalls or lands on a wrong task, because systematically corrupted labels are evidence for a different task. Nothing here updates weights; the learning lives in the context and leaves with it."
+  controls:
+    - { id: flipPct, type: range, label: Flipped demo labels %, min: 0, max: 50, step: 25, value: 0, digits: 0 }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

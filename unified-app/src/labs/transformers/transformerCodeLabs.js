@@ -6165,5 +6165,140 @@ return results;`,
 }`,
     explanation: 'Hashing or routing queries to specific key blocks creates a sparse attention pattern that handles long context lengths.',
   },
+  {
+    id: 'icl-attention-step',
+    stepLabel: '48.1',
+    group: 'In-context learning step',
+    title: 'Linear attention as one GD step',
+    description: 'w is the current weight array, examples hold x and y, xq is the query input and eta the step size. Return the query prediction after the constructed linear-attention head runs over the examples.',
+    concept: 'Similarity-weighted residuals are a gradient step in disguise.',
+    objective: 'Add step size times the signed residual sum to the current query prediction.',
+    difficulty: 'warmup',
+    starterCode: `function attentionStep(w, examples, xq, eta) {
+  // TODO: current prediction plus the attention update.
+  return 0;
+}`,
+    solution: `function attentionStep(w, examples, xq, eta) {
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const attended = examples.reduce(
+    (s, ex) => s + dot(xq, ex.x) * (ex.y - dot(w, ex.x)), 0,
+  );
+  return dot(w, xq) + eta * attended;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('two demos', attentionStep([0, 0], [{ x: [1, 0], y: 2 }, { x: [0, 1], y: -1 }], [1, 1], 0.1), 0.1);
+check('no demos keeps prior', attentionStep([3, 4], [], [1, 2], 0.1), 11);
+check('one demo', attentionStep([1, 2], [{ x: [1, 1], y: 5 }], [2, 0], 0.5), 4);
+return results;`,
+    hints: ['Each demonstration votes with its residual.', 'Weight the vote by query-example input similarity, with no normalisation.'],
+    explanation: 'Unnormalised linear attention with residual values is exactly one gradient-descent step; softmax weights would break the identity.',
+  },
+  {
+    id: 'icl-posterior-update',
+    stepLabel: '48.2',
+    group: 'In-context learning step',
+    title: 'Posterior over tasks from log-likelihoods',
+    description: 'Return the normalised posterior over tasks from logPrior and summed log-likelihoods logLiks.',
+    concept: 'Evidence multiplies odds; in log space it adds.',
+    objective: 'Add logs, exponentiate safely, normalise to sum to one.',
+    difficulty: 'warmup',
+    starterCode: `function taskPosteriorUpdate(logPrior, logLiks) {
+  // TODO: posterior probabilities, summing to one.
+  return logPrior.map(() => 1 / logPrior.length);
+}`,
+    solution: `function taskPosteriorUpdate(logPrior, logLiks) {
+  const logp = logPrior.map((v, k) => v + logLiks[k]);
+  const max = Math.max(...logp);
+  const exp = logp.map((v) => Math.exp(v - max));
+  const total = exp.reduce((a, b) => a + b, 0);
+  return exp.map((v) => v / total);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+const post = taskPosteriorUpdate([-0.6931, -0.6931], [-0.1, -2]);
+check('favoured task', post[0], 0.8699);
+check('sums to one', post[0] + post[1], 1);
+check('no evidence keeps prior', taskPosteriorUpdate([0, 0], [0, 0])[0], 0.5);
+return results;`,
+    hints: ['Add prior and likelihood in log space.', 'Exponentiate after subtracting the maximum, then normalise.'],
+    explanation: 'Exact posterior updating is order-invariant because log-likelihoods add commutatively; recency weighting is what breaks it.',
+  },
+  {
+    id: 'icl-mixture-predict',
+    stepLabel: '48.3',
+    group: 'In-context learning step',
+    title: 'Posterior-mixture prediction',
+    description: 'posterior holds task probabilities, taskWs the weight array of each task, and x the query input. Return the posterior-mixture prediction.',
+    concept: 'Hedge while uncertain, commit as the posterior concentrates.',
+    objective: 'Average task weights by posterior mass and dot with the query.',
+    difficulty: 'warmup',
+    starterCode: `function mixturePredict(posterior, taskWs, x) {
+  // TODO: posterior-weighted prediction.
+  return 0;
+}`,
+    solution: `function mixturePredict(posterior, taskWs, x) {
+  const mean = x.map((_, j) => taskWs.reduce(
+    (s, w, k) => s + posterior[k] * w[j], 0,
+  ));
+  return mean.reduce((s, v, j) => s + v * x[j], 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('spread posterior', mixturePredict([0.25, 0.75], [[1, 0], [0, 2]], [2, 1]), 2);
+check('certain posterior', mixturePredict([1, 0], [[3, 1], [0, 5]], [1, 1]), 4);
+check('opposing tasks cancel', mixturePredict([0.5, 0.5], [[2], [-2]], [4]), 0);
+return results;`,
+    hints: ['Average the weight vectors first.', 'Posterior mass is the mixing weight for each task.'],
+    explanation: 'The mixture mean is the Bayes-optimal point prediction under squared loss for the enumerated task set.',
+  },
+  {
+    id: 'icl-context-predict',
+    stepLabel: '48.4',
+    group: 'In-context learning step',
+    title: 'Bayesian in-context prediction',
+    description: 'tasks hold mu and w arrays; demos hold x and y. Return the posterior-mixture prediction at xq with uniform prior, Gaussian input likelihood (inputSd) and Gaussian label likelihood (labelSd).',
+    concept: 'Both channels update the posterior: where inputs sit and how labels fit.',
+    objective: 'Enumerate the exact posterior over tasks and mix predictions.',
+    difficulty: 'core',
+    starterCode: `function inContextPredict(tasks, demos, xq, inputSd, labelSd) {
+  // TODO: exact posterior over tasks, then mixture prediction.
+  return 0;
+}`,
+    solution: `function inContextPredict(tasks, demos, xq, inputSd, labelSd) {
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const logp = tasks.map(() => Math.log(1 / tasks.length));
+  for (const demo of demos) {
+    tasks.forEach((task, k) => {
+      const dist2 = demo.x.reduce((s, v, j) => s + (v - task.mu[j]) ** 2, 0);
+      const resid = demo.y - dot(task.w, demo.x);
+      logp[k] += -dist2 / (2 * inputSd * inputSd) - (resid * resid) / (2 * labelSd * labelSd);
+    });
+  }
+  const max = Math.max(...logp);
+  const exp = logp.map((v) => Math.exp(v - max));
+  const total = exp.reduce((a, b) => a + b, 0);
+  return tasks.reduce((s, task, k) => s + (exp[k] / total) * dot(task.w, xq), 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('demos identify task', inContextPredict(
+  [{ mu: [0], w: [1] }, { mu: [2], w: [-1] }],
+  [{ x: [0.1], y: 0.1 }, { x: [-0.1], y: -0.1 }], [3], 1, 1), 2.896);
+check('zero-shot averages tasks', inContextPredict(
+  [{ mu: [0, 0], w: [1, 0] }, { mu: [1, 1], w: [0, 1] }], [], [2, 3], 1, 1), 2.5);
+check('single task', inContextPredict([{ mu: [0], w: [2] }], [{ x: [1], y: 5 }], [4], 0.5, 0.5), 8);
+return results;`,
+    hints: ['Work in log space per task, then normalise across tasks.', 'Input position and label fit are separate likelihood terms; include both.'],
+    explanation: 'Random labels still update this posterior through the input channel, which is why they keep a small gain over zero-shot in the lesson toy.',
+  },
 ];
 

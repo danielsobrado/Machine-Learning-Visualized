@@ -143,6 +143,7 @@ const EQUATION_OVERRIDES = {
   'hidden-markov-models': '\\alpha_t(j)\\propto B_j(y_t)\\sum_i\\alpha_{t-1}(i)A_{ij},\\quad \\gamma_t\\propto\\alpha_t\\beta_t,\\quad \\delta_t(j)=\\log B_j(y_t)+\\max_i[\\delta_{t-1}(i)+\\log A_{ij}]',
   'tsne-umap': 'H(p(\\cdot\\mid i))=\\log(\\text{perplexity}),\\quad q_{ij}\\propto(1+\\lVert y_i-y_j\\rVert^2)^{-1},\\quad \\min KL(P\\Vert Q)',
   'active-learning': '\\text{margin: }\\arg\\min_x |p(y{=}1\\mid x)-\\tfrac12|,\\quad \\text{BALD: } H(\\mathbb{E}_\\theta p)-\\mathbb{E}_\\theta H(p)',
+  'in-context-learning': '\\hat{y}_q+\\eta\\sum_i (x_q\\cdot x_i)(y_i-w\\cdot x_i)=x_q\\cdot w^{\\prime},\\quad P(k\\mid\\text{demos})\\propto\\prod_i P(x_i\\mid k)P(y_i\\mid x_i,k)',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
   'bayes-rule-ml': '\\log\\frac{P(y\\mid x)}{1-P(y\\mid x)}=\\log\\frac{P(y)}{1-P(y)}+\\log\\frac{P(x\\mid y)}{P(x\\mid \\neg y)}',
@@ -797,6 +798,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move budget, outlier share, batch size and seed size and watch label efficiency, outlier share and queried-set accuracy together.',
     'Mistake to avoid: trusting epistemic acquisition near outliers, evaluating on queried labels, or assuming batch top-uncertain points are independent information.',
     'Check understanding by predicting which strategy ends ahead at 8% outliers, and why, before moving the slider.',
+  ),
+  'in-context-learning': cardSet(
+    'In-context learning changes behaviour from demonstrations in the prompt with frozen weights: the forward pass computes the lesson and stores it in activations.',
+    'Think of an exam with worked examples on the cover sheet: you adapt to the question type without rewriting the textbook, and the adaptation leaves when the sheet does.',
+    'Constructed linear attention equals one gradient-descent step exactly; exact Bayes over planted tasks concentrates the posterior with shots and predicts by mixture.',
+    'Move shots, flipped-label share and recency weight and watch exact MSE, posterior mass and order sensitivity together.',
+    'Mistake to avoid: claiming demonstrations update weights, that scrambled labels must destroy everything, or that prompt-order effects are compatible with exact Bayesian updating.',
+    'Check understanding by predicting random-label MSE against zero-shot and clean before moving the slider.',
   ),
   'k-means': cardSet(
     'K-means groups unlabeled points around a chosen number of centroids, assuming round, similarly sized clusters.',

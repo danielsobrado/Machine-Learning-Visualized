@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'prompt-vs-weights',
+    lessonIds: ['in-context-learning', 'fine-tuning', 'self-attention'],
+    title: 'Rent the task per prompt, or buy it into the weights',
+    left: 'In-context learning: demonstrations as evidence, computed in the forward pass',
+    right: 'Fine-tuning: the same demonstrations written into weights by gradient descent',
+    leftSummary: 'Constructed linear attention implements one GD step exactly and exact Bayes over 16 planted tasks cuts MSE from 1.13 zero-shot to 0.03 at 16 shots; random labels keep only the input-distribution channel and recency weighting breaks order invariance.',
+    rightSummary: 'Fine-tuning persists without paying context per call, but needs training runs and risks forgetting; attention is the shared mechanism whose weights either stay frozen or move.',
+    commonMistake: 'Treating few-shot gains as weight learning, or scrambled-label robustness as proof labels do not matter: here random labels lose almost all of the gain.',
+    diagnostic: 'Ask where the lesson is stored, what it costs per call, how label corruption and demo order move the result, and when volume justifies training.',
+    glossaryTerms: [],
+  },
+  {
     id: 'acquisition-vs-uncertainty',
     lessonIds: ['active-learning', 'uncertainty-estimation', 'gaussian-processes'],
     title: 'Uncertainty estimated, uncertainty spent',

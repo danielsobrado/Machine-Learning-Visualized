@@ -224,6 +224,7 @@ export const LESSON_GROUP_MAPPINGS = {
     groups: ['Softmax gate', 'Top-k pick', 'Load per expert', 'Weighted combine'],
   },
   'fine-tuning': { source: 'transformer', groups: ['LoRA forward step'] },
+  'in-context-learning': { source: 'transformer', groups: ['In-context learning step'] },
   'native-sparse-attention': {
     source: 'transformer',
     groups: ['Block grid', 'Top-k blocks', 'Mask scatter', 'Effective attention region'],

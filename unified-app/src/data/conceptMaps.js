@@ -30031,6 +30031,79 @@ CONCEPT_MAPS['active-learning'] = makeTargetedConceptMap('active-learning', {
   ],
 });
 
+CONCEPT_MAPS['in-context-learning'] = makeTargetedConceptMap('in-context-learning', {
+  short: 'Demonstrations in the prompt change behaviour with frozen weights; the forward pass computes the lesson.',
+  intuition: 'Worked examples on the exam cover sheet: you adapt to the question type, and the adaptation leaves with the sheet.',
+  formula: 'attention step: yhat_q + eta sum_i (x_q.x_i)(y_i - w.x_i); posterior: P(k|demos) proportional to prod_i P(x_i|k) P(y_i|x_i,k)',
+  why: 'Few-shot prompting adapts a frozen model per request, which is why format, order and label quality are engineering variables.',
+  trap: 'Scrambled labels keep a little signal through the input distribution, fully flipped labels are worse than none, and order sensitivity means it is not exact Bayes.',
+  practice: 'Predict MSE at 0, 4 and 16 shots, and under random labels, before moving sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('in-context-learning', 'attention-prereq', 'Content addressing', 'self-attention', {
+      short: 'Attention mixes value vectors by query-key scores; with linear scores and constructed weights the mix is a gradient step.',
+      intuition: 'Each demonstration votes with its residual, weighted by input similarity to the query.',
+      trap: 'Softmax normalisation breaks the exact GD identity.',
+      practice: 'Compute one attention step by hand for two demonstrations.',
+    }),
+    linkedSimpleNode('in-context-learning', 'bayes-prereq', 'Posterior updating', 'bayes-rule-ml', {
+      short: 'Each demonstration multiplies task odds by a likelihood ratio.',
+      intuition: 'Evidence concentrates mass; prediction averages over what remains plausible.',
+      trap: 'Exact updating is order-invariant, so order effects diagnose approximation.',
+      practice: 'Update two task odds with one likelihood ratio.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('in-context-learning', 'gd-mechanism', 'Attention implements GD', {
+      short: 'Key = example input, query = eta times query input, value = residual: the head output is one GD step, exact to machine precision here.',
+      intuition: 'Stacked heads iterate the step toward the ridge solution.',
+      formula: "w' = w + eta sum_i (y_i - w.x_i) x_i",
+      trap: 'An existence proof about the architecture, not evidence training installs these weights.',
+      practice: 'State the assumptions: no softmax, residuals in tokens, exact arithmetic.',
+    }),
+    simpleNode('in-context-learning', 'posterior-mechanism', 'Posterior concentrates with shots', {
+      short: 'Exact Bayes over 16 planted tasks: MSE 1.13 zero-shot, 0.37 at 4 shots, 0.03 at 16, measured against known truth.',
+      intuition: 'Early shots rule out task families; late shots mostly confirm.',
+      formula: 'prediction = sum_k P(k|demos) w_k.x',
+      trap: 'Diminishing returns once one task dominates; more shots are not linear gain.',
+      practice: 'Read the shots curve and find where returns flatten.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('in-context-learning', 'format-intuition', 'Format carries a little, labels carry most', {
+      short: 'Random labels keep a small gain over zero-shot through the input distribution; centring the inputs collapses it.',
+      intuition: 'The cover sheet tells you the question type even when its answers are scrambled.',
+      trap: 'Reading random-label robustness as labels not mattering; almost all the gain is lost.',
+      practice: 'Compare random-label, inputs-only and labels-only MSE.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('in-context-learning', 'posterior-code', 'Enumerate the posterior', {
+      short: 'Log-likelihoods per task, softmax over tasks, mixture prediction: exact because the task set is small.',
+      intuition: 'Real models amortise this inference in weights; the toy enumerates it.',
+      code: 'posterior = softmax(log prior + sum_i loglik_i(task))',
+      trap: 'Forgetting the input channel when ablating labels.',
+      practice: 'Implement the update and check order invariance.',
+    }),
+  ],
+  traps: [
+    simpleNode('in-context-learning', 'flip-trap', 'Flipped labels are a different task', {
+      short: 'Degradation is monotone in flip share and 100% flips are worse than zero-shot.',
+      intuition: 'Confidently wrong evidence beats no evidence in the wrong direction.',
+      trap: 'Treating systematic label corruption as harmless noise.',
+      practice: 'Raise flip share and watch MSE cross the zero-shot line.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('in-context-learning', 'finetune-link', 'Prompt versus fine-tune', 'fine-tuning', {
+      short: 'Prompting rents the task per call; fine-tuning buys it into weights and risks forgetting.',
+      intuition: 'Volume and task stability decide which side of the trade you want.',
+      trap: 'Fine-tuning a rare shifting task, or prompting a stable high-volume one forever.',
+      practice: 'Price context cost per call against one training run.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

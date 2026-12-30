@@ -51,6 +51,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['hidden-markov-models'],
   ['distributed-training'],
   ['active-learning'],
+  ['in-context-learning'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

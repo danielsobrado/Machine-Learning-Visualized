@@ -84,6 +84,7 @@ const animationRegistry = {
   'rag-retrieval-evaluation': lazy(() => import('./rag-retrieval-evaluation')),
   'multimodal-llm': lazy(() => import('./multimodal-llm')),
   'fine-tuning': lazy(() => import('./fine-tuning')),
+  'in-context-learning': lazy(() => import('./in-context-learning')),
 
   // Model Reliability
   'model-debugging': lazy(() => import('./model-debugging')),
