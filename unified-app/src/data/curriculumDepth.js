@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'gp-vs-point-estimate',
+    lessonIds: ['gaussian-processes', 'uncertainty-estimation', 'optimization'],
+    title: 'Posterior band vs point prediction',
+    left: 'Mean plus distance-aware sd',
+    right: 'One number, uncertainty bolted on',
+    leftSummary: 'A GP posterior reverts to the prior far from data, so extrapolation widens the band instead of hiding.',
+    rightSummary: 'Point models need a separate uncertainty method, which rarely knows where the training data was.',
+    commonMistake: 'Reading 100% coverage from a huge band as good calibration; it is ignorance with a wide interval.',
+    diagnostic: 'Ask what the sd does far from every observation, and what EI pays for that sd.',
+    glossaryTerms: [],
+  },
+  {
     id: 'dbscan-vs-kmeans',
     lessonIds: ['dbscan', 'k-means'],
     title: 'Density clusters vs centroid clusters',

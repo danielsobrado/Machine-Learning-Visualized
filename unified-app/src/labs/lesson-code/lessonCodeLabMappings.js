@@ -131,6 +131,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'feature-scaling-preprocessing': { source: 'core', groups: ['Feature scaling pipeline'] },
   'k-means': { source: 'core', groups: ['K-means iteration'] },
   dbscan: { source: 'core', groups: ['Density clustering'] },
+  'gaussian-processes': { source: 'prob', groups: ['GP posterior step'] },
   'knn-naive-bayes-svm': { source: 'core', groups: ['kNN predict'] },
   'tree-ensembles': { source: 'core', groups: ['Ensemble predict'] },
   'time-series-forecasting-track': { source: 'core', groups: ['Forecast smooth'] },

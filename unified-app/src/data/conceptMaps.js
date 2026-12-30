@@ -28990,6 +28990,79 @@ CONCEPT_MAPS['ppo-clipped-policy-gradient'] = makeTargetedConceptMap('ppo-clippe
   ],
 });
 
+CONCEPT_MAPS['gaussian-processes'] = makeTargetedConceptMap('gaussian-processes', {
+  short: 'A Gaussian process is Bayes over functions: a kernel prior conditioned on observations gives a posterior mean and sd everywhere.',
+  intuition: 'Observations pin a flexible sheet; near pins it is certain, far away it relaxes to the prior, and EI spends that width on exploration.',
+  formula: 'mu_*=K_*^T(K+sigma_n^2 I)^-1 y, sigma_*^2=k_**-K_*^T(K+sigma_n^2 I)^-1 K_*',
+  why: 'GPs are the surrogate behind Bayesian optimization for expensive black-box functions: hyperparameter tuning, experiments, design.',
+  trap: 'Coverage of 100% from a huge band is ignorance, not calibration; a too-large lengthscale is narrow and wrong.',
+  practice: 'Sweep lengthscale and predict RMSE, coverage and BO regret before looking at the readouts.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('gaussian-processes', 'bayes-prereq', 'Bayes update', 'bayes-rule-ml', {
+      short: 'Posterior is prior reweighted by how well each hypothesis explains the data.',
+      intuition: 'A GP does the same update where the hypothesis is a whole function.',
+      trap: 'Treating the posterior mean as the function instead of one summary of a distribution over functions.',
+      practice: 'Name the prior, likelihood and posterior in the GP lesson.',
+    }),
+    linkedSimpleNode('gaussian-processes', 'uncertainty-prereq', 'Uncertainty types', 'uncertainty-estimation', {
+      short: 'Epistemic uncertainty shrinks with data; aleatoric noise does not.',
+      intuition: 'GP sd is epistemic and distance-aware; noise sd is the aleatoric part.',
+      trap: 'One band trying to say both things without naming which.',
+      practice: 'Point to where the band is wide from ignorance versus from noise.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('gaussian-processes', 'kernel-mechanism', 'Kernel and lengthscale', {
+      short: 'The kernel sets how fast values decorrelate; lengthscale is that distance, signal is prior sd.',
+      intuition: 'RBF draws are infinitely smooth, Matern draws are rougher; the family is a modelling choice.',
+      formula: 'k(x,x\')=sigma_f^2 exp(-(x-x\')^2/(2 ell^2))',
+      trap: 'Tuning lengthscale by eye on the training points only; marginal likelihood prices it.',
+      practice: 'Predict the band at ell 0.02 and ell 0.8 before moving the slider.',
+    }),
+    simpleNode('gaussian-processes', 'ei-mechanism', 'Expected improvement', {
+      short: 'EI prices a low mean and a high sd together against the best observed value.',
+      intuition: 'An unexplored point can beat a known improvement in expected value.',
+      formula: 'EI=(f_best-mu)Phi(z)+sigma phi(z), z=(f_best-mu)/sigma',
+      trap: 'Greedy search on the mean alone never explores and stalls at a local basin.',
+      practice: 'Compare EI for mean 0 sd 1 against a certain improvement of 0.1.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('gaussian-processes', 'sheet-intuition', 'Pinned sheet', {
+      short: 'Observations pin the sheet; between pins it sags back toward the prior.',
+      intuition: 'Sampled posterior functions all pass near the pins and fan out elsewhere.',
+      trap: 'Reading the mean curve as a sampled function; samples are rougher than the mean.',
+      practice: 'Watch the violet draws fan out away from the gold points.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('gaussian-processes', 'cholesky-code', 'Cholesky posterior', {
+      short: 'Factorise K + sigma_n^2 I once, then every posterior mean and variance is a triangular solve.',
+      intuition: 'The factorisation is the cubic cost; predictions after it are cheap.',
+      code: 'L = cholesky(K + noise^2 I)\nalpha = solve(L, y)\nmu = k^T alpha',
+      trap: 'Inverting the covariance explicitly instead of solving; slower and less stable.',
+      practice: 'Trace why ten times the data costs a thousand times the factorisation.',
+    }),
+  ],
+  traps: [
+    simpleNode('gaussian-processes', 'coverage-trap', 'Coverage is not width', {
+      short: 'A band containing the truth 100% of the time at 95% nominal is too wide, not well calibrated.',
+      intuition: 'Calibration is claimed coverage at the narrowest width.',
+      trap: 'Shrinking lengthscale until coverage looks safe while RMSE explodes.',
+      practice: 'Find the lengthscale where coverage and RMSE are both honest.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('gaussian-processes', 'optimization-link', 'Bayesian optimization', 'optimization', {
+      short: 'BO wraps a GP surrogate and an acquisition rule around an expensive objective.',
+      intuition: 'Each evaluation is chosen where improvement is expected, not where the mean is merely low.',
+      trap: 'A misspecified lengthscale makes BO explore worse than random search.',
+      practice: 'Set ell to 0.8 and compare BO regret with the paired random baseline.',
+    }),
+  ],
+});
+
 for (const animation of allAnimations) {
   if (!CONCEPT_MAPS[animation.id]) {
     CONCEPT_MAPS[animation.id] = makeGeneratedConceptMap(animation);

@@ -36,6 +36,8 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   // Reviewed at creation with model tests, practice and code lab (2026-12-28).
   ['jev-decision-models'],
   ['dbscan'],
+  // Reviewed at creation with model tests, practice, code lab and showpiece (2026-12-30).
+  ['gaussian-processes'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

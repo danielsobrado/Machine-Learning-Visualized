@@ -1227,3 +1227,15 @@ dbscan:
     aspect: 1.7
     noiseShare: 0.04
     epsCircles: 90
+gaussian-processes:
+  title: The band widens where the model has not looked, and EI spends that width
+  caption: Exact GP posterior on a known function (dashed rose), six gold observations, seeded sampled functions in violet. The rose curve is expected improvement; its peak marks the next evaluation. Shrink the lengthscale and the band forgets between points; grow it and the band turns narrow and wrong. This is the real posterior, not a drawing of one.
+  controls:
+    - { id: kernel, type: choice, label: Kernel, value: rbf, options: [{ id: rbf, label: RBF }, { id: matern52, label: Matérn 5/2 }, { id: matern12, label: Matérn 1/2 }] }
+    - { id: lengthscale, type: range, label: Lengthscale, min: 0.02, max: 0.8, step: 0.01, value: 0.15, digits: 2 }
+    - { id: noise, type: range, label: Noise sd, min: 0, max: 0.4, step: 0.01, value: 0.05, digits: 2 }
+    - { id: reseed, type: action, label: New sampled functions }
+  sim:
+    seed: 7
+    aspect: 1.7
+    draws: 5

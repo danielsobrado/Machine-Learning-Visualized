@@ -1467,3 +1467,111 @@ pagerank:
             .map(({ id }) => id);
         hint: "Drop the pages without a match first, then order the rest by their combined score."
         learned: "PageRank alone would show the same famous pages for every question."
+gaussian-processes:
+  recall:
+    - ["What does a GP return at a new input?", "A posterior mean and sd, not just a point prediction."]
+    - ["What does the lengthscale control?", "How far one observation's influence reaches before values decorrelate."]
+    - ["What happens far from all observations?", "Mean reverts to the prior mean and sd to the signal sd."]
+    - ["What does marginal likelihood score?", "How probable the observations were under the hyperparameters, complexity penalty included."]
+    - ["Why can EI pick a point whose mean is worse than the incumbent?", "Its sd is large, so the expected gain from exploring beats a certain small improvement."]
+    - ["What does noise sd do at an observed point?", "Posterior sd there is about the noise sd and the mean may miss the observation; zero noise interpolates."]
+    - ["Why is exact GP inference cubic?", "It factorises an n by n covariance matrix, about n cubed over three flops."]
+    - ["Is 100% coverage of a 95% band good calibration?", "No. The band is too wide; calibration is claimed coverage at the narrowest width."]
+    - ["When can Bayesian optimization lose to random search?", "When the surrogate is misspecified, for example a lengthscale far too large, so it explores confidently in the wrong places."]
+  path:
+    - ask: What does a Gaussian process give you at an input far from every observation?
+      pick: The prior mean with the full signal sd
+      not:
+        - ['The nearest observation, with sd near zero', 'Distance removes the pin; far away the prior returns.']
+        - ['An extrapolated trend with growing mean', 'A zero-mean GP reverts to zero, it does not extrapolate a trend.']
+      why: The band is distance-aware, which is what makes extrapolation honest.
+    - ask: 'An RBF kernel has lengthscale {l}. Two inputs are {d} apart. What is their correlation?'
+      with: { l: [0.2, 0.5], d: [0.2, 0.5] }
+      answer: exp(-(d / l) ^ 2 / 2)
+      digits: 3
+      traps: { exp(-d / l): 'That is the rough Matern 1/2 decay, not the squared RBF decay.', 1 - d / (2 * l): 'Correlation does not fall linearly to zero at two lengthscales.' }
+      steps: ['Distance in lengthscales: {= d/l}.', 'Square it, halve it, negate: {= -(d/l)^2/2}.', 'Correlation is the exponential of that: {= exp(-(d/l)^2/2)}.']
+    - ask: 'The best observed value is {b}. A candidate has posterior mean exactly {b} and sd {s}. What is its expected improvement?'
+      with: { b: [-0.4, 0.2], s: [0.5, 1] }
+      answer: s / sqrt(2 * 3.14159265)
+      digits: 3
+      traps: { s / 2: 'Half the sd ignores that only the improving half of the distribution counts, weighted by size.', 0: 'Mean equal to the incumbent still improves half the time; sd is worth paying for.' }
+      steps: ['Improvement happens when the true value lands below {b}, half the time.', 'The expected size of that shortfall for a Gaussian is sd times the density at zero.', 'That density is 1 over root 2 pi, so EI is {= s/sqrt(2*3.14159265)}.']
+    - ask: A GP covers the truth 100% of the time with its 95% band but has far worse RMSE than a rival covering 90%. What is wrong?
+      pick: Its band is too wide; it is ignorant, not calibrated
+      not:
+        - ['Nothing; more coverage is always better', 'Coverage above nominal means width was bought without information.']
+        - ['The rival is overfitting the coverage metric', 'Ninety percent at narrower width is closer to the claimed level.']
+      why: Calibration is claimed coverage at the narrowest band, as the tiny-lengthscale case shows.
+    - ask: You have 200,000 observations and want GP uncertainty for a smooth function. What is the sound plan?
+      pick: Use inducing points or local experts and price the approximation error
+      not:
+        - ['Factorise the full covariance on a bigger machine', 'Cubic cost makes 200,000 points about a billion times the 200-point factorisation.']
+        - ['Set the noise to zero so the matrix is simpler', 'Zero noise forces interpolation through noise and can make the covariance singular.']
+      why: Exact inference hits the cubic wall; approximations are fine when their error is measured.
+  build:
+    title: Choose the next BO evaluation
+    task: 'candidates is a list of { x, mu, sd } posterior summaries and best is the best observed value so far. Return the x with the highest expected improvement for minimisation. Break ties by choosing the smallest x.'
+    fn: nextEvaluation(candidates, best)
+    example: [[[{ x: 0.2, mu: -0.5, sd: 0.05 }, { x: 0.8, mu: 0, sd: 1 }], -0.4], 0.8]
+    more: [[[{ x: 0.1, mu: -1, sd: 0 }, { x: 0.9, mu: 0, sd: 0.2 }], -0.4], [[{ x: 0.3, mu: 0, sd: 0.5 }, { x: 0.7, mu: 0, sd: 0.5 }], 0]]
+    hints: ['Score every candidate by expected improvement, not by mean alone.', 'A candidate with no uncertainty improves by exactly its certain shortfall, or not at all.', 'Keep the first candidate when scores tie, after sorting by x or scanning in x order.']
+    solution: |
+      const cdf = (z) => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
+      const pdf = (z) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+      const ei = ({ mu, sd }) => {
+        if (sd <= 1e-12) return Math.max(0, best - mu);
+        const z = (best - mu) / sd;
+        return (best - mu) * cdf(z) + sd * pdf(z);
+      };
+      return candidates.slice().sort((a, b) => a.x - b.x)
+        .reduce((winner, c) => (ei(c) > ei(winner) ? c : winner)).x;
+  drills:
+    warmups:
+      gp-kernel:
+        task: "Return the RBF covariance between two inputs for a lengthscale and signal sd."
+        hint: "Distance in lengthscales decides the decay; signal sets the height."
+      gp-posterior-one:
+        task: "One noiseless observation at zero. Return the posterior mean and sd at x."
+        hint: "The kernel correlation with the observed point is the weight."
+      gp-ei:
+        task: "Return expected improvement for minimisation from mean, sd and the best observed value."
+        hint: "Shortfall weighted by improvement chance, plus a term paying for sd."
+      gp-bo-pick:
+        task: "Return the candidate x with the highest expected improvement."
+        hint: "Score every candidate; the lowest mean is not always the winner."
+    steps:
+      - title: "RBF kernel value"
+        task: "Return the RBF covariance between inputs a and b for the given lengthscale and signal sd."
+        fn: "rbfKernel(a, b, lengthscale, signal)"
+        example: [[0.1, 0.4, 0.2, 1.5], 0.7305]
+        more: [[0, 0, 0.3, 2], [0, 1, 0.5, 1]]
+        solution: |
+          const r = (a - b) / lengthscale;
+          return signal * signal * Math.exp(-0.5 * r * r);
+        hint: "Distance measured in lengthscales decides the decay; signal sets the height at zero distance."
+        learned: "At one lengthscale apart the correlation is exp(-1/2), about 0.61, whatever the units."
+      - title: "Variance that grows near data"
+        task: "posteriorVariance should return the GP posterior variance at a point: signalVariance minus the explained part kDotV, never below zero. Near observations it currently exceeds the prior variance."
+        fn: "posteriorVariance(signalVariance, kDotV)"
+        example: [[1, 0.36], 0.64]
+        more: [[4, 1], [1, 1.2]]
+        broken: |
+          return signalVariance + kDotV;
+        solution: |
+          return Math.max(0, signalVariance - kDotV);
+        hint: "Observations explain variance away; they cannot add uncertainty beyond the prior."
+        learned: "Posterior variance is prior variance minus what the data explains, floored at zero for rounding."
+      - title: "Expected improvement"
+        task: "Return expected improvement for minimisation: posterior mean mu, sd, and best observed value. A point with no uncertainty improves only by its certain shortfall."
+        fn: "expectedImprovement(mu, sd, best)"
+        example: [[0, 1, -0.1], 0.3509]
+        more: [[-0.5, 0.2, -0.4], [0.5, 0, -0.1]]
+        solution: |
+          if (sd <= 1e-12) return Math.max(0, best - mu);
+          const z = (best - mu) / sd;
+          const cdf = 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
+          const pdf = Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+          return (best - mu) * cdf + sd * pdf;
+        hint: "Two terms: how far below the incumbent the mean sits, weighted by the chance of improving, plus a term that pays for sd itself."
+        learned: "EI is positive even when the mean is worse than the incumbent, as long as sd is large."

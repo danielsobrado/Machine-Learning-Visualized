@@ -374,6 +374,7 @@ export const categories = [
       { id: 'probability-distributions', name: 'Probability Distributions: Parameters Are Conventions', icon: BarChart3, description: 'PMF/PDF families, approximation error in tails, rate-versus-scale traps, Pareto moment existence and mixture marginals' },
       { id: 'conditional-probability', name: 'Conditional Probability', icon: GitBranch, description: 'P(A|B) and Bayes theorem' },
       { id: 'bayes-rule-ml', name: 'Bayes Rule for ML', icon: GitBranch, description: 'Update class beliefs from priors, evidence quality, and false alarms' },
+      { id: 'gaussian-processes', name: 'Gaussian Processes: The Band Decides', icon: Activity, description: 'Exact posterior bands, lengthscale misspecification priced by marginal likelihood and coverage, EI exploration, BO vs paired random search and the cubic wall' },
       { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },
       { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
       { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood: Consistent, Biased, Sometimes Infinite', icon: Calculator, description: 'Exact MLE bias, invariance without unbiasedness, separable logistic data with no finite MLE, Neyman-Scott inconsistency and pseudo-true fits under misspecification' },
@@ -862,6 +863,18 @@ const CURRICULUM_OVERRIDES = {
       'Predict why varying density defeats a single eps and choose eps from a k-distance curve',
     ],
     commonMisconception: 'DBSCAN does not discover the true number of clusters for free: eps is a density prior with units, one bridge of core points merges separate groups, and clusters of different densities cannot both be right at any single eps.',
+  },
+  'gaussian-processes': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['bayes-rule-ml', 'uncertainty-estimation', 'optimization'],
+    learningObjectives: [
+      'Compute a GP posterior mean and sd from a kernel, lengthscale, signal and noise',
+      'Price lengthscale misspecification by marginal likelihood, RMSE and band coverage against ground truth',
+      'Explain why expected improvement pays for variance and when BO loses to random search',
+      'State the cubic cost of exact inference and what approximations replace it',
+    ],
+    commonMisconception: 'A wider band is not better calibrated: coverage far above nominal means the model is ignorant, and a too-large lengthscale gives a narrow band that misses the truth most of the time.',
   },
   'logistic-regression': {
     difficulty: 'beginner',
@@ -2246,7 +2259,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'loss-functions-likelihoods', 'expected-value-variance', 'entropy',
     'cross-entropy', 'sampling-strategies', 'initialization',
   ],
-  bayes: ['conditional-probability', 'bayes-rule-ml'],
+  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes'],
   'roc-pr': ['roc-pr-curves'],
   calibration: [
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',

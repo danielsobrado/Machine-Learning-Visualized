@@ -974,4 +974,126 @@ return results;`,
 }`,
     explanation: 'Constant vectors carry no rank variance, so correlation is undefined and set to 0.',
   },
+  {
+    id: 'gp-kernel',
+    stepLabel: '83.1',
+    group: 'GP posterior step',
+    title: 'RBF kernel value',
+    description: 'Return the RBF covariance between a and b for the given lengthscale and signal sd.',
+    concept: 'The kernel is the prior over functions.',
+    objective: 'Decay covariance with distance in lengthscales.',
+    difficulty: 'warmup',
+    starterCode: `function rbfKernel(a, b, lengthscale, signal) {
+  // TODO: signal variance at zero distance, decaying with scaled distance.
+  return 0;
+}`,
+    solution: `function rbfKernel(a, b, lengthscale, signal) {
+  const r = (a - b) / lengthscale;
+  return signal * signal * Math.exp(-0.5 * r * r);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('zero distance', rbfKernel(0.3, 0.3, 0.2, 1.5), 2.25);
+check('one lengthscale', rbfKernel(0, 0.2, 0.2, 1), Math.exp(-0.5));
+return results;`,
+    hints: ['Distance measured in lengthscales decides the decay.', 'At zero distance the value is the signal variance.'],
+    explanation: 'Lengthscale is the distance over which the function decorrelates; signal sd is the prior spread.',
+  },
+  {
+    id: 'gp-posterior-one',
+    stepLabel: '83.2',
+    group: 'GP posterior step',
+    title: 'Posterior from one observation',
+    description: 'One noiseless observation y at x=0, RBF lengthscale 0.5, signal 1. Return { mean, sd } at the given x.',
+    concept: 'Conditioning pins the function near data.',
+    objective: 'Blend the observation by kernel weight and shrink the sd.',
+    difficulty: 'warmup',
+    starterCode: `function posteriorOne(y, x) {
+  // TODO: weight the observation by its kernel correlation with x.
+  return { mean: 0, sd: 1 };
+}`,
+    solution: `function posteriorOne(y, x) {
+  const k = Math.exp(-0.5 * (x / 0.5) ** 2);
+  return { mean: k * y, sd: Math.sqrt(Math.max(0, 1 - k * k)) };
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+const at = posteriorOne(2, 0);
+check('mean at observation', at.mean, 2);
+check('sd at observation', at.sd, 0);
+const far = posteriorOne(2, 5);
+check('mean far away', Math.round(far.mean * 1e6), 0);
+check('sd far away', Math.round(far.sd * 1e6), 1000000);
+return results;`,
+    hints: ['The kernel correlation with the observed point is the weight.', 'Explained variance is the squared correlation; the rest stays.'],
+    explanation: 'Far from the observation the posterior is the prior again: mean zero, sd one.',
+  },
+  {
+    id: 'gp-ei',
+    stepLabel: '83.3',
+    group: 'GP posterior step',
+    title: 'Expected improvement',
+    description: 'Return expected improvement for minimisation given posterior mean, sd and best observed value.',
+    concept: 'EI pays for uncertainty.',
+    objective: 'Price mean and sd together against the incumbent.',
+    difficulty: 'core',
+    starterCode: `function expectedImprovement(mu, sd, best) {
+  // TODO: certain shortfall when sd is zero; otherwise weight by improvement chance.
+  return Math.max(0, best - mu);
+}`,
+    solution: `function expectedImprovement(mu, sd, best) {
+  if (sd <= 1e-12) return Math.max(0, best - mu);
+  const z = (best - mu) / sd;
+  const cdf = 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
+  const pdf = Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+  return (best - mu) * cdf + sd * pdf;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('exploration pays', expectedImprovement(0, 1, -0.1), 0.3509);
+check('certain improvement', expectedImprovement(-0.2, 0, -0.1), 0.1);
+check('certain no improvement', expectedImprovement(0.5, 0, -0.1), 0);
+return results;`,
+    hints: ['Two terms: shortfall weighted by improvement chance, plus a term paying for sd.', 'The starter is the greedy rule; it never explores.'],
+    explanation: 'A mean worse than the incumbent can still have the highest EI when its sd is large.',
+  },
+  {
+    id: 'gp-bo-pick',
+    stepLabel: '83.4',
+    group: 'GP posterior step',
+    title: 'Pick the next evaluation',
+    description: 'Given candidates with x, mu and sd, and the best observed value, return the x with highest expected improvement.',
+    concept: 'Bayesian optimization spends uncertainty where it pays.',
+    objective: 'Compose EI over candidates and pick the winner.',
+    difficulty: 'core',
+    starterCode: `function nextEvaluation(candidates, best) {
+  // TODO: score by expected improvement, not by mean alone.
+  return candidates[0].x;
+}`,
+    solution: `function nextEvaluation(candidates, best) {
+  const cdf = (z) => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
+  const pdf = (z) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+  const ei = ({ mu, sd }) => {
+    if (sd <= 1e-12) return Math.max(0, best - mu);
+    const z = (best - mu) / sd;
+    return (best - mu) * cdf(z) + sd * pdf(z);
+  };
+  return candidates.reduce((winner, c) => (ei(c) > ei(winner) ? c : winner)).x;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Object.is(actual, expected) });
+}
+check('explores', nextEvaluation([{ x: 0.2, mu: -0.5, sd: 0.05 }, { x: 0.8, mu: 0, sd: 1 }], -0.4), 0.8);
+check('exploits when certain', nextEvaluation([{ x: 0.1, mu: -1, sd: 0 }, { x: 0.9, mu: 0, sd: 0.2 }], -0.4), 0.1);
+return results;`,
+    hints: ['Reuse the EI score from the previous exercise for every candidate.', 'The lowest mean is not always the winner.'],
+    explanation: 'BO alternates exploration and exploitation automatically because EI prices both.',
+  },
 ];

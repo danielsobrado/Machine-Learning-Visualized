@@ -131,6 +131,7 @@ const EQUATION_OVERRIDES = {
   'cosine-similarity': '\\cos(\\theta)=\\frac{u\\cdot v}{\\lVert u\\rVert\\lVert v\\rVert}',
   pca: 'X_c^TX_c v_i=\\lambda_i v_i',
   dbscan: '\\text{core}(p)\\iff |N_{\\varepsilon}(p)|\\ge\\text{minPts},\\quad \\text{noise}=-1',
+  'gaussian-processes': '\\mu_*=K_*^T(K+\\sigma_n^2I)^{-1}y,\\quad \\sigma_*^2=k_{**}-K_*^T(K+\\sigma_n^2I)^{-1}K_*,\\quad EI=(f_{best}-\\mu)\\Phi(z)+\\sigma\\phi(z)',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
   'bayes-rule-ml': '\\log\\frac{P(y\\mid x)}{1-P(y\\mid x)}=\\log\\frac{P(y)}{1-P(y)}+\\log\\frac{P(x\\mid y)}{P(x\\mid \\neg y)}',
@@ -695,6 +696,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move eps and minPts across moons, blobs and varying-density data and watch fragmentation, chaining merges and noise share trade against ARI.',
     'Mistake to avoid: eps is a chosen density prior with units, not a discovered truth; one bridge merges clusters and varying density defeats every single eps.',
     'Check understanding by predicting what raising eps does to a sparse cluster next to a dense one, and why no value fixes both.',
+  ),
+  'gaussian-processes': cardSet(
+    'A Gaussian process is Bayes over functions: a kernel prior plus observations gives a posterior mean and a distance-aware sd at every input.',
+    'Think of each observation pinning a flexible sheet; near pins the sheet is certain, far away it relaxes back to the prior.',
+    'The math conditions a joint Gaussian exactly via Cholesky: mean is a kernel-weighted blend, variance reverts to signal variance far from data, and marginal likelihood scores the lengthscale.',
+    'Move lengthscale, noise and kernel and watch RMSE, 95% coverage, marginal likelihood and the EI-chosen next point move together.',
+    'Mistake to avoid: coverage of 100% from a huge band is ignorance, not calibration; a too-large lengthscale is narrow and wrong, and misspecified BO can lose to random search.',
+    'Check understanding by predicting what happens to coverage, RMSE and BO regret when the lengthscale grows far past the marginal-likelihood peak.',
   ),
   'k-means': cardSet(
     'K-means groups unlabeled points around a chosen number of centroids, assuming round, similarly sized clusters.',

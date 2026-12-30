@@ -121,6 +121,7 @@ const animationRegistry = {
   'overfitting': lazy(() => import('./overfitting')),
   'k-means': lazy(() => import('./k-means')),
   dbscan: lazy(() => import('./dbscan')),
+  'gaussian-processes': lazy(() => import('./gaussian-processes')),
   'logistic-regression': lazy(() => import('./logistic-regression')),
   'classification-metrics': lazy(() => import('./classification-metrics')),
   'roc-pr-curves': lazy(() => import('./roc-pr-curves')),

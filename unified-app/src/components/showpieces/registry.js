@@ -60,4 +60,5 @@ export const SHOWPIECE_SIMS = {
   'flash-attention': () => import('./sims/tileStream.js'),
   'jev-decision-models': () => import('./sims/decisionFan.js'),
   dbscan: () => import('./sims/densityField.js'),
+  'gaussian-processes': () => import('./sims/posteriorBand.js'),
 };
