@@ -153,6 +153,7 @@ const EQUATION_OVERRIDES = {
   'causal-graphs-dags': 'Backdoor:\\ T\\leftarrow C\\rightarrow Y,\\quad Collider:\\ T\\rightarrow S\\leftarrow U',
   'treatment-effects': 'ATE=E[Y(1)-Y(0)],\\quad CATE(x)=E[Y(1)-Y(0)\\mid X=x]',
   'propensity-scores': 'e(x)=P(T=1\\mid X=x),\\quad w_T=1/e(x),\\quad w_C=1/(1-e(x))',
+  'difference-in-differences': '\\text{DiD}=(\\bar Y_{T,post}-\\bar Y_{T,pre})-(\\bar Y_{C,post}-\\bar Y_{C,pre}),\\quad \\beta_{TWFE}=\\sum_{g,t}w_{g,t}\\tau_{g,t}',
   'time-series-forecasting-track': '\\hat{y}_{t+h}=f(y_t,y_{t-1},season(t),x_t),\\quad train[0:t]\\rightarrow test[t+1:t+h]',
   'recommender-systems-ranking-track': 'score(u,i)=p_u^Tq_i,\\quad DCG=\\sum_{r=1}^{K}\\frac{2^{rel_r}-1}{\\log_2(r+1)}',
   'ml-security-robustness-track': 'x\\prime=x+\\varepsilon\\,\\mathrm{sign}(\\nabla_x\\mathcal{L}),\\quad R_{\\mathrm{cert}}=\\sigma\\Phi^{-1}(p_A)',
@@ -368,6 +369,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Manipulate overlap, initial imbalance, and hidden bias, then price the estimand: trimming a 10% extreme stratum moves 5.6 to 4.0 exactly.',
     'Mistake to avoid: propensity methods cannot fix unmeasured confounders or missing common support, and pooled ESS hides the weak arm.',
     'Check understanding by computing effective sample size when one weight dominates the rest.',
+  ),
+  'difference-in-differences': cardSet(
+    'Difference-in-differences compares the treated change with the control change when treatment arrives at a known time and randomisation did not.',
+    'Levels may differ freely; the bet is that trends would have matched without treatment, and that counterfactual trend is never observed.',
+    'The math prices each violation against a planted ATT: slope-gap bias, anticipation and composition contamination, TWFE weights on cohort-time effects, and cluster-level inference.',
+    'Sweep trend violation, anticipation, composition, effect growth and cluster count, watching the estimate separate from ground truth.',
+    'Mistake to avoid: reading flat pretrends as proof of parallel trends, or a negative TWFE under staggered adoption as a harmful policy.',
+    'Check understanding by predicting the DiD bias from a slope gap, then explaining how TWFE can flip sign with every effect positive.',
   ),
   'probability-distributions': cardSet(
     'Probability distributions solve the problem of describing uncertainty over possible outcomes instead of treating one observed value as the whole story.',

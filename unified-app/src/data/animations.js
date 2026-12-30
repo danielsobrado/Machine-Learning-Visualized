@@ -370,6 +370,7 @@ export const categories = [
       { id: 'causal-graphs-dags', name: 'Causal Graphs: Adjustment Has a Price', icon: Network, description: 'Adjustment bias priced exactly, Markov equivalence, instruments and front door' },
       { id: 'treatment-effects', name: 'Treatment Effects: Assignment Is Not Take-Up', icon: Users, description: 'ATE, ATT, CATE and LATE priced exactly: selection bias, noncompliance, per-protocol traps and exclusion violations' },
       { id: 'propensity-scores', name: 'Propensity Scores: Overlap Is the Estimand', icon: Scale, description: 'Extreme weights, per-arm ESS, trimming and overlap estimands, matching calipers and doubly robust bias priced exactly' },
+      { id: 'difference-in-differences', name: 'Difference-in-Differences: Parallel Trends Is the Estimand', icon: TrendingUp, description: 'Planted ATT priced exactly: trend-violation bias, pretrend-test low power, anticipation and composition contamination, staggered TWFE negative weights and few-cluster inference' },
     ],
   },
   {
@@ -568,6 +569,7 @@ export const curriculumTracks = [
       'causal-graphs-dags',
       'treatment-effects',
       'propensity-scores',
+      'difference-in-differences',
       'classification-metrics',
       'calibration',
       'data-leakage-deep-dive',
@@ -1241,6 +1243,18 @@ const CURRICULUM_OVERRIDES = {
       'Price trimming, matching and overlap weighting as estimand changes under heterogeneous effects, and read ESS per arm',
     ],
     commonMisconception: 'Trimming extreme propensities is not a free repair: it changes which population the estimate describes.',
+  },
+  'difference-in-differences': {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['causal-graphs-dags', 'treatment-effects', 'propensity-scores'],
+    learningObjectives: [
+      'Price trend-violation, anticipation and composition bias against a planted ATT',
+      'Explain why flat pretrends are weak evidence and conditioning on them keeps the bias',
+      'Recognise staggered TWFE negative weighting and use cohort-time comparisons instead',
+      'Cluster inference at the assignment level and handle few clusters honestly',
+    ],
+    commonMisconception: 'Flat pretrends prove parallel trends, and TWFE always estimates an ATT; here a bias worth 45% of the ATT passes the pretest most of the time, and TWFE flips sign while every effect is positive.',
   },
   'time-series-forecasting-track': {
     difficulty: 'intermediate',
@@ -2381,7 +2395,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   tree: ['tree-ensembles', 'moe', 'frontier-moe-systems', 'bloom-filter'],
   dag: [
     'confounding-simpsons-paradox', 'causal-graphs-dags', 'treatment-effects',
-    'propensity-scores', 'ab-testing-foundations', 'power-sample-size',
+    'propensity-scores', 'difference-in-differences', 'ab-testing-foundations', 'power-sample-size',
     'sequential-testing-peeking', 'cuped-variance-reduction',
   ],
   'neural-network': [

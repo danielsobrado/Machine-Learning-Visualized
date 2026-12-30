@@ -29657,6 +29657,78 @@ CONCEPT_MAPS['model-based-rl-mcts'] = makeTargetedConceptMap('model-based-rl-mct
   ],
 });
 
+CONCEPT_MAPS['difference-in-differences'] = makeTargetedConceptMap('difference-in-differences', {
+  short: 'Compare the treated change with the control change; levels may differ, the bet is parallel counterfactual trends.',
+  intuition: 'Two runners on different laps: DiD trusts they were gaining at the same rate, and credits any extra gain after the intervention to it.',
+  formula: 'DiD = (Ybar_T,post - Ybar_T,pre) - (Ybar_C,post - Ybar_C,pre); TWFE beta = sum w(g,t) tau(g,t)',
+  why: 'Policy often arrives for one group at a known time without randomisation; DiD is the standard way to price it.',
+  trap: 'Flat pretrends prove nothing when the pretest is weak, and staggered TWFE can flip sign with every effect positive.',
+  practice: 'Price the bias from a slope gap of 0.1 over four periods, then find the negative TWFE weights.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('difference-in-differences', 'dag-prereq', 'Assumptions before estimates', 'causal-graphs-dags', {
+      short: 'A DAG states which paths must be blocked; DiD states a trend assumption no graph of levels can verify.',
+      intuition: 'Both are assumption-first methods: the estimate is only as good as the untestable claim behind it.',
+      trap: 'Treating a clean adjustment set as evidence for parallel trends, or the reverse.',
+      practice: 'Name the assumption each method needs that the data cannot check.',
+    }),
+    linkedSimpleNode('difference-in-differences', 'att-prereq', 'The ATT is the target', 'treatment-effects', {
+      short: 'DiD estimates the effect on the treated, not the ATE; who adopted decides whose effect it is.',
+      intuition: 'The control group only supplies a trend, never an effect.',
+      trap: 'Reporting a DiD estimate as the effect of rolling the policy out to everyone.',
+      practice: 'Say whose potential outcomes the counterfactual trend describes.',
+    }),
+  ],
+  mechanism: [
+    linkedSimpleNode('difference-in-differences', 'overlap-mechanism', 'Weighting meets trends', 'propensity-scores', {
+      short: 'Propensity weighting balances who is compared; DiD balances how they were trending. Doubly robust DiD does both.',
+      intuition: 'Matching on levels does not match on slopes unless pretrends enter the score.',
+      trap: 'Assuming covariate balance in levels buys parallel trends.',
+      practice: 'Check balance in pre-period changes, not only in levels.',
+    }),
+    simpleNode('difference-in-differences', 'twfe-mechanism', 'TWFE averages 2x2 comparisons', {
+      short: 'Staggered TWFE averages clean early-vs-not-yet comparisons with forbidden late-vs-already-treated ones.',
+      intuition: 'The already-treated control group is still gaining from its own effect, so subtracting its change subtracts effect.',
+      formula: 'beta = sum w(g,t) tau(g,t), sum w = 1, some w < 0',
+      trap: 'Reading TWFE as a convex average of cohort effects under dynamic effects.',
+      practice: 'Find which cohort-time cells carry negative weight and why.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('difference-in-differences', 'pretest-intuition', 'Flat pretrends are mostly low power', {
+      short: 'A slope gap biasing DiD by 45% of the ATT passed the pretest about 86% of the time in the seeded panel.',
+      intuition: 'The pretest asks a weak question loudly; passing it is near-silence, not proof.',
+      trap: 'Screening studies on pretrend significance and keeping the bias in the survivors.',
+      practice: 'Report sensitivity to a slope gap instead of a pretest p-value.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('difference-in-differences', 'bias-code', 'Bias is slope gap times distance', {
+      short: 'Trend bias equals the slope gap times the distance between pre and post mean periods.',
+      intuition: 'Longer post windows amplify a given trend violation; the gap compounds like interest.',
+      code: 'bias = delta * (meanPostT - meanPreT)',
+      trap: 'Judging a slope gap by how it looks over the short pre-period.',
+      practice: 'Price delta 0.1 with pre mean 1.5 and post mean 5.5.',
+    }),
+  ],
+  traps: [
+    simpleNode('difference-in-differences', 'signflip-trap', 'Negative TWFE, positive effects', {
+      short: 'With effects growing 1.5 per exposure period, TWFE reads -0.20 against a true ATT of 4.00.',
+      intuition: 'The optimiser is not broken; the average is. Negative weights on long-run effects outweigh the rest.',
+      trap: 'Concluding the policy harmed people from a TWFE sign under staggered timing.',
+      practice: 'Recompute with cohort-time effects against not-yet-treated controls.',
+    }),
+  ],
+  'used-later': [
+    simpleNode('difference-in-differences', 'cluster-link', 'Clusters are the sample size', {
+      short: 'Policy assigned to 10 clusters: naive SEs reject a true null about 58% of the time; cluster-t is near nominal.',
+      intuition: 'A thousand units in ten clusters carry ten independent shocks, not a thousand.',
+      trap: 'Adding units per cluster to fix inference that only more clusters can fix.',
+      practice: 'Cluster at the assignment level and use G-2 degrees of freedom.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

@@ -1354,4 +1354,122 @@ return results;`,
 }`,
     explanation: 'This toy check is not full d-separation, but it reinforces the adjustment-set idea.',
   },
+  {
+    id: 'did-two-by-two',
+    stepLabel: '77.1',
+    group: 'Difference-in-differences step',
+    title: 'Two-by-two DiD',
+    description: 'Return the difference-in-differences estimate from treated and control means before and after adoption.',
+    concept: 'Levels cancel; the estimate compares the two groups changes.',
+    objective: 'Subtract the control change from the treated change.',
+    difficulty: 'warmup',
+    starterCode: `function didEstimate(treatedPre, treatedPost, controlPre, controlPost) {
+  // TODO: treated change minus control change.
+  return treatedPost - treatedPre;
+}`,
+    solution: `function didEstimate(treatedPre, treatedPost, controlPre, controlPost) {
+  return (treatedPost - treatedPre) - (controlPost - controlPre);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('planted ATT', didEstimate(12.45, 15.15, 10.45, 11.65), 1.5);
+check('common trend only', didEstimate(10, 13, 8, 11), 0);
+check('level gap cancels', didEstimate(5, 5, 5, 6), -1);
+return results;`,
+    hints: ['Each group contributes its own change over time.', 'The control change is the counterfactual trend.'],
+    explanation: 'A before-after contrast credits common trends to the policy; DiD subtracts them.',
+  },
+  {
+    id: 'did-event-study',
+    stepLabel: '77.2',
+    group: 'Difference-in-differences step',
+    title: 'Event-study coefficient',
+    description: 'treated and control hold group means by period, adopt is the first treated period, k a period relative to adoption. Return the coefficient at k normalised at the period just before adoption.',
+    concept: 'Pre coefficients near zero are weak evidence; the reference period choice matters.',
+    objective: 'Anchor both paths at adopt - 1 and compare changes to adopt + k.',
+    difficulty: 'warmup',
+    starterCode: `function eventStudyCoef(treated, control, adopt, k) {
+  // TODO: change since the reference period, treated minus control.
+  return 0;
+}`,
+    solution: `function eventStudyCoef(treated, control, adopt, k) {
+  const ref = adopt - 1;
+  const t = adopt + k;
+  return (treated[t] - treated[ref]) - (control[t] - control[ref]);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+const treated = [12, 12.3, 12.6, 12.9, 14.7, 15];
+const control = [10, 10.3, 10.6, 10.9, 11.2, 11.5];
+check('impact period', eventStudyCoef(treated, control, 4, 0), 1.5);
+check('pre period flat', eventStudyCoef(treated, control, 4, -2), 0);
+check('reference is zero', eventStudyCoef(treated, control, 4, -1), 0);
+return results;`,
+    hints: ['The reference period is adopt - 1 for both paths.', 'Relative period k lands at adopt + k.'],
+    explanation: 'Anticipation in the reference period shifts every coefficient, pre and post alike.',
+  },
+  {
+    id: 'did-staggered-diagnosis',
+    stepLabel: '77.3',
+    group: 'Difference-in-differences step',
+    title: 'Negative TWFE weight',
+    description: 'weights holds TWFE weights on cohort-time effects. Return the total of the negative weights, keeping their sign.',
+    concept: 'TWFE weights sum to one but need not be positive under staggered timing.',
+    objective: 'Sum only the weights below zero.',
+    difficulty: 'core',
+    starterCode: `function negativeWeight(weights) {
+  // TODO: total of the negative weights.
+  return 0;
+}`,
+    solution: `function negativeWeight(weights) {
+  return weights.filter((w) => w < 0).reduce((sum, w) => sum + w, 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('lesson weights', negativeWeight([0.333, 0.333, 0.333, -0.2, -0.2, -0.2, 0.2, 0.2, 0.2]), -0.6);
+check('all positive', negativeWeight([0.5, 0.5]), 0);
+check('single negative', negativeWeight([1.2, -0.2]), -0.2);
+return results;`,
+    hints: ['Positive weights do not offset the diagnosis; exclude them.', 'Keep the sign so the total reads as a negative share.'],
+    explanation: 'Negative weight on long-run effects is how TWFE flips sign while every effect is positive.',
+  },
+  {
+    id: 'did-design-choice',
+    stepLabel: '77.4',
+    group: 'Difference-in-differences step',
+    title: 'Choose a design under trend sensitivity',
+    description: 'candidates holds designs with estimate, slopeGap, distance and se. Return the index with the best worst-case lower bound: estimate minus trend-bias bound minus 1.96 standard errors. First index wins a tie.',
+    concept: 'A headline estimate must be discounted by the trend violation it cannot withstand.',
+    objective: 'Penalise each design by its own bias bound and uncertainty margin.',
+    difficulty: 'core',
+    starterCode: `function chooseDesign(candidates) {
+  // TODO: worst-case lower bound per design, then the best index.
+  return 0;
+}`,
+    solution: `function chooseDesign(candidates) {
+  let best = 0;
+  let bestScore = -Infinity;
+  candidates.forEach((candidate, index) => {
+    const score = candidate.estimate - candidate.slopeGap * candidate.distance - 1.96 * candidate.se;
+    if (score > bestScore) { bestScore = score; best = index; }
+  });
+  return best;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('robust design wins', chooseDesign([{ estimate: 1.9, slopeGap: 0.1, distance: 4, se: 0.2 }, { estimate: 1.5, slopeGap: 0.02, distance: 4, se: 0.15 }]), 1);
+check('clean estimate wins', chooseDesign([{ estimate: 2, slopeGap: 0, distance: 4, se: 0.1 }, { estimate: 1, slopeGap: 0, distance: 4, se: 0.1 }]), 0);
+check('single candidate', chooseDesign([{ estimate: 0.5, slopeGap: 0.2, distance: 3, se: 0.3 }]), 0);
+return results;`,
+    hints: ['Each design penalty comes from its own slope gap and distance.', 'Compare worst cases, not headline estimates.'],
+    explanation: 'Sensitivity bounds replace the pretest verdict: state how large a slope gap the conclusion survives.',
+  },
 ];

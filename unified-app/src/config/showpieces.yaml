@@ -1326,3 +1326,14 @@ model-based-rl-mcts:
     seed: 7
     aspect: 1.7
     seconds: 6
+difference-in-differences:
+  title: Parallel trends is the estimand, not a pretest
+  caption: Exact group means from the lesson toy panel with a planted ATT, gold treated, sky control, dashed counterfactual under parallel trends; no noise, so the bias readout is exact, not estimated. Raise the trend violation and watch the pre-period lines stop being parallel while the credited gap grows past the true ATT; anticipation leaks part of the effect into the last pre period.
+  controls:
+    - { id: att, type: range, label: True ATT, min: 0, max: 3, step: 0.1, value: 1.5, digits: 1 }
+    - { id: trendViolation, type: range, label: Trend violation per period, min: -0.2, max: 0.2, step: 0.01, value: 0, digits: 2 }
+    - { id: anticipation, type: range, label: Anticipation share, min: 0, max: 1, step: 0.05, value: 0, digits: 2 }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

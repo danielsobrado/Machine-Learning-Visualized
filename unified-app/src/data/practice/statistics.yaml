@@ -1345,3 +1345,106 @@ propensity-scores:
           return { low, high, dropped };
         hint: "The range starts at the larger of the two minimums."
         learned: "In the example half of the people have no counterpart. The result then only holds for the other half, and you should say so."
+difference-in-differences:
+  recall:
+    - ["What does difference-in-differences compare?", "The treated group's change over time minus the control group's change, so fixed level gaps and common shocks cancel."]
+    - ["What is the parallel-trends assumption?", "Without treatment, the treated group's outcome would have changed by the same amount as the control group's; levels may differ freely."]
+    - ["Which effect does DiD estimate, ATT or ATE?", "The ATT: the effect on those who adopted, with the control group supplying only the counterfactual trend."]
+    - ["Why do flat pretrends not prove parallel trends?", "Pretrend tests are often low-powered; a slope gap biasing the estimate by 45% of the ATT passed about 86% of the time in the lesson panel."]
+    - ["What does anticipation do to an event study?", "Effect leaking into the reference period shifts every coefficient: earlier pre coefficients go negative and post coefficients shrink."]
+    - ["How can composition change fake an effect?", "If the treated post sample contains more high-outcome types, the mean rises with no individual outcome changing at all."]
+    - ["Why can staggered TWFE flip sign?", "It averages in late-vs-already-treated comparisons and puts negative weights on the early cohort's long-run effects when effects grow with exposure."]
+    - ["What do cohort-time estimators refuse to do?", "Extrapolate cells with no not-yet-treated control; they aggregate only identified cohort-time effects with explicit weights."]
+    - ["Why cluster standard errors at the assignment level?", "Units in a cluster share shocks, so they are not independent; with few clusters even cluster-robust z over-rejects and t with G-2 degrees of freedom or a wild bootstrap is needed."]
+  path:
+    - ask: Treated units start 2 points above control and stay 2 points above, both trending up equally, with no policy effect. What does DiD return?
+      pick: Zero, because the level gap cancels in the double difference
+      not:
+        - ['Two, because the treated group is ahead by that much throughout', 'That is the level gap DiD differences away; only changes enter the estimate.']
+        - ['The common trend, because both groups rose over the window', 'The control change is subtracted, so common movement cancels as well.']
+      why: DiD differences away fixed levels and common shocks. What it cannot difference away is a difference in trends.
+    - ask: The treated group was already trending slightly faster before adoption. Through what mechanism does that reach the estimate?
+      pick: The slope gap keeps compounding between pre and post means
+      not:
+        - ['The level gap at adoption is mistaken for a treatment jump', 'Levels cancel; it is the diverging slope, carried into the post window, that biases DiD.']
+        - ['The control group absorbs part of the treated effect over time', 'That is spillover, a different violation; here the control trend is simply the wrong counterfactual.']
+      why: Bias equals the slope gap times the distance between pre and post mean periods, so longer post windows amplify a given violation.
+    - ask: 'The true ATT is {att}, the treated slope exceeds the control slope by {d} per period, the pre mean period is {pre} and the post mean period is {post}. What does DiD estimate?'
+      with: { att: [1.5, 2], d: [0.1, 0.05], pre: [1.5, 1], post: [5.5, 4] }
+      answer: att + d * (post - pre)
+      digits: 2
+      traps: { 'att + d': 'That prices one period of slope gap; the gap compounds over the whole pre-to-post distance.', 'att + d * post': 'The clock starts at the pre mean period, not at period zero.', 'd * (post - pre)': 'That is the bias alone; the estimate also contains the true ATT.' }
+      steps: ['The pre-to-post distance is {post} minus {pre}, which is {= post-pre} periods.', 'A slope gap of {d} over that distance adds {= d*(post-pre)} of bias.', 'Estimate is ATT plus bias: {att} plus {= d*(post-pre)} gives {= att+d*(post-pre)}.']
+    - ask: Every cohort-time effect is positive and growing, yet TWFE under staggered adoption comes out negative. What is the sound diagnosis?
+      pick: Negative weights on early long-run effects dominate the average
+      not:
+        - ['The policy harmed late adopters enough to outweigh early gains', 'Every planted effect is positive here; the sign flip is an artefact of the estimator weights.']
+        - ['Pretrends must have been violated for the estimate to flip', 'Trends are parallel in this panel; staggered timing with dynamic effects alone breaks TWFE.']
+      why: Late-vs-already-treated comparisons subtract the early cohort effect growth, putting negative weight on its long-run cells. In the lesson panel TWFE reads -0.20 against a true ATT of 4.00.
+    - ask: You must report an effect from a staggered rollout assigned to 10 clusters, with suggestive but flat pretrends. What is the sound design?
+      pick: Cohort-time effects on identified cells, clustered t inference, slope sensitivity
+      not:
+        - ['TWFE with unit-level standard errors, since pretrends look flat', 'TWFE weights can flip the sign, naive SEs reject true nulls most of the time, and flat pretrends are weak evidence.']
+        - ['Drop the early cohort so TWFE only compares late adopters', 'That changes the estimand, wastes the clean early comparisons, and still leaves inference at the wrong level.']
+      why: Use not-yet-treated controls where they exist, say which cells are unidentified, cluster at the assignment level with few-cluster corrections, and report sensitivity to a slope gap instead of a pretest verdict.
+  build:
+    title: Choose the design that survives a trend violation
+    task: 'candidates holds designs, each with estimate, slopeGap (the largest trend violation per period you must withstand), distance (pre-to-post mean distance) and se (cluster-level standard error). Return the index of the design with the best worst-case lower bound: estimate minus its trend-bias bound minus 1.96 standard errors. First index wins a tie.'
+    fn: chooseDesign(candidates)
+    example: [[[{ estimate: 1.9, slopeGap: 0.1, distance: 4, se: 0.2 }, { estimate: 1.5, slopeGap: 0.02, distance: 4, se: 0.15 }]], 1]
+    more: [[[{ estimate: 2, slopeGap: 0, distance: 4, se: 0.1 }, { estimate: 1, slopeGap: 0, distance: 4, se: 0.1 }]], [[{ estimate: 0.5, slopeGap: 0.2, distance: 3, se: 0.3 }]]]
+    hints: ['Each design is penalised by its own trend-bias bound, not a shared one.', 'The bias bound grows with the pre-to-post distance, so distance belongs in the penalty.', 'Compare worst cases, not headline estimates; the flashier estimate should lose.']
+    solution: |
+      let best = 0;
+      let bestScore = -Infinity;
+      candidates.forEach((candidate, index) => {
+        const score = candidate.estimate - candidate.slopeGap * candidate.distance - 1.96 * candidate.se;
+        if (score > bestScore) { bestScore = score; best = index; }
+      });
+      return best;
+  drills:
+    warmups:
+      did-two-by-two:
+        task: "Return the difference-in-differences estimate from treated and control means before and after adoption."
+        hint: "Each group contributes its own change; the estimate compares the two changes."
+      did-event-study:
+        task: "Return one event-study coefficient from treated and control mean paths, an adoption period and a relative period."
+        hint: "Anchor both paths at the period just before adoption, then compare changes."
+      did-staggered-diagnosis:
+        task: "Return the total negative weight in a list of TWFE cohort-time weights."
+        hint: "Only weights below zero count, and they keep their sign in the total."
+      did-design-choice:
+        task: "Return the design index with the best worst-case lower bound under a trend violation."
+        hint: "Subtract each design own bias bound and uncertainty margin before comparing."
+    steps:
+      - title: "One event-study coefficient"
+        task: "treated and control hold group means by period, adopt is the first treated period, and k is a period relative to adoption. Return the event-study coefficient at k, normalised so the period just before adoption is zero."
+        fn: "eventStudyCoef(treated, control, adopt, k)"
+        example: [[[12, 12.3, 12.6, 12.9, 14.7, 15], [10, 10.3, 10.6, 10.9, 11.2, 11.5], 4, 0], 1.5]
+        more: [[[12, 12.3, 12.6, 12.9, 14.7, 15], [10, 10.3, 10.6, 10.9, 11.2, 11.5], 4, -2], [[12, 12.4, 12.8, 13.2, 14.9, 15.3], [10, 10.3, 10.6, 10.9, 11.2, 11.5], 4, 1]]
+        solution: |
+          const ref = adopt - 1;
+          const t = adopt + k;
+          return (treated[t] - treated[ref]) - (control[t] - control[ref]);
+        hint: "Both paths are anchored at the same reference period; compare how far each has moved since."
+        learned: "Normalising at k=-1 is a choice with consequences: anticipation in that period shifts every coefficient."
+      - title: "The estimate that forgets the control group"
+        task: "didEstimate should return the difference-in-differences estimate from treated and control means before and after adoption. It currently credits the whole treated change to the policy."
+        fn: "didEstimate(treatedPre, treatedPost, controlPre, controlPost)"
+        example: [[12.45, 15.15, 10.45, 11.65], 1.5]
+        more: [[10, 13, 8, 9], [5, 5, 5, 6]]
+        broken: |
+          return treatedPost - treatedPre;
+        solution: |
+          return (treatedPost - treatedPre) - (controlPost - controlPre);
+        hint: "Which arguments are not used, and what would have happened without the policy?"
+        learned: "A before-after contrast credits common trends to the policy; the control change is the counterfactual trend."
+      - title: "Worst-case bound under a slope gap"
+        task: "estimate is a DiD estimate, slopeGap the largest trend violation per period to withstand, distance the pre-to-post mean distance, and se the cluster-level standard error. Return the worst-case lower bound for the effect."
+        fn: "sensitivityBound(estimate, slopeGap, distance, se)"
+        example: [[1.9, 0.1, 4, 0.2], 1.108]
+        more: [[1.5, 0, 4, 0.15], [0.5, 0.2, 3, 0.3]]
+        solution: |
+          return estimate - slopeGap * distance - 1.96 * se;
+        hint: "The trend penalty compounds over the distance; the uncertainty margin is the usual two-sided one."
+        learned: "Sensitivity bounds replace the pretest verdict: state how large a slope gap the conclusion survives."

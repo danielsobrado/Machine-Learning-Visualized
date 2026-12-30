@@ -1680,6 +1680,7 @@ test('experimentation and causal ML promotes the full causal roadmap into active
     'causal-graphs-dags',
     'treatment-effects',
     'propensity-scores',
+    'difference-in-differences',
   ];
   const track = curriculumTracks.find((candidate) => candidate.id === 'experimentation-causal-ml');
   assert.ok(animation, 'A/B testing foundations should be active');
@@ -1711,6 +1712,7 @@ test('experimentation and causal ML promotes the full causal roadmap into active
     'causal-graphs-dags',
     'treatment-effects',
     'propensity-scores',
+    'difference-in-differences',
     'classification-metrics',
     'calibration',
     'data-leakage-deep-dive',

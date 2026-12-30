@@ -46,6 +46,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['mcmc'],
   ['tsne-umap'],
   ['model-based-rl-mcts'],
+  ['difference-in-differences'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

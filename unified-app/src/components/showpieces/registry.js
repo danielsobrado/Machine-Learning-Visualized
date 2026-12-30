@@ -69,4 +69,5 @@ export const SHOWPIECE_SIMS = {
   'mcmc': () => import('./sims/chainWander.js'),
   'tsne-umap': () => import('./sims/neighbourSettle.js'),
   'model-based-rl-mcts': () => import('./sims/searchTree.js'),
+  'difference-in-differences': () => import('./sims/parallelTrends.js'),
 };

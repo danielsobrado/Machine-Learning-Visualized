@@ -156,6 +156,7 @@ const animationRegistry = {
   'causal-graphs-dags': lazy(() => import('./causal-graphs-dags')),
   'treatment-effects': lazy(() => import('./treatment-effects')),
   'propensity-scores': lazy(() => import('./propensity-scores')),
+  'difference-in-differences': lazy(() => import('./difference-in-differences')),
   'maximum-likelihood-estimation': lazy(() => import('./maximum-likelihood-estimation')),
   'loss-functions-likelihoods': lazy(() => import('./loss-functions-likelihoods')),
   'entropy': lazy(() => import('./entropy')),

@@ -109,6 +109,18 @@ export const conceptComparisons = [
     glossaryTerms: [],
   },
   {
+    id: 'did-vs-propensity',
+    lessonIds: ['difference-in-differences', 'propensity-scores', 'treatment-effects'],
+    title: 'Parallel trends vs overlap',
+    left: 'DiD: same trend, different levels',
+    right: 'Propensity: same covariates, different assignment',
+    leftSummary: 'DiD differences away fixed level gaps and bets the treated trend would have matched the control trend; pretrends test that bet only weakly, and staggered TWFE can average effects with negative weights.',
+    rightSummary: 'Propensity methods reweight or match on observed covariates and bet on no unmeasured confounding with overlap; trimming quietly changes the estimand.',
+    commonMistake: 'Treating flat pretrends as proof of parallel trends, or covariate balance in levels as a substitute for either assumption.',
+    diagnostic: 'Ask which untestable claim carries the estimate, then price sensitivity to a slope gap or a hidden confounder.',
+    glossaryTerms: [],
+  },
+  {
     id: 'dbscan-vs-kmeans',
     lessonIds: ['dbscan', 'k-means'],
     title: 'Density clusters vs centroid clusters',
