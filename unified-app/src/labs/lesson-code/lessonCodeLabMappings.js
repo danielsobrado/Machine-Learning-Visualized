@@ -132,6 +132,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'k-means': { source: 'core', groups: ['K-means iteration'] },
   dbscan: { source: 'core', groups: ['Density clustering'] },
   'em-gaussian-mixtures': { source: 'core', groups: ['Mixture EM step'] },
+  'graph-neural-networks': { source: 'nn', groups: ['Message passing step'] },
   'gaussian-processes': { source: 'prob', groups: ['GP posterior step'] },
   'knn-naive-bayes-svm': { source: 'core', groups: ['kNN predict'] },
   'tree-ensembles': { source: 'core', groups: ['Ensemble predict'] },

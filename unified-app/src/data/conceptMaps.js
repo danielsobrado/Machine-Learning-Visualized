@@ -29135,6 +29135,79 @@ CONCEPT_MAPS['em-gaussian-mixtures'] = makeTargetedConceptMap('em-gaussian-mixtu
   ],
 });
 
+
+CONCEPT_MAPS['graph-neural-networks'] = makeTargetedConceptMap('graph-neural-networks', {
+  short: 'A GNN updates each node by aggregating neighbour embeddings; depth widens the receptive field one hop per layer.',
+  intuition: 'Gossip rounds: everyone averages what neighbours believe until the graph agrees and identity is spent.',
+  formula: 'H(l+1) = sigma(D^-1/2 A D^-1/2 H(l) W(l)), energy = mean over edges of ||h_i - h_j||^2',
+  why: 'Graphs are the data structure of molecules, citations, fraud rings and recommenders; message passing is how models read them.',
+  trap: 'Deep failure is not underfitting: oversmoothing, oversquashing and the WL ceiling are aggregation limits.',
+  practice: 'Predict accuracy, energy and rank at layer 16 before dragging depth there.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('graph-neural-networks', 'attention-prereq', 'Attention weights', 'self-attention', {
+      short: 'Self-attention learns a complete graph per input; GAT restricts attention to existing edges.',
+      intuition: 'A GNN is attention with a fixed sparsity pattern given by the graph.',
+      trap: 'Paying quadratic attention cost when the graph already says who may talk.',
+      practice: 'Compare GAT and GCN layer-1 accuracy on heterophilic labels.',
+    }),
+    linkedSimpleNode('graph-neural-networks', 'pagerank-prereq', 'Diffusion', 'pagerank', {
+      short: 'PageRank is message passing with no features: repeated neighbour averaging to a stationary distribution.',
+      intuition: 'Oversmoothing is convergence to that same stationary limit, features included.',
+      trap: 'Treating the stationary limit as a representation; it has forgotten the input.',
+      practice: 'Watch energy and rank approach the diffusion limit as depth grows.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('graph-neural-networks', 'aggregate-mechanism', 'Aggregate, then update', {
+      short: 'GCN weights by degree, GAT by feature agreement, GraphSAGE by a sampled subset.',
+      intuition: 'The weighting rule is the homophily assumption made explicit.',
+      formula: 'h_i = sum_j P_ij h_j, P row-stochastic',
+      trap: 'Uniform averaging when neighbours systematically disagree.',
+      practice: 'Switch aggregation on the heterophilic graph and read layer 1.',
+    }),
+    simpleNode('graph-neural-networks', 'depth-mechanism', 'Depth is a budget', {
+      short: 'Each layer buys one hop of reach and spends identity; past saturation it only mixes.',
+      intuition: 'Receptive field saturates in a few hops on small-world graphs.',
+      trap: 'Adding layers for long-range signal that a bridge squashes exponentially.',
+      practice: 'Read receptive field sizes against accuracy by layer.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('graph-neural-networks', 'gossip-intuition', 'Gossip rounds', {
+      short: 'Colours converge as embeddings average; rings keep the planted truth visible.',
+      intuition: 'When fill no longer matches ring, mixing has destroyed the signal.',
+      trap: 'Reading converged colours as consensus about the label.',
+      practice: 'Find the depth where fill and ring stop agreeing.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('graph-neural-networks', 'gnn-code', 'One message-passing layer', {
+      short: 'Build a row-stochastic propagation matrix, multiply, optionally teleport to the input.',
+      intuition: 'Residual teleport bounds drift from the original features.',
+      code: 'H = P @ H\nH = (1-alpha) * H + alpha * H0',
+      trap: 'Forgetting the self-loop, so a node loses its own features in one layer.',
+      practice: 'Trace sensitivity across the barbell bridge by layer.',
+    }),
+  ],
+  traps: [
+    simpleNode('graph-neural-networks', 'oversmooth-trap', 'Oversmoothing is not underfitting', {
+      short: 'Energy collapses and rank approaches one; no classifier separates identical embeddings.',
+      intuition: 'Capacity cannot un-mix neighbours after aggregation.',
+      trap: 'Training longer or wider instead of shallower or residual.',
+      practice: 'Compare layer 16 with and without residual teleport.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('graph-neural-networks', 'embeddings-link', 'Node embeddings', 'embeddings', {
+      short: 'GNN outputs are contextual embeddings: same node, different neighbourhood, different vector.',
+      intuition: 'Lookup embeddings are static; message passing makes them relational.',
+      trap: 'Reading oversmoothed embeddings as semantic similarity.',
+      practice: 'Say when a static embedding beats a propagated one.',
+    }),
+  ],
+});
+
 for (const animation of allAnimations) {
   if (!CONCEPT_MAPS[animation.id]) {
     CONCEPT_MAPS[animation.id] = makeGeneratedConceptMap(animation);

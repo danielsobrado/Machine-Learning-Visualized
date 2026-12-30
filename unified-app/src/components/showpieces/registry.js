@@ -62,4 +62,5 @@ export const SHOWPIECE_SIMS = {
   dbscan: () => import('./sims/densityField.js'),
   'gaussian-processes': () => import('./sims/posteriorBand.js'),
   'em-gaussian-mixtures': () => import('./sims/mixtureBreath.js'),
+  'graph-neural-networks': () => import('./sims/messagePassing.js'),
 };

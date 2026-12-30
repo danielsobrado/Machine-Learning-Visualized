@@ -1250,3 +1250,14 @@ em-gaussian-mixtures:
     seed: 11
     aspect: 1.7
     seconds: 6
+graph-neural-networks:
+  title: Messages flow, colours converge, identity is spent
+  caption: Exact linear message passing on seeded planted graphs with known labels. Gold pulses travel the edges while node fill (embedding evidence) converges toward one colour and the gold trace (log Dirichlet energy) only falls — oversmoothing. Ring colour is the planted label. Try heterophily, where layer 1 inverts predictions, or residual teleport, which buys identity back. This is the real aggregation, not a drawing of one.
+  controls:
+    - { id: dataset, type: choice, label: Graph, value: communities, options: [{ id: communities, label: Communities }, { id: heterophily, label: Heterophilic }, { id: barbell, label: Barbell }] }
+    - { id: method, type: choice, label: Aggregation, value: gcn, options: [{ id: gcn, label: GCN }, { id: mean, label: Mean }, { id: gat, label: GAT }, { id: sage, label: GraphSAGE }] }
+    - { id: residual, type: range, label: Residual teleport, min: 0, max: 0.5, step: 0.05, value: 0, digits: 2 }
+  sim:
+    seed: 5
+    aspect: 1.7
+    seconds: 7

@@ -123,6 +123,7 @@ const animationRegistry = {
   dbscan: lazy(() => import('./dbscan')),
   'gaussian-processes': lazy(() => import('./gaussian-processes')),
   'em-gaussian-mixtures': lazy(() => import('./em-gaussian-mixtures')),
+  'graph-neural-networks': lazy(() => import('./graph-neural-networks')),
   'logistic-regression': lazy(() => import('./logistic-regression')),
   'classification-metrics': lazy(() => import('./classification-metrics')),
   'roc-pr-curves': lazy(() => import('./roc-pr-curves')),

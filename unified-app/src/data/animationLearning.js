@@ -131,6 +131,7 @@ const EQUATION_OVERRIDES = {
   'cosine-similarity': '\\cos(\\theta)=\\frac{u\\cdot v}{\\lVert u\\rVert\\lVert v\\rVert}',
   pca: 'X_c^TX_c v_i=\\lambda_i v_i',
   dbscan: '\\text{core}(p)\\iff |N_{\\varepsilon}(p)|\\ge\\text{minPts},\\quad \\text{noise}=-1',
+  'graph-neural-networks': 'H^{(l+1)}=\\sigma(\\tilde D^{-1/2}\\tilde A\\tilde D^{-1/2}H^{(l)}W^{(l)}),\\quad E(H)=\\frac{1}{|E|}\\sum_{(i,j)\\in E}\\|h_i-h_j\\|^2',
   'em-gaussian-mixtures': 'r_{ik}=\\frac{\\pi_k\\mathcal{N}(x_i\\mid\\mu_k,\\Sigma_k)}{\\sum_j\\pi_j\\mathcal{N}(x_i\\mid\\mu_j,\\Sigma_j)},\\quad \\mu_k=\\frac{\\sum_i r_{ik}x_i}{\\sum_i r_{ik}}',
   'gaussian-processes': '\\mu_*=K_*^T(K+\\sigma_n^2I)^{-1}y,\\quad \\sigma_*^2=k_{**}-K_*^T(K+\\sigma_n^2I)^{-1}K_*,\\quad EI=(f_{best}-\\mu)\\Phi(z)+\\sigma\\phi(z)',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
@@ -697,6 +698,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move eps and minPts across moons, blobs and varying-density data and watch fragmentation, chaining merges and noise share trade against ARI.',
     'Mistake to avoid: eps is a chosen density prior with units, not a discovered truth; one bridge merges clusters and varying density defeats every single eps.',
     'Check understanding by predicting what raising eps does to a sparse cluster next to a dense one, and why no value fixes both.',
+  ),
+  'graph-neural-networks': cardSet(
+    'A graph neural network updates each node by aggregating neighbour embeddings; stacking layers widens the receptive field one hop at a time.',
+    'Think of gossip: each round everyone averages what neighbours believe, until the whole graph agrees and nobody remembers who started where.',
+    'GCN weights by degree, GAT by feature agreement, GraphSAGE by a sampled subset; repeated averaging drives Dirichlet energy to zero and embeddings to rank one.',
+    'Drag depth on planted communities and watch accuracy, energy and effective rank collapse together, then buy identity back with residual teleport.',
+    'Mistake to avoid: reading deep-GNN failure as underfitting — oversmoothing, oversquashing and the WL ceiling are aggregation limits no training removes.',
+    'Check understanding by predicting layer-1 accuracy when every neighbour has the opposite label, and what attention changes.',
   ),
   'em-gaussian-mixtures': cardSet(
     'A Gaussian mixture models data as weighted elliptical components; EM alternates soft responsibilities with weighted maximum-likelihood updates.',

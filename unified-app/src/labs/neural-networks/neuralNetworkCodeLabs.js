@@ -4311,4 +4311,117 @@ function projectBatch(patches, projector, bias) {
 }`,
     explanation: 'These helpers form a practical multimodal adapter mini-pipeline.',
   },
+
+  // --- Graph neural networks: aggregate -> layer -> energy -> residual ---
+  {
+    id: 'gnn-aggregate',
+    stepLabel: '38.1',
+    group: 'Message passing step',
+    title: 'Weighted neighbour aggregate',
+    description: 'values holds neighbour features and weights their aggregation weights. Return the weighted mean.',
+    concept: 'Aggregation weights encode who counts and how much.',
+    objective: 'Normalise by total weight, not neighbour count.',
+    difficulty: 'warmup',
+    starterCode: `function aggregate(values, weights) {
+  // TODO: shares of a total.
+  return 0;
+}`,
+    solution: `function aggregate(values, weights) {
+  const total = weights.reduce((a, w) => a + w, 0);
+  return values.reduce((a, v, i) => a + weights[i] * v, 0) / total;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('weighted toward first', aggregate([0, 10], [0.9, 0.1]), 1);
+check('equal weights', aggregate([2, 4], [0.5, 0.5]), 3);
+return results;`,
+    hints: ['The denominator is the sum of weights.'],
+    explanation: 'GCN, GAT and GraphSAGE differ only in how these weights are chosen.',
+  },
+  {
+    id: 'gnn-gcn-layer',
+    stepLabel: '38.2',
+    group: 'Message passing step',
+    title: 'One propagation layer',
+    description: 'H holds one embedding row per node and P is a row-stochastic propagation matrix. Return the embeddings after one message-passing step.',
+    concept: 'A layer is a sparse mixing of rows; depth widens reach one hop at a time.',
+    objective: 'Mix input rows by propagation weights.',
+    difficulty: 'core',
+    starterCode: `function propagateLayer(H, P) {
+  // TODO: each output row is a weighted mix of input rows.
+  return H;
+}`,
+    solution: `function propagateLayer(H, P) {
+  return H.map((row, i) => row.map((_, d) =>
+    P[i].reduce((sum, weight, j) => sum + weight * H[j][d], 0)));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+const out = propagateLayer([[1, 0], [0, 1]], [[0.5, 0.5], [0.25, 0.75]]);
+check('first row mixes evenly', out[0][0], 0.5);
+check('second row keeps identity', out[1][1], 0.75);
+return results;`,
+    hints: ['Row i of P says how much of every input row lands in output row i.'],
+    explanation: 'Repeating this step is the whole oversmoothing story: rows converge to one shared vector.',
+  },
+  {
+    id: 'gnn-energy',
+    stepLabel: '38.3',
+    group: 'Message passing step',
+    title: 'Dirichlet energy',
+    description: 'Return the mean over edges of the squared difference between endpoint embeddings. Embeddings are 1-D values here.',
+    concept: 'Energy near zero means neighbours have become identical.',
+    objective: 'Square differences before averaging over edges.',
+    difficulty: 'core',
+    starterCode: `function dirichletEnergy(values, edges) {
+  // TODO: squared differences, averaged over edges.
+  return 0;
+}`,
+    solution: `function dirichletEnergy(values, edges) {
+  return edges.reduce((a, [u, v]) => a + (values[u] - values[v]) ** 2, 0) / edges.length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('one disagreeing edge', dirichletEnergy([0, 2], [[0, 1]]), 4);
+check('agreeing neighbours', dirichletEnergy([1, 1, 3], [[0, 1], [1, 2]]), 2);
+return results;`,
+    hints: ['Signed differences cancel; energy must be nonnegative.'],
+    explanation: 'Watching energy collapse with depth is how oversmoothing is measured, not guessed.',
+  },
+  {
+    id: 'gnn-residual',
+    stepLabel: '38.4',
+    group: 'Message passing step',
+    title: 'Residual teleport layer',
+    description: 'Compose the drills: propagate with P, then blend alpha of the original features H0 back in.',
+    concept: 'Teleport bounds drift from identity at depth.',
+    objective: 'Propagate, then blend toward the input features.',
+    difficulty: 'build',
+    starterCode: `function propagateResidual(H, P, H0, alpha) {
+  // TODO: mix first, then blend back toward H0.
+  return H;
+}`,
+    solution: `function propagateResidual(H, P, H0, alpha) {
+  return H.map((row, i) => row.map((_, d) => {
+    const mixed = P[i].reduce((sum, weight, j) => sum + weight * H[j][d], 0);
+    return (1 - alpha) * mixed + alpha * H0[i][d];
+  }));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+const out = propagateResidual([[1, 0], [0, 1]], [[0.5, 0.5], [0.25, 0.75]], [[1, 0], [0, 1]], 0.2);
+check('teleport pulls home', out[0][0], 0.6);
+check('identity partly kept', out[1][1], 0.8);
+return results;`,
+    hints: ['Blend weights must sum to one.', 'Teleport targets the original features, not the previous layer.'],
+    explanation: 'At alpha 0.2, layer 16 keeps full accuracy on planted communities instead of collapsing.',
+  },
 ];

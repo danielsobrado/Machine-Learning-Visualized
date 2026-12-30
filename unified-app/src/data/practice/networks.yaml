@@ -1566,3 +1566,103 @@ vae:
           ));
         hint: "Average the penalty for each code number."
         learned: "If all numbers are dead, the decoder ignores the code. That is posterior collapse."
+
+graph-neural-networks:
+  recall:
+    - ["What does one GNN layer compute?", "Each node aggregates neighbour embeddings (weighted by degree, attention or sampling) and updates its own; layer L sees L hops away."]
+    - ["What is oversmoothing?", "Repeated averaging drives embeddings toward one shared vector: Dirichlet energy falls to near zero, effective rank approaches one, and classes become inseparable."]
+    - ["What is oversquashing?", "Long-range information must squeeze through bottleneck nodes, so sensitivity to distant sources decays exponentially in distance."]
+    - ["Why does heterophily break plain averaging?", "Neighbours carry the opposite label, so one averaging layer flips predictions below chance; attention that can downweight dissimilar neighbours helps."]
+    - ["What does residual teleport (APPNP) do?", "Every layer mixes back a fraction alpha of the original features, bounding drift and preserving identity at depth, at the price of diluted reach."]
+    - ["How do GCN, GAT and GraphSAGE differ?", "GCN weights neighbours by degree, GAT by learned feature agreement, GraphSAGE by a fixed-size sampled subset for scalable cost."]
+    - ["What is the Weisfeiler-Leman ceiling?", "Message passing is at most as expressive as WL colour refinement: regular graphs like a 6-cycle and two triangles get identical embeddings despite different structure."]
+    - ["Why include a self-loop?", "Without it a node discards its own features every layer and bipartite graphs oscillate between partitions instead of converging."]
+    - ["How deep should a GNN be?", "As deep as the label information travels, usually 2-3 hops; past receptive-field saturation extra layers only mix and oversmooth."]
+  path:
+    - ask: A node embedding after one GNN layer is best described as what?
+      pick: A weighted mix of its own and its neighbours' previous embeddings
+      not:
+        - ['A lookup of a learned row for that node identity', 'That is a static embedding table; message passing computes the vector from the neighbourhood.']
+        - ['The average embedding of every node in the whole graph', 'One layer reaches only direct neighbours; the whole graph needs diameter-many layers.']
+      why: Aggregation is local by construction; depth is what widens the reach, one hop per layer.
+    - ask: 'A node has feature {s}. Its two neighbours have features {a} and {b}. With a self-loop and uniform mean aggregation, what is its next feature?'
+      with: { s: [3, 6], a: [0, 3], b: [6, 0] }
+      answer: (s + a + b) / 3
+      digits: 2
+      traps: { (a + b) / 2: 'That drops the self-loop; the node loses its own feature in one layer.', s + a + b: 'That is a sum, not a mean; scale then grows with degree every layer.' }
+      steps: ['Self plus both neighbours: {= s+a+b}.', 'Three contributors share the weight equally.', 'Next feature: {= (s+a+b)/3}.']
+    - ask: 'Sensitivity to a same-community source is {w}. Each bridge hop multiplies sensitivity by {f}, and the far target is {h} extra hops away. What is the cross-bridge sensitivity?'
+      with: { w: [0.1, 0.2], f: [0.1, 0.2], h: [3, 2] }
+      answer: w * f ^ h
+      digits: 5
+      traps: { w * f * h: 'Decay compounds multiplicatively per hop, not linearly in hop count.', w - f * h: 'Sensitivity is a product of propagation weights along paths, never a subtraction.' }
+      steps: ['Each extra hop multiplies by the same factor.', 'Three multiplications compound as a power.', 'Cross-bridge sensitivity: {= w * f ^ h}.']
+    - ask: Layer 1 accuracy is 19% on a graph where every neighbour has the opposite label, and layer 2 recovers to 92%. What happened?
+      pick: Averaging flipped the evidence; two-hop neighbours agree again
+      not:
+        - ['The model underfit and needs more training epochs', 'Below-chance accuracy with recovery at even depth is a sign flip, not underfitting.']
+        - ['Labels leaked into the features at layer 2', 'Two-hop neighbours genuinely share the label in a bipartite label pattern; no leak is needed.']
+      why: Heterophily inverts one averaging step; parity of depth decides the sign.
+    - ask: A 16-layer GNN on communities has near-zero Dirichlet energy and majority-class accuracy. What is the sound fix?
+      pick: Shallower depth or residual teleport to preserve identity
+      not:
+        - ['Wider layers so the classifier has more capacity', 'Capacity cannot separate embeddings that aggregation already made identical.']
+        - ['More training data from the same communities', 'Oversmoothing is a property of repeated averaging, not of sample size.']
+      why: Energy and rank collapse are aggregation limits; depth must be budgeted against identity.
+  build:
+    title: One residual message-passing layer
+    task: 'H holds one embedding row per node, P is a row-stochastic propagation matrix, H0 holds the original features and alpha is the teleport fraction. Return the embeddings after one propagation step with residual teleport.'
+    fn: propagateResidual(H, P, H0, alpha)
+    example: [[[[1, 0], [0, 1]], [[0.5, 0.5], [0.25, 0.75]], [[1, 0], [0, 1]], 0.2], [[0.6, 0.4], [0.2, 0.8]]]
+    more: [[[[2], [4]], [[1, 0], [0, 1]], [[2], [4]], 0.5], [[[0, 0]], [[1]], [[4, 2]], 0.25]]
+    hints: ['Propagate first: each output row is a weighted mix of input rows.', 'Then blend toward the original features, not toward the previous layer.', 'The two blend weights must sum to one.']
+    solution: |
+      return H.map((row, i) => row.map((_, d) => {
+        const mixed = P[i].reduce((sum, weight, j) => sum + weight * H[j][d], 0);
+        return (1 - alpha) * mixed + alpha * H0[i][d];
+      }));
+  drills:
+    warmups:
+      gnn-aggregate:
+        task: "Return the weighted mean of neighbour values with the given weights."
+        hint: "Weights are shares; normalise by their total."
+      gnn-gcn-layer:
+        task: "Return every node's next embedding after one propagation step."
+        hint: "Each output row mixes input rows by the propagation weights."
+      gnn-energy:
+        task: "Return the mean squared embedding difference across edges."
+        hint: "Square the whole difference vector, then average over edges."
+      gnn-residual:
+        task: "Return embeddings after propagation with residual teleport to the original features."
+        hint: "Mix first, then blend back toward the input features."
+    steps:
+      - title: "Weighted neighbour aggregate"
+        task: "values holds neighbour features and weights their aggregation weights. Return the weighted mean."
+        fn: "aggregate(values, weights)"
+        example: [[[0, 10], [0.9, 0.1]], 1]
+        more: [[[2, 4], [0.5, 0.5]], [[5, 5, 5], [1, 2, 3]]]
+        solution: |
+          const total = weights.reduce((a, w) => a + w, 0);
+          return values.reduce((a, v, i) => a + weights[i] * v, 0) / total;
+        hint: "The denominator is the total weight, not the neighbour count."
+        learned: "Aggregation weights are the homophily assumption: who counts, and how much."
+      - title: "Energy that forgets to square"
+        task: "dirichletEnergy should return the mean over edges of the squared difference between endpoint embeddings (1-D here). It currently averages signed differences."
+        fn: "dirichletEnergy(values, edges)"
+        example: [[[0, 2], [[0, 1]]], 4]
+        more: [[[1, 1, 3], [[0, 1], [1, 2]]], [[0, 1], [[0, 1]]]]
+        broken: |
+          return edges.reduce((a, [u, v]) => a + (values[u] - values[v]), 0) / edges.length;
+        solution: |
+          return edges.reduce((a, [u, v]) => a + (values[u] - values[v]) ** 2, 0) / edges.length;
+        hint: "Signed differences cancel; energy must be nonnegative and zero only when neighbours agree."
+        learned: "Dirichlet energy near zero is the oversmoothing alarm: neighbours have become identical."
+      - title: "Residual teleport step"
+        task: "mixed holds embeddings after propagation, original holds the input features and alpha is the teleport fraction. Return the blended embeddings."
+        fn: "teleport(mixed, original, alpha)"
+        example: [[[[0.5, 0.5]], [[1, 0]], 0.2], [[0.6, 0.4]]]
+        more: [[[[0, 0]], [[4, 2]], 0.25], [[[1, 3]], [[1, 3]], 0.5]]
+        solution: |
+          return mixed.map((row, i) => row.map((v, d) => (1 - alpha) * v + alpha * original[i][d]));
+        hint: "Blend toward the original features every layer, with weights summing to one."
+        learned: "Teleport bounds drift from identity, which is what makes deep propagation survivable."

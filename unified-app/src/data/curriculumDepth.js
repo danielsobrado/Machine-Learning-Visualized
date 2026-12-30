@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'gnn-vs-attention-pagerank',
+    lessonIds: ['graph-neural-networks', 'self-attention', 'pagerank'],
+    title: 'Fixed graph, learned weights, or pure diffusion',
+    left: 'Message passing on a given graph',
+    right: 'Attention over all pairs / PageRank diffusion',
+    leftSummary: 'A GNN aggregates only along edges: cheap and structured, but depth oversmooths, bridges oversquash, and regular graphs hit the WL ceiling.',
+    rightSummary: 'Self-attention learns the graph per input at quadratic cost; PageRank is the same diffusion with no features or learning at all.',
+    commonMistake: 'Adding layers for long-range reach; past saturation depth only mixes, and sensitivity across a bottleneck decays exponentially.',
+    diagnostic: 'Ask what each does at layer 16, on heterophilic labels, and on a 6-cycle versus two triangles.',
+    glossaryTerms: [],
+  },
+  {
     id: 'gmm-vs-kmeans',
     lessonIds: ['em-gaussian-mixtures', 'k-means', 'dbscan'],
     title: 'Soft ellipses vs hard spheres vs density',

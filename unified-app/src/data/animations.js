@@ -261,6 +261,7 @@ export const categories = [
       { id: 'conv2d', name: 'Conv2D: Equivariant, Until Stride', icon: Grid3X3, description: 'Cross-correlation, layer geometry and receptive fields, plus where equivariance breaks: stride aliasing, padding borders, dilation gridding and depthwise-separable cost' },
       { id: 'max-pooling', name: 'Max Pooling: Phase, Not Invariance', icon: Maximize, description: 'Argmax routing and discarded detail, plus where shift tolerance ends: window phase, noise bias, gradient sparsity, checkerboard aliasing and global max versus average' },
       { id: 'conv-relu', name: 'Conv + ReLU: The Gate Has a Price', icon: Box, description: 'Signed evidence gated by ReLU: polarity loss, paired filters and their dead zone, bias as threshold, dead channels, and exact batch-norm folding' },
+      { id: 'graph-neural-networks', name: 'Graph Neural Networks: Depth Is a Budget', icon: Network, description: 'Exact message passing on planted graphs: GCN/GAT/GraphSAGE aggregation, oversmoothing energy and rank collapse, oversquashing at a bridge, heterophily inversion and the WL expressivity ceiling' },
       { id: 'neural-network', name: 'Neural Network: Symmetry, Width, Depth', icon: Network, description: 'Identical units never split, depth buys linear pieces exponentially, and test error peaks at the interpolation threshold' },
       { id: 'computation-graph-backprop', name: 'Backpropagation: Cheap Gradients, Stored Graph', icon: Workflow, description: 'Reverse vs forward mode, fan-out accumulation, broadcasting, checkpointing, gradient checks' },
       { id: 'initialization', name: 'Initialization: Variance Is a Mean', icon: Sparkles, description: 'Xavier and He gains, residual-stream accumulation, correlation and finite-width spread through depth' },
@@ -864,6 +865,18 @@ const CURRICULUM_OVERRIDES = {
       'Predict why varying density defeats a single eps and choose eps from a k-distance curve',
     ],
     commonMisconception: 'DBSCAN does not discover the true number of clusters for free: eps is a density prior with units, one bridge of core points merges separate groups, and clusters of different densities cannot both be right at any single eps.',
+  },
+  'graph-neural-networks': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['self-attention', 'embeddings', 'pagerank'],
+    learningObjectives: [
+      'Compute one GCN, GAT and GraphSAGE aggregation step and say what each weight assumes',
+      'Measure oversmoothing with Dirichlet energy and effective rank against planted labels',
+      'Price oversquashing as exact Jacobian sensitivity across a bridge',
+      'Explain the heterophily inversion and the Weisfeiler-Leman expressivity ceiling',
+    ],
+    commonMisconception: 'Deeper GNNs are not underfitting when they fail: repeated averaging collapses embeddings toward one vector (oversmoothing), long-range signal squeezes through bottlenecks (oversquashing), and no depth distinguishes regular graphs that WL cannot.',
   },
   'em-gaussian-mixtures': {
     difficulty: 'intermediate',
@@ -2294,7 +2307,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   'neural-network': [
     'relu', 'leaky-relu', 'neural-network', 'computation-graph-backprop',
-    'conv2d', 'max-pooling', 'conv-relu', 'dropout-batchnorm',
+    'conv2d', 'max-pooling', 'conv-relu', 'dropout-batchnorm', 'graph-neural-networks',
     'multimodal-llm', 'omni-multimodal-architectures',
   ],
   attention: [
