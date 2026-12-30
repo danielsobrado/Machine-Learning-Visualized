@@ -1,0 +1,14 @@
+import{t as V,d as $,e as k}from"./hmmModel-C2pXIpUJ.js";import{a as B,k as C,F as I}from"./terrain-BEtCwYbK.js";const W=`#version 300 es
+precision highp float;
+uniform vec2 uResolution;
+uniform vec3 uNight;
+out vec4 outColor;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uResolution;
+  float vignette = exp(-length(uv - 0.5) * 1.4);
+  vec3 color = uNight * (0.85 + 0.5 * vignette);
+  vec2 grid = abs(fract(uv * vec2(48.0, 28.0)) - 0.5);
+  float line = 1.0 - smoothstep(0.46, 0.5, max(grid.x, grid.y));
+  color += vec3(0.45, 0.65, 0.85) * line * 0.04;
+  outColor = vec4(color, 1.0);
+}`;function G({gl:i,context:e,fontFamily:y,palette:t,params:F,config:c}){const n=B(i,I,W),T=i.createVertexArray();let a=F,A=null,o=0,l=null,h=null;const R=(c==null?void 0:c.seed)??7,M=()=>{const s=V({emissionMatch:a.emissionMatch,selfTransition:a.selfTransition});l=$({seed:R,length:a.length,params:s}),h=k({reps:200,seed:R,length:a.length,emissionMatch:a.emissionMatch,selfTransition:a.selfTransition})};return M(),{resize(s){A=s},setParams(s){s.emissionMatch===a.emissionMatch&&s.selfTransition===a.selfTransition&&s.length===a.length||(a=s,o=0,M())},restart(){o=0},finish(){o=10},update(s){return o+=s,o<7},draw(){const{width:s,height:g,pixelRatio:P}=A,S=[i.drawingBufferWidth,i.drawingBufferHeight];i.viewport(0,0,...S),i.disable(i.BLEND),i.useProgram(n.program),i.bindVertexArray(T),i.uniform2f(n.uniform.uResolution,...S),i.uniform3fv(n.uniform.uNight,C(t.night)),i.drawArrays(i.TRIANGLES,0,3),e.setTransform(P,0,0,P,0,0),e.clearRect(0,0,s,g);const d=56,N=20,p=48,u=(g-p-44)/3,v=(s-d-N)/a.length,b=r=>d+(r+.5)*v,m=r=>p+r*u+u/2,w=Math.min(a.length,o/5*a.length),L=[t.sky,t.mint,t.rose];for(let r=0;r<3;r+=1){e.font=`600 12px ${y}`,e.textAlign="right",e.fillStyle=t.steel,e.fillText(`state ${r}`,d-8,m(r)+4);for(let f=0;f<Math.floor(w);f+=1)e.globalAlpha=.06+.9*l.smoothed[f][r],e.fillStyle=L[r],e.fillRect(d+f*v,p+r*u+3,Math.max(v-.5,1),u-6)}e.globalAlpha=1;const E=Math.floor(w);e.beginPath();for(let r=0;r<E;r+=1)r===0?e.moveTo(b(r),m(l.viterbiPath[r])):e.lineTo(b(r),m(l.viterbiPath[r]));e.strokeStyle=t.paper,e.lineWidth=2.5,e.stroke();for(let r=0;r<E;r+=1)e.beginPath(),e.arc(b(r),m(l.states[r]),3,0,Math.PI*2),e.fillStyle=t.gold,e.fill();e.font=`600 12px ${y}`,e.textAlign="left",e.fillStyle=t.paper,e.fillText("The best path is not the best guess at each step",14,20),e.fillStyle=t.steel,e.fillText("smoothed posterior heatmap · gold planted truth · paper Viterbi path; where it leaves the brightest cell, joint and marginal decoding disagree",14,g-12)},readouts:()=>[{label:"Smoothed accuracy (200 seq)",value:`${(h.smoothAccuracy*100).toFixed(0)}%`},{label:"Viterbi accuracy",value:`${(h.viterbiAccuracy*100).toFixed(0)}%`},{label:"Path vs marginal disagreement",value:`${(h.disagreementRate*100).toFixed(0)}%`}],dispose(){i.deleteProgram(n.program),i.deleteVertexArray(T)}}}export{G as createSimulation};
