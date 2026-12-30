@@ -132,6 +132,7 @@ const animationRegistry = {
   'kalman-filter': lazy(() => import('./kalman-filter')),
   'hidden-markov-models': lazy(() => import('./hidden-markov-models')),
   'tsne-umap': lazy(() => import('./tsne-umap')),
+  'active-learning': lazy(() => import('./active-learning')),
   'model-based-rl-mcts': lazy(() => import('./model-based-rl-mcts')),
   'logistic-regression': lazy(() => import('./logistic-regression')),
   'classification-metrics': lazy(() => import('./classification-metrics')),

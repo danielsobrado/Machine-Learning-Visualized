@@ -341,6 +341,7 @@ export const categories = [
       { id: 'dbscan', name: 'DBSCAN: Density, Not Centres', icon: CircleDot, description: 'Core, border and noise points, density-reachability and chaining, varying-density failure and k-distance eps choice scored against known labels' },
       { id: 'em-gaussian-mixtures', name: 'EM + Gaussian Mixtures: Soft Assignment, Priced', icon: CircleDot, description: 'Exact EM responsibilities and M-steps, covariance shape priors, identical-init symmetry trap, singular-component likelihood explosion and BIC versus AIC component counts against planted truth' },
       { id: 'tsne-umap', name: 't-SNE / UMAP: Neighbours, Not Distances', icon: ScatterChart, description: 'Exact perplexity-calibrated t-SNE and UMAP-style fuzzy graph on planted clusters, moons and pure noise: gap and area distortion, fragmentation, merging and seed variance priced by trustworthiness' },
+      { id: 'active-learning', name: 'Active Learning: Uncertainty Spends Labels, Bias Included', icon: Target, description: 'Exact planted pool: margin and entropy reach 95% with a third of random labels, bootstrap BALD chases far outliers, batch top-uncertain clusters, and queried-set accuracy understates test accuracy' },
     ],
   },
   {
@@ -985,6 +986,18 @@ const CURRICULUM_OVERRIDES = {
       'Choose perplexity, init and seed checks before believing a cluster picture',
     ],
     commonMisconception: 'Cluster gaps, areas and densities in a t-SNE or UMAP plot are not data: gaps compress, dense and diffuse clusters occupy similar area, and pure noise embeds into apparent clumps with respectable trustworthiness.',
+  },
+  'active-learning': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['logistic-regression', 'uncertainty-estimation', 'calibration'],
+    learningObjectives: [
+      'Compare random, margin, entropy and BALD acquisition on one planted pool at equal label budgets',
+      'Explain why binary entropy and margin rank identically and separate with three classes',
+      'Price batch redundancy and the diversity bonus against sequential querying',
+      'Diagnose outlier attraction, cold-start seeding and biased evaluation on queried labels',
+    ],
+    commonMisconception: 'The most principled epistemic acquisition wins: here bootstrap BALD spends most queries on far outliers and ends far behind margin sampling, and accuracy on the queried labels understates test accuracy because uncertainty buys a harder-than-pool sample.',
   },
   'logistic-regression': {
     difficulty: 'beginner',
@@ -2410,6 +2423,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   'classification-boundary': [
     'logistic-regression', 'knn-naive-bayes-svm', 'classification-metrics',
     'model-debugging', 'model-interpretability', 'ml-security-robustness-track',
+    'active-learning',
   ],
   distribution: [
     'softmax', 'probability-distributions', 'sampling-confidence-intervals',

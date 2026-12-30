@@ -50,6 +50,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['kalman-filter'],
   ['hidden-markov-models'],
   ['distributed-training'],
+  ['active-learning'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

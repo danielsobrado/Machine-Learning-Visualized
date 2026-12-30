@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'acquisition-vs-uncertainty',
+    lessonIds: ['active-learning', 'uncertainty-estimation', 'gaussian-processes'],
+    title: 'Uncertainty estimated, uncertainty spent',
+    left: 'Active learning: acquisition rules that buy labels with uncertainty scores',
+    right: 'Uncertainty estimation and GP posteriors: where the uncertainty comes from',
+    leftSummary: 'Margin sampling reaches 95% with about 16 labels versus about 52 random on the planted pool, but bootstrap BALD spends most queries on far outliers and queried-set accuracy understates test accuracy by design.',
+    rightSummary: 'A GP posterior variance grows away from data exactly like the BALD score that chases outliers; calibration decides whether predicted probabilities near one half mean genuine ambiguity or model error.',
+    commonMistake: 'Treating the largest uncertainty score as the most valuable label: far from data it mostly measures absence, and outliers live there.',
+    diagnostic: 'Ask whether the score is aleatoric or epistemic, what density of test points sits near the queried region, and how evaluation avoids the queried sample.',
+    glossaryTerms: [],
+  },
+  {
     id: 'parallelism-axes',
     lessonIds: ['distributed-training', 'scaling-laws', 'efficient-llm-serving'],
     title: 'Split the budget, split the model, split the serving',

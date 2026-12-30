@@ -2254,3 +2254,121 @@ tsne-umap:
           return 4 * (p - q) * w * dy;
         hint: "The sign flips with which affinity is larger; the kernel weight scales the force."
         learned: "Pairs with p above q attract, pairs with q above p repel, and the t kernel softens distant forces."
+active-learning:
+  recall:
+    - ["What does margin sampling query?", "The pool point whose predicted probability is closest to one half, concentrating labels near the current decision boundary."]
+    - ["How do binary entropy and margin sampling relate?", "They rank identically: binary entropy is a monotone function of distance from one half. They only separate with three or more classes."]
+    - ["What does BALD measure?", "Mutual information between the label and model parameters: entropy of the mean prediction minus mean member entropy, isolating epistemic disagreement from label noise."]
+    - ["Why can BALD chase outliers?", "Epistemic uncertainty is largest far from labelled data, and outliers live there; here most BALD queries went to an 8% outlier ring with random labels."]
+    - ["Why do batch top-uncertain picks duplicate each other?", "They are chosen from one model state, so the most uncertain points cluster on the same boundary stretch; sequential retraining would move on after the first."]
+    - ["What does a diversity bonus buy?", "Coverage: batch spacing rises, but accuracy gain is not guaranteed on every pool; it trades individually uncertain points for spread."]
+    - ["Why is queried-set accuracy biased?", "Queried points are chosen for being hard, so accuracy on them understates pool accuracy; stopping and model selection need a random holdout."]
+    - ["What is the cold-start risk?", "The seed labels define the first uncertainty map; an unrepresentative seed (one class or region) skews every early query, so stratified seeding beats a merely larger seed."]
+    - ["When does uncertainty sampling fail outright?", "When the model class is wrong or labels are noisy: it concentrates on points the model can never fit, and confident extrapolation means shifted regions are never queried."]
+  path:
+    - ask: A pool model predicts probabilities for 10,000 unlabelled points and you can label 50. What does margin sampling do?
+      pick: Labels the 50 points whose probabilities sit closest to one half, retraining between rounds
+      not:
+        - ['Labels the 50 points the model is most confident about', 'Confident points confirm what the model already believes; their labels move the boundary least.']
+        - ['Labels a representative sample matching pool density', 'That is random or stratified sampling; it spends most labels far from the boundary where labels are predictable.']
+      why: Uncertainty sampling spends the budget where the boundary is undecided, which is why it reaches a target accuracy with far fewer labels here.
+    - ask: 'A binary model predicts p = {p} for a pool point. What is its predictive entropy in nats?'
+      with: { p: [0.8, 0.7, 0.9] }
+      answer: -(p * ln(p) + (1 - p) * ln(1 - p))
+      digits: 3
+      traps: { '-p * ln(p)': 'That drops the negative-class term; entropy sums over both outcomes.', 'abs(p - 0.5)': 'That is the margin distance, a different scale that happens to rank binary points identically.' }
+      steps: ['Both outcomes contribute an uncertainty term.', 'Weight each outcome log-probability by its own probability and flip the sign.', 'Entropy is {= -(p * ln(p) + (1 - p) * ln(1 - p))} nats.']
+    - ask: 'Two ensemble members predict {a} and {b} for one point. What is its BALD score in nats?'
+      with: { a: [0.9, 0.8, 0.95], b: [0.1, 0.2, 0.05] }
+      answer: ln(2) + (a * ln(a) + (1 - a) * ln(1 - a) + b * ln(b) + (1 - b) * ln(1 - b)) / 2
+      digits: 3
+      traps: { 'ln(2)': 'That is only the entropy of the mean prediction; BALD subtracts the members own entropy.', 'abs(a - b)': 'Disagreement in probability units is not mutual information; BALD is an entropy difference in nats.' }
+      steps: ['The mean prediction is one half, so its entropy is the coin-flip maximum.', 'Average the two member entropies, each below that maximum.', 'BALD is the difference: {= ln(2) + (a * ln(a) + (1 - a) * ln(1 - a) + b * ln(b) + (1 - b) * ln(1 - b)) / 2} nats.']
+    - ask: Your BALD active learner keeps labelling far-away corrupted records and test accuracy stalls, while margin sampling on the same pool works. What is happening?
+      pick: Epistemic score is maximal where there is no data, so outliers outrank boundary points
+      not:
+        - ['The ensemble is too small, so BALD is just noise', 'A larger ensemble sharpens the same ranking; the outliers genuinely maximise disagreement.']
+        - ['Margin sampling secretly uses the test labels', 'Both rules see the same pool and start; margin is robust here because the model extrapolates confidently far away.']
+      why: Absence of data is not valuable data; density weighting or outlier screening must gate the epistemic score.
+    - ask: You must label in batches of 20 for a medical imaging pool with some corrupted scans, and report honest accuracy. What is the sound design?
+      pick: Screen outliers, diverse batch acquisition, and a random labelled holdout for evaluation
+      not:
+        - ['Pure BALD top-20 batches, accuracy reported on queried scans', 'BALD chases corrupted scans, top-20 duplicates, and queried-set accuracy is biased hard.']
+        - ['Random batches only, since active learning is biased', 'Random wastes the budget; the biases are manageable with screening, diversity and a random holdout.']
+      why: 'Each guard prices one measured failure: outlier attraction, batch redundancy and biased evaluation.'
+  build:
+    title: Diverse batch selection
+    task: 'candidates hold objects with x, y and an uncertainty score where higher is more uncertain. Return batchSize of them, greedily maximising score plus lambda times distance to the nearest already chosen point, with that distance capped at 1.5. The first pick uses the cap as its distance.'
+    fn: diverseBatch(candidates, batchSize, lambda)
+    example: [[[{ x: 0, y: 0, score: 0 }, { x: 0.01, y: 0, score: -0.001 }, { x: 1.5, y: 0, score: -0.05 }], 2, 0.1], [{ x: 0, y: 0, score: 0 }, { x: 1.5, y: 0, score: -0.05 }]]
+    more: [[[{ x: 0, y: 0, score: 1 }, { x: 2, y: 0, score: 0.9 }, { x: 0.1, y: 0, score: 0.95 }], 2, 0.5], [[{ x: 0, y: 0, score: 0 }, { x: 3, y: 4, score: -1 }], 1, 0.1]]
+    hints: ['Recompute every remaining candidate score after each pick, since distances change.', 'Distance is to the nearest chosen point, capped so far outliers cannot win on distance alone.', 'The first pick has no chosen neighbour; treat its distance as the cap.']
+    solution: |
+      const chosen = [];
+      const pool = [...candidates];
+      while (chosen.length < batchSize && pool.length > 0) {
+        let bestIdx = 0;
+        let bestScore = -Infinity;
+        pool.forEach((c, i) => {
+          const dmin = chosen.length
+            ? Math.min(...chosen.map((o) => Math.hypot(c.x - o.x, c.y - o.y)))
+            : 1.5;
+          const score = c.score + lambda * Math.min(dmin, 1.5);
+          if (score > bestScore) { bestScore = score; bestIdx = i; }
+        });
+        chosen.push(pool.splice(bestIdx, 1)[0]);
+      }
+      return chosen;
+  drills:
+    warmups:
+      active-entropy:
+        task: "Return the binary predictive entropy of a probability, in nats."
+        hint: "Both outcomes contribute; check the sign."
+      active-margin:
+        task: "Return the margin gap between the top two classes of a probability row."
+        hint: "Only the two largest probabilities matter."
+      active-bald:
+        task: "Return the BALD score from ensemble member probabilities for one point."
+        hint: "Entropy of the mean minus mean of the entropies."
+      active-diverse-batch:
+        task: "Return a greedy diverse batch from scored candidates."
+        hint: "Uncertainty plus a capped distance bonus, recomputed each pick."
+    steps:
+      - title: "Binary entropy of a prediction"
+        task: "Return the predictive entropy in nats of a binary probability p."
+        fn: "binaryEntropy(p)"
+        example: [[0.5], 0.6931]
+        more: [[[0.8]], [[1]]]
+        solution: |
+          const q = Math.min(Math.max(p, 1e-12), 1 - 1e-12);
+          return -(q * Math.log(q) + (1 - q) * Math.log(1 - q));
+        hint: "Each outcome contributes its probability times its log-probability, with the sign flipped."
+        learned: "Entropy peaks at the coin flip; in binary problems it ranks pool points exactly like margin distance."
+      - title: "The margin that picks confident points"
+        task: "marginGap should return the gap between the top two classes of a probability row, so smaller means more uncertain. It currently returns a value that ranks confident rows as uncertain."
+        fn: "marginGap(probs)"
+        example: [[[0.7, 0.3]], 0.4]
+        more: [[[0.5, 0.25, 0.25]], [[0.34, 0.33, 0.33]]]
+        broken: |
+          const sorted = [...probs].sort((a, b) => a - b);
+          return sorted[0] - (sorted[1] ?? 0);
+        solution: |
+          const sorted = [...probs].sort((a, b) => b - a);
+          return sorted[0] - (sorted[1] ?? 0);
+        hint: "Top two means largest first; check the sort direction and the sign of the gap."
+        learned: "Sorting ascending makes the gap negative and inverts the acquisition ranking, labelling the most confident points first."
+      - title: "BALD from ensemble members"
+        task: "memberProbs holds each ensemble member predicted probability for one point. Return its BALD score in nats."
+        fn: "baldScore(memberProbs)"
+        example: [[[0.9, 0.1]], 0.3681]
+        more: [[[0.5, 0.5]], [[0.8, 0.8, 0.8]]]
+        solution: |
+          const entropy = (p) => {
+            const q = Math.min(Math.max(p, 1e-12), 1 - 1e-12);
+            return -(q * Math.log(q) + (1 - q) * Math.log(1 - q));
+          };
+          const mean = memberProbs.reduce((a, b) => a + b, 0) / memberProbs.length;
+          const meanEntropy = memberProbs.reduce((s, p) => s + entropy(p), 0) / memberProbs.length;
+          return entropy(mean) - meanEntropy;
+        hint: "Compare the entropy of the average prediction with the average member entropy."
+        learned: "Members agreeing on a coin flip give BALD zero: that uncertainty is aleatoric, and labelling cannot reduce it."

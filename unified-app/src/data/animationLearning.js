@@ -142,6 +142,7 @@ const EQUATION_OVERRIDES = {
   'kalman-filter': 'K=P^-H^T(HP^-H^T+R)^{-1},\\quad \\hat{x}=\\hat{x}^-+K(y-H\\hat{x}^-),\\quad P^-=FPF^T+Q',
   'hidden-markov-models': '\\alpha_t(j)\\propto B_j(y_t)\\sum_i\\alpha_{t-1}(i)A_{ij},\\quad \\gamma_t\\propto\\alpha_t\\beta_t,\\quad \\delta_t(j)=\\log B_j(y_t)+\\max_i[\\delta_{t-1}(i)+\\log A_{ij}]',
   'tsne-umap': 'H(p(\\cdot\\mid i))=\\log(\\text{perplexity}),\\quad q_{ij}\\propto(1+\\lVert y_i-y_j\\rVert^2)^{-1},\\quad \\min KL(P\\Vert Q)',
+  'active-learning': '\\text{margin: }\\arg\\min_x |p(y{=}1\\mid x)-\\tfrac12|,\\quad \\text{BALD: } H(\\mathbb{E}_\\theta p)-\\mathbb{E}_\\theta H(p)',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
   'bayes-rule-ml': '\\log\\frac{P(y\\mid x)}{1-P(y\\mid x)}=\\log\\frac{P(y)}{1-P(y)}+\\log\\frac{P(x\\mid y)}{P(x\\mid \\neg y)}',
@@ -788,6 +789,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move perplexity, method, dataset and seed and watch trustworthiness, silhouette and the picture together, including the pure-noise data.',
     'Mistake to avoid: reading cluster gaps, areas or densities off the plot, or trusting clumps that pure noise also produces.',
     'Check understanding by predicting silhouette and trustworthiness at perplexity 2 versus 60 before moving the slider.',
+  ),
+  'active-learning': cardSet(
+    'Active learning chooses which unlabelled pool points to label next, spending a label budget where the model is most uncertain instead of at random.',
+    'Think of a student choosing practice questions: boundary cases teach more per question than easy ones, but a student who only practises weird edge cases, or grades themselves on the questions they picked, fools themselves.',
+    'Margin sampling queries the probability closest to one half (identical ranking to binary entropy); BALD queries maximal disagreement between plausible models; batch rules add a diversity bonus against redundancy.',
+    'Move budget, outlier share, batch size and seed size and watch label efficiency, outlier share and queried-set accuracy together.',
+    'Mistake to avoid: trusting epistemic acquisition near outliers, evaluating on queried labels, or assuming batch top-uncertain points are independent information.',
+    'Check understanding by predicting which strategy ends ahead at 8% outliers, and why, before moving the slider.',
   ),
   'k-means': cardSet(
     'K-means groups unlabeled points around a chosen number of centroids, assuming round, similarly sized clusters.',

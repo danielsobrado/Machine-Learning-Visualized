@@ -29958,6 +29958,79 @@ CONCEPT_MAPS['distributed-training'] = makeTargetedConceptMap('distributed-train
   ],
 });
 
+CONCEPT_MAPS['active-learning'] = makeTargetedConceptMap('active-learning', {
+  short: 'Choose which pool points to label next by uncertainty, spending labels near the boundary instead of in proportion to density.',
+  intuition: 'A student picking practice questions at the edge of what they know learns faster per question, unless they pick freak questions or grade themselves on their own picks.',
+  formula: 'margin: argmin |p - 1/2|; BALD: H(E[p]) - E[H(p)]; batch: score + lambda * distance to chosen',
+  why: 'Labels are often the expensive resource: annotation, experiments, expert time. Acquisition decides what the budget buys.',
+  trap: 'Epistemic scores chase outliers, batch picks duplicate each other, and queried-set accuracy is a biased estimate.',
+  practice: 'Predict labels-to-95% for margin versus random, and BALD outlier share at 8% outliers, before moving sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('active-learning', 'logistic-prereq', 'Predicted probabilities', 'logistic-regression', {
+      short: 'Acquisition scores are functions of predicted probabilities and their disagreement.',
+      intuition: 'p near one half is the model saying the boundary passes here.',
+      trap: 'Treating uncalibrated probabilities as genuine ambiguity.',
+      practice: 'Rank three probabilities by margin and by entropy.',
+    }),
+    linkedSimpleNode('active-learning', 'uncertainty-prereq', 'Aleatoric versus epistemic', 'uncertainty-estimation', {
+      short: 'Entropy mixes label noise with model ignorance; BALD isolates disagreement.',
+      intuition: 'A coin flip everyone agrees on teaches nothing; a split vote might.',
+      trap: 'Assuming epistemic uncertainty is always where test points live.',
+      practice: 'Compute BALD for members all saying 0.5 versus split 0.05/0.95.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('active-learning', 'margin-mechanism', 'Margin buys boundary points', {
+      short: 'Least-confident querying concentrates labels on the current boundary and moves it fastest per label.',
+      intuition: 'About 16 labels to 95% here versus about 52 random, same pool and start.',
+      formula: 'query argmin |p(y=1|x) - 1/2|',
+      trap: 'Binary entropy is the same ranking; naming both as different methods.',
+      practice: 'Find where entropy and margin separate with three classes.',
+    }),
+    simpleNode('active-learning', 'bald-mechanism', 'BALD buys disagreement', {
+      short: 'Mutual information between label and model parameters, approximated here by a bootstrap ensemble.',
+      intuition: 'Largest far from labelled data, which includes outliers nobody will be tested on.',
+      formula: 'I(y; theta | x) = H(E[p]) - E[H(p)]',
+      trap: 'Spending most queries on an outlier ring with random labels.',
+      practice: 'Predict BALD outlier share before switching the showpiece.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('active-learning', 'biased-sample-intuition', 'The labelled set is not the pool', {
+      short: 'Queried points are harder than average, so accuracy on them understates test accuracy.',
+      intuition: 'Grading yourself on the questions you picked because they were hard.',
+      trap: 'Stopping rules and model selection measured on queried labels.',
+      practice: 'Compare queried-set and test accuracy for margin versus random.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('active-learning', 'batch-code', 'Diverse batch selection', {
+      short: 'Greedy uncertainty plus a capped distance bonus to points already chosen in the batch.',
+      intuition: 'Top-uncertain batches cluster on one boundary stretch and duplicate each other.',
+      code: 'pick argmax score(x) + lambda * min dist(x, chosen)',
+      trap: 'Expecting diversity to guarantee accuracy; it buys coverage.',
+      practice: 'Compare batch spacing for top-uncertain versus diverse picks.',
+    }),
+  ],
+  traps: [
+    simpleNode('active-learning', 'outlier-trap', 'Outliers attract epistemic scores', {
+      short: 'Far points with random labels maximise disagreement and teach nothing about the boundary.',
+      intuition: 'Absence of data is not the same as valuable data.',
+      trap: 'No density weighting, outlier screen or representative constraint.',
+      practice: 'Raise outlier share and watch BALD final accuracy fall.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('active-learning', 'gp-link', 'Bayesian optimisation acquisition', 'gaussian-processes', {
+      short: 'Expected improvement is the same idea for expensive function evaluations: explore where uncertain, exploit where good.',
+      intuition: 'GP posterior variance grows away from data like a BALD score.',
+      trap: 'Pure uncertainty sampling in optimisation, ignoring predicted value.',
+      practice: 'Compare margin querying with expected improvement at one candidate.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

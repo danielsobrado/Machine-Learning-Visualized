@@ -133,6 +133,7 @@ export const LESSON_GROUP_MAPPINGS = {
   dbscan: { source: 'core', groups: ['Density clustering'] },
   'em-gaussian-mixtures': { source: 'core', groups: ['Mixture EM step'] },
   'tsne-umap': { source: 'core', groups: ['Neighbour embedding step'] },
+  'active-learning': { source: 'core', groups: ['Active learning step'] },
   'graph-neural-networks': { source: 'nn', groups: ['Message passing step'] },
   'scaling-laws': { source: 'lm', groups: ['Scaling law step'] },
   'contrastive-learning': { source: 'nn', groups: ['Contrastive step'] },

@@ -73,4 +73,5 @@ export const SHOWPIECE_SIMS = {
   'kalman-filter': () => import('./sims/kalmanTrack.js'),
   'hidden-markov-models': () => import('./sims/hmmRibbon.js'),
   'distributed-training': () => import('./sims/pipelineGrid.js'),
+  'active-learning': () => import('./sims/poolQuery.js'),
 };

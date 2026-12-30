@@ -2521,4 +2521,139 @@ return results;`,
     hints: ['Only embedding neighbours missing from the original list are penalised.', 'Each false neighbour costs its original rank minus k.'],
     explanation: 'Trustworthiness near one means few false neighbours; pure noise still scores about 0.86, so it cannot certify clusters.',
   },
+  {
+    id: 'active-entropy',
+    stepLabel: '51.1',
+    group: 'Active learning step',
+    title: 'Binary predictive entropy',
+    description: 'Return the predictive entropy in nats of a binary probability p.',
+    concept: 'Entropy peaks at the coin flip and ranks binary points like margin.',
+    objective: 'Sum both outcome terms with the right sign, guarding the extremes.',
+    difficulty: 'warmup',
+    starterCode: `function binaryEntropy(p) {
+  // TODO: positive uncertainty, in nats.
+  return 0;
+}`,
+    solution: `function binaryEntropy(p) {
+  const q = Math.min(Math.max(p, 1e-12), 1 - 1e-12);
+  return -(q * Math.log(q) + (1 - q) * Math.log(1 - q));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('coin flip', binaryEntropy(0.5), 0.6931);
+check('certain', binaryEntropy(1), 0);
+check('skewed', binaryEntropy(0.8), 0.5004);
+return results;`,
+    hints: ['Both outcomes contribute a term.', 'Entropy is positive; zero-probability outcomes contribute nothing.'],
+    explanation: 'In binary problems entropy is a monotone function of distance from one half, so entropy and margin sampling query identical points.',
+  },
+  {
+    id: 'active-margin',
+    stepLabel: '51.2',
+    group: 'Active learning step',
+    title: 'Margin gap of a probability row',
+    description: 'Return the gap between the top two classes of a probability row; smaller means more uncertain.',
+    concept: 'Margin separates from entropy once there are three classes.',
+    objective: 'Take the two largest probabilities and subtract.',
+    difficulty: 'warmup',
+    starterCode: `function marginGap(probs) {
+  // TODO: top-two gap.
+  return 1;
+}`,
+    solution: `function marginGap(probs) {
+  const sorted = [...probs].sort((a, b) => b - a);
+  return sorted[0] - (sorted[1] ?? 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('binary', marginGap([0.7, 0.3]), 0.4);
+check('spread tail', marginGap([0.5, 0.25, 0.25]), 0.25);
+check('tie at top', marginGap([0.5, 0.5, 0]), 0);
+return results;`,
+    hints: ['Only the two largest probabilities matter.', 'A tie at the top means gap zero, maximal uncertainty by margin.'],
+    explanation: 'Rows (0.5, 0.5, 0) and (0.5, 0.25, 0.25) differ in margin and entropy in opposite directions, which is where the acquisitions separate.',
+  },
+  {
+    id: 'active-bald',
+    stepLabel: '51.3',
+    group: 'Active learning step',
+    title: 'BALD from ensemble members',
+    description: 'memberProbs holds each ensemble member predicted probability for one point. Return its BALD score in nats.',
+    concept: 'Disagreement, not noise: agreed coin flips score zero.',
+    objective: 'Entropy of the mean prediction minus mean member entropy.',
+    difficulty: 'warmup',
+    starterCode: `function baldScore(memberProbs) {
+  // TODO: entropy difference.
+  return 0;
+}`,
+    solution: `function baldScore(memberProbs) {
+  const entropy = (p) => {
+    const q = Math.min(Math.max(p, 1e-12), 1 - 1e-12);
+    return -(q * Math.log(q) + (1 - q) * Math.log(1 - q));
+  };
+  const mean = memberProbs.reduce((a, b) => a + b, 0) / memberProbs.length;
+  const meanEntropy = memberProbs.reduce((s, p) => s + entropy(p), 0) / memberProbs.length;
+  return entropy(mean) - meanEntropy;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('split members', baldScore([0.9, 0.1]), 0.3681);
+check('agreed coin flip', baldScore([0.5, 0.5]), 0);
+check('agreed confident', baldScore([0.8, 0.8, 0.8]), 0);
+return results;`,
+    hints: ['Average the predictions first for one term.', 'Average the member entropies for the other; BALD is the difference.'],
+    explanation: 'BALD isolates epistemic uncertainty, which is also why it is largest far from data and chases outliers without a density guard.',
+  },
+  {
+    id: 'active-diverse-batch',
+    stepLabel: '51.4',
+    group: 'Active learning step',
+    title: 'Greedy diverse batch',
+    description: 'candidates hold x, y and an uncertainty score, higher more uncertain. Return batchSize of them greedily maximising score plus lambda times capped distance to the nearest chosen point.',
+    concept: 'Batch top-uncertain duplicates; diversity buys coverage.',
+    objective: 'Recompute capped nearest-chosen distance after every pick.',
+    difficulty: 'core',
+    starterCode: `function diverseBatch(candidates, batchSize, lambda) {
+  // TODO: greedy uncertainty plus distance bonus.
+  return candidates.slice(0, batchSize);
+}`,
+    solution: `function diverseBatch(candidates, batchSize, lambda) {
+  const chosen = [];
+  const pool = [...candidates];
+  while (chosen.length < batchSize && pool.length > 0) {
+    let bestIdx = 0;
+    let bestScore = -Infinity;
+    pool.forEach((c, i) => {
+      const dmin = chosen.length
+        ? Math.min(...chosen.map((o) => Math.hypot(c.x - o.x, c.y - o.y)))
+        : 1.5;
+      const score = c.score + lambda * Math.min(dmin, 1.5);
+      if (score > bestScore) { bestScore = score; bestIdx = i; }
+    });
+    chosen.push(pool.splice(bestIdx, 1)[0]);
+  }
+  return chosen;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+const picked = diverseBatch([
+  { x: 0, y: 0, score: 0 },
+  { x: 0.01, y: 0, score: -0.001 },
+  { x: 1.5, y: 0, score: -0.05 },
+], 2, 0.1);
+check('first pick most uncertain', picked[0].x, 0);
+check('second pick spreads', picked[1].x, 1.5);
+check('batch size', picked.length, 2);
+return results;`,
+    hints: ['Distances change after each pick; recompute scores every round.', 'Cap the distance so far outliers cannot win on distance alone.'],
+    explanation: 'Spacing inside the batch rises with the bonus; accuracy gain is pool-dependent, so diversity is insurance against redundancy, not a guarantee.',
+  },
 ];
