@@ -73,6 +73,18 @@ export const conceptComparisons = [
     glossaryTerms: [],
   },
   {
+    id: 'mcmc-vs-grid',
+    lessonIds: ['mcmc', 'bayes-rule-ml', 'gaussian-processes'],
+    title: 'Sampling vs exact integration',
+    left: 'Dependent draws, ESS-priced',
+    right: 'Grid or closed-form posterior',
+    leftSummary: 'MCMC scales to posteriors with no closed form, paid in autocorrelation, burn-in and mode-trapping risk that diagnostics must catch.',
+    rightSummary: 'Exact integration is the ground truth in low dimensions and impossible in high ones; the lesson uses it to grade the samplers.',
+    commonMistake: 'Treating 4,000 draws as 4,000 independent samples, or R-hat near one from same-side starts as convergence.',
+    diagnostic: 'Ask for ESS, mode visits and where the chains started before believing any posterior mean.',
+    glossaryTerms: [],
+  },
+  {
     id: 'dbscan-vs-kmeans',
     lessonIds: ['dbscan', 'k-means'],
     title: 'Density clusters vs centroid clusters',

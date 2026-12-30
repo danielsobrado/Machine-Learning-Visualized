@@ -1575,3 +1575,104 @@ gaussian-processes:
           return (best - mu) * cdf + sd * pdf;
         hint: "Two terms: how far below the incumbent the mean sits, weighted by the chance of improving, plus a term that pays for sd itself."
         learned: "EI is positive even when the mean is worse than the incumbent, as long as sd is large."
+mcmc:
+  recall:
+    - ["What does MCMC need from the posterior?", "Only the log density up to an additive constant; ratios cancel the normaliser."]
+    - ["When does Metropolis always accept?", "When the proposal has log density at least as high as the current point."]
+    - ["What happens on rejection?", "The current point repeats in the chain; repeats price low-density proposals."]
+    - ["What does ESS measure?", "How many independent draws the correlated chain is worth for estimating a mean."]
+    - ["Why can Gibbs be slow with 100% acceptance?", "Exact conditionals accept always, but strong correlation makes the chain crawl along the ridge."]
+    - ["What does R-hat compare?", "Between-chain variance against within-chain variance; it needs dispersed starts to detect trapping."]
+    - ["Does thinning improve accuracy?", "No. It discards draws; ESS stays about the same or falls. Thin only for storage."]
+    - ["What is burn-in for?", "Discarding early draws still biased by a tail start before the chain reaches the typical set."]
+    - ["Why can HMC miss a mode?", "Gradients guide it within a mode; crossing a deep low-density valley is still exponentially unlikely."]
+  path:
+    - ask: A Metropolis proposal lands where the log posterior is higher than at the current point. What happens?
+      pick: It is accepted with probability one
+      not:
+        - ['It is accepted with probability equal to the density ratio', 'The ratio exceeds one uphill, and probability caps at one.']
+        - ['It is rejected unless the proposal was symmetric', 'Symmetry is about the proposal kernel, not this comparison.']
+      why: Uphill moves always accept; downhill moves accept with the density ratio.
+    - ask: 'A proposal has log posterior {d} below the current point. With what probability is it accepted?'
+      with: { d: [0.6931, 2.3026, 1.3863] }
+      answer: exp(-d)
+      digits: 3
+      traps: { '1 / (1 + d)': 'That is a logistic-shaped guess, not the density ratio.', '1 - d / 4': 'Acceptance is exponential in the log drop, not linear.' }
+      steps: ['The density ratio is the exponential of the log-density difference.', 'That difference is minus {d}.', 'Acceptance probability is {= exp(-d)}.']
+    - ask: 'A chain of {n} draws has autocorrelation time {t}. Roughly what is its effective sample size?'
+      with: { n: [4000, 10000, 6000], t: [25, 40, 30] }
+      answer: n / t
+      digits: 0
+      traps: { 'n - t': 'Dependence divides the draw count; it does not subtract a fixed toll.', 'sqrt(n / t)': 'The square root belongs to the Monte Carlo error, not the ESS itself.' }
+      steps: ['ESS counts independent equivalents among dependent draws.', 'Each independent equivalent costs about {t} correlated draws.', 'So ESS is about {= n/t}.']
+    - ask: Four chains started in the same mode give R-hat 1.01 and a settled trace, but the posterior is bimodal. What is wrong?
+      pick: All chains may be trapped in one mode; R-hat cannot see an unvisited mode
+      not:
+        - ['Nothing; R-hat near one proves convergence to the full posterior', 'R-hat compares chains with each other, never with the truth.']
+        - ['The chains are too short for R-hat to be computed', 'Length is not the issue; identical starts are.']
+      why: Dispersed starts expose trapping; same-side starts agree while missing half the mass.
+    - ask: You must estimate a posterior mean from a correlated, possibly multimodal target on a fixed compute budget. What is the sound plan?
+      pick: Dispersed chains, report ESS, and spend budget on more draws rather than thinning
+      not:
+        - ['One long chain thinned until draws look independent', 'Thinning discards information and one chain cannot reveal trapping.']
+        - ['Tune proposals until acceptance is as high as possible', 'Tiny steps accept constantly and crawl; acceptance is not efficiency.']
+      why: ESS and mode visits decide trust; thinning and acceptance-chasing do not create information.
+  build:
+    title: Diagnose a chain
+    task: 'samples is a list of x draws from a two-mode target whose modes sit either side of zero. Return an object with rightShare, the share of draws above zero, and switches, how many times consecutive draws change side.'
+    fn: diagnoseChain(samples)
+    example: [[[-2, -1, 2, 3, -1]], { rightShare: 0.4, switches: 2 }]
+    more: [[[1, 2, 3]], [[-1, 1, -1, 1]]]
+    hints: ['Count draws above zero for the share; do not sort the chain first.', 'Switches compare each draw with the previous one, in order.']
+    solution: |
+      let right = 0;
+      let switches = 0;
+      samples.forEach((x, i) => {
+        if (x > 0) right += 1;
+        if (i > 0 && (x > 0) !== (samples[i - 1] > 0)) switches += 1;
+      });
+      return { rightShare: right / samples.length, switches };
+  drills:
+    warmups:
+      mcmc-accept:
+        task: "Return the Metropolis acceptance probability from the log-density difference."
+        hint: "Uphill caps at one; downhill is the density ratio."
+      mcmc-step:
+        task: "One Metropolis step: given current and proposed log densities and a uniform draw, say whether to accept."
+        hint: "Compare the uniform draw with the acceptance probability."
+      mcmc-ess:
+        task: "Return effective sample size from draw count and autocorrelation time."
+        hint: "Dependent draws divide, they do not subtract."
+      mcmc-diagnose:
+        task: "Return right-mode share and mode switches for a chain."
+        hint: "Order matters for switches; share ignores order."
+    steps:
+      - title: "Acceptance probability"
+        task: "Return the Metropolis acceptance probability when the proposed log density minus the current log density is logRatio."
+        fn: "acceptProb(logRatio)"
+        example: [[-0.6931], 0.5]
+        more: [[2], [-2.3026]]
+        solution: |
+          return Math.min(1, Math.exp(logRatio));
+        hint: "Uphill moves cap at one; downhill moves are priced by the density ratio."
+        learned: "A log drop of 0.693 halves acceptance, whatever the normalising constant."
+      - title: "The chain that deletes its rejections"
+        task: "metropolisStep should return the next point: the proposal when accepted, otherwise the current point repeated. It currently returns the proposal either way."
+        fn: "metropolisStep(current, proposal, logRatio, uniform)"
+        example: [[1, 5, -2.3026, 0.5], 1]
+        more: [[1, 5, 0.5, 0.9], [1, 5, -0.6931, 0.4]]
+        broken: |
+          return proposal;
+        solution: |
+          return uniform < Math.min(1, Math.exp(logRatio)) ? proposal : current;
+        hint: "Rejection repeats the current point; deleting repeats biases the sample uphill."
+        learned: "Repeated draws are how the chain spends time in proportion to posterior mass."
+      - title: "Effective sample size"
+        task: "Return the effective sample size for n draws with the given autocorrelation time."
+        fn: "effectiveSampleSize(n, tau)"
+        example: [[4000, 25], 160]
+        more: [[10000, 40], [4000, 1]]
+        solution: |
+          return n / tau;
+        hint: "Each independent equivalent costs about tau correlated draws."
+        learned: "Monte Carlo error scales with ESS, so 4,000 draws can be worth 160."

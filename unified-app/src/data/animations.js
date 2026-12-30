@@ -381,6 +381,7 @@ export const categories = [
       { id: 'conditional-probability', name: 'Conditional Probability', icon: GitBranch, description: 'P(A|B) and Bayes theorem' },
       { id: 'bayes-rule-ml', name: 'Bayes Rule for ML', icon: GitBranch, description: 'Update class beliefs from priors, evidence quality, and false alarms' },
       { id: 'gaussian-processes', name: 'Gaussian Processes: The Band Decides', icon: Activity, description: 'Exact posterior bands, lengthscale misspecification priced by marginal likelihood and coverage, EI exploration, BO vs paired random search and the cubic wall' },
+      { id: 'mcmc', name: 'MCMC: Acceptance Is Not Efficiency', icon: Shuffle, description: 'Seeded Metropolis, Gibbs and HMC on a known two-mode posterior: proposal scale, ESS, mode trapping, R-hat with dispersed starts, thinning and burn-in priced against grid truth' },
       { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },
       { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
       { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood: Consistent, Biased, Sometimes Infinite', icon: Calculator, description: 'Exact MLE bias, invariance without unbiasedness, separable logistic data with no finite MLE, Neyman-Scott inconsistency and pseudo-true fits under misspecification' },
@@ -929,6 +930,18 @@ const CURRICULUM_OVERRIDES = {
       'State the cubic cost of exact inference and what approximations replace it',
     ],
     commonMisconception: 'A wider band is not better calibrated: coverage far above nominal means the model is ignorant, and a too-large lengthscale gives a narrow band that misses the truth most of the time.',
+  },
+  'mcmc': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['bayes-rule-ml', 'gaussian-processes', 'sampling-confidence-intervals'],
+    learningObjectives: [
+      'Run Metropolis, Gibbs and HMC and state what each acceptance rule guarantees',
+      'Price proposal scale, correlation and step size by ESS against known truth',
+      'Diagnose mode trapping with dispersed starts and R-hat',
+      'Explain why thinning and high acceptance do not create information',
+    ],
+    commonMisconception: 'A settled trace with high acceptance and R-hat near one is not proof of convergence: chains started in one mode agree while missing half the posterior, and Gibbs accepts every draw while correlation destroys ESS.',
   },
   'logistic-regression': {
     difficulty: 'beginner',
@@ -2325,7 +2338,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'loss-functions-likelihoods', 'expected-value-variance', 'entropy',
     'cross-entropy', 'sampling-strategies', 'initialization',
   ],
-  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes'],
+  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc'],
   'roc-pr': ['roc-pr-curves'],
   calibration: [
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',

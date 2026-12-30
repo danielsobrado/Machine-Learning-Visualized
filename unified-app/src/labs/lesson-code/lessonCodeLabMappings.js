@@ -137,6 +137,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'contrastive-learning': { source: 'nn', groups: ['Contrastive step'] },
   'state-space-models': { source: 'lm', groups: ['State-space step'] },
   'gaussian-processes': { source: 'prob', groups: ['GP posterior step'] },
+  'mcmc': { source: 'prob', groups: ['MCMC step'] },
   'knn-naive-bayes-svm': { source: 'core', groups: ['kNN predict'] },
   'tree-ensembles': { source: 'core', groups: ['Ensemble predict'] },
   'time-series-forecasting-track': { source: 'core', groups: ['Forecast smooth'] },

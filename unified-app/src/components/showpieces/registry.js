@@ -66,4 +66,5 @@ export const SHOWPIECE_SIMS = {
   'scaling-laws': () => import('./sims/isoFlop.js'),
   'contrastive-learning': () => import('./sims/sphereSpread.js'),
   'state-space-models': () => import('./sims/stateRibbon.js'),
+  'mcmc': () => import('./sims/chainWander.js'),
 };

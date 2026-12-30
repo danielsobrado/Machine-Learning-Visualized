@@ -1096,4 +1096,116 @@ return results;`,
     hints: ['Reuse the EI score from the previous exercise for every candidate.', 'The lowest mean is not always the winner.'],
     explanation: 'BO alternates exploration and exploitation automatically because EI prices both.',
   },
+  {
+    id: 'mcmc-accept',
+    stepLabel: '87.1',
+    group: 'MCMC step',
+    title: 'Acceptance probability',
+    description: 'Return the Metropolis acceptance probability from the log-density difference logRatio.',
+    concept: 'Ratios cancel the normalising constant.',
+    objective: 'Cap uphill moves at one and price downhill moves by the density ratio.',
+    difficulty: 'warmup',
+    starterCode: `function acceptProb(logRatio) {
+  // TODO: uphill caps at one.
+  return 0;
+}`,
+    solution: `function acceptProb(logRatio) {
+  return Math.min(1, Math.exp(logRatio));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('uphill', acceptProb(2), 1);
+check('half', acceptProb(-0.6931), 0.5);
+check('tenth', acceptProb(-2.3026), 0.1);
+return results;`,
+    hints: ['The density ratio is the exponential of the log difference.', 'Probabilities cap at one.'],
+    explanation: 'A log drop of 0.693 halves acceptance, whatever the normaliser.',
+  },
+  {
+    id: 'mcmc-step',
+    stepLabel: '87.2',
+    group: 'MCMC step',
+    title: 'One Metropolis step',
+    description: 'Return the proposal when accepted, otherwise repeat the current point. uniform is a draw in [0, 1).',
+    concept: 'Rejection repeats the point; repeats carry the mass information.',
+    objective: 'Compare the uniform draw with the acceptance probability.',
+    difficulty: 'warmup',
+    starterCode: `function metropolisStep(current, proposal, logRatio, uniform) {
+  // TODO: accept or repeat.
+  return proposal;
+}`,
+    solution: `function metropolisStep(current, proposal, logRatio, uniform) {
+  return uniform < Math.min(1, Math.exp(logRatio)) ? proposal : current;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Object.is(actual, expected) });
+}
+check('reject repeats', metropolisStep(1, 5, -2.3026, 0.5), 1);
+check('uphill accepts', metropolisStep(1, 5, 0.5, 0.9), 5);
+check('downhill accepts', metropolisStep(1, 5, -0.6931, 0.4), 5);
+return results;`,
+    hints: ['Reuse the acceptance probability from the previous exercise.', 'Deleting repeats would bias the sample uphill.'],
+    explanation: 'Time spent repeating is how low-density proposals are priced.',
+  },
+  {
+    id: 'mcmc-ess',
+    stepLabel: '87.3',
+    group: 'MCMC step',
+    title: 'Effective sample size',
+    description: 'Return ESS for n draws with autocorrelation time tau.',
+    concept: 'Dependence divides the draw count.',
+    objective: 'Convert correlated draws into independent equivalents.',
+    difficulty: 'warmup',
+    starterCode: `function effectiveSampleSize(n, tau) {
+  // TODO: independent equivalents.
+  return n;
+}`,
+    solution: `function effectiveSampleSize(n, tau) {
+  return n / tau;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('correlated', effectiveSampleSize(4000, 25), 160);
+check('independent', effectiveSampleSize(4000, 1), 4000);
+return results;`,
+    hints: ['Each independent equivalent costs about tau draws.'],
+    explanation: 'Monte Carlo error scales with ESS, not with the raw draw count.',
+  },
+  {
+    id: 'mcmc-diagnose',
+    stepLabel: '87.4',
+    group: 'MCMC step',
+    title: 'Diagnose mode visits',
+    description: 'Given x draws from a two-mode target split at zero, return { rightShare, switches }.',
+    concept: 'Mode visits bound how well mixture weights are estimated.',
+    objective: 'Count share above zero and side changes in order.',
+    difficulty: 'core',
+    starterCode: `function diagnoseChain(samples) {
+  // TODO: share and switches.
+  return { rightShare: 0, switches: 0 };
+}`,
+    solution: `function diagnoseChain(samples) {
+  let right = 0;
+  let switches = 0;
+  samples.forEach((x, i) => {
+    if (x > 0) right += 1;
+    if (i > 0 && (x > 0) !== (samples[i - 1] > 0)) switches += 1;
+  });
+  return { rightShare: right / samples.length, switches };
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: JSON.stringify(actual) === JSON.stringify(expected) });
+}
+check('mixed', diagnoseChain([-2, -1, 2, 3, -1]), { rightShare: 0.4, switches: 2 });
+check('trapped', diagnoseChain([-1, -2, -1]), { rightShare: 0, switches: 0 });
+return results;`,
+    hints: ['Share ignores order; switches compare consecutive draws.', 'Do not sort the chain first.'],
+    explanation: 'Zero switches with a bimodal target means half the posterior is unvisited.',
+  },
 ];

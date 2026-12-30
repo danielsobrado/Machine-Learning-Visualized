@@ -137,6 +137,7 @@ const EQUATION_OVERRIDES = {
   'graph-neural-networks': 'H^{(l+1)}=\\sigma(\\tilde D^{-1/2}\\tilde A\\tilde D^{-1/2}H^{(l)}W^{(l)}),\\quad E(H)=\\frac{1}{|E|}\\sum_{(i,j)\\in E}\\|h_i-h_j\\|^2',
   'em-gaussian-mixtures': 'r_{ik}=\\frac{\\pi_k\\mathcal{N}(x_i\\mid\\mu_k,\\Sigma_k)}{\\sum_j\\pi_j\\mathcal{N}(x_i\\mid\\mu_j,\\Sigma_j)},\\quad \\mu_k=\\frac{\\sum_i r_{ik}x_i}{\\sum_i r_{ik}}',
   'gaussian-processes': '\\mu_*=K_*^T(K+\\sigma_n^2I)^{-1}y,\\quad \\sigma_*^2=k_{**}-K_*^T(K+\\sigma_n^2I)^{-1}K_*,\\quad EI=(f_{best}-\\mu)\\Phi(z)+\\sigma\\phi(z)',
+  'mcmc': '\\alpha=\\min(1,e^{\\log p(x^\\prime)-\\log p(x)}),\\quad ESS=\\frac{n}{1+2\\sum_k\\rho_k}',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
   'bayes-rule-ml': '\\log\\frac{P(y\\mid x)}{1-P(y\\mid x)}=\\log\\frac{P(y)}{1-P(y)}+\\log\\frac{P(x\\mid y)}{P(x\\mid \\neg y)}',
@@ -741,6 +742,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move lengthscale, noise and kernel and watch RMSE, 95% coverage, marginal likelihood and the EI-chosen next point move together.',
     'Mistake to avoid: coverage of 100% from a huge band is ignorance, not calibration; a too-large lengthscale is narrow and wrong, and misspecified BO can lose to random search.',
     'Check understanding by predicting what happens to coverage, RMSE and BO regret when the lengthscale grows far past the marginal-likelihood peak.',
+  ),
+  'mcmc': cardSet(
+    'MCMC draws dependent samples from a posterior known only up to a constant, using acceptance rules that make the target the chain stationary distribution.',
+    'Think of a wanderer who accepts every step uphill and some steps downhill, spending time in each region in proportion to its posterior mass — if the wandering mixes.',
+    'The math prices dependence: ESS converts correlated draws into independent equivalents, R-hat compares dispersed chains, and mode switches bound how well mixture weights are estimated.',
+    'Move proposal sd and sampler and watch acceptance, ESS, right-mode share against the true 50 percent, and the trace together.',
+    'Mistake to avoid: high acceptance and R-hat near one from same-side starts can hide a missed mode; Gibbs accepts everything while correlation destroys ESS.',
+    'Check understanding by predicting acceptance, switches and ESS at proposal sd 0.15 versus 3 before moving the slider.',
   ),
   'k-means': cardSet(
     'K-means groups unlabeled points around a chosen number of centroids, assuming round, similarly sized clusters.',

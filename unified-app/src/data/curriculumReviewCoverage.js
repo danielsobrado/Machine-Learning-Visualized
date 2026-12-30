@@ -43,6 +43,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['scaling-laws'],
   ['contrastive-learning'],
   ['state-space-models'],
+  ['mcmc'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

@@ -127,6 +127,7 @@ const animationRegistry = {
   'scaling-laws': lazy(() => import('./scaling-laws')),
   'contrastive-learning': lazy(() => import('./contrastive-learning')),
   'state-space-models': lazy(() => import('./state-space-models')),
+  'mcmc': lazy(() => import('./mcmc')),
   'logistic-regression': lazy(() => import('./logistic-regression')),
   'classification-metrics': lazy(() => import('./classification-metrics')),
   'roc-pr-curves': lazy(() => import('./roc-pr-curves')),

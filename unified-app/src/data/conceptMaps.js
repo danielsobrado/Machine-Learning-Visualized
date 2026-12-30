@@ -29438,6 +29438,79 @@ export function getConceptMap(animationId) {
   return enrichConceptMap(map);
 }
 
+CONCEPT_MAPS['mcmc'] = makeTargetedConceptMap('mcmc', {
+  short: 'MCMC draws dependent samples from a posterior known up to a constant; acceptance rules make the target the stationary distribution.',
+  intuition: 'A wanderer accepts uphill always and downhill sometimes, spending time in each region in proportion to its mass if mixing works.',
+  formula: 'alpha=min(1,exp(log p(x\')-log p(x))), ESS=n/(1+2 sum rho_k)',
+  why: 'Most Bayesian posteriors have no closed form; MCMC is how means, intervals and predictions are computed from them.',
+  trap: 'High acceptance, settled trace and R-hat near one from same-side starts can all hide a missed mode.',
+  practice: 'Predict acceptance, mode switches and ESS at proposal sd 0.15 and 3 before moving the slider.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('mcmc', 'bayes-prereq', 'Posterior up to a constant', 'bayes-rule-ml', {
+      short: 'Prior times likelihood is the posterior shape; the normaliser is the hard part.',
+      intuition: 'MCMC ratios cancel the normaliser, so the shape is enough.',
+      trap: 'Thinking an unnormalised density cannot be sampled from at all.',
+      practice: 'Name what cancels in the Metropolis ratio.',
+    }),
+    linkedSimpleNode('mcmc', 'ci-prereq', 'Monte Carlo error', 'sampling-confidence-intervals', {
+      short: 'An average of dependent draws has error set by ESS, not draw count.',
+      intuition: 'Four thousand correlated draws can be worth a handful of independent ones.',
+      trap: 'Reporting posterior means with no ESS beside them.',
+      practice: 'Convert ESS 4 into a Monte Carlo sd for a unit-sd quantity.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('mcmc', 'mh-mechanism', 'Metropolis accept/reject', {
+      short: 'Symmetric proposals accept with probability min(1, density ratio); rejection repeats the point.',
+      intuition: 'Repeats are information: they are how low-density proposals are priced.',
+      formula: 'alpha=min(1,exp(log p(x\')-log p(x)))',
+      trap: 'Deleting repeated draws as duplicates; that biases the sample uphill.',
+      practice: 'Trace a flat stretch of the trace to its rejections.',
+    }),
+    simpleNode('mcmc', 'ess-mechanism', 'Effective sample size', {
+      short: 'ESS divides draws by the autocorrelation time; mode residence dominates it here.',
+      intuition: 'Only mode jumps decorrelate x, so ESS counts jumps more than draws.',
+      formula: 'ESS=n/(1+2 sum rho_k)',
+      trap: 'Thinning to make draws look independent while ESS stays the same.',
+      practice: 'Compare ESS before and after thinning by ten.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('mcmc', 'wanderer-intuition', 'Time in region equals mass', {
+      short: 'A mixing chain spends half its time in the right mode because the mode holds half the mass.',
+      intuition: 'Right-mode share is a direct estimate of the mixture weight.',
+      trap: 'A chain that never visits a mode estimates its weight as zero, confidently.',
+      practice: 'Read right-mode share against the true 50 percent at each proposal sd.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('mcmc', 'mh-code', 'One Metropolis step', {
+      short: 'Propose, compare log densities, accept or repeat; log space avoids underflow.',
+      intuition: 'The whole sampler is a ratio and a coin flip, repeated.',
+      code: 'if log(rand) < logp(next) - logp(cur): cur = next',
+      trap: 'Comparing densities instead of log densities in high dimensions.',
+      practice: 'Write the accept test without exponentiating.',
+    }),
+  ],
+  traps: [
+    simpleNode('mcmc', 'rhat-trap', 'R-hat needs dispersed starts', {
+      short: 'Chains started in one mode agree and miss half the posterior; dispersed starts expose it.',
+      intuition: 'R-hat compares chains to each other, never to the truth.',
+      trap: 'Starting all chains at the same point estimate and calling agreement convergence.',
+      practice: 'Explain same-side R-hat 1.01 beside dispersed R-hat 5.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('mcmc', 'gp-link', 'Posterior computation', 'gaussian-processes', {
+      short: 'GP hyperparameter posteriors are a standard MCMC target when marginal likelihood is not enough.',
+      intuition: 'Exact GP conditioning still leaves hyperparameter uncertainty to sample.',
+      trap: 'Plugging in one lengthscale and reporting the band as full uncertainty.',
+      practice: 'Name what an MCMC over lengthscale would add to the GP band.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }
