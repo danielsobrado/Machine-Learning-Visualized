@@ -124,6 +124,7 @@ const animationRegistry = {
   'gaussian-processes': lazy(() => import('./gaussian-processes')),
   'em-gaussian-mixtures': lazy(() => import('./em-gaussian-mixtures')),
   'graph-neural-networks': lazy(() => import('./graph-neural-networks')),
+  'scaling-laws': lazy(() => import('./scaling-laws')),
   'logistic-regression': lazy(() => import('./logistic-regression')),
   'classification-metrics': lazy(() => import('./classification-metrics')),
   'roc-pr-curves': lazy(() => import('./roc-pr-curves')),

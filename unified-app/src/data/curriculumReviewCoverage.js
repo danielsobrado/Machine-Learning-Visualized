@@ -40,6 +40,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['gaussian-processes'],
   ['em-gaussian-mixtures'],
   ['graph-neural-networks'],
+  ['scaling-laws'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

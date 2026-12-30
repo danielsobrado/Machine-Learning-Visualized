@@ -1553,4 +1553,105 @@ return results;`,
 }`,
     explanation: 'Empty drafts occur at sequence boundaries and should be no-ops.',
   },
+  {
+    id: 'scaling-loss',
+    stepLabel: '84.1',
+    group: 'Scaling law step',
+    title: 'Scaling-law loss',
+    concept: 'Loss is a floor plus finite-model and finite-data power-law terms.',
+    objective: 'Return E + A/N^alpha + B/D^beta for the given coefficients.',
+    difficulty: 'warmup',
+    starterCode: `function scalingLoss(N, D, coeff) {
+  // TODO: floor plus both reducible terms.
+  return coeff.E;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('toy coefficients', scalingLoss(16, 16, { E: 1, A: 8, B: 8, alpha: 0.5, beta: 0.5 }), 5);
+check('bigger model', scalingLoss(64, 16, { E: 1, A: 8, B: 8, alpha: 0.5, beta: 0.5 }), 4);
+return results;`,
+    hints: ['Each reducible term divides its coefficient by a power of the resource.'],
+    solution: `function scalingLoss(N, D, coeff) {
+  return coeff.E + coeff.A / N ** coeff.alpha + coeff.B / D ** coeff.beta;
+}`,
+    explanation: 'The floor E is the entropy of the data; scale only shrinks the reducible terms.',
+  },
+  {
+    id: 'scaling-optimal',
+    stepLabel: '84.2',
+    group: 'Scaling law step',
+    title: 'Compute-optimal parameters',
+    concept: 'Equal marginal loss reduction per FLOP gives a closed-form optimum.',
+    objective: 'Return the compute-optimal N for budget C under the coefficients.',
+    difficulty: 'core',
+    starterCode: `function optimalParams(C, coeff) {
+  // TODO: constant from coefficients, exponent beta/(alpha+beta).
+  return Math.sqrt(C / 6);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual / expected - 1) < 1e-9 });
+}
+check('asymmetric coefficients', optimalParams(600, { E: 1, A: 32, B: 8, alpha: 0.5, beta: 0.5 }), 40);
+check('larger budget', optimalParams(60000, { E: 1, A: 32, B: 8, alpha: 0.5, beta: 0.5 }), 400);
+return results;`,
+    hints: ['The Lagrange condition alpha*A/N^alpha = beta*B/D^beta with D = C/(6N) gives both parts.'],
+    solution: `function optimalParams(C, coeff) {
+  const G = ((coeff.alpha * coeff.A) / (coeff.beta * coeff.B)) ** (1 / (coeff.alpha + coeff.beta));
+  return G * (C / 6) ** (coeff.beta / (coeff.alpha + coeff.beta));
+}`,
+    explanation: 'The exponent beta/(alpha+beta) near one half is the Chinchilla correction to Kaplan.',
+  },
+  {
+    id: 'scaling-fit',
+    stepLabel: '84.3',
+    group: 'Scaling law step',
+    title: 'Fit an exponent',
+    concept: 'Power-law exponents are identified by ratios across scales.',
+    objective: 'Return alpha from reducible losses at two model sizes.',
+    difficulty: 'core',
+    starterCode: `function fitAlpha(N1, reducible1, N2, reducible2) {
+  // TODO: log ratio of losses over log ratio of sizes.
+  return 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('eighth size, half loss', fitAlpha(1000000000, 0.4, 8000000000, 0.2), 0.3333333333333333);
+check('quadruple size', fitAlpha(1000000000, 0.5, 4000000000, 0.25), 0.5);
+return results;`,
+    hints: ['Reducible loss scales as N^-alpha; take logs of both ratios.'],
+    solution: `function fitAlpha(N1, reducible1, N2, reducible2) {
+  return Math.log(reducible1 / reducible2) / Math.log(N2 / N1);
+}`,
+    explanation: 'Narrow size ranges make the denominator small and the exponent estimate noisy.',
+  },
+  {
+    id: 'scaling-lifetime',
+    stepLabel: '84.4',
+    group: 'Scaling law step',
+    title: 'Lifetime FLOPs',
+    concept: 'Serving costs about 2N FLOPs per token, forever.',
+    objective: 'Return training FLOPs plus serving FLOPs for the given served tokens.',
+    difficulty: 'core',
+    starterCode: `function lifetimeFlops(N, D, servedTokens) {
+  // TODO: training plus serving.
+  return 6 * N * D;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('no serving', lifetimeFlops(70, 1400, 0), 6 * 70 * 1400);
+check('with serving', lifetimeFlops(70, 1400, 100), 6 * 70 * 1400 + 2 * 70 * 100);
+return results;`,
+    hints: ['Add twice the parameter count for every served token.'],
+    solution: `function lifetimeFlops(N, D, servedTokens) {
+  return 6 * N * D + 2 * N * servedTokens;
+}`,
+    explanation: 'Pricing serving in shifts the optimum to smaller models trained longer.',
+  },
 ];

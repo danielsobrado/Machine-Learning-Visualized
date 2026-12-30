@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'chinchilla-vs-kaplan-vs-llama',
+    lessonIds: ['scaling-laws', 'llm-training-objectives', 'efficient-llm-serving'],
+    title: 'Compute-optimal, Kaplan, or inference-optimal',
+    left: 'Chinchilla split at fixed training FLOPs',
+    right: 'Kaplan exponent, or Llama-style overtraining',
+    leftSummary: 'Equal growth of parameters and tokens minimises loss for a training budget, near 20 tokens per parameter under refit coefficients.',
+    rightSummary: 'Kaplan grows parameters much faster and starves data; pricing inference in reverses the error, favouring a smaller model trained longer.',
+    commonMistake: 'Treating 20 tokens per parameter as universal, or copying printed coefficients whose implied optimum contradicts the paper isoFLOP analysis.',
+    diagnostic: 'Ask for the optimal split at 1e23 FLOPs, then again when a trillion tokens will be served.',
+    glossaryTerms: [],
+  },
+  {
     id: 'gnn-vs-attention-pagerank',
     lessonIds: ['graph-neural-networks', 'self-attention', 'pagerank'],
     title: 'Fixed graph, learned weights, or pure diffusion',

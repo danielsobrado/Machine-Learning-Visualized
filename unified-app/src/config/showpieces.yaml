@@ -1261,3 +1261,14 @@ graph-neural-networks:
     seed: 5
     aspect: 1.7
     seconds: 7
+scaling-laws:
+  title: Every valley is a budget, gold is the frontier
+  caption: Exact Chinchilla arithmetic with published coefficients. Each curve holds training compute fixed and varies the split between parameters and tokens; gold joins the minima, the compute-optimal frontier. Drag the allocation off the valley to price the penalty, or switch coefficient sets to watch the optimum itself move. This is the real loss law, not a drawing of one.
+  controls:
+    - { id: logC, type: range, label: Compute log10 FLOPs, min: 19, max: 25, step: 0.01, value: 23.77, digits: 2 }
+    - { id: logRatio, type: range, label: Tokens per parameter log10, min: -0.3, max: 2.7, step: 0.01, value: 1.3, digits: 2 }
+    - { id: coeffSet, type: choice, label: Coefficients, value: besiroglu, options: [{ id: besiroglu, label: Besiroglu refit }, { id: hoffmann, label: Hoffmann printed }] }
+  sim:
+    seed: 3
+    aspect: 1.7
+    seconds: 6

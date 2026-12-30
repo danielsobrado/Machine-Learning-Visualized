@@ -29208,6 +29208,78 @@ CONCEPT_MAPS['graph-neural-networks'] = makeTargetedConceptMap('graph-neural-net
   ],
 });
 
+CONCEPT_MAPS['scaling-laws'] = makeTargetedConceptMap('scaling-laws', {
+  short: 'A scaling law predicts loss from parameters and tokens; at fixed compute the best split sits in an isoFLOP valley.',
+  intuition: 'A budget split between a bigger engine and more fuel: every point on the curve spends the same FLOPs.',
+  formula: 'L(N,D) = E + A/N^alpha + B/D^beta, C = 6ND, optimum alpha*A/N^alpha = beta*B/D^beta',
+  why: 'Training runs cost millions; the split between model size and data is decided before training and cannot be fixed after.',
+  trap: 'Twenty tokens per parameter is a local fit, and printed coefficients can imply a different optimum than the paper analysis.',
+  practice: 'Predict the penalty for doubling tokens per parameter away from the valley before dragging there.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('scaling-laws', 'objectives-prereq', 'Pretraining loss', 'llm-training-objectives', {
+      short: 'The loss being predicted is next-token cross-entropy after pretraining.',
+      intuition: 'Scaling laws forecast the pretraining objective, not downstream quality directly.',
+      trap: 'Reading a loss improvement as a guaranteed capability improvement.',
+      practice: 'Say what E, the irreducible term, means for a fixed data distribution.',
+    }),
+    linkedSimpleNode('scaling-laws', 'serving-prereq', 'Inference cost', 'efficient-llm-serving', {
+      short: 'Serving costs about 2N FLOPs per token, so model size is a recurring bill.',
+      intuition: 'Training-optimal and lifetime-optimal are different allocations.',
+      trap: 'Optimising training FLOPs while ignoring a trillion served tokens.',
+      practice: 'Move served tokens up and watch the optimum shrink.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('scaling-laws', 'isoflop-mechanism', 'IsoFLOP valley', {
+      short: 'Hold C = 6ND fixed, vary the split, and loss traces a valley whose minimum is the compute-optimal allocation.',
+      intuition: 'Marginal loss reduction per FLOP is equal for parameters and tokens at the optimum.',
+      formula: 'N* = G (C/6)^(beta/(alpha+beta))',
+      trap: 'Kaplan exponents extrapolated over decades starve the model of data.',
+      practice: 'Compare Kaplan and Chinchilla allocations at the same budget.',
+    }),
+    simpleNode('scaling-laws', 'fit-mechanism', 'Coefficients are fits', {
+      short: 'E, A, B, alpha, beta come from regression on past runs; narrow ranges identify them weakly.',
+      intuition: 'Printed and refit coefficients disagree about the optimum itself.',
+      trap: 'Copying coefficients without checking the allocation they imply.',
+      practice: 'Switch coefficient sets and read the optimum move.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('scaling-laws', 'budget-intuition', 'Split the budget', {
+      short: 'Near the valley the penalty is flat, so rough rules work; far away the same FLOPs buy worse loss.',
+      intuition: 'Allocation errors are cheap near the optimum and expensive at extremes.',
+      trap: 'Spending the whole budget on parameters because bigger feels better.',
+      practice: 'Price Gopher against Chinchilla at equal compute.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('scaling-laws', 'scaling-code', 'Optimal split in code', {
+      short: 'Compute the closed-form optimum, then adjust for serving volume and repeated data.',
+      intuition: 'Inference-aware allocation trains a smaller model longer.',
+      code: 'N = G * (C/6) ** (beta/(alpha+beta))\nD = C / (6*N)',
+      trap: 'Forgetting repeated epochs saturate instead of counting as fresh tokens.',
+      practice: 'Build the inference-aware choice from total budget and served tokens.',
+    }),
+  ],
+  traps: [
+    simpleNode('scaling-laws', 'twenty-trap', 'Twenty is local', {
+      short: 'Optimal tokens per parameter drifts with budget and coefficient set, and drops out entirely once inference is priced.',
+      intuition: 'A rule of thumb is a fit evaluated at one budget.',
+      trap: 'Applying 20 at every scale and serving volume.',
+      practice: 'Read the frontier ratios from 1e19 to 1e25 FLOPs.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('scaling-laws', 'frontier-link', 'Frontier planning', 'frontier-llm-architecture-overview', {
+      short: 'Frontier model sizes and token counts are scaling-law decisions made visible.',
+      intuition: 'Architecture tables encode an allocation bet.',
+      trap: 'Comparing parameter counts without token counts or compute.',
+      practice: 'Estimate tokens per parameter for a frontier row and judge the bet.',
+    }),
+  ],
+});
+
 for (const animation of allAnimations) {
   if (!CONCEPT_MAPS[animation.id]) {
     CONCEPT_MAPS[animation.id] = makeGeneratedConceptMap(animation);

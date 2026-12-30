@@ -1342,3 +1342,106 @@ efficient-inference-compression-track:
           return weights.map((weight, i) => (removed.has(i) ? 0 : weight));
         hint: "Sort the indexes by the size of the weight and keep the original order for the result."
         learned: "Zeros only save time if the hardware skips them. Removing whole rows always helps."
+
+scaling-laws:
+  recall:
+    - ["What does L(N,D) = E + A/N^alpha + B/D^beta decompose?", "Final loss into irreducible entropy E of the data, a finite-model penalty shrinking with parameters, and a finite-data penalty shrinking with tokens."]
+    - ["What is an isoFLOP curve?", "Loss against allocation at fixed training compute C = 6ND; its valley minimum is the compute-optimal split."]
+    - ["What condition defines the compute-optimal split?", "Marginal loss reduction per FLOP is equal for parameters and tokens: alpha*A/N^alpha = beta*B/D^beta."]
+    - ["How did Chinchilla correct Kaplan?", "Kaplan scaled parameters as C^0.73 and tokens as C^0.27; Chinchilla found near-equal growth, roughly 20 tokens per parameter, so Kaplan allocations starve models of data."]
+    - ["Why do printed Hoffmann coefficients mislead planners?", "Taken literally they imply about 58 tokens per parameter at Chinchilla budget, contradicting the paper isoFLOP analysis; the Besiroglu refit recovers about 18."]
+    - ["What is the irreducible loss E?", "The entropy floor of the data distribution under the tokenizer; no scale removes it, and the reducible terms approach it only slowly."]
+    - ["Why train past Chinchilla-optimal?", "Inference costs about 2N FLOPs per served token, so a smaller model trained longer can win on lifetime cost even at slightly worse training efficiency."]
+    - ["Do repeated epochs count as fresh tokens?", "No: marginal value decays, so 16 epochs are worth roughly 6x fresh tokens in the lesson model, saturating instead of growing linearly."]
+    - ["Why are narrow-range scaling fits dangerous?", "Five parameters are weakly identified over one decade of compute; extrapolation error grows by more than tenfold versus a wide-range fit in synthetic tests."]
+  path:
+    - ask: On an isoFLOP curve, what is held fixed while the allocation changes?
+      pick: Total training compute, split differently between parameters and tokens
+      not:
+        - ['Model size, while training tokens grow without limit', 'That moves to a larger budget; isoFLOP means equal FLOPs at every point.']
+        - ['Final loss, while compute is minimised for that loss', 'That is the frontier across budgets, not one curve at one budget.']
+      why: C = 6ND is the constraint; the valley of the curve is the best split of that budget.
+    - ask: 'A model has {n} billion parameters trained on {d} trillion tokens. Roughly how many training FLOPs is that, in units of 1e23?'
+      with: { n: [70, 35, 140], d: [1.4, 0.7, 2.8] }
+      answer: 6 * n * d / 100
+      digits: 2
+      traps: { n * d / 100: 'That forgets the factor 6: forward plus backward is about 6 FLOPs per parameter per token.', 2 * n * d / 100: '2ND is inference cost for D tokens, not training cost.' }
+      steps: ['Parameters times tokens: {= n*d} in units of 1e21.', 'Training multiplies by about six.', 'FLOPs in units of 1e23: {= 6*n*d/100}.']
+    - ask: 'Compute grows by a factor of {c}. Under near-equal Chinchilla growth, by what factor do optimal parameters grow?'
+      with: { c: [100, 10000, 1000000] }
+      answer: c ^ 0.5
+      digits: 1
+      traps: { c ^ 0.73: 'That is the Kaplan exponent, which starves the model of data at large budgets.', c: 'Spending all extra compute on parameters leaves tokens fixed and falls off the isoFLOP valley.' }
+      steps: ['Parameters and tokens grow at nearly equal rates.', 'Equal rates means each takes the square root of the compute growth.', 'Parameter growth factor: {= c^0.5}.']
+    - ask: A planner copies printed Hoffmann coefficients and gets 58 tokens per parameter, while the paper isoFLOP analysis says about 20. What is the sound conclusion?
+      pick: The printed parametric fit is inconsistent; check coefficients against known allocations
+      not:
+        - ['Chinchilla was wrong and 58 is the real optimum', 'Two of Hoffmann three methods and the later refit agree near 20; the printed fit is the outlier.']
+        - ['Tokens per parameter does not affect loss at fixed compute', 'The isoFLOP valley is real; far from it the same FLOPs buy worse loss.']
+      why: Coefficients are regression outputs with fitting pathologies; sanity-check what allocation they imply before planning.
+    - ask: You will serve a trillion tokens from the model. How should that change the training allocation?
+      pick: Train a smaller model longer than Chinchilla-optimal
+      not:
+        - ['Train a larger model briefly to finish sooner', 'Larger N raises every served token cost; lifetime cost favours small and overtrained.']
+        - ['Keep exactly 20 tokens per parameter regardless', 'Twenty is training-optimal only when inference is free.']
+      why: Serving costs 2N per token forever; pricing it in shifts the optimum to smaller, longer-trained models.
+  build:
+    title: Inference-aware allocation choice
+    task: 'candidates holds objects with params, trainFlops and loss. servedTokens tokens will be generated, each costing twice the parameter count in FLOPs. Return the loss of the candidate with the lowest total lifetime FLOPs among those within tolerance of the best loss.'
+    fn: chooseByLifetimeCost(candidates, servedTokens, tolerance)
+    example: [[[{ params: 70, trainFlops: 588, loss: 1.97 }, { params: 35, trainFlops: 700, loss: 1.98 }], 10, 0.02], 1.98]
+    more: [[[{ params: 10, trainFlops: 100, loss: 2.1 }], 1000, 0.01], [[{ params: 50, trainFlops: 300, loss: 2.0 }, { params: 50, trainFlops: 200, loss: 2.05 }], 0, 0.01]]
+    hints: ['First find the best loss, then keep only candidates close enough to it.', 'Lifetime cost adds serving to training; serving scales with parameter count.', 'Among the survivors, cheapest total wins, not lowest loss.']
+    solution: |
+      const best = Math.min(...candidates.map((c) => c.loss));
+      const eligible = candidates.filter((c) => c.loss <= best + tolerance);
+      const cheapest = eligible.reduce((a, c) =>
+        c.trainFlops + 2 * c.params * servedTokens < a.trainFlops + 2 * a.params * servedTokens ? c : a);
+      return cheapest.loss;
+  drills:
+    warmups:
+      scaling-loss:
+        task: "Return the predicted loss from the three-term scaling law."
+        hint: "Floor plus a parameter term plus a token term, each decaying as a power."
+      scaling-optimal:
+        task: "Return the compute-optimal parameter count for a FLOPs budget."
+        hint: "The optimum exponent is beta over alpha plus beta, with a constant from the coefficients."
+      scaling-fit:
+        task: "Return the exponent estimated from two loss measurements at two model sizes."
+        hint: "Work with reducible loss above the floor, in log space."
+      scaling-lifetime:
+        task: "Return total lifetime FLOPs: training plus serving."
+        hint: "Serving each token costs about twice the parameter count."
+    steps:
+      - title: "Scaling-law loss"
+        task: "coeff is [E, A, B, alpha, beta]. Return predicted loss for N parameters and D tokens."
+        fn: "scalingLoss(N, D, coeff)"
+        example: [[1000000000, 20000000000, [1.8, 482, 2085, 0.35, 0.37]], 2.463]
+        more: [[70000000000, 1400000000000, [1.8172, 482.01, 2085.43, 0.3478, 0.3658]], [1000000, 1000000, [1.8, 482, 2085, 0.35, 0.37]]]
+        solution: |
+          const [E, A, B, alpha, beta] = coeff;
+          return E + A / N ** alpha + B / D ** beta;
+        hint: "Each reducible term divides its coefficient by a power of the resource."
+        learned: "The floor E is unreachable; scale only shrinks the two reducible terms, ever more slowly."
+      - title: "Optimum that forgets the constraint"
+        task: "optimalParams should return the compute-optimal N for budget C under the given coefficients. It currently splits compute evenly by count, ignoring the exponents."
+        fn: "optimalParams(C, coeff)"
+        example: [[588000000000000000000000, [1.8172, 482.01, 2085.43, 0.3478, 0.3658]], 73070083403]
+        more: [[10000000000000000000, [1.8172, 482.01, 2085.43, 0.3478, 0.3658]], [588000000000000000000000, [1.693, 406.4, 410.7, 0.339, 0.285]]]
+        broken: |
+          return Math.sqrt(C / 6);
+        solution: |
+          const [E, A, B, alpha, beta] = coeff;
+          const G = ((alpha * A) / (beta * B)) ** (1 / (alpha + beta));
+          return G * (C / 6) ** (beta / (alpha + beta));
+        hint: "Equal marginal value per FLOP gives both a constant from the coefficients and an exponent ratio."
+        learned: "The exponent beta/(alpha+beta) is the whole Kaplan-versus-Chinchilla argument in one number."
+      - title: "Fit an exponent from two runs"
+        task: "Two runs share D and coefficients except size: loss1 at N1, loss2 at N2, with known floor E and data term already subtracted into reducible1 and reducible2. Return alpha."
+        fn: "fitAlpha(N1, reducible1, N2, reducible2)"
+        example: [[1000000000, 0.4, 8000000000, 0.2], 0.333]
+        more: [[1000000000, 0.5, 4000000000, 0.25], [100000000, 0.8, 10000000000, 0.2]]
+        solution: |
+          return Math.log(reducible1 / reducible2) / Math.log(N2 / N1);
+        hint: "Reducible loss is a power law in N; ratios become differences in log space."
+        learned: "Exponents are identified by ratios across scales, which is why narrow ranges identify them weakly."

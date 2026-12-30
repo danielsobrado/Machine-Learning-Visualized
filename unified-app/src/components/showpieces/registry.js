@@ -63,4 +63,5 @@ export const SHOWPIECE_SIMS = {
   'gaussian-processes': () => import('./sims/posteriorBand.js'),
   'em-gaussian-mixtures': () => import('./sims/mixtureBreath.js'),
   'graph-neural-networks': () => import('./sims/messagePassing.js'),
+  'scaling-laws': () => import('./sims/isoFlop.js'),
 };
