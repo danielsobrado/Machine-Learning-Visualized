@@ -413,6 +413,7 @@ export const categories = [
       { id: 'q-learning', name: 'Q-Learning: Off-Policy, Optimistic Max', icon: Brain, description: 'Off-policy TD control priced against exact Q*: exploration coverage, maximisation bias growing with action count, constant-alpha noise floor, terminal phantom and the deadly triad' },
       { id: 'rl-exploration', name: 'Exploration vs Exploitation', icon: Shuffle, description: 'The exploration-exploitation tradeoff' },
       { id: 'model-based-rl-mcts', name: 'Model-Based RL / MCTS: Planning Amplifies the Model', icon: GitBranch, description: 'Dyna-Q, learned-model regret and UCT search priced against exact optimum on a cliff grid: error compounding, exploration constant scale, rollout bias and phantom-shortcut exploitation' },
+      { id: 'offline-rl', name: 'Offline RL: The Dataset Cannot Correct You', icon: Brain, description: 'Fixed-dataset RL priced against exact optimum: extrapolation error on unseen actions, naive fitted Q vs CQL-style penalty vs behaviour constraint vs cloning, stitching and coverage gaps' },
       { id: 'policy-gradients', name: 'Policy Gradients', icon: TrendingUp, description: 'Improve action probabilities using returns and log-probability gradients' },
       { id: 'actor-critic', name: 'Actor-Critic', icon: Users, description: 'Pair a policy actor with a value critic for lower-variance updates' },
       { id: 'ppo-clipped-policy-gradient', name: 'PPO: Clipped Policy Gradient', icon: ShieldCheck, description: 'Stabilize policy-gradient updates with probability ratios, clipping, KL checks, and minibatch diagnostics' },
@@ -2306,6 +2307,18 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'More planning always helps is false when the model is wrong: deeper search finds the model’s mistakes more reliably, so true return falls as believed value rises.',
   },
+  'offline-rl': {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['q-learning', 'model-based-rl-mcts', 'rl-exploration'],
+    learningObjectives: [
+      'Explain extrapolation error and why the bootstrap max selects it',
+      'Compare cloning, naive fitted Q, CQL-style penalty and behaviour constraint on one dataset',
+      'Price stitching against the behaviour ceiling and audit coverage per state',
+      'Recognise when more of the same data cannot fix a support failure',
+    ],
+    commonMisconception: 'A bigger dataset fixes offline RL is false when coverage does not change: ten times more of the same behaviour still contains zero of the unseen action, and naive fitted Q still leaps off the cliff.',
+  },
   'policy-gradients': {
     difficulty: 'intermediate',
     estimatedMinutes: 20,
@@ -2486,7 +2499,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   'rl-loop': [
     'rl-foundations', 'mdp-formalism', 'value-iteration', 'policy-iteration',
-    'q-learning', 'rl-exploration', 'model-based-rl-mcts', 'policy-gradients', 'actor-critic',
+    'q-learning', 'rl-exploration', 'model-based-rl-mcts', 'offline-rl', 'policy-gradients', 'actor-critic',
     'ppo-clipped-policy-gradient', 'reward-shaping', 'grpo-reasoning',
     'dapo-reasoning-rl', 'reasoning-rlvr-grpo',
   ],

@@ -52,6 +52,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['distributed-training'],
   ['active-learning'],
   ['in-context-learning'],
+  ['offline-rl'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

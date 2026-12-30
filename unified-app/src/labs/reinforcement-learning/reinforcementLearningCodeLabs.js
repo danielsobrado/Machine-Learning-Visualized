@@ -2528,4 +2528,125 @@ return results;`,
     hints: ['Each planner penalty comes from its own model error.', 'The bound compounds over the horizon, so gamma appears twice.'],
     explanation: 'A planner that believes 1.21 through a badly wrong model is worse than one that believes 0.44 through a nearly right one.',
   },
+  {
+    id: 'offline-bc',
+    stepLabel: '91.1',
+    group: 'Offline RL step',
+    title: 'Behaviour cloning from counts',
+    description: 'counts holds how often each action was taken at one state. Return the index behaviour cloning would choose; first index wins a tie.',
+    concept: 'Cloning copies behaviour frequencies, ceiling and loops included.',
+    objective: 'Pick the majority action from dataset counts.',
+    difficulty: 'warmup',
+    starterCode: `function bcAction(counts) {
+  // TODO: majority action; first index wins a tie.
+  return 0;
+}`,
+    solution: `function bcAction(counts) {
+  let best = 0;
+  counts.forEach((count, index) => { if (count > counts[best]) best = index; });
+  return best;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('majority advance', bcAction([40, 60, 0]), 1);
+check('tie goes first', bcAction([5, 5, 1]), 0);
+check('only leap seen', bcAction([0, 0, 7]), 2);
+return results;`,
+    hints: ['Cloning copies frequencies, so the most frequent action wins.', 'Strictly greater keeps the first index on a tie.'],
+    explanation: 'BC never revalues transitions: majority advance is optimal here, majority retreat loops forever on random data.',
+  },
+  {
+    id: 'offline-target',
+    stepLabel: '91.2',
+    group: 'Offline RL step',
+    title: 'Supported bootstrap target',
+    description: 'Return a fitted-Q target: reward plus discounted best next value over actions with dataset support in counts. Terminal transitions have no future term.',
+    concept: 'The bootstrap max must not range over actions the data never took.',
+    objective: 'Restrict the next-action max to supported actions.',
+    difficulty: 'warmup',
+    starterCode: `function fittedTarget(reward, gamma, nextQ, counts, terminal) {
+  // TODO: best supported next value, discounted; terminal has no future.
+  return reward;
+}`,
+    solution: `function fittedTarget(reward, gamma, nextQ, counts, terminal) {
+  if (terminal) return reward;
+  const supported = nextQ.filter((q, index) => counts[index] > 0);
+  return reward + gamma * Math.max(...supported);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('unseen excluded', fittedTarget(-0.05, 0.95, [0.8, 0.9, 0.95], [10, 20, 0], false), 0.805);
+check('terminal', fittedTarget(0.95, 0.95, [0.8, 0.9, 0.95], [10, 20, 0], true), 0.95);
+check('one supported', fittedTarget(0, 0.9, [0.1, 0.2], [0, 5], false), 0.18);
+return results;`,
+    hints: ['Which next actions has the dataset actually seen?', 'Terminal outcomes have no future term, whatever nextQ says.'],
+    explanation: 'Letting an unseen action set the target is how extrapolated values train the next round of Q.',
+  },
+  {
+    id: 'offline-penalty',
+    stepLabel: '91.3',
+    group: 'Offline RL step',
+    title: 'CQL-style penalty term',
+    description: 'qValues holds Q per action at one state and behaviour the behaviour probabilities. Return logsumexp of Q minus the behaviour-expected Q.',
+    concept: 'The penalty is large when some action Q sits far above what behaviour collects.',
+    objective: 'Compute a numerically stable soft maximum minus a weighted mean.',
+    difficulty: 'warmup',
+    starterCode: `function cqlPenalty(qValues, behaviour) {
+  // TODO: soft maximum over all actions minus behaviour expectation.
+  return 0;
+}`,
+    solution: `function cqlPenalty(qValues, behaviour) {
+  const m = Math.max(...qValues);
+  const lse = m + Math.log(qValues.reduce((sum, q) => sum + Math.exp(q - m), 0));
+  const expected = qValues.reduce((sum, q, index) => sum + behaviour[index] * q, 0);
+  return lse - expected;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('unseen inflated', cqlPenalty([0.2, 0.5, 0.9], [0.4, 0.6, 0]), 1.293);
+check('equal values', cqlPenalty([0, 0], [0.5, 0.5]), 0.693);
+check('behaviour is max', cqlPenalty([1, 1, 1], [1, 0, 0]), 1.099);
+return results;`,
+    hints: ['Subtract the maximum before exponentiating, then add it back.', 'The behaviour term is a probability-weighted mean of Q.'],
+    explanation: 'Minimising this term pushes down unsupported Q and pushes up the actions behaviour actually took.',
+  },
+  {
+    id: 'offline-choose',
+    stepLabel: '91.4',
+    group: 'Offline RL step',
+    title: 'Choose under a support penalty',
+    description: 'qValues holds estimated values, counts the dataset count per action, alpha the penalty for zero support. Return the best penalised action index; first wins a tie.',
+    concept: 'Pessimism changes which action wins; a small penalty may not flip it.',
+    objective: 'Penalise unsupported actions, then compare.',
+    difficulty: 'core',
+    starterCode: `function offlineAction(qValues, counts, alpha) {
+  // TODO: penalise zero-support actions, then the best index.
+  return 0;
+}`,
+    solution: `function offlineAction(qValues, counts, alpha) {
+  let best = 0;
+  let bestScore = -Infinity;
+  qValues.forEach((q, index) => {
+    const score = q - (counts[index] === 0 ? alpha : 0);
+    if (score > bestScore) { bestScore = score; best = index; }
+  });
+  return best;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('penalty flips winner', offlineAction([0.2, 0.5, 0.9], [40, 60, 0], 0.5), 1);
+check('small penalty does not', offlineAction([0.2, 0.5, 0.9], [40, 60, 0], 0.1), 2);
+check('supported wins', offlineAction([0.9, 0.5], [0, 10], 0.5), 1);
+return results;`,
+    hints: ['Only zero-count actions pay the penalty.', 'Compare penalised scores, not raw values.'],
+    explanation: 'The penalty dose decides the policy: too small and the extrapolated action still wins.',
+  },
 ];

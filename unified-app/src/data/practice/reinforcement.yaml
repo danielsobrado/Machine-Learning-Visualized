@@ -1296,3 +1296,112 @@ model-based-rl-mcts:
           return q + alpha * (target - q);
         hint: "Weight each outcome by its model probability; terminal outcomes have no future term."
         learned: "Expected updates under a count model rehearse the whole outcome distribution, including the rare slip a last-sample model would forget."
+offline-rl:
+  recall:
+    - ["What makes RL offline?", "The dataset is fixed before learning; the agent cannot collect corrective transitions for actions it is considering."]
+    - ["What is extrapolation error?", "Q estimates for state-action pairs outside the data support, produced by function approximation generalising beyond what was seen."]
+    - ["Why does the bootstrap max select errors?", "Targets take the maximum over next actions, so the most optimistic extrapolated value is the one that gets trained toward."]
+    - ["What does behaviour cloning copy?", "The behaviour policy action frequencies, including its ceiling and its loops; it never revalues transitions."]
+    - ["What does the CQL penalty push down and up?", "It pushes down Q for actions under a broad distribution via logsumexp, and up Q for actions the behaviour policy actually took."]
+    - ["What does a behaviour constraint refuse?", "Bootstrapping from or choosing actions with no data support at that state, whatever Q says about them."]
+    - ["What is stitching?", "Combining segments of different trajectories through dynamic programming to reach returns no single trajectory achieved."]
+    - ["Why does more of the same data not fix coverage?", "Coverage is about which state-action pairs appear; ten times more of the same behaviour still contains zero of the unseen action."]
+    - ["What ambiguity can offline methods not resolve?", "Whether an unseen action is unseen because it is bad or because nobody tried it; pessimism prices both the same."]
+  path:
+    - ask: A fixed dataset never contains action leap, yet the learned policy leaps everywhere. What mainly went wrong?
+      pick: Function approximation extrapolated leap values and the bootstrap max selected them
+      not:
+        - ['The dataset was too small to estimate the behaviour policy frequencies', 'Frequencies were estimated fine; the failure is valuing an action with zero occurrences.']
+        - ['The discount factor made distant cliff rewards look attractive to the agent', 'Discounting shrinks distant terms; the leap value was inflated by extrapolation, not gamma.']
+      why: Naive fitted Q chose the unseen leap in all 7 states, worth about -2.16 against the optimum 0.43, because the delta feature extrapolates further-is-better onto leap.
+    - ask: Why does Q inflation grow over fitted-Q iterations instead of washing out?
+      pick: Each iteration targets the max that includes the inflated unseen action
+      not:
+        - ['Regression slowly memorises the noisiest transitions in the dataset', 'The targets themselves contain the inflated max, so training chases its own error.']
+        - ['The behaviour policy drifts further from the learned policy each round', 'Offline, the behaviour policy is frozen in the dataset; nothing drifts.']
+      why: Q-hat at the cliff edge for leap rose from about 0.29 to about 1.03 within five iterations, against a true value of -1.35.
+    - ask: 'At one state, retreat and advance are in the data with Q values {q0} and {q1}; leap is unseen with extrapolated Q {q2}. With penalty {alpha} on the unseen action, what is the best penalised score?'
+      with: { q0: [0.2, 0.1], q1: [0.5, 0.4], q2: [0.9, 0.8], alpha: [0.5, 0.25] }
+      answer: max(q0, q1, q2 - alpha)
+      digits: 3
+      traps: { 'max(q0, q1, q2)': 'That is the naive max: it selects the unseen action whose value was extrapolated, penalty ignored.', 'q2 - alpha': 'That scores only the unseen action; pessimism changes which action wins, it does not force the penalised one.' }
+      steps: ['Only the unseen action pays the penalty, so its score drops by {alpha}.', 'The supported actions keep their values {q0} and {q1}.', 'Best penalised score: {= max(q0, q1, q2 - alpha)}.']
+    - ask: Offline training loss keeps falling, Q values keep rising, and the deployed policy is far worse than the behaviour policy. What is the sound diagnosis?
+      pick: Bootstrapping is amplifying extrapolation error on unsupported actions
+      not:
+        - ['The behaviour data was collected by too weak a policy to learn from', 'Weak data caps cloning, but CQL recovered the optimum even from random data here.']
+        - ['The learning rate is too high for the regression to converge properly', 'Loss falling while Q rises is the signature of targets containing their own inflated max.']
+      why: Naive value was about -2.16 on expert, medium and random data alike; dataset quality was not the variable that mattered, support was.
+    - ask: You must deploy from a fixed dataset with patchy coverage and no chance to collect more. What is the sound plan?
+      pick: Penalise or constrain unsupported actions and audit coverage per state
+      not:
+        - ['Train longer so fitted Q converges closer to its fixed point', 'The fixed point itself contains the inflated max; more iterations entrench it.']
+        - ['Clone the behaviour policy since it is guaranteed safe to deploy', 'Cloning inherits behaviour loops; on random or stitch data here it was worth -1.00.']
+      why: Pessimism and constraint both recovered the optimum on every dataset quality here, and the coverage audit finds states like the gap state where neither has support to work with.
+  build:
+    title: Choose an action under a support penalty
+    task: 'qValues holds estimated values per action, counts the dataset count of each action at this state, and alpha the penalty for an action with no support. Return the index of the best penalised score; first index wins a tie.'
+    fn: offlineAction(qValues, counts, alpha)
+    example: [[[0.2, 0.5, 0.9], [40, 60, 0], 0.5], 1]
+    more: [[[0.2, 0.5, 0.9], [40, 60, 0], 0.1], [[0.9, 0.5], [0, 10], 0.5]]
+    hints: ['Only zero-count actions pay the penalty.', 'Compare penalised scores, not raw values; a small penalty may not flip the winner.']
+    solution: |
+      let best = 0;
+      let bestScore = -Infinity;
+      qValues.forEach((q, index) => {
+        const score = q - (counts[index] === 0 ? alpha : 0);
+        if (score > bestScore) { bestScore = score; best = index; }
+      });
+      return best;
+  drills:
+    warmups:
+      offline-bc:
+        task: "Return the behaviour-cloning action from action counts at one state."
+        hint: "Majority action wins; ties go to the first."
+      offline-target:
+        task: "Return one fitted-Q target from a reward, discount, next Q values and the counts supporting them."
+        hint: "The bootstrap max should only range over actions the data supports."
+      offline-penalty:
+        task: "Return the CQL-style penalty term for one state from its Q values and behaviour probabilities."
+        hint: "A soft maximum over all actions, minus what the behaviour policy expected."
+      offline-choose:
+        task: "Return the best action index after penalising actions with no dataset support."
+        hint: "Penalise first, then compare."
+    steps:
+      - title: "Behaviour cloning from counts"
+        task: "counts holds how often each action was taken at one state. Return the index behaviour cloning would choose; first index wins a tie."
+        fn: "bcAction(counts)"
+        example: [[[40, 60, 0]], 1]
+        more: [[[5, 5, 1]], [[0, 0, 7]]]
+        solution: |
+          let best = 0;
+          counts.forEach((count, index) => { if (count > counts[best]) best = index; });
+          return best;
+        hint: "Cloning copies frequencies, so the most frequent action wins outright."
+        learned: "BC inherits the behaviour ceiling exactly: majority advance here, a forever loop on random data."
+      - title: "The bootstrap max that leaves the data"
+        task: "fittedTarget should return a fitted-Q target: reward plus discounted best next value, where the best ranges only over actions with dataset support in counts. Terminal transitions have no future term. Unsupported actions are currently allowed to set the target."
+        fn: "fittedTarget(reward, gamma, nextQ, counts, terminal)"
+        example: [[-0.05, 0.95, [0.8, 0.9, 0.95], [10, 20, 0], false], 0.805]
+        more: [[0.95, 0.95, [0.8, 0.9, 0.95], [10, 20, 0], true], [0, 0.9, [0.1, 0.2], [0, 5], false]]
+        broken: |
+          if (terminal) return reward;
+          return reward + gamma * Math.max(...nextQ);
+        solution: |
+          if (terminal) return reward;
+          const supported = nextQ.filter((q, index) => counts[index] > 0);
+          return reward + gamma * Math.max(...supported);
+        hint: "Which next actions has the dataset actually seen at that state?"
+        learned: "Letting an unseen action set the target is how extrapolated values train the next round of Q."
+      - title: "One CQL-style penalty term"
+        task: "qValues holds Q per action at one state and behaviour the behaviour policy probabilities. Return the penalty term: logsumexp of Q minus the behaviour-expected Q."
+        fn: "cqlPenalty(qValues, behaviour)"
+        example: [[[0.2, 0.5, 0.9], [0.4, 0.6, 0]], 1.2933]
+        more: [[[0, 0], [0.5, 0.5]], [[1, 1, 1], [1, 0, 0]]]
+        solution: |
+          const m = Math.max(...qValues);
+          const lse = m + Math.log(qValues.reduce((sum, q) => sum + Math.exp(q - m), 0));
+          const expected = qValues.reduce((sum, q, index) => sum + behaviour[index] * q, 0);
+          return lse - expected;
+        hint: "Subtract the maximum before exponentiating, then add it back."
+        learned: "The term is large exactly when some action Q sits far above what the behaviour policy would collect."

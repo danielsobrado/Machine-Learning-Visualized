@@ -1389,3 +1389,12 @@ in-context-learning:
     seed: 7
     aspect: 1.7
     seconds: 6
+offline-rl:
+  title: The dataset cannot correct you
+  caption: "Q estimates at the cliff-edge state from the lesson model, fitted-Q iteration by iteration: the rose leap bar, an action the dataset never contains, inflates above advance while its true value (gold outline) is -1.35, and the learned policy is worth about -2.16 against the 0.43 optimum. Raise the CQL penalty alpha to 0.05 and the leap bar sinks honestly negative, inflation collapses and the policy recovers the optimum on the same data."
+  controls:
+    - { id: alpha, type: range, label: CQL penalty alpha, min: 0, max: 0.2, step: 0.01, value: 0, digits: 2 }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

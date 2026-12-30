@@ -178,6 +178,7 @@ const EQUATION_OVERRIDES = {
   'q-learning': "Q(s,a)\\leftarrow Q(s,a)+\\alpha[r+\\gamma\\max Q(s',a')-Q(s,a)]",
   'rl-exploration': 'R_T=\\sum_t(\\mu^*-\\mu_{a_t}),\\quad \\text{UCB: }\\hat\\mu_a+c\\sqrt{\\ln t/n_a}',
   'model-based-rl-mcts': '\\text{UCT: }\\bar Q(s,a)+c\\sqrt{\\ln N(s)/N(s,a)},\\quad |V-\\hat V|\\le\\frac{\\epsilon_r+\\gamma\\epsilon_{TV}\\operatorname{span}(V)}{1-\\gamma}',
+  'offline-rl': '\\min_Q\\;\\mathbb{E}_{\\mathcal{D}}[(Q-r-\\gamma\\max_{a\\prime}Q(s\\prime,a\\prime))^2]+\\alpha\\,(\\operatorname{logsumexp}_a Q(s,a)-\\mathbb{E}_{a\\sim\\pi_\\beta}Q(s,a))',
   'policy-gradients': '\\nabla J(\\theta)=\\mathbb{E}[G_t\\nabla_\\theta\\log\\pi_\\theta(a_t\\mid s_t)]',
   'actor-critic': '\\delta_t=r_t+\\gamma V_\\phi(s\\prime)-V_\\phi(s_t)\\quad actor:\\nabla\\log\\pi_\\theta(a_t\\mid s_t)\\delta_t',
   'ppo-clipped-policy-gradient': 'L^{clip}=\\mathbb{E}[\\min(r_tA_t,\\operatorname{clip}(r_t,1-\\epsilon,1+\\epsilon)A_t)]',
@@ -1222,6 +1223,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Sweep planning steps, simulations, c, model samples and the corrupted simulator, watching believed value and true value move in opposite directions.',
     'Mistake to avoid: buying more search to fix bad decisions when the model is wrong; deeper planning exploits model error more reliably.',
     'Check understanding by predicting chosen-action true value at 10 versus 1000 simulations in the true and corrupted simulators.',
+  ),
+  'offline-rl': cardSet(
+    'Offline RL learns a policy from a fixed dataset with no environment interaction, so nothing corrects the policy where the data does not reach.',
+    'Think of learning to drive from dashcam footage of someone who never turned left: a model that extrapolates left turns as wonderful has no crash in the data to argue with it.',
+    'The math prices extrapolation against exact optimum: fitted-Q targets whose max ranges over unseen actions, CQL-style logsumexp penalty, behaviour constraint, and stitching returns no trajectory achieved.',
+    'Sweep dataset quality, penalty alpha and episodes, watching naive Q inflation at the cliff edge and which methods recover the optimum.',
+    'Mistake to avoid: collecting more of the same behaviour to fix a coverage failure; leap coverage stays zero at any dataset size.',
+    'Check understanding by predicting naive, CQL and constrained values on random-quality data and on the stitch dataset.',
   ),
   'policy-gradients': cardSet(
     'Policy gradients solve the problem of learning a stochastic action policy directly from returns.',

@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'offline-vs-online-rl',
+    lessonIds: ['offline-rl', 'q-learning', 'rl-exploration'],
+    title: 'Learning from a dataset vs learning by acting',
+    left: 'Offline RL: fixed data, pessimism or constraint instead of correction',
+    right: 'Online Q-learning and exploration: errors get visited and corrected',
+    leftSummary: 'Naive fitted Q leaps off a cliff the data never showed, worth about -2.16 against the 0.43 optimum on every dataset quality; a CQL-style penalty or behaviour constraint recovers the optimum and stitching beats every demonstrator.',
+    rightSummary: 'Online, taking the leap once produces the -1.35 transition that fixes its value; exploration bonuses exist precisely to buy those corrections at a regret price.',
+    commonMistake: 'Importing online intuitions offline: more training iterations or more of the same data entrench extrapolation instead of correcting it.',
+    diagnostic: 'Ask for coverage per state-action, what the bootstrap max ranges over, and whether the method repairs Q or only the argmax.',
+    glossaryTerms: [],
+  },
+  {
     id: 'prompt-vs-weights',
     lessonIds: ['in-context-learning', 'fine-tuning', 'self-attention'],
     title: 'Rent the task per prompt, or buy it into the weights',

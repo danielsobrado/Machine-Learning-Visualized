@@ -30104,6 +30104,79 @@ CONCEPT_MAPS['in-context-learning'] = makeTargetedConceptMap('in-context-learnin
   ],
 });
 
+CONCEPT_MAPS['offline-rl'] = makeTargetedConceptMap('offline-rl', {
+  short: 'Learn from a fixed dataset: extrapolation error on unseen actions, controlled by pessimism or constraint, with stitching as the prize.',
+  intuition: 'Learning to drive from footage of someone who never turned left; nothing in the data argues with a model that loves left turns.',
+  formula: 'min_Q E_D[(Q - r - gamma max_a Q(next,a))^2] + alpha (logsumexp_a Q(s,a) - E_behaviour Q(s,a))',
+  why: 'Logs are cheap and interaction is often dangerous or impossible; offline RL revalues logged transitions instead of copying them.',
+  trap: 'More of the same data or more training iterations: coverage stays zero and the bootstrap max entrenches the inflated action.',
+  practice: 'Predict naive, CQL and constrained values on random-quality and stitch datasets.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('offline-rl', 'q-prereq', 'The online baseline', 'q-learning', {
+      short: 'Q-learning online corrects its own errors by visiting them; offline, that correction never arrives.',
+      intuition: 'Same backup, but the max now ranges over actions no transition supports.',
+      trap: 'Assuming convergence of fitted Q says anything about unsupported actions.',
+      practice: 'Compare naive offline value with the online optimum on the same chain.',
+    }),
+    linkedSimpleNode('offline-rl', 'planning-prereq', 'Optimising a wrong model', 'model-based-rl-mcts', {
+      short: 'Planning exploits model error; offline Q exploits extrapolation error. Both optimisers find the mistake.',
+      intuition: 'Believed value rises while true value falls in both lessons.',
+      trap: 'Buying more compute, depth or iterations to fix a support problem.',
+      practice: 'Name the phantom in each lesson and what prices it.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('offline-rl', 'extrapolation-mechanism', 'Extrapolation plus max', {
+      short: 'Linear features extrapolate further-is-better onto leap; the bootstrap max selects that error every iteration.',
+      intuition: 'Q-hat for leap at the cliff edge rises from 0.29 to about 1.03 against a true -1.35.',
+      formula: 'target = r + gamma max_a Q(next, a), a ranging over unseen actions too',
+      trap: 'Blaming dataset size or quality: naive fails identically on expert and random data.',
+      practice: 'Trace inflation across fitted-Q iterations.',
+    }),
+    simpleNode('offline-rl', 'pessimism-mechanism', 'Penalty or constraint', {
+      short: 'CQL-style penalty pushes unsupported Q down; behaviour constraint refuses unsupported actions outright.',
+      intuition: 'One repairs Q, the other repairs only the argmax; constrained Q stays inflated by about 2.29.',
+      formula: 'alpha (logsumexp_a Q(s,a) - E_behaviour Q(s,a))',
+      trap: 'Too much penalty re-inflates behaviour-action Q from the other side.',
+      practice: 'Sweep alpha and watch policy value versus inflation separately.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('offline-rl', 'stitching-intuition', 'Stitching beats cloning', {
+      short: 'No trajectory goes start to goal, yet DP stitches the halves and recovers the optimum; BC loops at -1.00.',
+      intuition: 'Values propagate across trajectory boundaries through shared states.',
+      trap: 'Judging offline RL by behaviour quality alone; coverage connectivity matters more.',
+      practice: 'Explain why BC retreats at state 3 and DP advances.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('offline-rl', 'penalty-code', 'One penalty term', {
+      short: 'Logsumexp over all actions minus behaviour-expected Q, per state.',
+      intuition: 'Large exactly when some action Q sits far above what behaviour collects.',
+      code: 'penalty = logsumexp(Q[s]) - sum_a behaviour[a] * Q[s][a]',
+      trap: 'Exponentiating raw Q without subtracting the maximum first.',
+      practice: 'Compute the term when leap Q is 0.9 and behaviour never leaps.',
+    }),
+  ],
+  traps: [
+    simpleNode('offline-rl', 'coverage-trap', 'The coverage gap state', {
+      short: 'Delete transitions out of state 3 and the constraint has no support to constrain to; its fallback leaps.',
+      intuition: 'Every offline method is defined only where data or generalisation reaches.',
+      trap: 'Reporting average coverage while one state on the optimal path has none.',
+      practice: 'Audit counts per state before trusting any offline policy.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('offline-rl', 'exploration-link', 'Exploration buys coverage', 'rl-exploration', {
+      short: 'Online exploration is how coverage gets created; offline RL inherits whatever coverage exploration left behind.',
+      intuition: 'Regret spent exploring becomes the support offline methods can safely use.',
+      trap: 'Treating exploration as pure cost when its logs are tomorrow dataset.',
+      practice: 'Relate leap coverage zero to a behaviour policy that never explored it.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

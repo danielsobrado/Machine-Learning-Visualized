@@ -366,6 +366,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'q-learning': { source: 'rl', groups: ['Epsilon-greedy selection', 'Terminal-aware TD target', 'Tabular Q-update', 'Complete agent step'] },
   'rl-exploration': { source: 'rl', groups: ['Exploration step'] },
   'model-based-rl-mcts': { source: 'rl', groups: ['Planning step'] },
+  'offline-rl': { source: 'rl', groups: ['Offline RL step'] },
   'policy-gradients': { source: 'rl', groups: ['Policy gradient step'] },
   'actor-critic': { source: 'rl', groups: ['Actor-critic step'] },
   'reward-shaping': { source: 'rl', groups: ['Shaped reward step'] },
