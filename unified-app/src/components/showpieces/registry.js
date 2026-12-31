@@ -79,4 +79,5 @@ export const SHOWPIECE_SIMS = {
   'federated-learning': () => import('./sims/clientDrift.js'),
   'hyperparameter-search': () => import('./sims/trialBudget.js'),
   'spectral-clustering': () => import('./sims/graphCut.js'),
+  'anomaly-detection': () => import('./sims/alertStream.js'),
 };

@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'ranking-vs-alert-stream',
+    lessonIds: ['anomaly-detection', 'classification-metrics', 'model-monitoring'],
+    title: 'Ranking anomalies vs running an alert stream',
+    left: 'Anomaly detection: score unusualness, then spend a threshold as an alert budget at the true prevalence',
+    right: 'Classification metrics and monitoring: prevalence-aware precision, drift and alert thresholds after deployment',
+    leftSummary: 'Mahalanobis ranking of planted point anomalies reaches AUC 0.997 and catches 90.5% at a 1% false-positive rate, yet precision is 0.83 at 5% prevalence and 0.085 at 0.1%, with point-wise scores catching none of the collective anomalies.',
+    rightSummary: 'The metrics lesson prices the same prevalence shift for classifiers, and monitoring owns what happens next: drift moves the score distribution, so a threshold set as an assumed contamination rate silently becomes a different alert budget.',
+    commonMistake: 'Buying or shipping on AUC: 0.997 here still means about nine true alerts against 97 false per 10,000 events at 0.1% prevalence, and a 500-alert budget caps precision at 0.02 no matter how good the ranking is.',
+    diagnostic: 'Ask for prevalence, alerts per 10,000 the team can work, precision and recall at that budget, anomaly types covered, and whether training data was verified clean.',
+    glossaryTerms: [],
+  },
+  {
     id: 'graph-cut-vs-centres-density',
     lessonIds: ['spectral-clustering', 'k-means', 'dbscan'],
     title: 'Communities in a graph vs centres and density',

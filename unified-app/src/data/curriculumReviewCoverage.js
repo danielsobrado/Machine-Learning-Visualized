@@ -56,6 +56,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['federated-learning'],
   ['hyperparameter-search'],
   ['spectral-clustering'],
+  ['anomaly-detection'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

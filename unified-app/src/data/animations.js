@@ -343,6 +343,7 @@ export const categories = [
       { id: 'data-engineering-for-ml-track', name: 'Data Engineering for ML', icon: Database, description: 'Point-in-time joins, watermarks, idempotent backfills, schema contracts, freshness, and train/serve skew measured on a seeded event stream' },
       { id: 'dbscan', name: 'DBSCAN: Density, Not Centres', icon: CircleDot, description: 'Core, border and noise points, density-reachability and chaining, varying-density failure and k-distance eps choice scored against known labels' },
       { id: 'spectral-clustering', name: 'Spectral Clustering: Cut the Graph, Not the Space', icon: CircleDot, description: 'RBF and kNN affinity graphs, Laplacian eigenvectors and NJW row normalisation on planted moons, rings and blobs: sigma fragmentation and merging, relative eigengap, zero-eigenvalue components, ARI against k-means and DBSCAN' },
+      { id: 'anomaly-detection', name: 'Anomaly Detection: Rare Is the Hard Part', icon: AlertTriangle, description: 'Isolation forest, kNN distance, Mahalanobis and PCA reconstruction on planted point, contextual and collective anomalies: base-rate precision collapse at AUC 0.997, contamination masking order, alert-budget caps and count tests' },
       { id: 'em-gaussian-mixtures', name: 'EM + Gaussian Mixtures: Soft Assignment, Priced', icon: CircleDot, description: 'Exact EM responsibilities and M-steps, covariance shape priors, identical-init symmetry trap, singular-component likelihood explosion and BIC versus AIC component counts against planted truth' },
       { id: 'tsne-umap', name: 't-SNE / UMAP: Neighbours, Not Distances', icon: ScatterChart, description: 'Exact perplexity-calibrated t-SNE and UMAP-style fuzzy graph on planted clusters, moons and pure noise: gap and area distortion, fragmentation, merging and seed variance priced by trustworthiness' },
       { id: 'active-learning', name: 'Active Learning: Uncertainty Spends Labels, Bias Included', icon: Target, description: 'Exact planted pool: margin and entropy reach 95% with a third of random labels, bootstrap BALD chases far outliers, batch top-uncertain clusters, and queried-set accuracy understates test accuracy' },
@@ -907,6 +908,18 @@ const CURRICULUM_OVERRIDES = {
       'Use components, zero-eigenvalue multiplicity and the relative eigengap to choose k and diagnose fragmentation or merging',
     ],
     commonMisconception: 'Spectral clustering is not parameter-free shape magic: at sigma 0.3 the rings collapse to ARI 0.03, at sigma 0.04 they fragment into 12 components, and the eigengap can name the right k while the clusters are already wrong.',
+  },
+  'anomaly-detection': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['classification-metrics', 'dbscan', 'pca'],
+    learningObjectives: [
+      'Compute precision from measured TPR, FPR and prevalence, and explain why AUC cannot see the base rate',
+      'Match isolation forest, kNN distance, Mahalanobis and reconstruction scores to point, contextual and collective anomalies',
+      'Set a threshold from an alert budget and state the recall and precision caps the budget imposes',
+      'Diagnose contamination masking and choose defences such as robust covariance or a verified-clean reference set',
+    ],
+    commonMisconception: 'A high AUC does not mean a usable alert stream: here AUC 0.997 at 0.1% prevalence is precision 0.085, about nine true alerts against 97 false per 10,000 events, and point-wise scores catch none of the collective anomalies at a 1% false-positive rate.',
   },
   'contrastive-learning': {
     difficulty: 'intermediate',
@@ -2497,7 +2510,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'cross-entropy', 'sampling-strategies', 'initialization',
   ],
   bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models', 'in-context-learning'],
-  'roc-pr': ['roc-pr-curves'],
+  'roc-pr': ['roc-pr-curves', 'anomaly-detection'],
   calibration: [
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',
     'frontier-evaluation-safety', 'rag-retrieval-evaluation',

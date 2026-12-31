@@ -134,6 +134,7 @@ const EQUATION_OVERRIDES = {
   'cross-entropy': 'H(p,q)=-\\sum_x p(x)\\log q(x)',
   'cosine-similarity': '\\cos(\\theta)=\\frac{u\\cdot v}{\\lVert u\\rVert\\lVert v\\rVert}',
   pca: 'X_c^TX_c v_i=\\lambda_i v_i',
+  'anomaly-detection': '\\text{precision}=\\frac{p\\cdot\\text{TPR}}{p\\cdot\\text{TPR}+(1-p)\\cdot\\text{FPR}},\\quad s_{\\text{IF}}(x)=2^{-E[h(x)]/c(\\psi)}',
   dbscan: '\\text{core}(p)\\iff |N_{\\varepsilon}(p)|\\ge\\text{minPts},\\quad \\text{noise}=-1',
   'spectral-clustering': 'W_{ij}=e^{-\\|x_i-x_j\\|^2/2\\sigma^2},\\quad L_{sym}=I-D^{-1/2}WD^{-1/2},\\quad \\text{embed}=\\text{rows of }k\\text{ smallest eigenvectors}',
   'contrastive-learning': '\\mathcal{L}=-\\log\\frac{e^{\\operatorname{sim}(z,z^+)/\\tau}}{\\sum_j e^{\\operatorname{sim}(z,z_j)/\\tau}},\\quad I\\ge\\log K-\\mathcal{L}',
@@ -722,6 +723,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move sigma, k and the kNN count on moons, rings and blobs, watching ARI against k-means and DBSCAN, the spectrum, components and the eigengap suggestion.',
     'Mistake to avoid: trusting a default sigma across scales, or reading many near-zero eigenvalues as many clusters instead of a fragmented graph.',
     'Check understanding by predicting components and ARI on rings at sigma 0.04 versus 0.15 versus 1 before moving the slider.',
+  ),
+  'anomaly-detection': cardSet(
+    'Anomaly detection ranks points by unusualness; whether the alerts are mostly true depends on prevalence, anomaly type, threshold budget and training contamination.',
+    'Think of a smoke alarm in a building that almost never burns: even a good alarm mostly cries wolf when fires are rare enough.',
+    'Precision is p times TPR over p times TPR plus (1-p) times FPR; isolation forest scores 2 to the minus average path length over c(psi); Mahalanobis measures distance in covariance units.',
+    'Move prevalence, scorer, anomaly type, alert budget and contamination, watching AUC stay put while precision and catch rate move.',
+    'Mistake to avoid: quoting AUC or balanced-test precision for a rare-event alert stream, where AUC 0.997 here is precision 0.085 at 0.1% prevalence.',
+    'Check understanding by predicting true and false alerts per 10,000 at 5% versus 0.1% prevalence before changing the control.',
   ),
   dbscan: cardSet(
     'DBSCAN groups points by density: core points seed clusters, chains of core points grow them, and sparse points are noise.',

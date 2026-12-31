@@ -133,6 +133,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'k-means': { source: 'core', groups: ['K-means iteration'] },
   dbscan: { source: 'core', groups: ['Density clustering'] },
   'spectral-clustering': { source: 'core', groups: ['Spectral clustering step'] },
+  'anomaly-detection': { source: 'core', groups: ['Anomaly detection step'] },
   'em-gaussian-mixtures': { source: 'core', groups: ['Mixture EM step'] },
   'tsne-umap': { source: 'core', groups: ['Neighbour embedding step'] },
   'active-learning': { source: 'core', groups: ['Active learning step'] },

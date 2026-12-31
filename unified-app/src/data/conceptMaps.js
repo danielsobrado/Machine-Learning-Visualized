@@ -30396,6 +30396,79 @@ CONCEPT_MAPS['spectral-clustering'] = makeTargetedConceptMap('spectral-clusterin
   ],
 });
 
+CONCEPT_MAPS['anomaly-detection'] = makeTargetedConceptMap('anomaly-detection', {
+  short: 'Rank unusualness with isolation forest, kNN, Mahalanobis or reconstruction scores, then price the alert stream at the true prevalence and budget.',
+  intuition: 'A good smoke alarm in a building that almost never burns still mostly cries wolf.',
+  formula: 'precision = p*TPR / (p*TPR + (1-p)*FPR); s_IF(x) = 2^(-E[h(x)]/c(psi))',
+  why: 'Fraud, faults and intrusions are rare, unlabelled and typed; ranking quality alone says nothing about the alerts a team must work.',
+  trap: 'AUC 0.997 means the alerts are mostly true: at 0.1% prevalence here precision is 0.085.',
+  practice: 'Predict true and false alerts per 10,000 at 5% versus 0.1% prevalence for the same scorer.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('anomaly-detection', 'metrics-prereq', 'Prevalence decides precision', 'classification-metrics', {
+      short: 'The same TPR and FPR give precision 0.83 at 5% prevalence and 0.085 at 0.1%; AUC never sees prevalence.',
+      intuition: 'True alerts scale with rarity, false alerts do not.',
+      trap: 'Quoting balanced-test precision for a rare-event stream.',
+      practice: 'Recompute precision when prevalence drops tenfold at fixed TPR and FPR.',
+    }),
+    linkedSimpleNode('anomaly-detection', 'dbscan-prereq', 'Noise points are not yet anomalies', 'dbscan', {
+      short: 'DBSCAN noise is a density statement at one eps; anomaly scoring ranks every point and still owes a threshold and a budget.',
+      intuition: 'Sparse is one definition of unusual, not the definition.',
+      trap: 'Treating every noise point as an alert worth working.',
+      practice: 'Say which planted anomalies here are dense rather than sparse.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('anomaly-detection', 'isolation-mechanism', 'Isolation by random cuts', {
+      short: 'Anomalies separate in few random axis splits, so average path length over 200 trees, normalised by c(psi), is the score.',
+      intuition: 'Unusual points are easy to fence off alone.',
+      formula: 's(x) = 2^(-E[h(x)] / c(psi)), psi = 256 here',
+      trap: 'Trusting its AUC on contextual anomalies: 0.96 ranking, 0.003 caught at 1% FPR.',
+      practice: 'Explain why a tight cluster in training lengthens its own path lengths.',
+    }),
+    simpleNode('anomaly-detection', 'mahalanobis-mechanism', 'Distance in covariance units', {
+      short: 'Mahalanobis whitens by the sample covariance, so breaking the correlation is far even when each coordinate is plausible.',
+      intuition: 'Stretch the cloud back to a sphere, then measure distance.',
+      formula: 'd2 = (x-mu)^T Sigma^-1 (x-mu)',
+      trap: 'Contaminated covariance inflates toward the anomaly cluster and masks it by 10% contamination here.',
+      practice: 'Predict which scorer wins on contextual anomalies and why.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('anomaly-detection', 'budget-intuition', 'The threshold is a budget', {
+      short: 'At 0.1% prevalence, 10 alerts per 10k buys recall 0.64 at precision 0.72; 500 alerts caps precision at 0.02 by arithmetic.',
+      intuition: 'Somebody reads the alerts; staffing sets the threshold.',
+      trap: 'Setting the threshold from an assumed contamination rate and calling it statistics.',
+      practice: 'State the recall cap for 100 alerts per 10k at 5% prevalence.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('anomaly-detection', 'precision-code', 'Precision from rates and prevalence', {
+      short: 'True alerts per 10k are 10000*p*TPR and false alerts 10000*(1-p)*FPR; their ratio is precision.',
+      intuition: 'Count alerts, not just rates.',
+      code: 'precision = p*tpr / (p*tpr + (1-p)*fpr)',
+      trap: 'Dropping the (1-p) false-positive term because FPR looks small.',
+      practice: 'Compute precision at p = 0.001, TPR 0.9, FPR 0.01.',
+    }),
+  ],
+  traps: [
+    simpleNode('anomaly-detection', 'collective-trap', 'The crowd is the anomaly', {
+      short: 'Every point-wise scorer catches 0.00 of the collective cluster at 1% FPR; a ball count gives z = 13.5 against the fitted normal.',
+      intuition: 'Each point is plausible; together they are impossible.',
+      trap: 'Scanning for the fullest ball and quoting z without a multiple-testing correction.',
+      practice: 'Say why reconstruction ranks the collective cluster below normals.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('anomaly-detection', 'monitoring-link', 'Alerts after deployment', 'model-monitoring', {
+      short: 'Drift moves score distributions, so yesterday threshold becomes a different alert budget; monitoring owns that recalibration.',
+      intuition: 'The budget is a promise that drift quietly renegotiates.',
+      trap: 'Freezing a threshold set by assumed contamination and never repricing it.',
+      practice: 'Name two signals that the alert stream has drifted from its budget.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

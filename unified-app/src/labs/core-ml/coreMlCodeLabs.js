@@ -2876,4 +2876,115 @@ return results;`,
     hints: ['Absolute gaps grow along this spectrum; the ratio is the comparable quantity.'],
     explanation: 'The ratio picks planted k on all three lesson toys at shipped sigma, and misleads once the graph fragments or merges.',
   },
+  {
+    id: 'anomaly-distance',
+    stepLabel: '54.1',
+    group: 'Anomaly detection step',
+    title: 'Euclidean distance between points',
+    description: 'a and b are two-dimensional points. Return the Euclidean distance between them.',
+    concept: 'Neighbour-distance scores start from plain distance; scaling decides what it means.',
+    objective: 'Apply the Pythagorean distance in two dimensions.',
+    difficulty: 'warmup',
+    starterCode: `function euclidean(a, b) {
+  // TODO: straight-line distance, not the sum of coordinate gaps.
+  return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+}`,
+    solution: `function euclidean(a, b) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('3-4-5', euclidean([0, 0], [3, 4]), 5);
+check('same point', euclidean([1, 2], [1, 2]), 0);
+check('axis', euclidean([0, 0], [0, -2]), 2);
+return results;`,
+    hints: ['Coordinate gaps combine in quadrature, not by addition.'],
+    explanation: 'Raw distance treats both features as equally scaled; that assumption is exactly what Mahalanobis relaxes.',
+  },
+  {
+    id: 'anomaly-mahalanobis',
+    stepLabel: '54.2',
+    group: 'Anomaly detection step',
+    title: 'Squared Mahalanobis distance, diagonal covariance',
+    description: 'point and mean are two-dimensional, variances holds the variance of each coordinate. Return the squared Mahalanobis distance.',
+    concept: 'Each coordinate counts in units of its own spread; correlation would add cross terms.',
+    objective: 'Standardise each gap by its variance and sum the squares.',
+    difficulty: 'warmup',
+    starterCode: `function mahalanobis2(point, mean, variances) {
+  // TODO: gaps in units of spread, not raw gaps.
+  return (point[0] - mean[0]) ** 2 + (point[1] - mean[1]) ** 2;
+}`,
+    solution: `function mahalanobis2(point, mean, variances) {
+  return (point[0] - mean[0]) ** 2 / variances[0]
+    + (point[1] - mean[1]) ** 2 / variances[1];
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('identity', mahalanobis2([3, 4], [0, 0], [1, 1]), 25);
+check('wide x', mahalanobis2([2, 0], [0, 0], [4, 1]), 1);
+check('at mean', mahalanobis2([1, 1], [1, 1], [2, 3]), 0);
+return results;`,
+    hints: ['A gap of two in a coordinate with variance four is one standard deviation.'],
+    explanation: 'With full covariance the cross term is what makes contextual anomalies far: breaking correlation costs distance.',
+  },
+  {
+    id: 'anomaly-precision',
+    stepLabel: '54.3',
+    group: 'Anomaly detection step',
+    title: 'Alert precision at true prevalence',
+    description: 'prevalence is the anomaly rate, tpr the catch rate and fpr the false-positive rate. Return the fraction of alerts that are true.',
+    concept: 'Precision is Bayes in prevalence; AUC never sees it.',
+    objective: 'Weight true and false alert streams by how often each event occurs.',
+    difficulty: 'warmup',
+    starterCode: `function alertPrecision(prevalence, tpr, fpr) {
+  // TODO: weight both streams by prevalence.
+  return tpr / (tpr + fpr);
+}`,
+    solution: `function alertPrecision(prevalence, tpr, fpr) {
+  const tp = prevalence * tpr;
+  const fp = (1 - prevalence) * fpr;
+  return tp / (tp + fp);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('rare', alertPrecision(0.001, 0.9, 0.01), 0.0009 / 0.01089);
+check('common', alertPrecision(0.05, 0.9, 0.01), 0.045 / 0.0545);
+check('no false alerts', alertPrecision(0.001, 0.5, 0), 1);
+return results;`,
+    hints: ['True alerts scale with prevalence; false alerts barely move.'],
+    explanation: 'At 0.1% prevalence this returns about 0.083 for a scorer catching 90% at 1% false-positive rate: rarity is the hard part.',
+  },
+  {
+    id: 'anomaly-budget-cap',
+    stepLabel: '54.4',
+    group: 'Anomaly detection step',
+    title: 'Best precision an alert budget allows',
+    description: 'prevalence is the anomaly rate and budget the alerts per 10000 events. Return the maximum precision any scorer can reach, capped at one.',
+    concept: 'The budget caps precision by arithmetic before any modelling.',
+    objective: 'Compare anomalies per 10000 events with the alert budget.',
+    difficulty: 'core',
+    starterCode: `function maxPrecision(prevalence, budget) {
+  // TODO: how many true alerts could possibly fill the budget?
+  return Math.min(1, budget / (10000 * prevalence));
+}`,
+    solution: `function maxPrecision(prevalence, budget) {
+  return Math.min(1, (10000 * prevalence) / budget);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('rare, big budget', maxPrecision(0.001, 500), 0.02);
+check('budget fits', maxPrecision(0.05, 100), 1);
+check('exact fit', maxPrecision(0.01, 100), 1);
+return results;`,
+    hints: ['The starter computes the recall cap; precision is its mirror image.'],
+    explanation: '500 alerts cannot beat precision 0.02 when only 10 anomalies exist per 10,000 events, however perfect the ranking.',
+  },
 ];

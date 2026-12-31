@@ -124,6 +124,7 @@ const animationRegistry = {
   'k-means': lazy(() => import('./k-means')),
   dbscan: lazy(() => import('./dbscan')),
   'spectral-clustering': lazy(() => import('./spectral-clustering')),
+  'anomaly-detection': lazy(() => import('./anomaly-detection')),
   'gaussian-processes': lazy(() => import('./gaussian-processes')),
   'em-gaussian-mixtures': lazy(() => import('./em-gaussian-mixtures')),
   'graph-neural-networks': lazy(() => import('./graph-neural-networks')),

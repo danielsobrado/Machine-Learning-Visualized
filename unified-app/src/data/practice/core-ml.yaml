@@ -2577,3 +2577,116 @@ spectral-clustering:
           return values.filter((v) => Math.abs(v) < 1e-6).length;
         hint: "That count is a graph property, not a cluster count to celebrate."
         learned: "Zero-eigenvalue multiplicity equals connected components; a pile-up diagnoses a fragmented graph."
+anomaly-detection:
+  recall:
+    - ["Why can AUC be 0.997 while most alerts are false?", "AUC only ranks anomalies above normals and never sees prevalence; precision is p*TPR over p*TPR plus (1-p)*FPR, so at 0.1% prevalence a 1% false-positive rate produces about ten false alerts for every true one here."]
+    - ["What does isolation forest score?", "How fast random axis-aligned cuts isolate a point: s(x) = 2^(-E[h(x)]/c(psi)) from average path length over trees trained on subsamples, with c(psi) the expected path length for normal points."]
+    - ["When does Mahalanobis beat Euclidean distance?", "When features are correlated or differently scaled: whitening by the inverse covariance makes breaking the correlation far, so contextual anomalies with plausible marginals still score high."]
+    - ["What is a contextual anomaly?", "A point whose individual coordinates are plausible but whose combination breaks the pattern, such as sitting on the anti-diagonal of a positively correlated cloud; marginal checks miss it, joint scores catch it."]
+    - ["What is a collective anomaly and why do point-wise scores miss it?", "A group that is anomalous together while each point is plausible, like a tight cluster on the principal axis; point-wise catch rates here are zero at 1% FPR, while a count test against the fitted normal gives z = 13.5."]
+    - ["Why does kNN distance fail first under clustered contamination?", "If the training set contains more copies of the anomaly cluster than k, every test copy has close training neighbours and looks normal; here 1% contamination, 8 points against k = 5, already drops catch rate from 1.00 to 0.00."]
+    - ["What does an alert budget cap before any modelling?", "Recall at budget/(10000*p) and precision at 10000*p/budget per 10,000 events; 500 alerts cannot beat precision 0.02 when only 10 anomalies exist per 10k, however good the ranking."]
+    - ["What is wrong with thresholding at an assumed contamination rate?", "It spends alerts at the assumed rate whatever the truth is: assuming 5% at true prevalence 0.1% emits 412 alerts per 10k at precision 0.024 here, so the assumption is really a budget decision."]
+    - ["Is PCA reconstruction error an autoencoder?", "It is exactly a linear autoencoder with a one-unit bottleneck, so it is an honest stand-in for reconstruction scoring, but a trained nonlinear autoencoder can also learn to reconstruct anomalies it saw in contaminated training."]
+  path:
+    - ask: A scorer ranks planted anomalies at AUC 0.997 and catches 90.5% at a 1% false-positive rate, yet the alert stream at 0.1% prevalence is mostly false. What explains it?
+      pick: Precision depends on prevalence through Bayes rule, while AUC only measures ranking and never asks how rare anomalies are
+      not:
+        - ['The threshold was set on training data, so the false-positive rate on the live stream must be far above the measured 1%', 'The operating point here is measured on held-out normals at exactly that false-positive rate; the collapse happens with the rates exactly as stated.']
+        - ['AUC near 1 with mostly false alerts means the labels were flipped somewhere between scoring and alerting', 'Flipped labels would destroy the ranking too; the catch rate is genuinely 90.5%, and false alerts simply outnumber true ones at this prevalence.']
+      why: True alerts scale with prevalence and false alerts barely move. At 5% prevalence the same scorer has precision 0.83; at 0.1% it is 0.085, about nine true alerts against 97 false per 10,000 events. AUC is prevalence-blind by construction.
+    - ask: Contextual anomalies keep plausible coordinates but break the correlation. Reconstruction catches 0.97 and Mahalanobis 0.81 at 1% FPR, while isolation forest catches 0.003 despite AUC 0.96. Why?
+      pick: Joint-geometry scores measure distance from the correlation structure directly, while axis-aligned cuts rank these points only mildly unusual, below the operating threshold
+      not:
+        - ['Isolation forest needs labelled anomalies to learn which correlation breaks matter, and none were provided in training', 'Isolation forest is unsupervised like the others; its weakness here is axis-aligned splits and compressed scores, not missing labels.']
+        - ['Reconstruction and Mahalanobis memorised the contextual anomalies because they were planted inside the training set', 'Training was clean normals only; both scores win because the anomalies are far in covariance units and off the principal axis.']
+      why: A contextual point is far from the cloud in the whitened space and off the principal axis, so Mahalanobis and reconstruction score it high. Random axis cuts isolate it only slightly faster than normals, enough for AUC 0.96 but not enough to cross a 1% false-positive threshold. AUC hides where you will actually run.
+    - ask: 'Anomalies occur at prevalence {p}, your scorer catches a fraction {tpr} of them and falsely alerts on a fraction {fpr} of normal events. What fraction of alerts are true?'
+      with: { p: [0.002, 0.005], tpr: [0.8, 0.9], fpr: [0.02, 0.01] }
+      answer: p * tpr / (p * tpr + (1 - p) * fpr)
+      digits: 4
+      traps: { 'tpr': 'That is recall, the fraction of anomalies caught, not the fraction of alerts that are true; it ignores false alerts entirely.', 'p * tpr / fpr': 'That drops the false-alert term from the denominator and can exceed one; precision is a share of all alerts.' }
+      steps: ['True alerts per event: prevalence times catch rate, {= p * tpr}.', 'False alerts per event: the normal share times the false-positive rate, {= (1 - p) * fpr}.', 'Precision is the true share of all alerts: {= p * tpr / (p * tpr + (1 - p) * fpr)}.']
+    - ask: After a fraud ring repeats the same pattern for a month, kNN catch rate for that pattern falls to zero, isolation forest follows, but Mahalanobis still catches it. What is the sound diagnosis?
+      pick: The repeated pattern contaminated the unlabelled training data and taught the local scorers that place is normal, masking itself
+      not:
+        - ['The fraud ring changed its pattern to evade detection, so the old scores no longer apply to the new behaviour', 'The test pattern is the same one planted in training; catch rates fall in scorer order as contamination grows, which is masking, not evasion.']
+        - ['kNN and isolation forest overfit because their hyperparameters were tuned on the alert outcomes during the month', 'No tuning happened; eight planted copies already exceed k = 5 neighbours, so locality alone explains the kNN collapse.']
+      why: 'Contamination masks in a predictable order: kNN dies at 1% clustered contamination, isolation forest by 5%, Mahalanobis holds to 5% then collapses as covariance inflates, reconstruction last at 20%. Unlabelled training data is not clean data.'
+    - ask: You must ship anomaly alerts at 0.1% prevalence with a team that can work 100 alerts per 10,000 events. What is the sound plan?
+      pick: Set the threshold to spend the 100-alert budget, report precision and recall at the true prevalence, and add a count test for collective patterns
+      not:
+        - ['Threshold at the vendor default contamination rate of 5% and report the AUC from their balanced benchmark as expected quality', 'That emits about 412 alerts per 10k at precision 0.024 here, four times the budget, and AUC says nothing about the alert stream at your prevalence.']
+        - ['Raise the threshold until precision looks clean on a balanced test set, then let alert volume fall where it may', 'Balanced-test precision ignores prevalence, and an unbudgeted threshold either starves recall or floods the team when drift moves the score distribution.']
+      why: 'The budget caps precision at 0.10 and the ranking inside it decides recall, here 0.90 at precision 0.09 for Mahalanobis. Reporting at true prevalence keeps expectations honest, and collective anomalies need a count test because every point-wise scorer catches none of them.'
+  build:
+    title: Spend an alert budget on an ROC curve
+    task: 'points holds candidate operating points as [tpr, fpr] pairs. prevalence is the true anomaly rate and budget the alerts per 10000 events the team can work. Choose the point whose alert rate per 10000 events is closest to budget, first one on ties, and return its recall and precision as a two-element array.'
+    fn: planAlerts(points, prevalence, budget)
+    example: [[[[0.64, 0.0003], [0.9, 0.009], [1, 0.049]], 0.001, 100], [0.9, 0.0909]]
+    more: [[[[0.2, 0], [0.89, 0.006]], 0.05, 100], [[[0.5, 0.01], [0.8, 0.04]], 0.01, 50]]
+    hints: ['Price every candidate in alerts per 10000 before choosing.', 'Precision is the true share of the alerts the chosen point spends.']
+    solution: |
+      let best = null;
+      for (const [tpr, fpr] of points) {
+        const alerts = 10000 * (prevalence * tpr + (1 - prevalence) * fpr);
+        if (!best || Math.abs(alerts - budget) < Math.abs(best.alerts - budget)) {
+          best = { tpr, fpr, alerts };
+        }
+      }
+      const tp = prevalence * best.tpr;
+      const fp = (1 - prevalence) * best.fpr;
+      return [best.tpr, tp / (tp + fp)];
+  drills:
+    warmups:
+      anomaly-distance:
+        task: "Return the Euclidean distance between two two-dimensional points."
+        hint: "Straight-line distance, the raw material of neighbour scores."
+      anomaly-mahalanobis:
+        task: "Return the squared Mahalanobis distance of a point from a mean with a diagonal covariance given as variances."
+        hint: "Each coordinate counts in units of its own spread."
+      anomaly-precision:
+        task: "Return alert precision from prevalence, catch rate and false-positive rate."
+        hint: "True alerts as a share of all alerts, at the true rarity."
+      anomaly-budget-cap:
+        task: "Return the best precision any scorer can reach given prevalence and an alert budget per 10000 events."
+        hint: "Count how many true alerts could possibly fill the budget."
+    steps:
+      - title: "kNN distance score"
+        task: "train holds two-dimensional points, point is the query and k the neighbour count. Return the distance to the k-th nearest training point."
+        fn: "knnScore(train, point, k)"
+        example: [[[[0, 0], [3, 0], [0, 4], [6, 8]], [0, 0], 3], 4]
+        more: [[[[1, 1], [1, 2], [5, 5]], [1, 1], 2], [[[0, 0], [0, 3]], [0, 1], 1]]
+        solution: |
+          const distances = train
+            .map((q) => Math.hypot(point[0] - q[0], point[1] - q[1]))
+            .sort((a, b) => a - b);
+          return distances[k - 1];
+        hint: "Rank the neighbours first, then read off the k-th distance."
+        learned: "Locality is the strength and the weakness: enough planted copies in training and the anomaly has close neighbours."
+      - title: "The broken precision: prevalence dropped"
+        task: "alertPrecision should return the fraction of alerts that are true from prevalence, catch rate and false-positive rate. Dashboards show precision near the catch rate even for very rare anomalies. Find and fix the bug."
+        fn: "alertPrecision(prevalence, tpr, fpr)"
+        example: [[0.001, 0.9, 0.01], 0.0826]
+        more: [[0.05, 0.9, 0.01], [0.01, 0.8, 0.02]]
+        broken: |
+          return tpr / (tpr + fpr);
+        solution: |
+          const tp = prevalence * tpr;
+          const fp = (1 - prevalence) * fpr;
+          return tp / (tp + fp);
+        hint: "Both alert streams need weighting by how often each kind of event occurs."
+        learned: "Dropping prevalence is the balanced-test fallacy in code: it reports precision as if anomalies were half the stream."
+      - title: "Budget caps"
+        task: "prevalence is the true anomaly rate and budget the alerts per 10000 events. Return the maximum recall and maximum precision the budget allows, as a two-element array, each capped at one."
+        fn: "budgetCaps(prevalence, budget)"
+        example: [[0.05, 100], [0.2, 1]]
+        more: [[0.001, 500], [0.01, 50]]
+        solution: |
+          const anomaliesPer10k = 10000 * prevalence;
+          return [
+            Math.min(1, budget / anomaliesPer10k),
+            Math.min(1, anomaliesPer10k / budget),
+          ];
+        hint: "Compare the budget with how many anomalies exist per 10000 events."
+        learned: "These caps are arithmetic, not modelling: no scorer, however ranked, can beat them."

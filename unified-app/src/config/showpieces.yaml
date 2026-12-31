@@ -1429,3 +1429,12 @@ spectral-clustering:
     seed: 7
     aspect: 1.7
     seconds: 6
+anomaly-detection:
+  title: Rare is the hard part
+  caption: "900 events drawn in true prevalence proportion from the lesson toy (correlated Gaussian normals, planted point anomalies, Mahalanobis scorer, alerts at a 1% false-positive rate, seed 7/101, no trained model). At the shipped 0.1% prevalence there is about one rose anomaly in the plate and the gold alert rings land almost entirely on mint normals: AUC is 0.997 yet precision is 0.085, about 9 true alerts against 97 false per 10,000 events. Raise prevalence to 5% and the same scorer with the same threshold rule reaches precision 0.83. The ranking never changed; rarity was the whole problem."
+  controls:
+    - { id: prevalence, type: choice, label: True prevalence, value: p01, options: [{ id: p5, label: 5% }, { id: p1, label: 1% }, { id: p01, label: 0.1% }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6
