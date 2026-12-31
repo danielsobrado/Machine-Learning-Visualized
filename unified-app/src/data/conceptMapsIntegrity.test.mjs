@@ -8,6 +8,7 @@ import {
   getConceptMap,
   isConceptMap,
 } from './conceptMaps.js';
+import { getMindmapCuration } from './mindmapCuration.js';
 
 const REQUIRED_BRANCH_IDS = [
   'prerequisites',
@@ -96,6 +97,71 @@ test('every live lesson has a structured six-branch concept map', () => {
           );
         }
       }
+    }
+  }
+});
+
+// A generated fallback map carries the template centre line and no formula;
+// hand-curated (literal or targeted) maps override both. The 19 lessons
+// below were the directed curation batch of 2026-12-31. The remaining
+// generated-only backlog was 83 lessons before that batch and 64 after;
+// the ratchet keeps it from growing when new lessons land.
+const HAND_CURATED_BATCH_2026_12_31 = [
+  'coconut-latent-reasoning',
+  'dapo-reasoning-rl',
+  'dbscan',
+  'eagle-3-1-speculative-decoding',
+  'grpo-reasoning',
+  'jev-decision-models',
+  'native-sparse-attention',
+  'spec-sparse-attention',
+  'omni-multimodal-architectures',
+  'optimization',
+  'policy-iteration',
+  'spearman-correlation',
+  'turboquant',
+  'qwen-hybrid-qsa',
+  'qwen-gated-residual',
+  'qwen-ngram-embedding',
+  'qwen-multimodal-moe',
+  'qwen-training-recipe',
+  'qwen-reasoning-control',
+];
+
+function isGeneratedOnlyMap(animation) {
+  const map = getConceptMap(animation.id);
+  return map.center.tooltip.short === `${animation.name} teaches ${animation.description}.`
+    && !map.center.tooltip.formula;
+}
+
+test('directed batch lessons have hand-curated concept maps', () => {
+  for (const lessonId of HAND_CURATED_BATCH_2026_12_31) {
+    const animation = allAnimations.find((item) => item.id === lessonId);
+    assert.ok(animation, `${lessonId} should be a live lesson`);
+    assert.equal(
+      isGeneratedOnlyMap(animation),
+      false,
+      `${lessonId} should have a hand-curated concept map, not the generated fallback`,
+    );
+  }
+});
+
+test('generated-only concept map backlog does not grow', () => {
+  const generatedOnly = allAnimations.filter(isGeneratedOnlyMap);
+  assert.ok(
+    generatedOnly.length <= 64,
+    `generated-only concept maps grew to ${generatedOnly.length} (backlog ceiling 64): ${
+      generatedOnly.map((animation) => animation.id).join(', ')
+    }`,
+  );
+});
+
+test('every live lesson has mindmap curation', () => {
+  for (const animation of allAnimations) {
+    const curation = getMindmapCuration(animation.id);
+    assert.ok(curation, `${animation.id} should have mindmap curation`);
+    for (const field of ['mentalModel', 'explore', 'selfCheck', 'trap']) {
+      assert.ok(curation[field], `${animation.id} mindmap curation missing ${field}`);
     }
   }
 });

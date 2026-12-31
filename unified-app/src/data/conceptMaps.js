@@ -30469,6 +30469,1379 @@ CONCEPT_MAPS['anomaly-detection'] = makeTargetedConceptMap('anomaly-detection', 
   ],
 });
 
+CONCEPT_MAPS['coconut-latent-reasoning'] = makeTargetedConceptMap('coconut-latent-reasoning', {
+  short: 'Coconut feeds the last hidden state back as the next input embedding, so reasoning runs in continuous vectors instead of written tokens.',
+  intuition: 'Thinking between words: no word is chosen, so no detail is thrown away by committing to one.',
+  formula: 'x_{t+1} = h_t (LM head bypassed) for latent steps; text CoT uses x_{t+1} = embed(argmax LM head)',
+  why: 'A latent step can carry far more bits than one token and can keep several plan branches open before committing.',
+  trap: 'A latent thought is not automatically faithful or interpretable; it may help prediction while staying opaque or shortcut-driven.',
+  practice: 'Compare text CoT, pause tokens and latent feedback on the planning task, then perturb a latent step and watch the answer.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('coconut-latent-reasoning', 'token-gen-prereq', 'Tokens force commitment', 'transformer-token-generation', {
+      short: 'Ordinary decoding picks one token per pass; that choice discards every alternative the distribution held.',
+      intuition: 'A word is a bottleneck: log2(vocab) bits survive, the rest of the hidden state does not.',
+      trap: 'Treating a written reasoning trace as the whole computation rather than a sampled projection of it.',
+      practice: 'Compute bits per token for a 32k vocabulary against a 4096-dim fp16 hidden state.',
+    }),
+    linkedSimpleNode('coconut-latent-reasoning', 'residual-prereq', 'Hidden state as input', 'residual-stream', {
+      short: 'The residual stream already carries a vector per position; Coconut reuses that vector as the next position input.',
+      intuition: 'Same currency on both sides of the step, so no translation through words is needed.',
+      trap: 'Assuming any hidden vector works as an input embedding without training the model to read its own states.',
+      practice: 'Trace which vector becomes x_{t+1} in language mode versus latent mode.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('coconut-latent-reasoning', 'curriculum-mechanism', 'Curriculum replaces text steps', {
+      short: 'Training starts from text chain-of-thought and replaces early written steps with latent thoughts a few at a time.',
+      intuition: 'Each stage starts from a model that already solves the previous, easier version of the task.',
+      trap: 'Switching every step to latent at once; the model has not learned to read its own vectors and training collapses.',
+      practice: 'Say what breaks if stage one removes all written steps before any latent step is trained.',
+    }),
+    simpleNode('coconut-latent-reasoning', 'delayed-commitment', 'Delayed commitment', {
+      short: 'Branch entropy falls across latent steps: several candidate plans stay represented until the evidence separates them.',
+      intuition: 'A distribution over next words is a superposition a single sampled word cannot hold.',
+      formula: 'H(branch) decreasing over latent steps t = 1..c',
+      trap: 'Reading low final entropy as proof the intermediate thoughts were the real reason for the answer.',
+      practice: 'Predict branch entropy at step one versus the last latent step on a two-plan problem.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('coconut-latent-reasoning', 'bits-intuition', 'More bits per step, fewer steps', {
+      short: 'One latent thought is d numbers; one token is one of v options, so passes can drop while information per pass rises.',
+      intuition: 'Compactness is bought with readability: the same trade that speeds planning hides it from auditors.',
+      trap: 'Counting raw bits as usable reasoning capacity; most of the vector is not independently addressable.',
+      practice: 'Compute the pass ratio when 40 written tokens plus a 10-token answer become 6 latent thoughts plus the answer.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('coconut-latent-reasoning', 'feedback-code', 'The feedback line', {
+      short: 'Latent mode is one changed line: append the hidden state instead of the embedding of a sampled token.',
+      intuition: 'Everything else, attention, KV cache, layers, is the ordinary transformer forward pass.',
+      code: 'h = transformer(inputs); inputs.append(h[-1])  # no LM head, no sampling',
+      trap: 'Still running the LM head and sampling, which silently turns the method back into text CoT.',
+      practice: 'Write both branches of the step function and name where the LM head is skipped.',
+    }),
+  ],
+  traps: [
+    simpleNode('coconut-latent-reasoning', 'faithfulness-trap', 'Opaque does not mean faithful', {
+      short: 'Perturbation, probe and ablation tests are needed: disturb or remove latent thoughts and check whether answers move.',
+      intuition: 'A readable trace can be checked; a vector must be interrogated experimentally.',
+      trap: 'Deploying latent reasoning where auditors must see why a decision was made, such as a refused loan.',
+      practice: 'Design one shortcut test that would expose latent steps being ignored.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('coconut-latent-reasoning', 'ttc-link', 'Test-time compute without text', 'test-time-compute-thinking-budgets', {
+      short: 'Thinking budgets usually buy more tokens; Coconut asks whether the budget should buy latent passes instead.',
+      intuition: 'Same currency, serial compute, spent in a different representation.',
+      trap: 'Comparing latent and text budgets by step count alone when cost per step and readability differ.',
+      practice: 'Say which budget you would raise first for a planning task versus an audited task.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['dapo-reasoning-rl'] = makeTargetedConceptMap('dapo-reasoning-rl', {
+  short: 'DAPO fixes GRPO at scale: keep only mixed-success groups, clip higher on the upside, average loss per token, and shape the length penalty.',
+  intuition: 'Every rollout group in the batch should teach something, and rare good answers should be allowed to grow.',
+  formula: 'useful group: 0 < successes < G; ratio clip [1-eps_low, 1+eps_high], eps_high > eps_low',
+  why: 'Long-CoT RL wastes most of its budget on unanimous groups, entropy collapse and length noise unless the recipe prices them.',
+  trap: 'DAPO is not GRPO with a new name; batch filtering, asymmetric clipping, token-level loss and length shaping interact.',
+  practice: 'Toggle each fix and watch effective groups, entropy, clip fraction and overlong rate move.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('dapo-reasoning-rl', 'grpo-prereq', 'Group-relative advantage', 'grpo-reasoning', {
+      short: 'GRPO rates each answer against its group mean; unanimous groups give zero advantage to every member.',
+      intuition: 'DAPO starts from that estimator and fixes where its signal vanishes or misprices length.',
+      trap: 'Adopting DAPO fixes without knowing which GRPO failure each one addresses.',
+      practice: 'Name the DAPO component for useless groups, falling entropy and growing length.',
+    }),
+    linkedSimpleNode('dapo-reasoning-rl', 'ppo-prereq', 'Clipped ratio updates', 'ppo-clipped-policy-gradient', {
+      short: 'PPO clipping caps how far one batch can move a token probability; symmetric caps also cap rare good tokens.',
+      intuition: 'Clip-Higher loosens only the upper cap, so low-probability correct tokens can actually grow.',
+      trap: 'Raising both clip bounds and calling it Clip-Higher; the asymmetry is the point.',
+      practice: 'Compute where one batch can push a token at p = 0.01 with upper clip 0.28.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('dapo-reasoning-rl', 'dynamic-sampling', 'Dynamic Sampling keeps useful groups', {
+      short: 'All-correct and all-wrong groups are dropped and replaced, so the batch holds only groups with mixed success.',
+      intuition: 'Average reward can look high while half the batch carries zero gradient.',
+      formula: 'P(useful) = 1 - p^G - (1-p)^G',
+      trap: 'Reporting batch reward instead of effective group count as the health metric.',
+      practice: 'Compute the useful-group probability at p = 0.9, G = 8 and say what sampling cost it implies.',
+    }),
+    simpleNode('dapo-reasoning-rl', 'token-level-loss', 'Token-level loss aggregation', {
+      short: 'Averaging over all tokens in the batch gives long traces their full weight; per-sequence averaging dilutes each long token.',
+      intuition: 'Credit should be per token written, not per answer regardless of length.',
+      trap: 'Sequence-mean loss quietly teaches the model that long reasoning counts less per token.',
+      practice: 'Compare token weight for a 200-token and a 2000-token answer under both aggregations.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('dapo-reasoning-rl', 'entropy-intuition', 'Entropy is the exploration budget', {
+      short: 'Symmetric clipping plus std-normalised advantages collapse entropy fast; the policy stops exploring and repeats itself.',
+      intuition: 'Clip-Higher spends a little stability to keep rare good tokens reachable.',
+      trap: 'Celebrating falling entropy as convergence when it is the sampler going deterministic.',
+      practice: 'Predict entropy and clip fraction with and without Clip-Higher on rare-success prompts.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('dapo-reasoning-rl', 'overlong-code', 'Shaped overlong penalty', {
+      short: 'A soft penalty ramps in near the response limit instead of a hard cut that punishes long answers with noise.',
+      intuition: 'Length pressure should grow smoothly as the budget runs out, not arrive as a cliff.',
+      code: 'penalty = -min(1, max(0, (len - soft_limit) / buffer))',
+      trap: 'Hard truncation rewards that make a correct long answer score like a wrong short one.',
+      practice: 'Sketch reward versus length for hard cut and shaped penalty at the same limit.',
+    }),
+  ],
+  traps: [
+    simpleNode('dapo-reasoning-rl', 'verifier-trap', 'The verifier is still the ceiling', {
+      short: 'DAPO improves the training signal but inherits every limit of the checker and reward design it optimises.',
+      intuition: 'Better credit assignment on a gameable reward just games it faster.',
+      trap: 'Diagnosing reward hacking as a clipping or sampling problem.',
+      practice: 'List two checker exploits no DAPO component can fix.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('dapo-reasoning-rl', 'rlvr-link', 'RLVR recipes in practice', 'reasoning-rlvr-grpo', {
+      short: 'The SFT-to-RLVR pipeline is where these fixes earn their keep: verifiable rewards, long traces, large groups.',
+      intuition: 'Recipe details decide whether scale helps or just amplifies the estimator biases.',
+      trap: 'Copying hyperparameters without the batch filtering that made them stable.',
+      practice: 'Say which DAPO fix you would test first on a run with 60 percent unanimous groups.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['dbscan'] = makeTargetedConceptMap('dbscan', {
+  short: 'DBSCAN clusters by density: core points seed clusters, density-reachable chains grow them, and unreached points stay noise.',
+  intuition: 'A cluster is a region where points are never far from another dense point; shape is free, density scale is not.',
+  formula: 'core: |N_eps(p)| >= minPts (counting p); clusters are density-connected components of core points',
+  why: 'Moons, rings and scattered background defeat centroids; DBSCAN labels background as noise instead of forcing assignment.',
+  trap: 'DBSCAN does not discover the true number of clusters for free: eps is a density prior with units.',
+  practice: 'Classify core, border and noise at shipped eps and minPts, then sweep eps until the sparse cluster fragments or merges.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('dbscan', 'kmeans-prereq', 'Centres versus density', 'k-means', {
+      short: 'K-means assigns every point to a round cluster; DBSCAN follows dense chains and refuses some points entirely.',
+      intuition: 'Choose the prior that matches the data: spherical groups or connected dense regions.',
+      trap: 'Running DBSCAN when full assignment to similar-sized round clusters is actually wanted.',
+      practice: 'Say which method labels crescent background as noise and why the other cannot.',
+    }),
+    linkedSimpleNode('dbscan', 'scaling-prereq', 'eps has units', 'feature-scaling-preprocessing', {
+      short: 'eps is a distance in whatever units you feed it; rescaling one axis reshapes every neighbourhood.',
+      intuition: 'Kilometres against seconds is a metric decision made before any clustering happens.',
+      trap: 'Tuning eps on unscaled features and reading the result as structure in the data.',
+      practice: 'Predict merge or split when one axis is multiplied by ten at fixed eps.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('dbscan', 'reachability-mechanism', 'Density-reachability chains', {
+      short: 'Clusters grow through chains of core points each within eps of the next, which is why clusters can bend.',
+      intuition: 'Reachability is transitive through core points, so one thin dense bridge merges two groups.',
+      formula: 'p density-reachable from q via core chain p = p0, p1, ..., pn = q, dist(pi, pi+1) <= eps',
+      trap: 'Expecting a centre to pull a bridged cluster apart; there is no centre.',
+      practice: 'Count core-to-core hops a chain spaced s apart spans over distance d at eps above s.',
+    }),
+    simpleNode('dbscan', 'border-mechanism', 'Border points and order dependence', {
+      short: 'Non-core points inside a core neighbourhood join that cluster; border points reachable from two clusters join whichever expands first.',
+      intuition: 'Core and noise labels are stable; only contested border points are order-dependent.',
+      trap: 'Treating every label flip between runs as instability of the whole clustering.',
+      practice: 'Construct two clusters sharing one border point and say which labels can flip.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('dbscan', 'kdistance-intuition', 'k-distance curve prices eps', {
+      short: 'Sorted distances to the (minPts-1)-th neighbour stay low inside clusters and climb for noise; the knee suggests eps.',
+      intuition: 'The curve shows the density scale the data actually contains before you commit to one.',
+      trap: 'Picking eps by eye on a plot whose axes mix units.',
+      practice: 'Read the knee and predict noise share just below and just above it.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('dbscan', 'core-code', 'Core test counts itself', {
+      short: 'A point is core when at least minPts points lie within eps including itself, so it needs minPts-1 others.',
+      intuition: 'Off-by-one here changes every seed and therefore every cluster.',
+      code: 'core = len(neighbours(p, eps)) >= min_pts  # neighbours include p',
+      trap: 'Counting only other points and silently raising the density threshold.',
+      practice: 'With minPts 5 and 4 other points within eps, decide core or not.',
+    }),
+  ],
+  traps: [
+    simpleNode('dbscan', 'varying-density-trap', 'One eps cannot fit two densities', {
+      short: 'The eps that keeps a sparse cluster whole chains it into a dense neighbour; the eps that separates them fragments the sparse one.',
+      intuition: 'Varying density is a structural limit of one global threshold, not a tuning failure.',
+      trap: 'Sweeping eps longer instead of moving to a hierarchy over density levels such as HDBSCAN.',
+      practice: 'Diagnose the fragment-or-merge pattern and name the escape.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('dbscan', 'spectral-link', 'Connectivity without density', 'spectral-clustering', {
+      short: 'Spectral clustering keeps the graph idea but cuts by relative connectivity; on rings it scores ARI 1.00 where DBSCAN manages 0.72.',
+      intuition: 'One eps is a density prior; one sigma is a connectivity prior.',
+      trap: 'Assuming either method discovers cluster count for free.',
+      practice: 'Compare the two priors on data with a sparse outer ring.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['eagle-3-1-speculative-decoding'] = makeTargetedConceptMap('eagle-3-1-speculative-decoding', {
+  short: 'A cheap drafter proposes several tokens, the target model verifies them in one pass, and EAGLE drafts from target hidden states to raise acceptance.',
+  intuition: 'Draft, verify, stay grounded: speculation saves passes, never changes what the target would say.',
+  formula: 'alpha = sum_x min(p_x, q_x); E[tokens per round] = 1 + alpha + ... + alpha^gamma',
+  why: 'Autoregressive decoding is sequential and memory-bound; verifying gamma drafts costs about one target pass.',
+  trap: 'Speculative decoding is not accepting a small model output blindly; the target verifies and falls back on rejection.',
+  practice: 'Trace one round: draft length, first rejection, fallback token, and tokens yielded.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('eagle-3-1-speculative-decoding', 'tokgen-prereq', 'One token, full price', 'transformer-token-generation', {
+      short: 'Plain decoding pays a full target pass per token because each token depends on the previous one.',
+      intuition: 'Verification breaks the sequence: many positions can be checked in parallel once drafted.',
+      trap: 'Expecting speculation to help when the server is already compute-saturated by batching.',
+      practice: 'Say why checking gamma tokens costs about as much as generating one at small batch.',
+    }),
+    linkedSimpleNode('eagle-3-1-speculative-decoding', 'kvcache-prereq', 'Cache makes verification cheap', 'kv-cache', {
+      short: 'Cached keys and values mean the verify pass only processes the drafted positions, not the whole context.',
+      intuition: 'The draft is short; the cache is what makes checking it one pass instead of a re-read.',
+      trap: 'Forgetting rejected draft positions must be evicted from the cache state.',
+      practice: 'Name what happens to KV entries after the first rejected token.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('eagle-3-1-speculative-decoding', 'accept-mechanism', 'Acceptance keeps the distribution exact', {
+      short: 'Draft tokens are accepted with probability min(1, p/q) and resampled on rejection, so output matches the target distribution.',
+      intuition: 'Quality does not suffer when done correctly; only speed is at stake.',
+      formula: 'accept x ~ q with prob min(1, p(x)/q(x)); else sample from norm(max(0, p - q))',
+      trap: 'Greedy accept-if-equal drafting, which biases output toward the drafter.',
+      practice: 'Explain why the first wrong token still yields one correct target token.',
+    }),
+    simpleNode('eagle-3-1-speculative-decoding', 'drift-mechanism', 'Attention drift in the drafter', {
+      short: 'As drafting proceeds, the drafter shifts attention from prompt and sink tokens toward its own speculative tokens, and acceptance decays.',
+      intuition: 'The drafter starts trusting itself; small errors feed the next guess and drift compounds.',
+      trap: 'Lengthening the draft to chase speedup while late-draft acceptance has already collapsed.',
+      practice: 'Predict acceptance by draft position with and without the normalisation fix.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('eagle-3-1-speculative-decoding', 'hidden-intuition', 'Draft from hidden states', {
+      short: 'EAGLE conditions the drafter on target hidden states, not just tokens, so guesses start from richer information.',
+      intuition: 'The target has already computed features the drafter would otherwise have to reinvent.',
+      trap: 'Treating EAGLE as an independent small language model with a new name.',
+      practice: 'Say what extra signal the drafter sees compared with a standalone draft model.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('eagle-3-1-speculative-decoding', 'speedup-code', 'Speedup arithmetic', {
+      short: 'Gain is tokens per round divided by round cost: yield times target time over target plus draft time.',
+      intuition: 'Acceptance rate and draft cost decide everything; both are measurable before deployment.',
+      code: 'speedup = yield_tokens * t_target / (t_target + t_draft)',
+      trap: 'Quoting acceptance length without draft overhead as if it were speedup.',
+      practice: 'Compute speedup for yield 3, target 20 ms, draft 4 ms.',
+    }),
+  ],
+  traps: [
+    simpleNode('eagle-3-1-speculative-decoding', 'fcnorm-trap', 'Hidden-state scale must stay stable', {
+      short: 'FC normalisation and post-norm feedback keep drafter input scale stable across draft steps, lengthening accepted prefixes.',
+      intuition: 'Drift is partly a scale problem: unnormalised feedback grows or shrinks each step.',
+      trap: 'Blaming draft architecture when the failure is input distribution shift inside the draft loop.',
+      practice: 'Connect falling late-draft acceptance to one measurable hidden-state statistic.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('eagle-3-1-speculative-decoding', 'specsparse-link', 'Speculation meets sparse attention', 'spec-sparse-attention', {
+      short: 'Combining drafting with sparse KV reads only pays if verifier rows share loaded blocks.',
+      intuition: 'Two savings multiply only when their layouts agree.',
+      trap: 'Assuming speculative and sparse gains compose automatically.',
+      practice: 'Name the reuse condition SpecSA has to preserve.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['grpo-reasoning'] = makeTargetedConceptMap('grpo-reasoning', {
+  short: 'GRPO replaces the critic with the group: sample G answers per prompt, rate each against the group mean and std, and update toward the better siblings.',
+  intuition: 'Better than your siblings means good; no learned value function is needed when a checker scores answers.',
+  formula: 'A_i = (r_i - mean(r)) / std(r); zero when std = 0',
+  why: 'Verifiable rewards for maths and code make group comparison cheap, and dropping the critic halves the training machinery.',
+  trap: 'A large advantage for a rare success does not mean the prompt taught proportionally more; std is small exactly when the group is lopsided.',
+  practice: 'Enumerate estimator bias and variance exactly over group outcomes at several success probabilities.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('grpo-reasoning', 'pg-prereq', 'Policy gradient needs a baseline', 'policy-gradients', {
+      short: 'REINFORCE with raw rewards is unbiased and high-variance; a baseline cuts variance without bias if it ignores the graded action.',
+      intuition: 'The group mean is a baseline estimated from siblings instead of a critic network.',
+      trap: 'Using a baseline that depends on the answer it grades and calling the estimator unbiased.',
+      practice: 'Say why leave-one-out is unbiased and the group mean is its (G-1)/G shrink.',
+    }),
+    linkedSimpleNode('grpo-reasoning', 'ac-prereq', 'The critic GRPO deletes', 'actor-critic', {
+      short: 'Actor-critic learns a value estimator; GRPO trades that learned baseline for sampled siblings per prompt.',
+      intuition: 'Rollouts replace regression: spend compute on answers, not on a value model.',
+      trap: 'Assuming deleting the critic deletes baseline bias; the estimator choice still prices it.',
+      practice: 'Compare critic cost against group rollout cost at G = 8.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('grpo-reasoning', 'std-mechanism', 'Dividing by std reweights difficulty', {
+      short: 'Std normalisation gives lopsided groups the largest multiplier, so easy and hard prompts are reweighted by difficulty, not informativeness.',
+      intuition: 'Dr. GRPO removes the std division and the length normalisation to undo both biases.',
+      formula: 'A_success / |A_failure| = (G - k) / k for k successes in G',
+      trap: 'Reading a huge rare-success advantage as proportionally huge teaching signal.',
+      practice: 'Compute the push ratio for 1 success in a group of 8.',
+    }),
+    simpleNode('grpo-reasoning', 'unanimous-mechanism', 'Unanimous groups teach nothing', {
+      short: 'All-correct and all-wrong groups have zero advantage everywhere; their probability is p^G + (1-p)^G.',
+      intuition: 'Contrast is the signal; without a difference in the group there is no direction.',
+      formula: 'P(zero signal) = p^G + (1 - p)^G',
+      trap: 'Spending the rollout budget on prompts the policy already always solves or never solves.',
+      practice: 'Compare zero-signal probability at p = 0.5 and p = 0.9 for G = 8.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('grpo-reasoning', 'aggregation-intuition', 'Aggregation is a length bias', {
+      short: 'Sequence-mean, token-mean and constant-budget aggregation each price long answers differently; the choice is a bias, not bookkeeping.',
+      intuition: 'How you average decides whether long reasoning is diluted, full-weight, or capped.',
+      trap: 'Changing aggregation and attributing the length shift to the model.',
+      practice: 'Predict answer-length drift under sequence-mean versus token-mean loss.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('grpo-reasoning', 'kl-code', 'KL estimator choice: k1, k2, k3', {
+      short: 'k1 is unbiased but can go negative, k2 is a biased square, k3 is unbiased and nonnegative; pick by bias, variance and sign behaviour.',
+      intuition: 'The KL penalty is itself an estimator, and its noise enters the gradient.',
+      code: 'k3 = (r - 1) - log(r)  # r = pi_ref / pi, unbiased, >= 0',
+      trap: 'Reporting negative KL from k1 as a bug in the model rather than the estimator.',
+      practice: 'Say which estimator you would log and which you would put in the loss.',
+    }),
+  ],
+  traps: [
+    simpleNode('grpo-reasoning', 'checker-trap', 'The group does not validate the reward', {
+      short: 'Group comparison rates answers against each other; if the checker is gameable, the best sibling is the best exploit.',
+      intuition: 'Watch reward on new problems, answer length, and attempts to cheat the checker.',
+      trap: 'Trusting rising group reward as rising reasoning quality.',
+      practice: 'Name two training curves that separate real gains from checker gaming.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('grpo-reasoning', 'dapo-link', 'Fixing GRPO at scale', 'dapo-reasoning-rl', {
+      short: 'DAPO keeps the group estimator and fixes unanimous batches, clipping asymmetry, token credit and length shaping.',
+      intuition: 'Each fix maps to one estimator pathology measured here.',
+      trap: 'Adopting scale fixes before knowing which bias dominates your run.',
+      practice: 'Match each DAPO component to the GRPO quantity it repairs.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['jev-decision-models'] = makeTargetedConceptMap('jev-decision-models', {
+  short: 'A Jev-style decision model scores caller-declared options in parallel and returns probabilities, never generated text.',
+  intuition: 'Invalid answers are unrepresentable rather than unlikely, because the option list is part of the input.',
+  formula: 'p(option) = softmax(question . option / T); train with a proper scoring rule (log loss / Brier)',
+  why: 'Routing, triage and gating need thresholdable probabilities with known calibration, not paragraphs to parse.',
+  trap: 'It can only score options the caller supplied; when the right answer may not be in the set, generation is the right shape.',
+  practice: 'Trace Choice, Score and Noul questions about one state through a single parallel scoring pass.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('jev-decision-models', 'softmax-prereq', 'Softmax shares one budget', 'self-attention', {
+      short: 'Probabilities sum to one, so every declared option steals mass from the others even if it is never correct.',
+      intuition: 'Option dilution is arithmetic, not model confusion: the list itself moves the numbers.',
+      trap: 'Adding an irrelevant option and expecting existing probabilities to stay put.',
+      practice: 'Compute the top probability after an irrelevant option takes 20 percent of the mass.',
+    }),
+    linkedSimpleNode('jev-decision-models', 'calibration-prereq', 'Confidence must match hit rate', 'calibration', {
+      short: 'Calibration checks whether 80 percent decisions are right about 80 percent of the time; accuracy only counts winners.',
+      intuition: 'A threshold policy is only as good as the probability it thresholds.',
+      trap: 'Halving temperature, keeping accuracy, and calling sharper confidence an improvement.',
+      practice: 'Explain why log loss worsens when confidence sharpens but winners do not change.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('jev-decision-models', 'primitives-mechanism', 'Three typed primitives', {
+      short: 'Choice picks one declared option, Score rates on an ordered rubric, Noul gives the probability a statement is true.',
+      intuition: 'The primitives differ by answer shape: unordered pick, ordered rating, truth probability.',
+      trap: 'Encoding an ordered rating as a Choice and losing the ordering information.',
+      practice: 'Map department, urgency 1-5 and anger probability to the three primitives.',
+    }),
+    simpleNode('jev-decision-models', 'rlcd-mechanism', 'RLCD trains honest confidence', {
+      short: 'Reward follows a proper scoring rule, so honest 70 percent beats bluffing 95 percent and confident errors are punished hardest.',
+      intuition: 'Accuracy training rewards the winner; proper scoring rewards the whole distribution.',
+      formula: 'log loss = -log p(correct); Brier = sum (p_i - y_i)^2',
+      trap: 'Training for accuracy and then thresholding the uncalibrated confidence.',
+      practice: 'Compare log loss of p = 0.7 versus p = 0.95 on a wrong answer.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('jev-decision-models', 'parallel-intuition', 'Parallel sampler, one pass', {
+      short: 'Many typed questions about one shared state are scored together instead of generating answer tokens question by question.',
+      intuition: 'The state is read once; each question is a small scoring head over declared options.',
+      trap: 'Assuming the disclosed primitives reveal the architecture; weights and parameter count are not public.',
+      practice: 'Say what is disclosed about Jev and what open clones merely imitate.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('jev-decision-models', 'abstain-code', 'Abstain threshold prices coverage', {
+      short: 'Automate above a confidence threshold and escalate the rest, trading coverage for selective accuracy and expected cost.',
+      intuition: 'The threshold is an economic decision: error cost against escalation cost.',
+      code: 'act if p_top >= tau else escalate  # tau from error cost vs escalation cost',
+      trap: 'Setting tau by accuracy alone when errors and escalations have different prices.',
+      practice: 'Price acting on everything against escalating half when errors cost 10 and escalation costs 1.',
+    }),
+  ],
+  traps: [
+    simpleNode('jev-decision-models', 'declared-set-trap', 'The declared set is a ceiling', {
+      short: 'When the right answer is outside the declared options, the model still returns a confident distribution over wrong ones.',
+      intuition: 'Structural validity is bought by giving up open-ended answers and explanations.',
+      trap: 'Deploying a decision model where novel categories appear and no abstain path exists.',
+      practice: 'Name one routing task that fits and one that must not use this shape.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('jev-decision-models', 'tool-link', 'Decisions inside agent loops', 'tool-using-reasoning-models', {
+      short: 'Tool-using agents need exactly this: typed, thresholdable choices about which action to take next.',
+      intuition: 'A calibrated gate decides act, ask, or escalate before any text is generated.',
+      trap: 'Parsing free-text plans where a scored option set would be auditable.',
+      practice: 'Sketch a tool router as Choice plus Noul with an abstain threshold.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['native-sparse-attention'] = makeTargetedConceptMap('native-sparse-attention', {
+  short: 'NSA reads the past three ways at once: compressed blocks for the map, selected blocks for detail, and a sliding window for recent tokens.',
+  intuition: 'Read the map, then zoom in: global summaries choose where fine-grained attention is worth paying for.',
+  formula: 'entries per query = n/block + k*block + window, gated sum of the three branches',
+  why: 'Full attention reads every KV entry per query; blockwise sparse reads align with GPU memory and cut long-context cost.',
+  trap: 'NSA is not deleting attention scores at inference; it is trained natively as a blockwise sparse reading strategy.',
+  practice: 'Trace one query through compression, selection and sliding branches and count entries read.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('native-sparse-attention', 'attention-prereq', 'Full attention reads everything', 'self-attention', {
+      short: 'Most tokens hardly matter for a given query, yet dense attention scores and reads all of them.',
+      intuition: 'Sparsity is a bet about where the mass is; NSA makes the bet learnable and blockwise.',
+      trap: 'Pruning a dense-trained model post hoc and expecting native-trained quality.',
+      practice: 'Say what the model learns to place where sparse reads can find it.',
+    }),
+    linkedSimpleNode('native-sparse-attention', 'kvcache-prereq', 'KV traffic is the cost', 'kv-cache', {
+      short: 'Decoding is memory-bound: reading the cache dominates step time at long context.',
+      intuition: 'Fewer blocks read is the saving; FLOPs were never the bottleneck.',
+      trap: 'Counting attention FLOPs saved while cache reads stay dense.',
+      practice: 'Use Amdahl: cache reads are 80 percent of step time, sparsity reads 1 in 8, compute speedup.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('native-sparse-attention', 'three-branches', 'Compress, select, slide', {
+      short: 'Compressed block summaries give global context, selected blocks give exact detail, the window keeps local syntax.',
+      intuition: 'A learned gate mixes the three branch outputs per query.',
+      trap: 'Dropping the sliding window and losing the local detail selection rarely picks.',
+      practice: 'Assign map, detail and recent roles to the three branches.',
+    }),
+    simpleNode('native-sparse-attention', 'selection-mechanism', 'Summaries choose the blocks', {
+      short: 'The query scores compressed block summaries, and the top blocks are opened at full resolution.',
+      intuition: 'Selection quality is summary quality: a poor summary hides an important block forever.',
+      formula: 'score_b = q . summary_b; open top-k blocks',
+      trap: 'Evaluating selection recall only on average queries, not needle-style rare ones.',
+      practice: 'Hide facts at many depths and compare against a dense model of the same size.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('native-sparse-attention', 'blocks-intuition', 'Blocks match the hardware', {
+      short: 'GPUs deliver neighbouring data together, so whole-block reads beat scattered top-token reads with fewer entries on paper.',
+      intuition: 'The unit of sparsity is a memory decision before it is a maths decision.',
+      trap: 'Picking the 512 best single tokens and running slower than 32 whole blocks.',
+      practice: 'Explain the scattered-read penalty in one sentence.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('native-sparse-attention', 'entries-code', 'Counting entries per query', {
+      short: 'Compressed entries plus selected block tokens plus window tokens is the full read count for one query.',
+      intuition: 'Every term is a knob: block size, selected count, window length.',
+      code: 'reads = n // block + k * block + window',
+      trap: 'Reporting sparsity ratio without the compressed and window terms.',
+      practice: 'Compute reads for n = 65536, block 64, k = 16, window 512.',
+    }),
+  ],
+  traps: [
+    simpleNode('native-sparse-attention', 'gqa-trap', 'Heads must share selection', {
+      short: 'GQA-group shared selection means one block load serves the query group; per-head selection reloads blocks per head.',
+      intuition: 'Reuse is where the traffic saving actually lives.',
+      trap: 'Letting each query head select independently and multiplying KV traffic back up.',
+      practice: 'Count block loads for 8 heads selecting independently versus one shared selection.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('native-sparse-attention', 'qsa-link', 'Hybrid sparse designs', 'qwen-hybrid-qsa', {
+      short: 'Qwen hybrid attention pairs a running memory with selected micro-blocks, the same map-then-zoom idea in another architecture.',
+      intuition: 'Different systems, same question: what exact text is worth reopening?',
+      trap: 'Treating every sparse-attention design as interchangeable.',
+      practice: 'Compare NSA branches against running-memory plus block lookup.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['spec-sparse-attention'] = makeTargetedConceptMap('spec-sparse-attention', {
+  short: 'SpecSA combines speculative decoding with sparse attention while preserving KV-block reuse across verifier rows.',
+  intuition: 'Draft many tokens, read fewer blocks: the savings multiply only if verifier rows agree on which blocks to load.',
+  formula: 'distinct blocks = shared + rows * (per-row - shared) when unshared selections never overlap',
+  why: 'Verification batches many rows at once, and each row reading the whole cache is the long-context cost speculation was meant to cut.',
+  trap: 'Combining speculative decoding with sparse attention is not automatically multiplicative; layouts must preserve reuse.',
+  practice: 'Compare naive sparse verification, exact merged scheduling and shared-index approximation on blocks loaded per pass.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('spec-sparse-attention', 'eagle-prereq', 'Draft and verify', 'eagle-3-1-speculative-decoding', {
+      short: 'Speculation saves target passes: gamma drafts checked in one pass, first rejection falls back.',
+      intuition: 'Sparsity must not break the acceptance arithmetic that makes drafting pay.',
+      trap: 'Optimising sparse reads while acceptance collapses on a new domain.',
+      practice: 'Say which saving disappears when acceptance drops to near zero.',
+    }),
+    linkedSimpleNode('spec-sparse-attention', 'flash-prereq', 'Memory traffic decides', 'flash-attention', {
+      short: 'Attention cost at long context is data movement; block loads, not FLOPs, set verifier latency.',
+      intuition: 'A block loaded once and reused by every row is the whole game.',
+      trap: 'Counting per-row sparsity while total distinct blocks barely falls.',
+      practice: 'Compute distinct blocks for 8 rows reading 32 blocks each with 24 shared.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('spec-sparse-attention', 'mismatch-mechanism', 'The layout mismatch', {
+      short: 'Dynamic sparse attention gives each query its own layout; speculative verification batches queries that then share almost nothing.',
+      intuition: 'Two good ideas with incompatible memory patterns cancel each other.',
+      trap: 'Each verification row selecting its own best blocks and traffic hardly falling.',
+      practice: 'Diagnose flat memory traffic despite high per-row sparsity.',
+    }),
+    simpleNode('spec-sparse-attention', 'reuse-mechanism', 'Shared index and refresh layers', {
+      short: 'SpecAttn uses full-attention verification logits to choose sparse entries for the next draft; SpecSA merges schedules and refreshes shared indices.',
+      intuition: 'Yesterday attention pattern is a strong hint for which blocks matter next.',
+      trap: 'Freezing a shared index forever while the topic drifts away from it.',
+      practice: 'Say what information is already available to choose blocks and when it goes stale.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('spec-sparse-attention', 'two-savings-intuition', 'Two different savings', {
+      short: 'Speculation saves target passes; sparsity saves cache reads per pass. They attack separate costs.',
+      intuition: 'Separate costs are why multiplication is possible, and shared layout is why it is not automatic.',
+      trap: 'Reporting one combined speedup without accepted tokens per pass and blocks per pass.',
+      practice: 'Name the three numbers a SpecSA result should report.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('spec-sparse-attention', 'yield-code', 'Tokens yielded per pass', {
+      short: 'Accepted drafts plus the one token the target adds itself is the yield that divides pass cost.',
+      intuition: 'Throughput is yield over time, and sparse reads shrink the time term.',
+      code: 'yield_tokens = accepted + 1; throughput = yield_tokens / pass_time',
+      trap: 'Counting drafted tokens instead of accepted tokens as throughput.',
+      practice: 'Compute yield for 5 drafts with 3 accepted.',
+    }),
+  ],
+  traps: [
+    simpleNode('spec-sparse-attention', 'approx-trap', 'Approximation must be measured', {
+      short: 'Shared-index approximation can miss a useful block, so results can differ from full attention and quality must be measured.',
+      intuition: 'Exact merged scheduling keeps the maths; approximation trades it for traffic.',
+      trap: 'Claiming lossless speedup for an approximate sparse verifier.',
+      practice: 'Say which variant is exact and which needs a quality number beside the speedup.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('spec-sparse-attention', 'turboquant-link', 'Shrinking what is read', 'turboquant', {
+      short: 'TurboQuant attacks the same cache from the other side: fewer bits per entry instead of fewer entries read.',
+      intuition: 'Read less, or read smaller; production serving stacks both.',
+      trap: 'Stacking compression and sparsity without re-measuring acceptance and quality together.',
+      practice: 'Say which cost each method cuts and one interaction to test.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['omni-multimodal-architectures'] = makeTargetedConceptMap('omni-multimodal-architectures', {
+  short: 'Omni models turn text, image, video and audio into token streams with modality encoders, fuse them, and answer in text or streaming speech.',
+  intuition: 'One transformer, many token rates: everything becomes vectors in one sequence, but time and grounding must be engineered.',
+  formula: 'tokens per minute = 60 * (audio_rate + fps * tokens_per_frame)',
+  why: 'Turning everything into text first loses tone, timing and spatial detail; native streams keep them and enable real-time conversation.',
+  trap: 'Omni systems are not LLMs with images attached; they are multi-stream pipelines with latency constraints.',
+  practice: 'Trace each modality through encoder, fusion and output path, and name the active failure mode.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('omni-multimodal-architectures', 'clip-prereq', 'Alignment by contrast', 'clip-encoder', {
+      short: 'CLIP-style encoders place image and text in a shared space, the bridge early omni systems project from.',
+      intuition: 'A projector translates encoder features into the token currency the transformer spends.',
+      trap: 'Assuming aligned embeddings preserve fine spatial or temporal detail.',
+      practice: 'Say what a vision projector keeps and what it throws away.',
+    }),
+    linkedSimpleNode('omni-multimodal-architectures', 'multimodal-prereq', 'Fusion choices', 'multimodal-llm', {
+      short: 'Early fusion, late fusion and cross-attention decide where modalities meet and what each can ignore.',
+      intuition: 'Fusion point is a bet on how much cross-modal detail the task needs.',
+      trap: 'Modality neglect: the text stream answers alone while image or audio tokens are ignored.',
+      practice: 'Design a test that exposes modality neglect.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('omni-multimodal-architectures', 'token-streams', 'Modality token streams', {
+      short: 'Image patches, video frames and audio codec tokens enter with modality-specific encoders, positions and token rates.',
+      intuition: 'Token rate is cost: video and audio can flood the context that text reasoning needs.',
+      formula: 'visual tokens = frames * (pixels / patch)^2',
+      trap: 'Billing by request instead of by tokens, then being surprised by high-resolution inputs.',
+      practice: 'Compute tokens for one minute of audio plus video at given rates.',
+    }),
+    simpleNode('omni-multimodal-architectures', 'thinker-talker', 'Thinker-Talker split', {
+      short: 'A Thinker reasons over fused streams while a Talker streams speech tokens out, so first audio need not wait for the full answer.',
+      intuition: 'Reasoning latency and speech latency are separate budgets with separate machinery.',
+      trap: 'Waiting for the complete text answer before synthesising any audio.',
+      practice: 'Budget first-packet latency: endpointing, first token, buffered tokens, synthesis.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('omni-multimodal-architectures', 'clock-intuition', 'A shared clock grounds streams', {
+      short: 'Common timestamps make sound and picture of the same moment belong together; without them, temporal drift mixes up what was said when.',
+      intuition: 'Grounding is alignment in space and time, not just having both modalities present.',
+      trap: 'Hallucinated grounding: fluent references to objects or moments that are not there.',
+      practice: 'Diagnose a model that describes video well but misorders speech events.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('omni-multimodal-architectures', 'latency-code', 'First-sound latency budget', {
+      short: 'Silence before speech is endpoint detection plus first token plus buffered token time plus synthesis.',
+      intuition: 'Every term is measurable, and the buffer term trades latency against smoothness.',
+      code: 'silence = vad + first_token + 20 * (buffered - 1) + synth  # ms',
+      trap: 'Reporting model latency while ignoring endpointing and buffering the user actually hears.',
+      practice: 'Compute silence for vad 200, first token 150, buffer 5, synth 80.',
+    }),
+  ],
+  traps: [
+    simpleNode('omni-multimodal-architectures', 'interrupt-trap', 'Conversation must be interruptible', {
+      short: 'A real-time system listens while talking: voice activity detection stops speech when the user barges in.',
+      intuition: 'Input and output run at the same time, or the assistant talks over people.',
+      trap: 'Testing only content quality, not delay, interruptions, accents and background noise.',
+      practice: 'List four non-content tests a voice omni system needs.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('omni-multimodal-architectures', 'qwen-moe-link', 'Omni at serving scale', 'qwen-multimodal-moe', {
+      short: 'Multimodal MoE prices the same streams by tokens and experts: total weights set memory, active experts set compute.',
+      intuition: 'Architecture choices become bills through token rates and routing.',
+      trap: 'Reading active parameters as memory footprint.',
+      practice: 'Say how image resolution changes cost in a multimodal MoE.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['optimization'] = makeTargetedConceptMap('optimization', {
+  short: 'Optimization is geometry before updates: convexity, saddles, curvature and constraints decide what any update rule can achieve.',
+  intuition: 'Navigate the loss surface: minima, saddles and curvature first, step rules second.',
+  formula: 'minimise f(theta) subject to constraints; KKT: grad f + lambda grad g = 0, lambda >= 0',
+  why: 'Every training run is an optimization problem whose landscape explains stalls, escapes and why smooth surrogates replace counts.',
+  trap: 'A lower training loss is not always a better model, and a flat gradient is not always a minimum.',
+  practice: 'Classify a critical point from curvature signs, then price a constraint with its KKT multiplier.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('optimization', 'gd-prereq', 'Steps follow slope', 'gradient-descent', {
+      short: 'Gradient descent reads local slope; geometry explains when that reading is enough and when it misleads.',
+      intuition: 'The update rule is simple; the surface it walks is the hard part.',
+      trap: 'Tuning step size on a problem whose real issue is a saddle or a constraint.',
+      practice: 'Say which failures step-size tuning cannot fix.',
+    }),
+    linkedSimpleNode('optimization', 'eigen-prereq', 'Curvature has directions', 'eigenvalue', {
+      short: 'Hessian eigenvalues give curvature per direction: all positive is a minimum, mixed signs a saddle, near zero a plateau.',
+      intuition: 'Second derivatives tell you how long a step may be in each direction.',
+      trap: 'Reading gradient norm near zero as convergence without checking curvature signs.',
+      practice: 'Classify f = x^2 - 3y^2 at the origin from its Hessian.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('optimization', 'saddle-mechanism', 'Saddles dominate in high dimensions', {
+      short: 'A minimum must curve up in all millions of directions at once; a saddle needs only one down direction, so saddles are the common stall.',
+      intuition: 'Escape follows the negative-curvature direction, often slowly through a plateau first.',
+      formula: 'P(all d directions up) shrinks exponentially in d for random critical points',
+      trap: 'Blaming bad local minima for stalls that are saddles with tiny gradients.',
+      practice: 'Compute loss change moving d in the down direction of x^2 - k y^2.',
+    }),
+    simpleNode('optimization', 'newton-mechanism', 'Newton cost and failure', {
+      short: 'Newton steps use inverse curvature and converge fast near minima, but the Hessian is d-by-d and indefinite far from them.',
+      intuition: 'Curvature information is powerful and unaffordable at network scale, hence quasi-Newton and diagonal approximations.',
+      formula: 'theta <- theta - H^-1 grad f; storage O(d^2)',
+      trap: 'Applying Newton where H is indefinite and stepping toward a saddle or maximum.',
+      practice: 'Say why nobody runs full Newton on a billion-weight network.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('optimization', 'convex-intuition', 'Convex means no wrong valley', {
+      short: 'In a bowl-shaped convex loss every local minimum is global, so local information settles the global question.',
+      intuition: 'Deep losses are not convex, but many equally good minima make that less costly than feared.',
+      trap: 'Importing convex guarantees into neural training arguments.',
+      practice: 'Explain two seeds reaching different weights with the same loss.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('optimization', 'kkt-code', 'KKT prices the constraint', {
+      short: 'At a boundary optimum the multiplier lambda is the marginal price of relaxing the constraint.',
+      intuition: 'Penalty methods turn that price into a term the optimizer can feel.',
+      code: 'L = f(theta) + lambda * g(theta)  # lambda >= 0, lambda * g = 0',
+      trap: 'Using a penalty weight with no idea which constraint price it implies.',
+      practice: 'Find lambda for minimising half[(x-a)^2+(y-a)^2] subject to x + y <= c at (c/2, c/2).',
+    }),
+  ],
+  traps: [
+    simpleNode('optimization', 'surrogate-trap', 'Counts have no slope', {
+      short: 'Accuracy is a staircase without gradient; cross-entropy is the smooth stand-in whose geometry descent can follow.',
+      intuition: 'Choosing the objective is choosing the landscape.',
+      trap: 'Optimising a non-smooth metric directly and wondering why nothing moves.',
+      practice: 'Name the surrogate and one way its optimum can differ from the metric optimum.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('optimization', 'optimizers-link', 'Update rules on this geometry', 'optimizers', {
+      short: 'SGD, momentum and Adam are different answers to curvature, noise and valley shape measured here.',
+      intuition: 'Geometry first explains why each update rule wins where it wins.',
+      trap: 'Comparing optimizers without naming the landscape feature being tested.',
+      practice: 'Predict which optimizer damps zigzag in a narrow valley and why.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['policy-iteration'] = makeTargetedConceptMap('policy-iteration', {
+  short: 'Policy iteration alternates exact policy evaluation with greedy policy improvement until the policy stops changing, which proves optimality.',
+  intuition: 'Judge the current plan, then act greedily on the result; each change is at least as good as the last.',
+  formula: 'evaluate V^pi = (I - gamma P^pi)^-1 r^pi; improve pi(s) = argmax_a [r + gamma sum P V^pi]',
+  why: 'It is the cleanest planning loop in RL and the template actor-critic later imitates with learned parts.',
+  trap: 'Policy iteration does not improve by guessing; improvement is greedy only relative to evaluated values.',
+  practice: 'Run evaluate-improve rounds on the grid and watch the policy stabilise.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('policy-iteration', 'mdp-prereq', 'Known model, known dynamics', 'mdp-formalism', {
+      short: 'Planning assumes transition probabilities and rewards are known, so evaluation is a linear system, not sampling.',
+      intuition: 'With the model in hand, judging a plan exactly is algebra.',
+      trap: 'Applying planning guarantees where the model itself is estimated and wrong.',
+      practice: 'State what must be known before exact evaluation is possible.',
+    }),
+    linkedSimpleNode('policy-iteration', 'vi-prereq', 'Value iteration as the rival', 'value-iteration', {
+      short: 'Value iteration folds improvement into every sweep; policy iteration evaluates fully, then improves.',
+      intuition: 'Fewer rounds, each more expensive: the trade is rounds against sweep cost.',
+      trap: 'Calling one strictly better without pricing evaluation cost per round.',
+      practice: 'Compare rounds and per-round cost on the same grid.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('policy-iteration', 'evaluation-mechanism', 'Evaluation solves linear equations', {
+      short: 'V^pi satisfies Bellman expectation equations; solving them exactly gives the true value of following the plan.',
+      intuition: 'Exact judgement is what makes the greedy step a guaranteed improvement.',
+      formula: 'V = r^pi + gamma P^pi V',
+      trap: 'Improving from half-converged values and still claiming the monotonicity guarantee.',
+      practice: 'Write the two equations for a two-state policy.',
+    }),
+    simpleNode('policy-iteration', 'improvement-mechanism', 'Greedy improvement never worsens', {
+      short: 'Switching each state to its best action under V^pi yields a policy at least as good everywhere, strictly better somewhere or optimal.',
+      intuition: 'Policy improvement theorem: local greediness against true values is globally safe.',
+      formula: 'Q^pi(s, pi_new(s)) >= V^pi(s) for all s implies V^pi_new >= V^pi',
+      trap: 'Flipping forever between equally good actions; keep the old action on ties.',
+      practice: 'Diagnose a program oscillating between two plans.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('policy-iteration', 'stable-intuition', 'Stable means optimal', {
+      short: 'When greedy improvement returns the same policy, its values satisfy the Bellman optimality equations.',
+      intuition: 'No single change helps is exactly the definition of an optimal plan here.',
+      trap: 'Stopping when values move slowly rather than when the policy is stable.',
+      practice: 'Say what stable policy plus its values certify.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('policy-iteration', 'advantage-code', 'One-step advantage check', {
+      short: 'An alternative action is better by r + gamma V(next) - V(s); positive means switch.',
+      intuition: 'Improvement is a per-state comparison against the evaluated plan.',
+      code: 'gain = r + gamma * V[next_state] - V[s]; switch if gain > 0',
+      trap: 'Comparing r alone against V(s) and forgetting the discounted future.',
+      practice: 'Compute gain for r = 1, V(next) = 5, V(s) = 4, gamma = 0.9.',
+    }),
+  ],
+  traps: [
+    simpleNode('policy-iteration', 'modified-trap', 'Modified iteration trades exactness', {
+      short: 'Judging roughly with a few sweeps is modified policy iteration; one sweep per improvement becomes value iteration.',
+      intuition: 'Exactness is a dial between the two classical algorithms, not a requirement.',
+      trap: 'Paying for exact evaluation when values will be discarded after one improvement anyway.',
+      practice: 'Place value iteration and policy iteration on the sweeps-per-improvement dial.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('policy-iteration', 'ac-link', 'Actor-critic inherits the loop', 'actor-critic', {
+      short: 'Actor-critic keeps evaluate-then-improve but learns both parts from samples instead of solving equations.',
+      intuition: 'Same alternation, estimated quantities, weaker guarantees.',
+      trap: 'Expecting monotonic improvement once evaluation is a moving learned critic.',
+      practice: 'Map actor and critic onto improvement and evaluation.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['spearman-correlation'] = makeTargetedConceptMap('spearman-correlation', {
+  short: 'Spearman correlation is Pearson correlation computed on ranks, measuring whether order moves together rather than whether a line fits.',
+  intuition: 'Compare rank order: a steadily rising curve scores 1 even when no straight line fits it.',
+  formula: 'rho = Pearson(rank(x), rank(y)); no ties: rho = 1 - 6 sum d_i^2 / (n (n^2 - 1))',
+  why: 'Ranking quality, human ratings and monotonic relationships need a measure outliers and monotone transforms cannot distort.',
+  trap: 'Spearman can miss non-monotonic structure entirely; up-then-down relations score near zero.',
+  practice: 'Compare Pearson and Spearman on a curve, an outlier case and a U-shape.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('spearman-correlation', 'dist-prereq', 'Ranks replace values', 'probability-distributions', {
+      short: 'Ranking discards spacing and keeps order, so a huge value is just the highest rank.',
+      intuition: 'Any monotone transform of either variable leaves rho unchanged.',
+      trap: 'Expecting rho to notice how far apart values are.',
+      practice: 'Predict rho for y = x^3 at x = 1, 2, 3, 4.',
+    }),
+    linkedSimpleNode('spearman-correlation', 'metrics-prereq', 'Ranking is an evaluation', 'classification-metrics', {
+      short: 'Comparing a model ranking with human ratings is a correlation-of-order problem, not an accuracy problem.',
+      intuition: 'Threshold metrics judge decisions; Spearman judges the ordering behind them.',
+      trap: 'Reporting accuracy when the product surface is a ranked list.',
+      practice: 'Say when rho is the right headline for a recommender change.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('spearman-correlation', 'rank-mechanism', 'Pearson on ranks', {
+      short: 'Replace each value by its rank, average ranks for ties, then compute ordinary Pearson correlation.',
+      intuition: 'All of Pearson machinery applies; only the input representation changed.',
+      formula: 'ties: assign the average of the ranks the tied values span',
+      trap: 'Using the no-ties shortcut formula when ties are present.',
+      practice: 'Rank [10, 20, 20, 40] with the tie rule.',
+    }),
+    simpleNode('spearman-correlation', 'swap-mechanism', 'One swap, priced exactly', {
+      short: 'Two rankings of n items differing by one neighbouring swap give rho = 1 - 12 / (n (n^2 - 1)).',
+      intuition: 'Small order errors cost little in long lists and a lot in short ones.',
+      formula: 'sum d_i^2 = 2 for one adjacent swap',
+      trap: 'Reading rho = 0.99 on five items as near-perfect agreement.',
+      practice: 'Compute rho for one swap in lists of 5 and 50.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('spearman-correlation', 'curve-intuition', 'Monotone is not linear', {
+      short: 'Pearson 0.2 with Spearman 0.95 means a steadily rising curve or a few extreme points.',
+      intuition: 'The gap between the two coefficients is itself a diagnostic of shape.',
+      trap: 'Reporting one coefficient without plotting the data.',
+      practice: 'Sketch data matching Pearson 0.2 and Spearman 0.95.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('spearman-correlation', 'code-formula', 'Rank then correlate', {
+      short: 'Two lines: rank both series with average ties, then Pearson.',
+      intuition: 'No special Spearman code is needed beyond honest ranking.',
+      code: 'rho = pearson(rankdata(x), rankdata(y))  # rankdata averages ties',
+      trap: 'Ranking with ordinal ties broken by position, which invents order.',
+      practice: 'Write rankdata for a tied example by hand.',
+    }),
+  ],
+  traps: [
+    simpleNode('spearman-correlation', 'ushape-trap', 'Neither sees the U', {
+      short: 'Energy use high on cold and hot days and low between gives both correlations near zero despite a strong link.',
+      intuition: 'Monotonic measures are blind to turning points by construction.',
+      trap: 'Concluding no relationship from rho near zero without a plot.',
+      practice: 'Name a check that would reveal the U-shape.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('spearman-correlation', 'rerank-link', 'Ranking quality downstream', 'rag-reranking-grounding', {
+      short: 'Reranking evaluation compares orderings against judged relevance, the same order-first thinking Spearman formalises.',
+      intuition: 'Position-weighted metrics refine it, but order agreement is the core idea.',
+      trap: 'Judging a reranker by answer accuracy alone while retrieval order degrades.',
+      practice: 'Say what rho misses that nDCG prices.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['turboquant'] = makeTargetedConceptMap('turboquant', {
+  short: 'TurboQuant compresses KV-cache vectors to a few bits: random rotation spreads outliers, MSE quantisation rounds, and a 1-bit QJL residual sketch removes dot-product bias.',
+  intuition: 'Shrink the cache geometry while preserving the dot products attention actually uses.',
+  formula: 'rotate: x -> R x with orthogonal R; quantise; correct residual with sign sketch so E[q . k_hat] = q . k',
+  why: 'KV memory caps context length and batch size; 4 bits instead of 16 quarters the cache for about four times the users or tokens.',
+  trap: 'KV-cache quantization is not weight quantization, and low reconstruction MSE can still bias q.k scores.',
+  practice: 'Trace rotation, quantisation and residual correction, then measure attention top-token agreement.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('turboquant', 'kvcache-prereq', 'Cache size arithmetic', 'kv-cache', {
+      short: 'Cache bytes scale with layers, context, KV heads, head dimension and precision; precision is the knob TurboQuant turns.',
+      intuition: 'Every bit per number is multiplied by the whole context, every layer, every user.',
+      trap: 'Quoting compression ratio without the per-vector scale overhead.',
+      practice: 'Compute size ratio for 64 numbers from 16 bits to 4 bits plus one 16-bit scale.',
+    }),
+    linkedSimpleNode('turboquant', 'gqa-prereq', 'Fewer heads, then fewer bits', 'grouped-query-attention', {
+      short: 'GQA shrinks the cache by sharing KV heads; TurboQuant shrinks what each remaining entry costs.',
+      intuition: 'Architectural and numerical compression stack because they cut different factors.',
+      trap: 'Comparing bit-width gains against a baseline that already changed head count.',
+      practice: 'Say which factor of cache size each method reduces.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('turboquant', 'rotation-mechanism', 'Rotation spreads outliers', {
+      short: 'One coordinate 50 times larger than the rest forces a coarse quantiser; a random rotation spreads energy so all coordinates share a scale.',
+      intuition: 'After rotation the distribution is known in advance, so no calibration data or training is needed.',
+      formula: 'R orthogonal: (R q) . (R k) = q . k',
+      trap: 'Rotating keys but not queries, which changes every dot product.',
+      practice: 'Explain why dot products survive rotation applied to both sides.',
+    }),
+    simpleNode('turboquant', 'qjl-mechanism', 'Residual sketch removes bias', {
+      short: 'MSE quantisation alone shrinks dot products systematically; a 1-bit sign sketch of the residual makes the estimate unbiased.',
+      intuition: 'Reconstruction error and inner-product bias are different failures with different fixes.',
+      formula: 'E[estimate] = q . k exactly, with the QJL correction term added',
+      trap: 'Tuning for reconstruction MSE while attention scores drift downward.',
+      practice: 'State the expected estimate when the quantiser alone averages below the true score.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('turboquant', 'dotproduct-intuition', 'Preserve scores, not vectors', {
+      short: 'Attention only uses keys through dot products with queries, so those inner products are the quantity to protect.',
+      intuition: 'A vector can be wrong in directions no query reads and still serve perfectly.',
+      trap: 'Validating on average rounding error instead of long-context task quality.',
+      practice: 'Name the measurement to add when MSE is small but answers worsen.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('turboquant', 'pipeline-code', 'The three-stage pipeline', {
+      short: 'Rotate, quantise coordinates with a fixed codebook, sketch the residual sign; decode reverses with the correction.',
+      intuition: 'Each stage is data-oblivious, which is why it works online during decoding.',
+      code: 'k_hat = R^T dequant(quant(R k)) + qjl_correction(residual)',
+      trap: 'Adding a calibration step the method was designed to avoid.',
+      practice: 'Label which stage fixes outliers and which fixes bias.',
+    }),
+  ],
+  traps: [
+    simpleNode('turboquant', 'ranking-trap', 'Small errors swap close scores', {
+      short: 'Average reconstruction error can be tiny while attention picks different top tokens among near-tied scores.',
+      intuition: 'Ranking stability, not mean error, is what long-context answers feel.',
+      trap: 'Shipping on MSE evidence without top-token agreement or needle tests.',
+      practice: 'Design a long-context check that exposes ranking swaps.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('turboquant', 'mla-link', 'Latent cache alternatives', 'multi-head-latent-attention', {
+      short: 'MLA compresses the cache architecturally into a latent; TurboQuant compresses numerically, and the two can compose.',
+      intuition: 'Same memory wall, attacked at design time versus run time.',
+      trap: 'Treating bit-width and latent dimension as interchangeable without quality curves.',
+      practice: 'Compare where each method pays its quality cost.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['qwen-hybrid-qsa'] = makeTargetedConceptMap('qwen-hybrid-qsa', {
+  short: 'Hybrid attention pairs a compact running memory in most layers with QSA block selection that reopens exact micro-blocks of earlier tokens.',
+  intuition: 'A running notebook preserves the broad story; an index sends you to a few short passages when an exact number matters.',
+  formula: 'reads per query = n/block summaries + k*block tokens',
+  why: 'Linear-memory layers cost the same per token at any length but blur exact detail; selected blocks restore it where needed.',
+  trap: 'QSA is not synonymous with FlashAttention or every sparse design, and a small read budget does not prove the whole KV cache is small.',
+  practice: 'Predict token positions read by four blocks, then raise the budget and watch reads grow.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('qwen-hybrid-qsa', 'attention-prereq', 'Exact attention, exact cost', 'attention-mechanism', {
+      short: 'Dense attention can retrieve any earlier token exactly and pays for reading all of them.',
+      intuition: 'Hybrid design keeps exactness available but rationed.',
+      trap: 'Assuming the running memory alone can repeat exact details from far back.',
+      practice: 'Name one query type each path handles well.',
+    }),
+    linkedSimpleNode('qwen-hybrid-qsa', 'kvcache-prereq', 'What the cache still holds', 'kv-cache', {
+      short: 'Block selection reads from stored KV; the read budget and the stored cache size are different quantities.',
+      intuition: 'Reading less per query is traffic saved, not necessarily memory saved.',
+      trap: 'Claiming a small cache from a small per-query read count.',
+      practice: 'Separate stored bytes from bytes read per token in one example.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('qwen-hybrid-qsa', 'running-memory', 'Running memory summarises', {
+      short: 'Most layers keep a fixed-size running state updated per token, so cost per token stays constant as text grows.',
+      intuition: 'The summary is cheap and lossy in exactly the way a notebook is.',
+      trap: 'Expecting fixed-size state to retain arbitrary exact strings.',
+      practice: 'Say what happens to per-token cost as context doubles.',
+    }),
+    simpleNode('qwen-hybrid-qsa', 'block-selection', 'Summaries select micro-blocks', {
+      short: 'The query compares itself with one summary per block and opens the k best blocks in full; future blocks stay out of reach.',
+      intuition: 'Selection quality is bounded by summary quality, as in every map-then-zoom design.',
+      formula: 'reads = n/4 + 4k for blocks of 4 in the toy',
+      trap: 'Reading the toy fixed scores as learned Qwen scores; they rank blocks for the experiment only.',
+      practice: 'Compute reads and percentage of text for n = 1024, k = 4.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('qwen-hybrid-qsa', 'traffic-intuition', 'Traffic saved is not latency saved', {
+      short: 'Reading 5 percent of tokens can still yield only 1.3x faster answers when selection and other layers dominate.',
+      intuition: 'Amdahl prices the untouched remainder of the step.',
+      trap: 'Promising latency speedup equal to the read reduction.',
+      practice: 'Explain the 5 percent reads, 1.3x speed case.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('qwen-hybrid-qsa', 'reads-code', 'Counting the read budget', {
+      short: 'Summaries scanned plus selected block tokens is the per-query read count.',
+      intuition: 'Both terms matter: scanning the index is not free.',
+      code: 'reads = n // block_size + k * block_size',
+      trap: 'Counting only opened blocks and forgetting the summary scan.',
+      practice: 'Compute reads for n = 4096, block 4, k = 8.',
+    }),
+  ],
+  traps: [
+    simpleNode('qwen-hybrid-qsa', 'needle-trap', 'Test with decoys at depth', {
+      short: 'Exact-fact retrieval must be tested with facts hidden at many depths among similar decoys.',
+      intuition: 'Average perplexity will not notice a selection index that misses rare exact details.',
+      trap: 'Validating hybrid attention on fluency metrics alone.',
+      practice: 'Design a needle test that separates summary from selection failure.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('qwen-hybrid-qsa', 'nsa-link', 'Sparse attention relatives', 'native-sparse-attention', {
+      short: 'NSA compresses, selects and slides in every layer; Qwen hybrid splits the labour across layer types.',
+      intuition: 'Same map-then-zoom idea, different division of work.',
+      trap: 'Transferring NSA tuning intuitions to QSA without checking what the running memory already covers.',
+      practice: 'Compare where global context lives in each design.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['qwen-gated-residual'] = makeTargetedConceptMap('qwen-gated-residual', {
+  short: 'Gated residual layers read the widened stream through an element-wise gate and write back through a scalar gate per branch.',
+  intuition: 'A shared workspace of notebooks: the read gate chooses which details a worker takes, the write gate how strongly the result is added back.',
+  formula: 'out = x + w_write * branch(g_read (.) x), g_read element-wise, w_write scalar',
+  why: 'Gates keep single-layer updates under control in a widened residual stream, stabilising training and revealing which layers act.',
+  trap: 'The official read gate is element-wise and the write gate is a scalar per branch; the toy 0-1 slider is not the implementation parameterisation.',
+  practice: 'Predict output at write zero, then change only the first read coordinate and check the second output stays fixed.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('qwen-gated-residual', 'residual-prereq', 'The stream being gated', 'residual-stream', {
+      short: 'The residual stream is the shared sum every layer reads and writes; widening it gives branches separate room.',
+      intuition: 'Gates are valves on a highway that must always stay open.',
+      trap: 'Gating the residual path itself shut and losing the identity route.',
+      practice: 'Say which path must always stay open and why.',
+    }),
+    linkedSimpleNode('qwen-gated-residual', 'transformer-prereq', 'Branches inside a layer', 'transformer', {
+      short: 'Attention and MLP branches each propose an update; gates scale how much of each proposal lands.',
+      intuition: 'Proposal and admission are separate decisions.',
+      trap: 'Confusing gate value with branch quality; a closed gate may mean redundancy, not failure.',
+      practice: 'Name the two branch types a gate can throttle.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('qwen-gated-residual', 'read-gate', 'Element-wise read gate', {
+      short: 'Each stream coordinate is read with its own gate value, so a branch can take some notebooks and ignore others.',
+      intuition: 'Finer than one gate per token, at the cost of many more gate weights.',
+      formula: 'read vector = g (.) x, g in R^d',
+      trap: 'Describing the read gate as a single scalar per token.',
+      practice: 'Predict which outputs move when only the first read coordinate changes.',
+    }),
+    simpleNode('qwen-gated-residual', 'write-gate', 'Scalar write gate', {
+      short: 'One number per branch scales the whole update before it is added; at zero the token passes unchanged.',
+      intuition: 'A volume knob on the branch contribution, not a per-coordinate filter.',
+      formula: 'out = x + w * update; w = 0 gives out = x',
+      trap: 'Claiming a near-zero write gate makes the layer free; the update was already computed.',
+      practice: 'Compute output for input x read at r, doubled, written at w.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('qwen-gated-residual', 'control-intuition', 'Control without skipping', {
+      short: 'Gates regulate update size for training stability; saving compute requires deciding to skip before running the layer.',
+      intuition: 'Scaling down is not switching off.',
+      trap: 'Budgeting inference savings from gate values alone.',
+      practice: 'Say what extra machinery would turn gates into real skipping.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('qwen-gated-residual', 'weights-code', 'Gate weight count', {
+      short: 'An element-wise read gate from a d-by-d matrix plus biases, and a scalar write gate from d weights plus bias, cost d^2 + 2d + 1.',
+      intuition: 'Fine-grained reading is where the parameters go.',
+      code: 'gate_weights = d*d + d + d + 1',
+      trap: 'Pricing gates as free because each value is small.',
+      practice: 'Compute gate weights at d = 64.',
+    }),
+  ],
+  traps: [
+    simpleNode('qwen-gated-residual', 'closed-gate-trap', 'Closed gates question depth', {
+      short: 'Stable training with most write gates near zero asks whether those layers add anything at all.',
+      intuition: 'Gate statistics are a diagnostic: switch layers off and compare.',
+      trap: 'Celebrating stability while effective depth quietly shrinks.',
+      practice: 'Design the ablation that prices a closed-gate layer.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('qwen-gated-residual', 'moe-link', 'Gating as routing cousin', 'moe', {
+      short: 'MoE gates choose which experts run; residual gates choose how much a branch reads and writes.',
+      intuition: 'Both are learned valves, one over compute, one over information flow.',
+      trap: 'Assuming gate values in either system are interpretable without ablation.',
+      practice: 'Contrast what each gate multiplies.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['qwen-ngram-embedding'] = makeTargetedConceptMap('qwen-ngram-embedding', {
+  short: 'N-gram embedding hashes the last few tokens to a table row and adds its learned vector, offloading common local patterns from the layers.',
+  intuition: 'A phrasebook for short patterns: look up a compact entry instead of making the network reconstruct every familiar phrase.',
+  formula: 'row = hash(token ids) mod rows; input += table[row]',
+  why: 'Frequent phrases are recalled from storage, freeing layer compute, and few rows per token let the table live in ordinary RAM.',
+  trap: 'The table is not an editable knowledge base; swapping trained rows is not guaranteed to insert or remove a fact.',
+  practice: 'Predict rows for second token ids 2 and 10 in 8 rows, then enlarge to 16 and check the collision.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('qwen-ngram-embedding', 'embeddings-prereq', 'Vectors from tables', 'embeddings', {
+      short: 'Token embeddings already map ids to learned vectors by lookup; n-gram embedding extends the key to a token tuple.',
+      intuition: 'Same mechanism, richer key, hashed because tuples are too many for a row each.',
+      trap: 'Treating the hashed row as a dedicated row for that phrase.',
+      practice: 'Say why hashing is forced at n-gram scale.',
+    }),
+    linkedSimpleNode('qwen-ngram-embedding', 'tokenization-prereq', 'Tokens define the patterns', 'tokenization', {
+      short: 'Which phrases exist as n-grams depends on how text was tokenised in the first place.',
+      intuition: 'The phrasebook entries are only as meaningful as the token boundaries.',
+      trap: 'Expecting n-gram lookup to understand new sentences; it knows short patterns only.',
+      practice: 'Give a phrase whose tokenisation splits it awkwardly.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('qwen-ngram-embedding', 'hash-mechanism', 'Deterministic address, learned vector', {
+      short: 'The hash folds token ids into a row number deterministically; the vector stored there is learned by training.',
+      intuition: 'Address is arithmetic, content is gradient descent.',
+      formula: 'h = (31*a + b) mod rows for the toy two-token hash',
+      trap: 'Confusing a predictable address with an interpretable stored fact.',
+      practice: 'Compute the row for tokens [1, 2] and [1, 10] with 8 rows.',
+    }),
+    simpleNode('qwen-ngram-embedding', 'collision-mechanism', 'Collisions share a vector', {
+      short: 'Two phrases hashing to one row must share a single vector that serves both, a capacity tax hashing imposes.',
+      intuition: 'More rows or several hashes reduce the harm; neither removes it.',
+      trap: 'Reading a collision as a bug rather than a priced trade-off.',
+      practice: 'Explain the New York versus blue cheese collision effect.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('qwen-ngram-embedding', 'offload-intuition', 'Storage substitutes for compute', {
+      short: 'Remembering common phrases in a table takes work off the layers, which can spend capacity elsewhere.',
+      intuition: 'An old idea from earlier language models, revived at large table scale.',
+      trap: 'Claiming lookup replaces all MoE computation; it complements routed experts.',
+      practice: 'Say what the layers still must compute.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('qwen-ngram-embedding', 'size-code', 'Table size and row traffic', {
+      short: 'Rows times dimension times bytes is storage; only a few rows travel per token, so RAM residency can work.',
+      intuition: 'Huge table, tiny per-token traffic: the asymmetry is the design.',
+      code: 'gb = rows_millions * dim / 1000  # 1 byte per number',
+      trap: 'Sizing GPU memory for the whole table when rows can stream from RAM.',
+      practice: 'Compute gigabytes for 50 million rows of dimension 128 at 1 byte.',
+    }),
+  ],
+  traps: [
+    simpleNode('qwen-ngram-embedding', 'edit-trap', 'Rows are not facts', {
+      short: 'Swapping trained rows without compatible weights and validation does not reliably insert or remove knowledge.',
+      intuition: 'The vector means something only inside the network that trained with it.',
+      trap: 'Marketing the table as a directly editable knowledge base.',
+      practice: 'Say what validation a row edit would need.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('qwen-ngram-embedding', 'qwen-moe-link', 'Table beside the experts', 'qwen-multimodal-moe', {
+      short: 'The 51B n-gram table sits additional to the 125B main model; storage accounting must include both.',
+      intuition: 'Lookup capacity and routed capacity are separate line items.',
+      trap: 'Quoting main-model size as total footprint.',
+      practice: 'Compute storage for 125B plus 51B at 2 bytes each.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['qwen-multimodal-moe'] = makeTargetedConceptMap('qwen-multimodal-moe', {
+  short: 'Multimodal sparse MoE runs text, image and audio tokens through layers where each token activates a few experts; total weights set memory, active weights set compute.',
+  intuition: 'A large workshop of specialist stations: buying all stations determines storage, the route per job determines computation.',
+  formula: 'storage bytes = 2 * (main_B + table_B) at fp16; active per token is the routed subset only',
+  why: 'Sparse routing buys capacity without proportional compute, but multimodal token floods stress routing balance and bills.',
+  trap: 'The 51B n-gram table is additional to the 125B main model; 6B activated does not mean a 6B weight file fits in 12 GB.',
+  practice: 'Raise the toy routed budget and watch active markers change while 512 stored slots stay fixed.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('qwen-multimodal-moe', 'moe-prereq', 'Route to specialists', 'moe', {
+      short: 'A router sends each token to a small set of expert MLPs; load balancing decides whether sparsity is efficient.',
+      intuition: 'Sparse compute still needs careful balancing or one expert becomes the bottleneck.',
+      trap: 'Reading expert count as per-token compute.',
+      practice: 'Say what the published routing count of 10 means per token.',
+    }),
+    linkedSimpleNode('qwen-multimodal-moe', 'multimodal-prereq', 'Modalities arrive as tokens', 'multimodal-llm', {
+      short: 'Images are billed by visual tokens, so resolution multiplies cost before routing even starts.',
+      intuition: 'Doubling width and height quadruples visual tokens.',
+      trap: 'Budgeting image requests flat while screenshots arrive at full resolution.',
+      practice: 'Compute visual tokens for a 28-pixel patch grid at two resolutions.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('qwen-multimodal-moe', 'total-active', 'Total versus active', {
+      short: 'Total parameters decide memory footprint; active parameters per token decide compute and latency.',
+      intuition: 'Two numbers, two budgets; model cards that quote one hide the other.',
+      formula: 'memory ~ total params * bytes; flops per token ~ active params',
+      trap: 'Sizing RAM from the activated count.',
+      practice: 'Compute fp16 storage for 125B main plus 51B table.',
+    }),
+    simpleNode('qwen-multimodal-moe', 'imbalance-mechanism', 'Hot experts stall the step', {
+      short: 'When most image tokens want experts on one GPU, every request waits for that device; a step ends at the slowest.',
+      intuition: 'Routing imbalance is a latency bug with a statistics cause.',
+      trap: 'Averaging GPU utilisation while tail latency is set by the hot expert.',
+      practice: 'Name two fixes: spread or replicate popular experts.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('qwen-multimodal-moe', 'specialisation-intuition', 'Experts partly specialise', {
+      short: 'Routing may separate picture and text tokens partly, depending on router and training, not by design guarantee.',
+      intuition: 'Specialisation is an empirical outcome to measure, not a diagram to trust.',
+      trap: 'Assuming modality-dedicated experts exist because the input is multimodal.',
+      practice: 'Say how you would measure expert specialisation by modality.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('qwen-multimodal-moe', 'video-code', 'Video token arithmetic', {
+      short: 'Frames per second times seconds times patches per frame is the visual token count a video request pays.',
+      intuition: 'Frame rate and resolution are cost knobs disguised as quality knobs.',
+      code: 'visual_tokens = 2 * seconds * (width // 28) ** 2  # 2 fps toy',
+      trap: 'Quoting per-image cost for a video workload.',
+      practice: 'Compute tokens for 10 seconds at 2 fps, width 560.',
+    }),
+  ],
+  traps: [
+    simpleNode('qwen-multimodal-moe', 'bill-trap', 'Resolution is the bill', {
+      short: 'When costs explode after high-resolution screenshots, reducing resolution where detail does not matter is the first lever.',
+      intuition: 'Token count, not request count, is the meter.',
+      trap: 'Optimising expert routing while input tokens quadruple.',
+      practice: 'Rank resolution, frame rate and routing fixes for a screenshot workload.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('qwen-multimodal-moe', 'omni-link', 'Omni systems at scale', 'omni-multimodal-architectures', {
+      short: 'Omni architectures define the streams; multimodal MoE prices running them.',
+      intuition: 'Fusion design and serving arithmetic meet in the token budget.',
+      trap: 'Designing streams without a per-modality token budget.',
+      practice: 'Say which omni stream you would cap first under cost pressure.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['qwen-training-recipe'] = makeTargetedConceptMap('qwen-training-recipe', {
+  short: 'A tailored training recipe assigns optimizers per parameter group, schedules token batch size, and extrapolates settings from scaling-law experiments.',
+  intuition: 'Different tools suit different parts; larger measurement groups mean fewer adjustments, not fewer objects measured.',
+  formula: 'optimizer steps = ceil(tokens / tokens-per-step), summed over batch-size phases',
+  why: 'At frontier scale one run is the budget, so settings must be extrapolated from small runs and interpreted carefully.',
+  trap: 'Fewer optimizer steps do not mean proportionally lower FLOPs, and no batch-size warmup does not mean no learning-rate warmup.',
+  practice: 'Compute step counts when the batch doubles halfway, using ceiling for partial final updates.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('qwen-training-recipe', 'optimizers-prereq', 'Optimizer roles differ', 'optimizers', {
+      short: 'Different parameter groups suit different update rules; a recipe assigns tools per part instead of one rule everywhere.',
+      intuition: 'Embeddings, matrices and norms have different geometry and noise.',
+      trap: 'Copying a stable setting from one architecture as a universal default.',
+      practice: 'Say why one optimizer for everything is a compromise.',
+    }),
+    linkedSimpleNode('qwen-training-recipe', 'scaling-prereq', 'Scaling laws extrapolate', 'scaling-laws', {
+      short: 'Loss falls predictably with data, weights and compute, so small runs price the settings of a large one.',
+      intuition: 'Fit the trend cheaply, check at one medium size, then commit.',
+      trap: 'Extrapolating without a mid-scale check that the trend still holds.',
+      practice: 'Compute loss fall when size doubles under a power-law exponent.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('qwen-training-recipe', 'batch-mechanism', 'Batch-size warmup', {
+      short: 'Raising tokens per step during training averages more tokens per update: early noise is fine, later steps need cleaner gradients.',
+      intuition: 'Large batches also use hardware better once the model is past the noisy phase.',
+      formula: 'steps = tokens_first_half / b + tokens_second_half / (2b)',
+      trap: 'Confusing batch-size warmup with learning-rate warmup; they are separate schedules.',
+      practice: 'Compute total updates for T billion tokens, first half at b thousand, then doubled.',
+    }),
+    simpleNode('qwen-training-recipe', 'fair-compare', 'Fair comparisons price compute', {
+      short: 'A recipe claim needs equal tokens or compute and equal tuning effort on both sides.',
+      intuition: 'Half the updates at double batch is the same tokens, not twice as fast.',
+      trap: 'Calling a new optimizer twice as fast from update count alone.',
+      practice: 'List what must be equal before comparing two recipes.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('qwen-training-recipe', 'data-intuition', 'Data often beats optimizer novelty', {
+      short: 'Better data frequently buys more loss reduction than a new update rule at the same compute.',
+      intuition: 'Recipe effort should follow measured returns, not novelty.',
+      trap: 'Spending the experiment budget on optimizers while data quality is unmeasured.',
+      practice: 'Rank data, batch schedule and optimizer experiments for one spare run.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('qwen-training-recipe', 'steps-code', 'Step counting with ceiling', {
+      short: 'Partial final updates still count, so each phase contributes a ceiling of tokens over batch size.',
+      intuition: 'Step count is bookkeeping that must match the scheduler exactly.',
+      code: 'steps = ceil(t1 / b) + ceil(t2 / (2 * b))',
+      trap: 'Dropping remainders and undercounting updates in short phases.',
+      practice: 'Predict step count when batch doubles for the whole run.',
+    }),
+  ],
+  traps: [
+    simpleNode('qwen-training-recipe', 'health-trap', 'Watch the run, not just loss', {
+      short: 'Large runs need loss, gradient size, speed and machine health watched together; any one can fail silently.',
+      intuition: 'A recipe is also an operations plan for a run too expensive to repeat.',
+      trap: 'Discovering hardware stalls from the final bill instead of live throughput.',
+      practice: 'Name four live signals and one failure each catches.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('qwen-training-recipe', 'distributed-link', 'Recipes meet parallelism', 'distributed-training', {
+      short: 'Batch size, optimizer sharding and parallelism axes are chosen together; the recipe assumes a sharding plan.',
+      intuition: 'What is sharded and how often it synchronises bounds the batch schedule.',
+      trap: 'Tuning batch size without the communication cost of the chosen parallelism.',
+      practice: 'Say which recipe knob distributed training constrains first.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['qwen-reasoning-control'] = makeTargetedConceptMap('qwen-reasoning-control', {
+  short: 'Native reasoning control chooses thinking effort per task, priced by success, latency and tokens including retries, separate from thinking on or off.',
+  intuition: 'A short check is quick, but repeated failed submissions can cost more than one careful attempt.',
+  formula: 'expected cost per success = attempt cost / success probability, under independent retries',
+  why: 'Easy questions gain nothing from high effort and hard ones waste retries at low effort; the policy is an economic choice.',
+  trap: 'Lower effort can be faster per response yet slower per completed task; retry maths assumes independent attempts with constant cost and probability.',
+  practice: 'Find where low and xhigh policies tie: 2 seconds per attempt against 5 with certain success.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('qwen-reasoning-control', 'ttc-prereq', 'Thinking budgets buy tokens', 'test-time-compute-thinking-budgets', {
+      short: 'Higher effort usually buys more thinking tokens before the answer, paid in time and tokens for a better chance.',
+      intuition: 'Effort is a budget dial, not a quality guarantee.',
+      trap: 'Treating effort levels as thinking on versus off; they are graded budgets.',
+      practice: 'Say what changes between low, medium and high besides speed.',
+    }),
+    linkedSimpleNode('qwen-reasoning-control', 'sampling-prereq', 'Retries need variation', 'sampling-strategies', {
+      short: 'Retrying only helps if attempts differ; identical deterministic failures repeat forever.',
+      intuition: 'Independence is an assumption sampling settings and task structure must earn.',
+      trap: 'Assuming retries are independent when the same questions always fail.',
+      practice: 'Say what correlated failures do to expected cost.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('qwen-reasoning-control', 'retry-mechanism', 'Cost per solved task', {
+      short: 'The fair comparison is cost per success: attempt cost divided by success probability, overhead included.',
+      intuition: 'Per-attempt speed is the wrong denominator for a policy decision.',
+      formula: 'E[seconds per success] = (t + s) / p with check overhead s',
+      trap: 'Comparing policies by response latency while ignoring failure retries.',
+      practice: 'Compute expected seconds for t = 2, s = 1, p = 0.25.',
+    }),
+    simpleNode('qwen-reasoning-control', 'escalation-mechanism', 'Start cheap, escalate on failure', {
+      short: 'For mixed requests, start low and raise effort when a check fails, so most requests end cheaply.',
+      intuition: 'A cascade spends the budget only where evidence says it is needed.',
+      trap: 'Escalating without a reliable check that failure occurred.',
+      practice: 'Design the cascade for easy and hard request mix.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('qwen-reasoning-control', 'curve-intuition', 'Stop where the curve flattens', {
+      short: 'Measure accuracy at several budgets and set effort where gains flatten; beyond that tokens buy waiting time.',
+      intuition: 'The accuracy-budget curve, not the effort label, is the decision input.',
+      trap: 'Defaulting to maximum effort because it is safest per attempt.',
+      practice: 'Say how you would set budget from a measured curve.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('qwen-reasoning-control', 'tie-code', 'The tie point', {
+      short: 'Low at 2 seconds ties xhigh at 5 seconds certain when low success probability reaches 0.4.',
+      intuition: 'One division turns an effort argument into a measurement.',
+      code: 'tie_p = cost_low / cost_high  # 2/5 = 0.4 in the toy',
+      trap: 'Forgetting check overhead in attempt cost, which moves the tie.',
+      practice: 'Move low-effort probability until expected times match and verify 0.4.',
+    }),
+  ],
+  traps: [
+    simpleNode('qwen-reasoning-control', 'correlation-trap', 'Same questions always fail', {
+      short: 'When failures are correlated, retrying costs far more than the independent-attempt formula predicts.',
+      intuition: 'Hard questions need more effort or a better model, not repetition.',
+      trap: 'Production workflows violating independence, constant cost and constant probability at once.',
+      practice: 'Say which policy change correlated failure argues for.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('qwen-reasoning-control', 'coconut-link', 'Effort in latent space', 'coconut-latent-reasoning', {
+      short: 'If reasoning moves into latent steps, effort control prices latent passes instead of thinking tokens.',
+      intuition: 'The budget question survives the representation change.',
+      trap: 'Comparing latent and text effort by step count without cost per step.',
+      practice: 'Restate cost per success for latent reasoning.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }
