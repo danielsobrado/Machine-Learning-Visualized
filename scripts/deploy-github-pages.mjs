@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 import { allAnimations } from '../unified-app/src/data/animations.js';
 import { materializeStaticRoutePages } from '../unified-app/scripts/static-route-plan.mjs';
+import {
+  LEGACY_SEO_ALIASES,
+  renderLegacySeoAliasPage,
+} from '../unified-app/scripts/legacy-seo-aliases.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '..');
@@ -155,6 +159,19 @@ function writeStaticAnimationEntryPages() {
     const directory = path.join(deployDir, `${animation.id}-animation`);
     fs.mkdirSync(directory, { recursive: true });
     fs.writeFileSync(path.join(directory, 'index.html'), renderStaticAnimationEntry(animation));
+  }
+
+  // Legacy alias dirs have no catalog lesson, so the loop above never
+  // publishes them; write their redirect pages explicitly (canonical on the
+  // target lesson) instead of leaving the old URLs to the 404 fallback.
+  const animationById = new Map(allAnimations.map((animation) => [animation.id, animation]));
+  for (const entry of LEGACY_SEO_ALIASES) {
+    const directory = path.join(deployDir, `${entry.alias}-animation`);
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(
+      path.join(directory, 'index.html'),
+      renderLegacySeoAliasPage(entry, animationById.get(entry.targetId)),
+    );
   }
 }
 

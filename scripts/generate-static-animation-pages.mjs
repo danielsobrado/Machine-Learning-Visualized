@@ -3,6 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { allAnimations } from '../unified-app/src/data/animations.js';
+import {
+  LEGACY_SEO_ALIASES,
+  renderLegacySeoAliasPage,
+} from '../unified-app/scripts/legacy-seo-aliases.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const siteBaseUrl = 'https://danielsobrado.github.io/Machine-Learning-Visualized';
@@ -74,4 +78,18 @@ for (const animation of allAnimations) {
   created += 1;
 }
 
+// Legacy alias pages are always rewritten from the registry so the checked-in
+// page cannot drift back to a self-canonical orphan; the guard test in
+// unified-app/src/data/legacySeoAliases.test.mjs enforces the same.
+const animationById = new Map(allAnimations.map((animation) => [animation.id, animation]));
+for (const entry of LEGACY_SEO_ALIASES) {
+  const dir = path.join(repoRoot, `${entry.alias}-animation`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'index.html'),
+    renderLegacySeoAliasPage(entry, animationById.get(entry.targetId)),
+  );
+}
+
 console.log(`Created ${created} static animation entry page${created === 1 ? '' : 's'}.`);
+console.log(`Wrote ${LEGACY_SEO_ALIASES.length} legacy SEO alias redirect pages.`);
