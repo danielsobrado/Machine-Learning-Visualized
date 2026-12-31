@@ -1524,3 +1524,13 @@ quantization-aware-training:
     seed: 42
     aspect: 1.7
     seconds: 6
+consistency-models:
+  title: One jump to the end of the trajectory
+  caption: "The lesson model's seeded samplers on an exact 2D four-mode mixture (weights 40/30/20/10%): the analytic probability-flow teacher curves into the modes over 18 Euler steps (faint paths), while the consistency function, a disclosed random-feature approximator fitted by 14 distillation rounds and not a trained image model, jumps straight to the endpoint in one evaluation. At the shipped one-step setting it puts 70.9% of paired samples on a mode with share error 0.039, against 0.0% and 0.600 for one teacher step; by 8 evaluations the teacher leads 90.9% to 76.7%, and renoise multistep sharpens while draining the rarest mode from 11.4% to 6.6%. Axes are asinh-compressed; motion is playback, endpoints are the model's real outputs."
+  controls:
+    - { id: sampler, type: choice, label: Sampler, value: one-step, options: [{ id: one-step, label: 'Consistency, 1 step' }, { id: multistep, label: 'Consistency, renoise x3' }, { id: teacher, label: 'Teacher, 18 steps' }] }
+    - { id: rounds, type: choice, label: Distillation rounds, value: 14, options: [{ id: 1, label: '1 round' }, { id: 4, label: '4 rounds' }, { id: 8, label: '8 rounds' }, { id: 14, label: '14 rounds' }] }
+  sim:
+    seed: 20261231
+    aspect: 1.7
+    seconds: 6

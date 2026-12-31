@@ -160,4 +160,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[0, 1, 0, 2]], 0.5],
     [[[0.5, -0.5]], 0],
   ],
+  'consistency-models--cm-boundary-blend': [
+    [[-2, 0.5, 1, 0], -2],
+    [[4, 2, 0.25, 0.75], 2.5],
+  ],
+  'consistency-models--cm-consistency-loss': [
+    [[[0, 0], [1, 1]], 2],
+    [[[1.6, 1.6], [1.6, 1.1]], 0.25],
+  ],
+  'consistency-models--cm-renoise-point': [
+    [[[0, 0], 0.5, [2, -2]], [1, -1]],
+    [[[1, 1], 4, [0.25, 0.5]], [2, 3]],
+  ],
+  'consistency-models--cm-share-error': [
+    [[[0.5, 0.5], [0.75, 0.25]], 0.5],
+    [[[1, 0], [0.5, 0.5]], 1],
+  ],
 });

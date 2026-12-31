@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'ode-integration-vs-consistency-jump',
+    lessonIds: ['consistency-models', 'diffusion-sampling', 'flow-matching', 'diffusion-basics'],
+    title: 'Integrating the trajectory vs jumping to its endpoint',
+    left: 'Diffusion/flow sampling: integrate the probability-flow ODE with Euler, Heun or DDIM steps, one denoiser evaluation per step, following the curved trajectory from noise to data',
+    right: 'Consistency models: learn f(x, sigma), the trajectory endpoint itself, constant along the trajectory and pinned by f(x, eps) = x, by distillation from a teacher or consistency training on data',
+    leftSummary: 'On the exact mixture toy one teacher Euler step puts 0.0% of samples on a mode (share error 0.600) because a straight step cannot follow the bend; 4 steps reach 79.3% on-mode and 18 steps 96.1% with share error 0.020. Quality is bought per evaluation, predictably.',
+    rightSummary: 'The fitted consistency function puts 70.9% on a mode in a single evaluation with share error 0.039, beating the teacher at one step and losing by 8 evaluations (76.7% vs 90.9%). Renoise multistep sharpens further while draining the rarest mode from 11.4% to 6.6% against a true 10%.',
+    commonMistake: 'Treating the consistency model as a better sampler at every budget, or adding renoise rounds judged only by sharpness while mode coverage drains.',
+    diagnostic: 'Ask what budget the product actually has, whether coverage or sharpness is the binding metric, and whether a teacher exists to distill from or consistency training must remove it.',
+    glossaryTerms: [],
+  },
+  {
     id: 'ptq-rounding-vs-qat-adaptation',
     lessonIds: ['quantization-aware-training', 'efficient-inference-compression-track', 'turboquant', 'fine-tuning'],
     title: 'PTQ rounding vs QAT adaptation',

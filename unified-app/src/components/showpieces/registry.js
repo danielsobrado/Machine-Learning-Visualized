@@ -89,4 +89,5 @@ export const SHOWPIECE_SIMS = {
   'mech-interp-circuits': () => import('./sims/inductionCircuit.js'),
   '3d-vision-geometry': () => import('./sims/stereoRays.js'),
   'quantization-aware-training': () => import('./sims/quantGrid.js'),
+  'consistency-models': () => import('./sims/consistencyJump.js'),
 };

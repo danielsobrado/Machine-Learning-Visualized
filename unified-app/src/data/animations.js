@@ -464,6 +464,7 @@ export const categories = [
       { id: 'unet-vs-dit', name: 'U-Net vs DiT', icon: Boxes, description: 'Compare convolutional diffusion backbones with patch transformers' },
       { id: 'sd3-overview', name: 'SD3 System Overview', icon: Cpu, description: '16-channel latent, three text encoders, rectified flow, sampling cost' },
       { id: 'flow-matching', name: 'Flow Matching', icon: Workflow, description: 'Exact two-atom toy: marginal velocity, coupling straightness, logit-normal times, solver error per NFE' },
+      { id: 'consistency-models', name: 'Consistency Models: One Jump to the Endpoint', icon: Zap, description: 'Exact 2D mixture teacher, fitted consistency distillation: one-step generation vs DDIM-style teacher at paired budgets, renoise multistep quality against rare-mode coverage' },
       { id: 'diffusion-vae', name: 'VAE for Diffusion', icon: Shuffle, description: 'The latent workspace: f8 compression, 0.18215 scaling, reconstruction ceiling' },
       { id: 'tokenizer-bpe', name: 'BPE Tokenizer', icon: Hash, description: 'Byte-level merges, fertility and vocabulary cost' },
       { id: 'clip-encoder', name: 'CLIP Dual Encoder', icon: Target, description: 'Symmetric InfoNCE, batch negatives, prompt ensembling' },
@@ -678,6 +679,7 @@ export const curriculumTracks = [
       'unet-vs-dit',
       'sd3-overview',
       'flow-matching',
+      'consistency-models',
       'tokenizer-bpe',
       'clip-encoder',
       't5-encoder',
@@ -2312,6 +2314,20 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'Melted tiny text is usually the VAE ceiling, not the sampler: more steps cannot restore detail the code never held, and 0.18215 is scale bookkeeping, not a quality knob.',
   },
+  'consistency-models': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['diffusion-sampling', 'flow-matching'],
+    learningObjectives: [
+      'Define a consistency function as the PF-ODE trajectory endpoint, constant along the trajectory and pinned by f(x, eps) = x',
+      'Explain the cSkip/cOut preconditioning that enforces the boundary condition for any approximator',
+      'Describe consistency distillation between adjacent schedule levels and why quality bootstraps round by round',
+      'Compare one-step consistency generation with DDIM-style teacher sampling at paired evaluation budgets',
+      'Measure renoise multistep sampling on coverage as well as sharpness and predict rare-mode drain',
+      'Choose between distillation and consistency training, naming what each inherits and what it removes',
+    ],
+    commonMisconception: 'More renoise rounds always help a consistency model: here on-mode quality rises 70.9% to 76.7% from 1 to 8 evaluations while the rarest mode falls from 11.4% to 6.6% of samples against a true 10%, so sharpness metrics applaud a coverage loss.',
+  },
   'diffusion-basics': {
     difficulty: 'beginner',
     estimatedMinutes: 16,
@@ -2701,7 +2717,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   diffusion: [
     'diffusion-language-models', 'diffusion-basics', 'diffusion-sampling',
     'classifier-free-guidance', 'unet-vs-dit', 'sd3-overview', 'flow-matching',
-    'dit', 'gans',
+    'consistency-models', 'dit', 'gans',
   ],
   ranking: [
     'recommender-systems-ranking-track', 'recommender-training', 'pagerank',

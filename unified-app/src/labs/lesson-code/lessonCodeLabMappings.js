@@ -344,6 +344,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'unet-vs-dit': { source: 'diffusion', groups: ['U-Net vs DiT step'] },
   'sd3-overview': { source: 'diffusion', groups: ['encode scale', 'Joint attention sequence'] },
   'flow-matching': { source: 'diffusion', groups: ['Flow matching step'] },
+  'consistency-models': { source: 'diffusion', groups: ['Consistency step'] },
   'diffusion-vae': { source: 'diffusion', groups: ['encode scale'] },
   'tokenizer-bpe': { source: 'diffusion', groups: ['BPE train step'] },
   'clip-encoder': { source: 'diffusion', groups: ['L2 normalize'] },

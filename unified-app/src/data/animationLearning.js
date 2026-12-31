@@ -121,6 +121,7 @@ const EQUATION_OVERRIDES = {
   gans: '\\min_G\\max_D\\;\\mathbb{E}[\\log D(x)]+\\mathbb{E}[\\log(1-D(G(z)))],\\quad D^*=\\frac{p_{data}}{p_{data}+p_g},\\quad V^*=-\\log 4+2\\,\\mathrm{JS}',
   'diffusion-basics': 'x_t=\\sqrt{\\bar{\\alpha}_t}\\,x_0+\\sqrt{1-\\bar{\\alpha}_t}\\,\\epsilon,\\quad \\hat{x}_0=(x_t-\\sqrt{1-\\bar{\\alpha}_t}\\,\\hat{\\epsilon}_\\theta)/\\sqrt{\\bar{\\alpha}_t}',
   'diffusion-sampling': 'x_s=\\sqrt{\\bar{\\alpha}_s}\\,\\hat{x}_0+\\sqrt{1-\\bar{\\alpha}_s-\\sigma_t^2}\\,\\hat{\\epsilon}+\\sigma_t z,\\quad \\sigma_t=\\eta\\sqrt{\\tfrac{1-\\bar{\\alpha}_s}{1-\\bar{\\alpha}_t}}\\sqrt{1-\\tfrac{\\bar{\\alpha}_t}{\\bar{\\alpha}_s}}',
+  'consistency-models': 'f(x,\\sigma)=c_{skip}(\\sigma)x+c_{out}(\\sigma)F(c_{in}(\\sigma)x,\\log\\sigma),\\quad f(x,\\epsilon)=x,\\quad \\mathcal{L}=\\|f_\\theta(x_{n+1},\\sigma_{n+1})-f_{target}(\\hat{x}_n,\\sigma_n)\\|^2',
   'classifier-free-guidance': '\\hat{\\epsilon}=\\epsilon_{uncond}+s(\\epsilon_{cond}-\\epsilon_{uncond})',
   'unet-vs-dit': 'N=(H/P)(W/P),\\quad Attention\\;cost\\propto N^2',
   'gradient-descent': '\\theta_{t+1}=\\theta_t-\\eta\\nabla\\mathcal{L}(\\theta_t)',
@@ -1260,6 +1261,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Manipulate eta, NFE budget, and timestep spacing on an exact 2D mixture toy to watch sliced distance to the true distribution fall, hit a finite-sample floor, and overshoot when Heun steps are too coarse.',
     'Mistake to avoid: comparing samplers at equal step count instead of equal NFE, and copying a timestep grid without the update rule it was tuned for.',
     'Check understanding by explaining why eta=1 is exactly ancestral DDPM, why Euler equals DDIM eta=0, and when stochasticity helps despite costing reproducibility.',
+  ),
+  'consistency-models': cardSet(
+    'A consistency function maps any point on a probability-flow trajectory straight to its endpoint, so generation is one evaluation instead of an ODE integration.',
+    'Think of it as memorising where every trajectory lands: self-consistency along the trajectory is the training signal, and the boundary condition at eps anchors it.',
+    'Seeded exact toy: one-step consistency puts 70.9% of samples on a mode with share error 0.039, one teacher Euler step 0.0% with share error 0.600; by 8 evaluations the teacher leads 90.9% to 76.7%.',
+    'Sweep the paired evaluation budget and the distillation rounds, and watch the bootstrap arrive late and renoise rounds drain the rarest mode.',
+    'Mistake to avoid: judging renoise multistep sampling by sharpness alone while coverage drains, here the rarest mode falls 11.4% to 6.6% against a true 10%.',
+    'Check understanding by predicting which sampler wins at 1, 4 and 18 evaluations, and what f(x, eps) must equal.',
   ),
   'classifier-free-guidance': cardSet(
     'Classifier-free guidance solves prompt steering without training or running a separate image classifier.',

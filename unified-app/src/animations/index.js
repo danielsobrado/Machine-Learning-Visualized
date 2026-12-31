@@ -208,6 +208,7 @@ const animationRegistry = {
   'unet-vs-dit': lazy(() => import('./unet-vs-dit')),
   'sd3-overview': lazy(() => import('./sd3-overview')),
   'flow-matching': lazy(() => import('./flow-matching')),
+  'consistency-models': lazy(() => import('./consistency-models')),
   'diffusion-vae': lazy(() => import('./diffusion-vae')),
   'tokenizer-bpe': lazy(() => import('./tokenizer-bpe')),
   'clip-encoder': lazy(() => import('./clip-encoder')),

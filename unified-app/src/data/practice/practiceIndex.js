@@ -29,7 +29,7 @@ export const PRACTICE_FILES = Object.freeze({
     load: () => import('./diffusion.yaml'),
     lessons: [
       'diffusion-basics', 'diffusion-sampling', 'classifier-free-guidance', 'unet-vs-dit', 'sd3-overview',
-      'flow-matching', 'diffusion-vae', 'tokenizer-bpe', 'clip-encoder', 't5-encoder', 'joint-attention', 'dit', 'gans',
+      'flow-matching', 'diffusion-vae', 'tokenizer-bpe', 'clip-encoder', 't5-encoder', 'joint-attention', 'dit', 'gans', 'consistency-models',
     ],
   },
   frontier: {

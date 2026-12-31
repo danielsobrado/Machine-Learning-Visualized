@@ -66,6 +66,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['mech-interp-circuits'],
   ['3d-vision-geometry'],
   ['quantization-aware-training'],
+  ['consistency-models'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

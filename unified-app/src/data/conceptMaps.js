@@ -37267,6 +37267,86 @@ CONCEPT_MAPS['quantization-aware-training'] = makeTargetedConceptMap('quantizati
   ],
 });
 
+
+CONCEPT_MAPS['consistency-models'] = makeTargetedConceptMap('consistency-models', {
+  short: 'Exact mixture teacher, fitted consistency distillation: one-step jump vs DDIM-style teacher at paired budgets, renoise quality against rare-mode coverage.',
+  intuition: 'Memorise where every trajectory lands instead of walking it step by step.',
+  formula: 'f(x, sigma) = cSkip(sigma) x + cOut(sigma) F(cIn(sigma) x, log sigma); f(x, eps) = x',
+  why: 'Generation cost is evaluations; a consistency function spends one where an ODE solver spends dozens.',
+  trap: 'Renoise rounds raise on-mode quality 70.9% to 76.7% while the rarest mode drains 11.4% to 6.6% against a true 10%: sharpness applauds a coverage loss.',
+  practice: 'Predict the winner at 1, 4 and 18 evaluations before sweeping the bench.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('consistency-models', 'sampling-prereq', 'Step counts are the cost', 'diffusion-sampling', {
+      short: 'DDIM/DDIM-style samplers integrate the PF-ODE one denoiser evaluation per step; consistency models exist to collapse that count to one.',
+      intuition: 'One straight step cannot follow a curved trajectory.',
+      trap: 'Comparing samplers at equal steps when one uses two evaluations per step.',
+      practice: 'State the evaluation count of 18 Heun steps versus 18 Euler steps.',
+    }),
+    linkedSimpleNode('consistency-models', 'flow-prereq', 'Velocity field vs endpoint', 'flow-matching', {
+      short: 'Flow matching learns the velocity along the trajectory; a consistency function learns where the trajectory ends.',
+      intuition: 'Same trajectories, different question asked of them.',
+      trap: 'Treating the endpoint map as just a faster ODE solver rather than a learned function with its own error.',
+      practice: 'Name what each method must evaluate to sample once.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('consistency-models', 'boundary-mechanism', 'Boundary condition by construction', {
+      short: 'cSkip(eps) = 1 and cOut(eps) = 0, so f(x, eps) = x for every approximator; the identity at zero noise is enforced, never learned.',
+      intuition: 'Pin the answer where it is known and let consistency propagate it upward.',
+      formula: 'f(x, sigma) = cSkip(sigma) x + cOut(sigma) F(cIn(sigma) x, log sigma)',
+      trap: 'Letting the network learn the boundary and watching the bootstrap drift.',
+      practice: 'Compute cSkip and cOut at sigma = eps and at sigma = sigmaMax.',
+    }),
+    simpleNode('consistency-models', 'distillation-mechanism', 'Adjacent levels teach each other', {
+      short: 'Distillation matches f at sigma_{n+1} to the target f at the teacher-stepped point at sigma_n; here quality arrives late: 0.1% on-mode at round 1, 63.5% at round 8, 70.9% at round 14.',
+      intuition: 'The endpoint answer propagates up the schedule one band per round.',
+      formula: 'loss = || f_theta(x_{n+1}, sigma_{n+1}) - f_target(x_hat_n, sigma_n) ||^2',
+      trap: 'Expecting early rounds to mean anything: the target starts out talking to itself.',
+      practice: 'Explain why the rarest mode is the most common answer after round 1 here.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('consistency-models', 'budget-intuition', 'The win is the one-step regime', {
+      short: 'Paired budgets: 1 evaluation consistency 70.9% on-mode vs teacher 0.0%; 4 evaluations teacher 79.3% vs 72.8%; 8 evaluations 90.9% vs 76.7%; 18-step teacher 96.1%.',
+      intuition: 'A learned jump beats one straight step and loses to a patient integration.',
+      trap: 'Marketing the consistency model as better at every budget.',
+      practice: 'Choose a sampler for a 1-evaluation and an 8-evaluation product and defend both.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('consistency-models', 'renoise-code', 'Renoise, re-apply, watch coverage', {
+      short: 'Multistep consistency sampling renoises the output to tau and re-applies f; here on-mode rises 70.9% to 76.7% by 8 evaluations while share error grows 0.039 to 0.105.',
+      intuition: 'Each round sharpens toward the modes f already favours.',
+      code: 'x = f(sigmaMax * z, sigmaMax); for tau of taus: x = f(x + tau * z, tau)',
+      trap: 'Judging extra rounds by a sharpness metric that cannot see mode drain.',
+      practice: 'Pick taus for 3 evaluations and say which two metrics you would report.',
+    }),
+  ],
+  traps: [
+    simpleNode('consistency-models', 'sigma-max-trap', 'Pure noise is not the marginal', {
+      short: 'Generation starts from sigmaMax z, only an approximation of x0 + sigmaMax z; the teacher from the exact marginal recovers shares 40.1/30.3/18.4/11.1% against true 40/30/20/10%.',
+      intuition: 'Finite sigmaMax is a distribution mismatch every sampler shares.',
+      trap: 'Blaming the sampler for share error that was present in the starting distribution.',
+      practice: 'Say what starting distribution would make the teacher exact in distribution.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('consistency-models', 'guidance-link', 'Guidance still needs a denoiser', 'classifier-free-guidance', {
+      short: 'Classifier-free guidance steers a denoiser during integration; one-step models must bake guidance in during distillation or training instead.',
+      intuition: 'Fewer steps means fewer chances to steer.',
+      trap: 'Assuming a guidance scale can be dialled at sampling time on a distilled one-step model.',
+      practice: 'Name where the guidance decision moves when sampling is one jump.',
+    }),
+    linkedSimpleNode('consistency-models', 'serving-link', 'One evaluation is a serving decision', 'efficient-llm-serving', {
+      short: 'Collapsing dozens of evaluations to one changes latency and batching economics the way speculative decoding does for tokens.',
+      intuition: 'The budget you can afford decides the sampler you should ship.',
+      trap: 'Optimising sample quality at a budget the product cannot pay.',
+      practice: 'Sketch the latency trade of 1 versus 18 evaluations per sample.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

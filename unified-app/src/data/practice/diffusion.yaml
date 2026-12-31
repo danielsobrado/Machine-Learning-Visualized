@@ -1275,3 +1275,120 @@ gans:
           return best;
         hint: "Precision is the trap column; coverage decides first and FID only breaks ties."
         learned: "In the lesson the collapsed run wins on precision and FID and loses on coverage; the shipping rule has to encode which failure is costly."
+consistency-models:
+  recall:
+    - ["What does a consistency function f(x, sigma) return?", "The endpoint x0 of the probability-flow trajectory passing through x at noise level sigma, the same answer for every point on that trajectory. Generation is then one evaluation at sigmaMax instead of an ODE integration."]
+    - ["What is the boundary condition, and how is it enforced?", "f(x, eps) = x. It is enforced by parameterization, f = cSkip(sigma) x + cOut(sigma) F(...), with cSkip(eps) = 1 and cOut(eps) = 0, so it holds for any approximator F and is never learned."]
+    - ["What does consistency distillation match between adjacent levels?", "f at the higher level sigma_{n+1} is matched to a stop-gradient or EMA target f evaluated at the point one teacher solver step lower, at sigma_n. Nobody shows f the true endpoint directly; the boundary answer propagates up the schedule."]
+    - ["How does consistency training differ from distillation?", "It removes the teacher: the adjacent point is estimated from a data sample using the denoising/score identity instead of a teacher solver step. Same object learned, trickier weighting and stability."]
+    - ["Why does one teacher Euler step land between modes here?", "The PF-ODE trajectory curves as responsibilities shift between modes, and one straight step cannot follow the bend: in the toy it puts 0.0% of samples on a mode with share error 0.600, while the learned jump puts 70.9% on a mode with share error 0.039."]
+    - ["When does the teacher beat the consistency model?", "At larger budgets: by 4 evaluations the teacher leads on quality here (79.3% vs 72.8% on-mode) and by 8 clearly (90.9% vs 76.7%), reaching 96.1% at 18 steps. The consistency win is specifically the one-step regime."]
+    - ["What does renoise multistep sampling do, and what is its hidden cost?", "Apply f, renoise the output to an intermediate tau, and re-apply f. It sharpens samples, on-mode 70.9% to 76.7% here by 8 evaluations, but each round re-imposes f's bias: the rarest mode drains from 11.4% to 6.6% against a true 10%."]
+    - ["Why is quality poor in early distillation rounds?", "The target network starts out knowing almost nothing, so early targets are mostly the model talking to itself; only the boundary condition near eps carries real information, and it propagates one schedule band per round. Here on-mode goes 0.1% at round 1 to 63.5% at round 8."]
+    - ["What distribution mismatch does finite sigmaMax cause?", "Generation starts from pure noise sigmaMax z, which only approximates the true marginal x0 + sigmaMax z. Starting the teacher from the exact marginal here recovers shares 40.1/30.3/18.4/11.1% against true weights 40/30/20/10%, so part of the share error is present before any sampler runs."]
+  path:
+    - ask: A diffusion sampler needs 18 evaluations for good samples. A consistency model needs 1. What did the consistency model learn that the sampler computes?
+      pick: The endpoint of each trajectory, directly
+      not:
+        - ['A faster way to evaluate the same denoiser network once per step, with the step count unchanged', 'The denoiser is not evaluated at all in one-step generation; f replaces the whole integration, which is why its error is approximation error, not solver error.']
+        - ['A straighter noise schedule that one Euler step can follow exactly', 'The trajectories stay curved; f memorises where they land rather than straightening them. One Euler step here puts 0.0% of samples on a mode.']
+      why: 'f(x, sigma) is constant along a PF-ODE trajectory and equal to its endpoint, pinned by f(x, eps) = x. In the toy that learned jump puts 70.9% of samples on a mode in one evaluation, against 0.0% for one teacher step on identical noise.'
+    - ask: During distillation nobody ever shows f a true clean endpoint, except through the boundary condition. How does f at sigmaMax learn anything correct?
+      pick: Adjacent-level matching propagates the boundary answer upward
+      not:
+        - ['The teacher step secretly contains the full endpoint, which f copies in a single round', 'One teacher step moves one schedule level; the endpoint information still has to travel from eps to sigmaMax through repeated matching, which is why round 1 here is 0.1% on-mode.']
+        - ['The random features already encode the mode locations before training', 'Features are fixed and label-free; all mode information enters through the adjacent-level targets and the boundary condition.']
+      why: 'Each round copies the target network answer one band higher. Measured here: 0.1% on-mode at round 1, 9.2% at round 4, 63.5% at round 8, 70.9% at round 14, late and then quickly, exactly the bootstrap signature.'
+    - ask: 'With eps negligible, data sd {sd} and noise level {sigma}, what fraction of the input x does the preconditioning pass through directly, to three decimals?'
+      with: { sd: [2, 1], sigma: [2, 3] }
+      answer: sd^2 / (sd^2 + sigma^2)
+      digits: 3
+      traps: { 'sd / (sd + sigma)': 'The coefficients are built from variances, not standard deviations; squaring both terms is the whole point of the EDM scaling.', 'sigma^2 / (sd^2 + sigma^2)': 'That is the complementary fraction, roughly what the network branch must supply; at sigma = eps the pass-through must be 1, not 0.' }
+      steps: ['The pass-through coefficient compares data variance with total variance at this noise level.', 'Data variance is {= sd^2} and noise variance is {= sigma^2}.', 'Pass-through fraction: {= sd^2 / (sd^2 + sigma^2)}.']
+      why: 'cSkip falls from 1 at eps toward 0 at sigmaMax, handing over from identity to network exactly as the input stops resembling data. At sigma equal to the data sd, half the input passes through directly.'
+    - ask: 'A one-step model is upgraded to 8 renoise rounds. Sharpness improves, but a rare class nearly disappears from outputs. What is the first diagnosis?'
+      pick: Each renoise round re-imposes bias toward common modes
+      not:
+        - ['The renoise levels are far too small to change anything at all, so the samples just repeat themselves', 'Small taus would preserve the one-step distribution, rare class included; disappearance means each round actively moves mass toward favoured modes.']
+        - ['The evaluation set lost the rare class, so the metric cannot see it', 'Users report the outputs themselves look less varied; in the toy the rarest mode really falls from 11.4% to 6.6% of generated samples against a true 10%.']
+      why: 'Renoise-and-reapply is a power iteration of an imperfect f: quality rises, on-mode 70.9% to 76.7% here, while share error more than doubles, 0.039 to 0.105. Measure coverage alongside sharpness before shipping extra rounds.'
+    - ask: You must ship generation at a fixed budget. Product A allows 1 evaluation, product B allows 8, and both care about mode coverage. Which sampler earns its place in each?
+      pick: Consistency jump for A, teacher integration for B
+      not:
+        - ['Consistency with 8 renoise rounds for both products, since it is the newest and sharpest method', 'At 8 evaluations the teacher leads on quality and coverage here, 90.9% on-mode and share error 0.043 against 76.7% and 0.105; renoise rounds spend the budget amplifying bias.']
+        - ['Teacher Euler for both, since it is exact given enough steps', 'At 1 evaluation the teacher puts 0.0% of samples on a mode; exactness at 18 steps does not help a 1-evaluation product.']
+      why: 'The consistency win is specifically the one-step regime, 70.9% on-mode against 0.0% at one evaluation here, and it inverts as the budget grows. Sampler choice is a budget decision measured at that budget, on coverage as well as sharpness.'
+  build:
+    title: Mode coverage report for generated samples
+    task: 'samples is an array of generated 2D points, centers the true mode centers, weights their true weights, and radius the distance that counts as on a mode. Return an object with shares (fraction of samples nearest each center), shareError (total absolute difference from the true weights) and onMode (fraction within radius of their nearest center).'
+    fn: modeReport(samples, centers, weights, radius)
+    example: [[[[0, 0], [0.1, 0], [2, 2], [5, 5]], [[0, 0], [2, 2]], [0.75, 0.25], 0.5], { shares: [0.5, 0.5], shareError: 0.5, onMode: 0.75 }]
+    more: [[[[0, 0], [0, 0.2]], [[0, 0], [3, 3]], [0.5, 0.5], 0.5], [[[1, 1]], [[0, 0]], [1], 2]]
+    hints: ['Assign every sample to its nearest center first; shares and the on-mode fraction both come from that assignment.', 'Share error adds absolute differences across modes without averaging.']
+    solution: |
+      const counts = centers.map(() => 0);
+      let onMode = 0;
+      for (const sample of samples) {
+        let best = 0; let bestDistance = Infinity;
+        centers.forEach((center, k) => {
+          const d = Math.hypot(sample[0] - center[0], sample[1] - center[1]);
+          if (d < bestDistance) { bestDistance = d; best = k; }
+        });
+        counts[best] += 1;
+        if (bestDistance <= radius) onMode += 1;
+      }
+      const shares = counts.map((c) => c / samples.length);
+      return {
+        shares,
+        shareError: shares.reduce((sum, s, k) => sum + Math.abs(s - weights[k]), 0),
+        onMode: onMode / samples.length,
+      };
+  drills:
+    warmups:
+      cm-boundary-blend:
+        task: "Return one coordinate of the preconditioned consistency output from the input coordinate, the network output coordinate, and the two coefficients."
+        hint: "The input passes through scaled by its coefficient; the network branch is scaled by its own."
+      cm-consistency-loss:
+        task: "Return the squared distance between the consistency output at the higher level and the target output at the lower level, for 2D points."
+        hint: "Square each coordinate difference and add them; no square root, the loss is the squared distance."
+      cm-renoise-point:
+        task: "Return the renoised 2D point from the current point, the renoise level tau and the noise pair."
+        hint: "Noise is added at scale tau, coordinate by coordinate."
+      cm-share-error:
+        task: "Return the total absolute share error between generated mode shares and true mode weights, as arrays of the same length."
+        hint: "Add the absolute difference for every mode; do not average, the total is the diagnostic."
+    steps:
+      - title: "The pass-through coefficient"
+        task: "sigmaData is the data standard deviation, sigma the noise level and eps the smallest level. Return the preconditioning coefficient that scales the input x directly, under the lesson convention."
+        fn: "cSkip(sigmaData, sigma, eps)"
+        example: [[2, 2, 0], 0.5]
+        more: [[1, 3, 0], [1.64, 0.002, 0.002]]
+        solution: |
+          return sigmaData ** 2 / ((sigma - eps) ** 2 + sigmaData ** 2);
+        hint: "At sigma = eps the coefficient must be exactly 1; far above the data scale it must fade toward 0, and variances are what compare."
+        learned: "cSkip and cOut together enforce f(x, eps) = x for any network, which anchors the whole distillation bootstrap."
+      - title: "The broken boundary condition"
+        task: "consistencyOutput should blend input and network output with the two coefficients so that at eps the result is exactly the input. It currently returns the network output at eps. Find and fix the bug."
+        fn: "consistencyOutput(x, network, skip, out)"
+        example: [[[3, -2], [0.5, 0.5], 1, 0], [3, -2]]
+        more: [[[2, 0], [1, 1], 0.5, 0.5], [[0, 4], [-1, 2], 0.25, 0.75]]
+        broken: |
+          return [out * x[0] + skip * network[0], out * x[1] + skip * network[1]];
+        solution: |
+          return [skip * x[0] + out * network[0], skip * x[1] + out * network[1]];
+        hint: "Check which coefficient is 1 at eps and which value must survive there."
+        learned: "Swapping the coefficients breaks the boundary condition silently at large sigma and catastrophically at eps, where the answer must be the input itself."
+      - title: "Choose the budget from measured coverage"
+        task: "rows holds [onModeFraction, shareError] pairs for candidate samplers in order. Return the index to ship when coverage is the costly failure: lowest share error wins, ties broken by higher on-mode fraction, first row wins a further tie."
+        fn: "chooseSampler(rows)"
+        example: [[[[0.767, 0.105], [0.709, 0.039], [0.909, 0.043]]], 1]
+        more: [[[[0.9, 0.04], [0.8, 0.04]]], [[[0.5, 0.2], [0.6, 0.1]]]]
+        solution: |
+          let best = 0;
+          rows.forEach((row, index) => {
+            if (row[1] < rows[best][1]
+              || (row[1] === rows[best][1] && row[0] > rows[best][0])) best = index;
+          });
+          return best;
+        hint: "On-mode fraction is the tempting column; share error decides first and quality only breaks ties."
+        learned: "In the lesson the 8-evaluation renoise sampler wins on sharpness and loses on coverage; the shipping rule has to encode which failure is costly."

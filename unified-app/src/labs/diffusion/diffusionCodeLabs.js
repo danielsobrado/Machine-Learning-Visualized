@@ -2635,5 +2635,114 @@ return results;`,
   return { modulated, afterAttn, afterMlp };
 }`,
     explanation: 'This completes one entire Diffusion Transformer block, incorporating the time conditioning, attention mechanism, and feed-forward MLP.',
-  }
+  },
+  // --- consistency-models ---
+  {
+    id: 'cm-boundary-blend',
+    stepLabel: '83.1',
+    group: 'Consistency step',
+    title: 'Preconditioned output, one coordinate',
+    description: 'x is the input coordinate, network the approximator output coordinate, skip and out the preconditioning coefficients. Return the consistency output coordinate.',
+    concept: 'At eps, skip is 1 and out is 0, so the output is exactly the input: the boundary condition by construction.',
+    objective: 'Blend input and network output with cSkip and cOut.',
+    difficulty: 'warmup',
+    starterCode: `function boundaryBlend(x, network, skip, out) {
+  // TODO: each term carries its own coefficient; check the eps case.
+  return network;
+}`,
+    solution: `function boundaryBlend(x, network, skip, out) {
+  return skip * x + out * network;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('boundary at eps', boundaryBlend(3, 0.5, 1, 0), 3);
+check('half and half', boundaryBlend(2, 1, 0.5, 0.5), 1.5);
+check('network only', boundaryBlend(2, -1, 0, 1.6), -1.6);
+return results;`,
+    hints: ['The input term is scaled by skip, the network term by out.'],
+    explanation: 'Swapping the coefficients breaks f(x, eps) = x silently at large sigma and catastrophically at eps.',
+  },
+  {
+    id: 'cm-consistency-loss',
+    stepLabel: '83.2',
+    group: 'Consistency step',
+    title: 'Adjacent-level consistency loss',
+    description: 'higher and lower are 2D consistency outputs at adjacent noise levels. Return the squared distance between them.',
+    concept: 'Distillation matches f at sigma_{n+1} to the target f at the teacher-stepped point at sigma_n; the loss is their squared distance.',
+    objective: 'Compute the consistency distillation loss for one pair.',
+    difficulty: 'warmup',
+    starterCode: `function consistencyLoss(higher, lower) {
+  // TODO: squared distance, no square root.
+  return 0;
+}`,
+    solution: `function consistencyLoss(higher, lower) {
+  return (higher[0] - lower[0]) ** 2 + (higher[1] - lower[1]) ** 2;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('identical answers', consistencyLoss([1, -1], [1, -1]), 0);
+check('unit move', consistencyLoss([1.6, -1.6], [0.6, -1.6]), 1);
+check('diagonal move', consistencyLoss([0, 0], [0.3, 0.4]), 0.25);
+return results;`,
+    hints: ['Square each coordinate difference and add; a perfect consistency function scores zero everywhere along a trajectory.'],
+    explanation: 'The shipped toy moves its answer 0.052 on average between adjacent levels; squared, that residual is the loss distillation keeps paying down.',
+  },
+  {
+    id: 'cm-renoise-point',
+    stepLabel: '83.3',
+    group: 'Consistency step',
+    title: 'Renoise before re-applying',
+    description: 'point is the current 2D sample, tau the renoise level and noise a 2D noise pair. Return the renoised point.',
+    concept: 'Multistep consistency sampling renoises the output to tau and re-applies f, trading coverage for sharpness each round.',
+    objective: 'Add tau-scaled noise to a sample.',
+    difficulty: 'core',
+    starterCode: `function renoisePoint(point, tau, noise) {
+  // TODO: noise enters at scale tau, not unit scale.
+  return point;
+}`,
+    solution: `function renoisePoint(point, tau, noise) {
+  return [point[0] + tau * noise[0], point[1] + tau * noise[1]];
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = actual.length === expected.length
+    && actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9);
+  results.push({ name, actual, expected, passed });
+}
+check('renoise to tau 2', renoisePoint([1.6, -1.6], 2, [0.5, -0.25]), [2.6, -2.1]);
+check('zero noise', renoisePoint([0.3, 0.4], 0.5, [0, 0]), [0.3, 0.4]);
+return results;`,
+    hints: ['Each coordinate gets tau times its noise coordinate added.'],
+    explanation: 'Tau choice is the multistep design knob: too large and f re-decides the mode, too small and nothing sharpens.',
+  },
+  {
+    id: 'cm-share-error',
+    stepLabel: '83.4',
+    group: 'Consistency step',
+    title: 'Mode share error against ground truth',
+    description: 'shares are generated mode fractions and weights the true mode weights. Return the total absolute share error.',
+    concept: 'Coverage is measured against true weights; sharpness metrics cannot see a draining rare mode.',
+    objective: 'Compute total absolute mode-share error.',
+    difficulty: 'core',
+    starterCode: `function shareError(shares, weights) {
+  // TODO: total across modes, not the average.
+  return 0;
+}`,
+    solution: `function shareError(shares, weights) {
+  return shares.reduce((sum, s, k) => sum + Math.abs(s - weights[k]), 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('perfect coverage', shareError([0.4, 0.3, 0.2, 0.1], [0.4, 0.3, 0.2, 0.1]), 0);
+check('rare mode drained', shareError([0.419, 0.333, 0.181, 0.066], [0.4, 0.3, 0.2, 0.1]), 0.105);
+return results;`,
+    hints: ['Add absolute differences mode by mode; the lesson reports the total, 0.039 one-step growing to 0.105 at 8 evaluations.'],
+    explanation: 'This is the number that catches renoise mode drain while on-mode sharpness is still improving.',
+  },
 ];
