@@ -406,6 +406,7 @@ export const categories = [
       { id: 'mcmc', name: 'MCMC: Acceptance Is Not Efficiency', icon: Shuffle, description: 'Seeded Metropolis, Gibbs and HMC on a known two-mode posterior: proposal scale, ESS, mode trapping, R-hat with dispersed starts, thinning and burn-in priced against grid truth' },
       { id: 'kalman-filter', name: 'Kalman Filter: The Gain Is a Variance Ratio', icon: Activity, description: 'Exact linear-Gaussian tracking against planted truth: Q/R misspecification priced by RMSE, band coverage and innovation whiteness, observation gaps, outlier pull and gate lockout, smoother margin as the price of causality' },
       { id: 'hidden-markov-models', name: 'Hidden Markov Models: The Best Path Is Not the Best Guess', icon: Workflow, description: 'Exact forward-backward, filtering and Viterbi against planted states: joint path vs per-step marginal disagreement, Baum-Welch label switching and symmetric trap, unidentifiable emissions, geometric dwell and forward underflow' },
+      { id: 'conditional-random-fields', name: 'Conditional Random Fields: Score the Whole Sequence', icon: Workflow, description: 'Exact linear-chain CRF for BIO labelling: independent argmax invalid sequences, forward-backward partition and marginals verified by brute force, Viterbi vs marginal decoding, label bias vs MEMM and HMM, empirical-minus-expected training gradient' },
       { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },
       { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
       { id: 'maximum-likelihood-estimation', name: 'Maximum Likelihood: Consistent, Biased, Sometimes Infinite', icon: Calculator, description: 'Exact MLE bias, invariance without unbiasedness, separable logistic data with no finite MLE, Neyman-Scott inconsistency and pseudo-true fits under misspecification' },
@@ -1041,6 +1042,19 @@ const CURRICULUM_OVERRIDES = {
       'Diagnose unidentifiable emissions, geometric dwell mismatch and forward underflow',
     ],
     commonMisconception: 'The Viterbi path gives the most likely state at each time: here it disagrees with the smoothed argmax at about 21% of positions and is less accurate per step, because joint and marginal decoding answer different questions.',
+  },
+  'conditional-random-fields': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 22,
+    prerequisites: ['hidden-markov-models', 'tokenizer-bpe'],
+    learningObjectives: [
+      'Score a whole label sequence with emission plus transition scores and normalise once over all sequences',
+      'Run exact forward-backward for the partition function and marginals, and Viterbi for the best sequence',
+      'Choose between Viterbi and marginal decoding by the grading loss, and price invalid BIO under each',
+      'Explain label bias in locally normalised MEMMs and how a CRF differs from an HMM',
+      'Train transition scores by the empirical-minus-expected-counts gradient',
+    ],
+    commonMisconception: 'Per-token argmax of marginals gives the best labelling: here it wins token accuracy (89.7% vs 88.9%) but still emits invalid BIO in 2.8% of sequences and loses exact match to Viterbi (52.5% vs 56.3%), because marginals average incompatible worlds.',
   },
   'tsne-umap': {
     difficulty: 'intermediate',
@@ -2667,7 +2681,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'loss-functions-likelihoods', 'expected-value-variance', 'entropy',
     'cross-entropy', 'sampling-strategies', 'initialization',
   ],
-  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models', 'in-context-learning'],
+  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models', 'conditional-random-fields', 'in-context-learning'],
   'roc-pr': ['roc-pr-curves', 'anomaly-detection'],
   calibration: [
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',

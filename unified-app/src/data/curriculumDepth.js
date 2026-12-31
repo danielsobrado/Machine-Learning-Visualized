@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'hmm-generative-vs-crf-discriminative',
+    lessonIds: ['conditional-random-fields', 'hidden-markov-models', 'tokenizer-bpe'],
+    title: 'Modelling how labels generate tokens vs scoring labellings directly',
+    left: 'HMM / MEMM side: an HMM models the joint P(x, y) with emission distributions P(x | y); a MEMM models P(y | x) but normalises transitions locally per previous label',
+    right: 'CRF: models P(y | x) discriminatively with one global normaliser over whole label sequences, so emission scores can be arbitrary overlapping features of x from any encoder',
+    leftSummary: 'Local normalisation causes label bias, priced exactly in the CRF lesson: a deterministic-but-mismatched path keeps probability 0.500 and beats the observation-matching path at 0.476. An HMM avoids label bias but must model how tokens are generated, which forbids rich overlapping features.',
+    rightSummary: 'Global normalisation lets the observation count everywhere: the same demo gives the matching path 0.950 against 0.002. On the seeded BIO corpus Viterbi decoding emits 0.0% invalid sequences against 68.3% for independent argmax, while marginal decoding wins token accuracy and still emits 2.8% invalid.',
+    commonMistake: 'Claiming CRFs beat HMMs because of label bias, or fixing invalid BIO with marginal decoding instead of Viterbi plus masking.',
+    diagnostic: 'Ask whether the model must generate x or only label it, whether features overlap, and whether grading is per token, per entity or per exact sequence.',
+    glossaryTerms: [],
+  },
+  {
     id: 'ode-integration-vs-consistency-jump',
     lessonIds: ['consistency-models', 'diffusion-sampling', 'flow-matching', 'diffusion-basics'],
     title: 'Integrating the trajectory vs jumping to its endpoint',

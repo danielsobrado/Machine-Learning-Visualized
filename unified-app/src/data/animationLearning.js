@@ -147,6 +147,7 @@ const EQUATION_OVERRIDES = {
   'mcmc': '\\alpha=\\min(1,e^{\\log p(x^\\prime)-\\log p(x)}),\\quad ESS=\\frac{n}{1+2\\sum_k\\rho_k}',
   'kalman-filter': 'K=P^-H^T(HP^-H^T+R)^{-1},\\quad \\hat{x}=\\hat{x}^-+K(y-H\\hat{x}^-),\\quad P^-=FPF^T+Q',
   'hidden-markov-models': '\\alpha_t(j)\\propto B_j(y_t)\\sum_i\\alpha_{t-1}(i)A_{ij},\\quad \\gamma_t\\propto\\alpha_t\\beta_t,\\quad \\delta_t(j)=\\log B_j(y_t)+\\max_i[\\delta_{t-1}(i)+\\log A_{ij}]',
+  'conditional-random-fields': 'P(y\\mid x)=\\frac{\\exp(\\sum_t e_t(y_t)+\\sum_t T_{y_{t-1}y_t})}{Z(x)},\\quad \\nabla\\log P(y^*\\mid x)=\\text{empirical counts}-\\mathbb{E}_{P(y\\mid x)}[\\text{counts}]',
   'tsne-umap': 'H(p(\\cdot\\mid i))=\\log(\\text{perplexity}),\\quad q_{ij}\\propto(1+\\lVert y_i-y_j\\rVert^2)^{-1},\\quad \\min KL(P\\Vert Q)',
   'active-learning': '\\text{margin: }\\arg\\min_x |p(y{=}1\\mid x)-\\tfrac12|,\\quad \\text{BALD: } H(\\mathbb{E}_\\theta p)-\\mathbb{E}_\\theta H(p)',
   'in-context-learning': '\\hat{y}_q+\\eta\\sum_i (x_q\\cdot x_i)(y_i-w\\cdot x_i)=x_q\\cdot w^{\\prime},\\quad P(k\\mid\\text{demos})\\propto\\prod_i P(x_i\\mid k)P(y_i\\mid x_i,k)',
@@ -869,6 +870,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag emission match and stickiness and watch smoothed, filtered and Viterbi accuracy plus their disagreement move together against planted truth.',
     'Mistake to avoid: reporting Viterbi as per-step most likely states, comparing fitted state labels across runs without alignment, and trusting dwell shapes the geometric law cannot bend.',
     'Check understanding by predicting disagreement and smoothed accuracy when emission match drops toward one third, before moving the slider.',
+  ),
+  'conditional-random-fields': cardSet(
+    'A linear-chain CRF scores whole label sequences, emission fit plus transition fit, and normalises once over every sequence, so BIO validity is priced into decoding instead of hoped for per token.',
+    'Think of grading whole sentences rather than words: a labelling wins or loses as one object, and "I-PER after B-LOC" is a sequence that should never win.',
+    'Exact seeded toy: independent argmax emits invalid BIO in 68.3% of sequences, marginal decoding 2.8%, Viterbi 0.0%; marginal wins token accuracy 89.7% to 88.9% while Viterbi wins exact match 56.3% to 52.5%.',
+    'Sweep the transition weight and switch decoders on the lattice: at x0 Viterbi degenerates to independent argmax, at x2.5 structure drowns the emissions and accuracy collapses.',
+    'Mistake to avoid: fixing invalid output with marginal decoding, which averages incompatible worlds, and treating a soft transition penalty as a validity guarantee instead of masking.',
+    'Check understanding by predicting which decoder wins token accuracy, exact match and validity before switching, and why the marginal at "with" favours I-PER.',
   ),
   'tsne-umap': cardSet(
     't-SNE and UMAP embed high-dimensional points in 2-D by matching neighbour probabilities, not distances: perplexity or n_neighbors sets how local the matching is.',

@@ -37347,6 +37347,86 @@ CONCEPT_MAPS['consistency-models'] = makeTargetedConceptMap('consistency-models'
   ],
 });
 
+
+CONCEPT_MAPS['conditional-random-fields'] = makeTargetedConceptMap('conditional-random-fields', {
+  short: 'Exact linear-chain CRF for BIO labelling: whole-sequence scoring, forward-backward verified by brute force, Viterbi vs marginal decoding, label bias priced.',
+  intuition: 'Grade whole labellings as one object, not token by token.',
+  formula: 'P(y|x) = exp(start + sum emissions + sum transitions) / Z(x), Z summed over all label sequences',
+  why: 'Outputs with internal rules, BIO spans, POS tags, chunking, need validity priced into decoding, not patched afterwards.',
+  trap: 'Marginal argmax wins token accuracy 89.7% vs 88.9% here but still emits invalid BIO in 2.8% of sequences and loses exact match 52.5% vs 56.3%.',
+  practice: 'Predict the invalid rate and exact match of each decoder before switching on the lattice.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('conditional-random-fields', 'hmm-prereq', 'Same dynamic programs, generative cousin', 'hidden-markov-models', {
+      short: 'Forward-backward and Viterbi come from HMMs; the CRF reuses them but models P(y|x) directly instead of generating x from y.',
+      intuition: 'Same lattice machinery, different distribution being normalised.',
+      trap: 'Claiming the CRF advantage over HMMs is label bias; HMMs normalise the joint and do not have it.',
+      practice: 'Name what an HMM must model that a CRF never has to.',
+    }),
+    linkedSimpleNode('conditional-random-fields', 'tokenizer-prereq', 'The labelled units are a choice', 'tokenizer-bpe', {
+      short: 'BIO labels attach to tokens; subword tokenisation splits entities across pieces and labels must align back to words.',
+      intuition: 'Structure over the wrong units is still the wrong structure.',
+      trap: 'Labelling subwords and reporting word-level entity F1 without alignment.',
+      practice: 'Say how a B-PER label on the first subword of a name maps back to the word span.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('conditional-random-fields', 'partition-mechanism', 'One global normaliser', {
+      short: 'Z(x) sums exp(score) over every label sequence, valid or not; forward-backward computes it in O(n K^2), here verified against all 390,625 enumerated hero sequences.',
+      intuition: 'Every complete labelling competes against every other, so evidence anywhere counts everywhere.',
+      formula: 'alpha_t(j) = emission[t][j] + logsumexp_i(alpha_{t-1}(i) + transition[i][j])',
+      trap: 'Normalising per position, which is exactly the MEMM label-bias failure.',
+      practice: 'State the cost of forward-backward for n tokens and K labels, and what log Z is used for in training.',
+    }),
+    simpleNode('conditional-random-fields', 'gradient-mechanism', 'Empirical minus expected counts', {
+      short: 'The gradient of log P(gold|x) is gold feature counts minus model-expected counts from node and pair marginals; fitting transitions here lifts held-out accuracy 89.1% to 98.1% on the planted grammar.',
+      intuition: 'Push up what gold does more than the model expects, push down the rest.',
+      formula: 'd/dtheta log P(gold|x) = empirical count - expected count',
+      trap: 'Forgetting regularisation: separable transition features run to infinity like separable logistic regression.',
+      practice: 'Sign the gradient of a transition gold uses twice but the model expects 1.9 times.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('conditional-random-fields', 'decoder-intuition', 'Decoder choice is loss choice', {
+      short: 'Viterbi maximises whole-sequence probability (56.3% exact, 0.0% invalid here); marginal argmax maximises expected token accuracy (89.7%) while assembling averages of incompatible worlds (2.8% invalid).',
+      intuition: 'Best sentence and best word-by-word guesses are different objects.',
+      trap: 'Shipping marginal decoding to fix invalid output because its token accuracy is higher.',
+      practice: 'Pick a decoder for per-token grading and for exact-span grading, and defend both.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('conditional-random-fields', 'viterbi-code', 'Max instead of logsumexp', {
+      short: 'Viterbi is the forward recursion with max and backpointers; at transition weight 0 it degenerates to independent argmax, invalid BIO and all.',
+      intuition: 'One operator swap turns counting all paths into keeping the best.',
+      code: 'delta_t(j) = emission[t][j] + max_i(delta_{t-1}(i) + transition[i][j])',
+      trap: 'Treating the soft -3.5 invalid penalty as a guarantee; mask transitions if validity is a contract.',
+      practice: 'Trace which predecessor wins for I-PER at "Reyes" and why.',
+    }),
+  ],
+  traps: [
+    simpleNode('conditional-random-fields', 'label-bias-trap', 'Label bias, scoped honestly', {
+      short: 'Locally normalised MEMMs waste observation evidence on deterministic successors: mismatch path 0.500 beats match 0.476 in the priced demo; the CRF gives 0.002 vs 0.950. HMMs do not have this failure.',
+      intuition: 'A state with one exit cannot vote against itself.',
+      trap: 'Selling CRFs over HMMs on label bias when the real edge is discriminative features of x.',
+      practice: 'Construct the two-state example where local normalisation ignores a +3 observation.',
+    }),
+    simpleNode('conditional-random-fields', 'transition-weight-trap', 'Structure is a dial', {
+      short: 'Halving planted transitions improves corpus accuracy to 92.3%; multiplying by 2.5 collapses it to 69.8% as the model recites label patterns and ignores tokens.',
+      intuition: 'Too much grammar is as bad as none, just more valid-looking.',
+      trap: 'Cranking transition weights to fix invalid output and destroying accuracy while validity looks perfect.',
+      practice: 'Say which two metrics you would watch while tuning the transition weight.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('conditional-random-fields', 'encoder-link', 'Encoder plus CRF head', 'transformer', {
+      short: 'Modern NER stacks a transformer encoder under a CRF layer: the encoder supplies emission scores, the CRF supplies sequence validity, trained end to end through forward-backward.',
+      intuition: 'Features from the encoder, grammar from the CRF.',
+      trap: 'Adding a CRF head and grading only token accuracy, where it may not help.',
+      practice: 'Name where the gradient through log Z enters encoder training.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

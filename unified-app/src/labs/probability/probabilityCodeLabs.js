@@ -1442,4 +1442,119 @@ return results;`,
     hints: ['Unaligned labels make every other comparison meaningless.', 'Each remaining check names a different repair.'],
     explanation: 'Label switching, local optima, unidentifiability and geometric dwell look alike in accuracy and need different fixes.',
   },
+  // --- conditional-random-fields ---
+  {
+    id: 'crf-transition-score',
+    stepLabel: '90.1',
+    group: 'CRF sequence step',
+    title: 'One transition score',
+    description: 'transitions is the label-to-label score matrix and prev and next are label indices. Return the transition score for that move.',
+    concept: 'A CRF sequence score adds one transition score per adjacent label pair; BIO-invalid moves carry a large negative planted score.',
+    objective: 'Look up one transition score.',
+    difficulty: 'warmup',
+    starterCode: `function transitionScore(transitions, prev, next) {
+  // TODO: rows are the previous label, columns the next label.
+  return 0;
+}`,
+    solution: `function transitionScore(transitions, prev, next) {
+  return transitions[prev][next];
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+const T = [[0.3, 0.2, -3.5], [-0.1, 0, 0.9], [0.25, 0.15, 0.7]];
+check('B-PER to I-PER rewarded', transitionScore(T, 1, 2), 0.9);
+check('O to I-PER penalised', transitionScore(T, 0, 2), -3.5);
+check('I-PER to O', transitionScore(T, 2, 0), 0.25);
+return results;`,
+    hints: ['The previous label picks the row; the next label picks the column.'],
+    explanation: 'Swapping row and column prices the reverse move: O to I-PER is -3.5 here, I-PER to O is +0.25, and confusing them silently legalises invalid BIO.',
+  },
+  {
+    id: 'crf-logsumexp-two',
+    stepLabel: '90.2',
+    group: 'CRF sequence step',
+    title: 'Log-sum-exp of two path scores',
+    description: 'a and b are log-space scores of two partial paths. Return the log of the sum of their exponentials, stably.',
+    concept: 'Forward-backward sums over paths in log space; the max-shift keeps the exponentials in range.',
+    objective: 'Combine two path scores the forward way, not the Viterbi way.',
+    difficulty: 'warmup',
+    starterCode: `function logSumExpTwo(a, b) {
+  // TODO: sum of exponentials, then log; shift by the max for stability.
+  return Math.max(a, b);
+}`,
+    solution: `function logSumExpTwo(a, b) {
+  const m = Math.max(a, b);
+  return m + Math.log(Math.exp(a - m) + Math.exp(b - m));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('equal paths add log 2', logSumExpTwo(0, 0), Math.log(2));
+check('dominant path', logSumExpTwo(3, 0), 3 + Math.log(1 + Math.exp(-3)));
+check('large scores stay finite', logSumExpTwo(800, 800), 800 + Math.log(2));
+return results;`,
+    hints: ['Two equal paths must beat either one alone; a max would say they tie.'],
+    explanation: 'Using max here is the classic silent bug: it turns forward-backward into Viterbi and the partition function into the best path score.',
+  },
+  {
+    id: 'crf-valid-pair',
+    stepLabel: '90.3',
+    group: 'CRF sequence step',
+    title: 'Is this BIO move legal?',
+    description: 'Labels are indices 0=O, 1=B-PER, 2=I-PER, 3=B-LOC, 4=I-LOC. prev is the previous label index or -1 at the start, next the label being placed. Return whether the move is valid BIO.',
+    concept: 'I-PER may only follow B-PER or I-PER, I-LOC only B-LOC or I-LOC, and neither may open a sequence.',
+    objective: 'Encode the BIO validity rule for one move.',
+    difficulty: 'core',
+    starterCode: `function validPair(prev, next) {
+  // TODO: only the I- labels are constrained, by their own entity type.
+  return true;
+}`,
+    solution: `function validPair(prev, next) {
+  if (next === 2) return prev === 1 || prev === 2;
+  if (next === 4) return prev === 3 || prev === 4;
+  return true;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('B-PER to I-PER', validPair(1, 2), true);
+check('B-LOC to I-PER invalid', validPair(3, 2), false);
+check('I-PER at start invalid', validPair(-1, 2), false);
+check('O after I-LOC', validPair(4, 0), true);
+check('B-LOC to I-LOC', validPair(3, 4), true);
+return results;`,
+    hints: ['An I- label needs the same entity type immediately before it, as B- or I-.'],
+    explanation: 'This is the check independent argmax fails on 68.3% of the lesson corpus sequences; masking these moves at decode time makes validity a contract.',
+  },
+  {
+    id: 'crf-gradient-count',
+    stepLabel: '90.4',
+    group: 'CRF sequence step',
+    title: 'One gradient component',
+    description: 'empirical is how often a feature fires in the gold labelling and expected how often the model expects it under its marginals. Return the gradient of the gold log-likelihood for that feature weight.',
+    concept: 'CRF training gradient is empirical counts minus expected counts, for every feature.',
+    objective: 'Compute one empirical-minus-expected gradient component.',
+    difficulty: 'core',
+    starterCode: `function gradientCount(empirical, expected) {
+  // TODO: gold counts push the weight up, expected counts push it down.
+  return 0;
+}`,
+    solution: `function gradientCount(empirical, expected) {
+  return empirical - expected;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('gold transition under-expected', gradientCount(2, 1.903), 0.097);
+check('invalid transition never in gold', gradientCount(0, 0.02), -0.02);
+check('perfectly expected', gradientCount(1, 1), 0);
+return results;`,
+    hints: ['The sign tells the update direction: positive raises the weight, negative lowers it.'],
+    explanation: 'In the lesson hero, B-PER to I-PER fires twice in gold and 1.903 times in expectation, so its weight rises; O to I-PER never fires in gold and is pushed down.',
+  },
 ];

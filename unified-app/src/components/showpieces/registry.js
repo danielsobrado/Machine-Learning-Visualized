@@ -90,4 +90,5 @@ export const SHOWPIECE_SIMS = {
   '3d-vision-geometry': () => import('./sims/stereoRays.js'),
   'quantization-aware-training': () => import('./sims/quantGrid.js'),
   'consistency-models': () => import('./sims/consistencyJump.js'),
+  'conditional-random-fields': () => import('./sims/crfLattice.js'),
 };

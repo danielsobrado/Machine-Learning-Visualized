@@ -142,6 +142,7 @@ const animationRegistry = {
   'mcmc': lazy(() => import('./mcmc')),
   'kalman-filter': lazy(() => import('./kalman-filter')),
   'hidden-markov-models': lazy(() => import('./hidden-markov-models')),
+  'conditional-random-fields': lazy(() => import('./conditional-random-fields')),
   'tsne-umap': lazy(() => import('./tsne-umap')),
   'active-learning': lazy(() => import('./active-learning')),
   'model-based-rl-mcts': lazy(() => import('./model-based-rl-mcts')),

@@ -1891,3 +1891,133 @@ hidden-markov-models:
           return row.map((v) => v / scale);
         hint: "A state must explain both the past and the future, so the two weights combine jointly before renormalising."
         learned: "Smoothing can overturn the filtered favourite: here state 0 leads the filter at 0.7 and loses the smoothed marginal once future evidence votes."
+conditional-random-fields:
+  recall:
+    - ["What does a linear-chain CRF model, and how is it normalised?", "P(y|x) for a whole label sequence y: exp of start plus emission plus transition scores, divided by Z(x), the sum of exp(score) over every label sequence. One global normaliser, never per position."]
+    - ["Why does independent per-token argmax emit invalid BIO?", "Nothing in a per-token classifier prices label-to-label rules, so I-PER can win after B-LOC or O if its emission score is highest. In the lesson corpus that happens in 68.3% of sequences."]
+    - ["What do forward-backward and Viterbi each compute?", "Forward-backward computes the partition function Z and exact per-token and pair marginals by summing over paths; Viterbi computes the single highest-probability sequence by maximising over paths. Same lattice, sum versus max."]
+    - ["Why can marginal decoding produce an invalid sequence?", "Each marginal averages over all complete labellings, including incompatible ones. Argmax per token can assemble pieces of different worlds: here I-PER wins at 'with' largely from paths where 'Lisbon' is B-PER, while the best sequence has B-LOC then O."]
+    - ["Which decoder wins token accuracy, and which wins exact match, here?", "Marginal decoding wins token accuracy, 89.7% vs 88.9%, because it maximises expected per-token correctness. Viterbi wins exact match, 56.3% vs 52.5%, and validity, 0.0% vs 2.8% invalid sequences."]
+    - ["What is label bias, and which model has it?", "In a locally normalised MEMM, a state with one possible successor spends all its mass there however badly the observation fits, so evidence is wasted. The priced demo: mismatch path 0.500 beats match 0.476 under a MEMM, but 0.002 vs 0.950 under a CRF's global normalisation."]
+    - ["Does an HMM have label bias? Then why prefer a CRF?", "No: an HMM normalises the joint distribution. The CRF edge is discriminative modelling of P(y|x), so emission scores can be arbitrary overlapping features of x, capitalisation, suffixes, encoder states, without modelling how x is generated."]
+    - ["What is the CRF training gradient?", "Empirical feature counts in the gold labelling minus expected counts under the model, with expectations from node and pair marginals. Exact, no sampling; regularise because separable features run to infinity."]
+    - ["Is a -3.5 invalid-transition score a validity guarantee?", "No, it is a soft penalty that strong emissions can overcome. Here Viterbi validity measured 0.0% invalid on the corpus, which is evidence, not a contract; mask invalid transitions at decode time if validity is hard."]
+    - ["What happens if transition weights are scaled up too far?", "The model recites frequent label patterns and ignores tokens: at x2.5 here token accuracy falls to 69.8% and exact match to 20.5%, while x0.5 beats the planted weights at 92.3% accuracy. Structure is a dial, learned or tuned on held-out data."]
+  path:
+    - ask: A token classifier labels a sentence B-LOC I-PER O. Each label had the highest emission score at its token. What is wrong, and what kind of model prices it?
+      pick: The sequence is invalid BIO; a CRF scores whole sequences
+      not:
+        - ['Nothing is wrong; the highest emission score at each token is by definition the best labelling', 'Locally best is not jointly valid: I-PER after B-LOC breaks BIO. In the lesson corpus independent argmax is invalid in 68.3% of sequences.']
+        - ['The emission scores must be miscalibrated; renormalising each token distribution would fix the order', 'Per-token renormalisation never changes per-token argmax and still cannot express "never after B-LOC"; that is a transition constraint between labels.']
+      why: 'Structured prediction scores complete labellings: emission fit plus transition fit, normalised once over all sequences. Viterbi decoding then never chose an invalid sequence on the lesson corpus, against 68.3% invalid for independent argmax.'
+    - ask: The marginal at "with" favours I-PER (0.44) over O (0.37), yet the best complete sequence labels it O. How can both be exact?
+      pick: The marginal averages paths where Lisbon is B-PER, making I-PER legal there
+      not:
+        - ['One of them must be an approximation; exact marginals and exact Viterbi cannot disagree like this', 'Both are exact and they answer different questions: marginals sum over all paths, Viterbi keeps the single best. They disagree on 22.5% of lesson corpus sequences.']
+        - ['The marginal is conditioned only on past tokens, so it has not seen the evidence that rules I-PER out', 'Forward-backward marginals condition on the whole sequence, past and future. The I-PER mass comes from complete paths where Lisbon is B-PER (41% marginal), not from missing evidence.']
+      why: 'Marginal decoding assembles per-token winners from incompatible worlds, which is why it can be invalid as a sequence (2.8% of the corpus) while winning token accuracy. The best single world has B-LOC then O.'
+    - ask: 'Only two label sequences have non-negligible score, and the better one leads by {d}. What probability does the CRF assign the better sequence, to three decimals?'
+      with: { d: [1, 2, 0.5] }
+      answer: 1 / (1 + exp(-d))
+      digits: 3
+      traps: { 'exp(-d) / (1 + exp(-d))': 'That is the probability of the worse sequence; the leader gets the complementary share of the partition function.', 'd / (1 + d)': 'Scores enter through exp before normalising; a linear share understates a lead of 2 (0.667 against the correct 0.881).' }
+      steps: ['Exponentiate both scores; the ratio of the worse to the better is exp(-{d}).', 'The partition function is the sum of the two exponentials.', 'Leader probability: 1 / (1 + exp(-{d})) = {= 1 / (1 + exp(-d))}.']
+      why: 'Only score differences matter, through exp: a lead of 1 is 73.1% against one rival, a lead of 2 is 88.1%. This is why a -3.5 invalid-transition penalty is strong but finite, worth a factor of about 33 against an otherwise equal path.'
+    - ask: 'After cranking transition weights up to stop invalid output, validity is perfect but accuracy falls off a cliff. What is the diagnosis?'
+      pick: Structure now drowns the emissions; the model recites label patterns
+      not:
+        - ['The partition function has overflowed, so probabilities are meaningless at large weights', 'Forward-backward in log space with max-shifted log-sum-exp does not overflow here; the failure is statistical, not numerical, and accuracy degrades smoothly with scale.']
+        - ['Invalid sequences were carrying the accuracy, so removing them necessarily costs this much', 'At x0.5 the lesson corpus is 99.75% valid with the best accuracy of the sweep, 92.3%; validity and accuracy only trade off once transitions are over-weighted.']
+      why: 'At x2.5 token accuracy falls to 69.8% and exact match to 20.5% while validity stays perfect. Learn or tune the transition weight on held-out data, and mask invalid moves if validity is a hard contract instead of inflating weights.'
+    - ask: You ship entity extraction graded on exact spans, and downstream crashes on invalid BIO. Token accuracy is also reported. Which decoding design do you choose?
+      pick: Viterbi decoding with invalid transitions masked at decode time
+      not:
+        - ['Marginal decoding, since it has the highest token accuracy and validity follows from accuracy', 'Marginal decoding wins tokens here, 89.7% vs 88.9%, but still emits 2.8% invalid sequences and loses exact match 52.5% vs 56.3%; accuracy does not imply validity.']
+        - ['Independent argmax plus a post-hoc repair pass that rewrites stray I- labels to B- labels', 'Repair invents spans the model never scored and cannot recover boundary evidence transitions would have used; independent argmax starts 68.3% invalid here, so repair is doing the modelling, badly.']
+      why: 'Match the decoder to the loss: exact spans and hard validity want the best whole sequence with invalid moves masked, a guarantee a soft penalty cannot give. Report token accuracy, but do not optimise the decoder for it.'
+  build:
+    title: Choose a decoder from measured trade-offs
+    task: 'rows holds [invalidRate, exactMatch, tokenAccuracy] per candidate decoder, and validityHard says whether invalid output is a contract breach. If validityHard, only decoders with invalidRate 0 are eligible (if none, those with the lowest invalidRate), and among eligible the highest exactMatch wins, ties by tokenAccuracy. Otherwise highest tokenAccuracy wins, ties by exactMatch. First row wins a further tie. Return the chosen index.'
+    fn: chooseDecoder(rows, validityHard)
+    example: [[[[0.683, 0.273, 0.818], [0.028, 0.525, 0.897], [0, 0.563, 0.889]], true], 2]
+    more: [[[[0.683, 0.273, 0.818], [0.028, 0.525, 0.897], [0, 0.563, 0.889]], false], [[[0.1, 0.9, 0.9], [0.05, 0.8, 0.95]], true]]
+    hints: ['Eligibility comes before ranking when validity is hard; exact match and token accuracy swap priority with the grading loss.']
+    solution: |
+      let eligible = rows.map((row, index) => index);
+      if (validityHard) {
+        const valid = eligible.filter((i) => rows[i][0] === 0);
+        if (valid.length) {
+          eligible = valid;
+        } else {
+          const lowest = Math.min(...rows.map((row) => row[0]));
+          eligible = eligible.filter((i) => rows[i][0] === lowest);
+        }
+      }
+      const primary = validityHard ? 1 : 2;
+      const secondary = validityHard ? 2 : 1;
+      let best = eligible[0];
+      for (const i of eligible) {
+        if (rows[i][primary] > rows[best][primary]
+          || (rows[i][primary] === rows[best][primary] && rows[i][secondary] > rows[best][secondary])) {
+          best = i;
+        }
+      }
+      return best;
+  drills:
+    warmups:
+      crf-transition-score:
+        task: "Return the transition score for a move from the previous label index to the next label index in the transition matrix."
+        hint: "Previous label picks the row, next label picks the column; the reverse move is a different price."
+      crf-logsumexp-two:
+        task: "Return the log of the sum of exponentials of two log-space path scores, stably for large scores."
+        hint: "Two equal paths must beat either alone; shift by the maximum before exponentiating."
+      crf-valid-pair:
+        task: "Labels are 0=O, 1=B-PER, 2=I-PER, 3=B-LOC, 4=I-LOC and prev is -1 at the start. Return whether placing next after prev is valid BIO."
+        hint: "Only I- labels are constrained, and only by the same entity type immediately before them."
+      crf-gradient-count:
+        task: "Return the training gradient for one feature weight from its empirical count in gold and its expected count under the model."
+        hint: "Gold counts push the weight up and expected counts push it down; the sign is the update direction."
+    steps:
+      - title: "Score one whole sequence"
+        task: "emissions is per-token label scores, path the label indices, start the start scores and transitions the label-to-label matrix. Return the total sequence score."
+        fn: "sequenceScore(emissions, path, start, transitions)"
+        example: [[[[0.1, 2.2], [-0.2, 0.3]], [1, 0], [0.1, 0.4], [[0.3, 0.2], [-0.1, 0]]], 2.3]
+        more: [[[[1, 0], [0, 1]], [0, 1], [0, 0], [[0, 0.5], [0, 0]]], [[[2]], [0], [0.5], [[0]]]]
+        solution: |
+          let score = start[path[0]] + emissions[0][path[0]];
+          for (let t = 1; t < path.length; t += 1) {
+            score += transitions[path[t - 1]][path[t]] + emissions[t][path[t]];
+          }
+          return score;
+        hint: "One start score, one emission per token, one transition per adjacent pair; count each exactly once."
+        learned: "This unnormalised score is what exp and the partition function turn into a probability; every decoder and gradient in the lesson is built from it."
+      - title: "The broken forward step"
+        task: "forwardAlpha should return the next forward row: for each next label, its emission score plus the log-sum-exp over previous labels of alpha plus transition. It currently keeps only the best predecessor. Find and fix the bug."
+        fn: "forwardAlpha(prevAlpha, transitions, emission)"
+        example: [[[0, 0], [[0, 0], [0, 0]], [0, 0]], [0.6931471805599453, 0.6931471805599453]]
+        more: [[[1, 0], [[0, 0], [0, 0]], [0, 0]], [[0, 0], [[0, -3.5], [0.9, 0]], [0.5, -0.5]]]
+        broken: |
+          return emission.map((e, j) => e + Math.max(...prevAlpha.map((a, i) => a + transitions[i][j])));
+        solution: |
+          return emission.map((e, j) => {
+            const terms = prevAlpha.map((a, i) => a + transitions[i][j]);
+            const m = Math.max(...terms);
+            return e + m + Math.log(terms.reduce((s, v) => s + Math.exp(v - m), 0));
+          });
+        hint: "Two equal predecessors must contribute more than one; ask whether this recursion counts paths or keeps the best."
+        learned: "Max instead of log-sum-exp silently turns forward-backward into Viterbi: the partition function becomes the best path score and every marginal and gradient after it is wrong."
+      - title: "Diagnose the first invalid label"
+        task: "path holds label indices with 0=O, 1=B-PER, 2=I-PER, 3=B-LOC, 4=I-LOC. Return the index of the first BIO-invalid label, or -1 if the sequence is valid."
+        fn: "firstInvalid(path)"
+        example: [[[3, 2, 2]], 1]
+        more: [[[1, 2, 0, 3, 4]], [[2, 2]], [[0, 0, 1]]]
+        solution: |
+          for (let t = 0; t < path.length; t += 1) {
+            const y = path[t];
+            const prev = t > 0 ? path[t - 1] : -1;
+            if (y === 2 && prev !== 1 && prev !== 2) return t;
+            if (y === 4 && prev !== 3 && prev !== 4) return t;
+          }
+          return -1;
+        hint: "Check each I- label against the label immediately before it, including the start of the sequence."
+        learned: "This is the diagnosis independent argmax fails at 'with' in the hero sentence, then continues the phantom person through 'Joao'; a decoder that masks these moves makes the answer always -1 by construction."

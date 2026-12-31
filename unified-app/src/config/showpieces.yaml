@@ -1534,3 +1534,13 @@ consistency-models:
     seed: 20261231
     aspect: 1.7
     seconds: 6
+conditional-random-fields:
+  title: Score the whole sequence, not each token
+  caption: "The lesson model's exact CRF lattice for a planted BIO sentence (emissions are disclosed encoder stand-ins): node size is the forward-backward marginal, edge width the pair marginal, the gold path the Viterbi decode, which recovers the gold labelling, while independent argmax breaks BIO at 'with', continues a phantom person through 'Joao', and marginal argmax breaks BIO at 'with'. On the seeded 400-sequence synthetic corpus independent argmax emits invalid BIO in 68.3% of sequences, marginal decoding in 2.8% and Viterbi in 0.0%; marginal wins token accuracy 89.7% to 88.9% while Viterbi wins exact match 56.3% to 52.5%. Motion is a left-to-right reveal; every number is exact."
+  controls:
+    - { id: decoder, type: choice, label: Decoder, value: viterbi, options: [{ id: viterbi, label: 'Viterbi (best sequence)' }, { id: marginal, label: 'Marginal argmax' }, { id: independent, label: 'Independent argmax' }] }
+    - { id: transitionScale, type: choice, label: Transition weight, value: 1, options: [{ id: 0, label: 'x0 (no structure)' }, { id: 0.5, label: 'x0.5' }, { id: 1, label: 'x1 (planted)' }, { id: 2.5, label: 'x2.5' }] }
+  sim:
+    seed: 20261231
+    aspect: 1.7
+    seconds: 6

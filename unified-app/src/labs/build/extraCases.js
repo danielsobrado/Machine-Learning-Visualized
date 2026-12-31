@@ -176,4 +176,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[0.5, 0.5], [0.75, 0.25]], 0.5],
     [[[1, 0], [0.5, 0.5]], 1],
   ],
+  'conditional-random-fields--crf-transition-score': [
+    [[[[0.3, -3.5], [0.9, 0.1]], 0, 1], -3.5],
+    [[[[0.3, -3.5], [0.9, 0.1]], 1, 0], 0.9],
+  ],
+  'conditional-random-fields--crf-logsumexp-two': [
+    [[0, 0], 0.6931471805599453],
+    [[1, 1], 1.6931471805599454],
+  ],
+  'conditional-random-fields--crf-valid-pair': [
+    [[3, 2], false],
+    [[2, 2], true],
+  ],
+  'conditional-random-fields--crf-gradient-count': [
+    [[2, 1.5], 0.5],
+    [[0, 0.25], -0.25],
+  ],
 });
