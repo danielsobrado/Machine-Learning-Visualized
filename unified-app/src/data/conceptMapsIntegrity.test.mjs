@@ -103,9 +103,9 @@ test('every live lesson has a structured six-branch concept map', () => {
 
 // A generated fallback map carries the template centre line and no formula;
 // hand-curated (literal or targeted) maps override both. The 19 lessons
-// below were the directed curation batch of 2026-12-31. The remaining
-// generated-only backlog was 83 lessons before that batch and 64 after;
-// the ratchet keeps it from growing when new lessons land.
+// below were the first directed curation batch of 2026-12-31; the remaining
+// 64 generated-only lessons were curated the same day, so the backlog is
+// now zero and stays there: every live lesson must be hand-curated.
 const HAND_CURATED_BATCH_2026_12_31 = [
   'coconut-latent-reasoning',
   'dapo-reasoning-rl',
@@ -146,11 +146,12 @@ test('directed batch lessons have hand-curated concept maps', () => {
   }
 });
 
-test('generated-only concept map backlog does not grow', () => {
+test('every live lesson has a hand-curated concept map', () => {
   const generatedOnly = allAnimations.filter(isGeneratedOnlyMap);
-  assert.ok(
-    generatedOnly.length <= 64,
-    `generated-only concept maps grew to ${generatedOnly.length} (backlog ceiling 64): ${
+  assert.equal(
+    generatedOnly.length,
+    0,
+    `generated-only concept maps remain for: ${
       generatedOnly.map((animation) => animation.id).join(', ')
     }`,
   );

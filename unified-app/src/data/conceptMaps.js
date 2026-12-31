@@ -31842,6 +31842,4717 @@ CONCEPT_MAPS['qwen-reasoning-control'] = makeTargetedConceptMap('qwen-reasoning-
   ],
 });
 
+CONCEPT_MAPS['word2vec'] = makeTargetedConceptMap('word2vec', {
+  short: 'Skip-gram with negative sampling (SGNS) learns one vector per word form by separating true context pairs from k noise pairs; at the optimum each dot product equals PMI minus log k.',
+  intuition: 'Words used in similar surroundings are pulled to similar vectors, so meaning is read off co-occurrence statistics, not a dictionary.',
+  formula: 'loss = -log sigma(v.c_pos) - sum_k log sigma(-v.c_neg); optimum v.c = PMI(word, context) - log k',
+  why: 'It replaced sparse count vectors with dense ones where neighbours and some relation directions (king - man + woman near queen) carry meaning.',
+  trap: 'One vector per spelling: bank the river and bank the money share it, unknown words get nothing, and corpus prejudice is baked into the geometry.',
+  practice: 'With PMI 2.3 and k = 5, predict the optimum dot product, then say what changes if k rises to 20.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('word2vec', 'counts-prereq', 'Counts before vectors', 'bag-of-words', {
+      short: 'Bag-of-words counts which words appear; word2vec asks which words appear near each other inside a window.',
+      intuition: 'The window turns a document statistic into a local meaning signal.',
+      trap: 'Treating co-occurrence in a document and co-occurrence in a window as the same evidence.',
+      practice: 'Give a pair that co-occurs in documents but rarely inside a window of 2.',
+    }),
+    linkedSimpleNode('word2vec', 'embeddings-prereq', 'A row per word', 'embeddings', {
+      short: 'Each word owns a learned row vector; training moves rows, inference is a table lookup.',
+      intuition: 'The table is the model: no sentence is read at lookup time.',
+      trap: 'Expecting the lookup to adjust for the sentence the word sits in.',
+      practice: 'Say what an unseen word returns and why no fallback exists here.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('word2vec', 'window-mechanism', 'Window makes the pairs', {
+      short: 'A centre word pairs with every word within c places on either side: 2c pairs mid-sentence, no labels needed.',
+      intuition: 'Small windows capture grammar (neighbours are often function words), large windows capture topic.',
+      formula: 'pairs per centre word = 2c; dynamic windows weight near neighbours more often',
+      trap: 'Counting c pairs and forgetting the left side, or counting the centre word as its own neighbour.',
+      practice: 'Count pairs for window 3, then say which window size suits part-of-speech similarity.',
+    }),
+    simpleNode('word2vec', 'negatives-mechanism', 'Negatives supply the push', {
+      short: 'Positive pairs only attract: all vectors could grow equal and long. k noise pairs per positive supply repulsion, replacing a full-vocabulary softmax.',
+      intuition: 'Discrimination, not prediction: tell real pairs from random ones and geometry follows.',
+      formula: 'noise words drawn with probability proportional to count^0.75; frequent words are also subsampled away',
+      trap: 'Drawing negatives from raw frequency: the 3/4 power lifts rare words (6 percent to 11 percent in the toy counts 16 and 1).',
+      practice: 'Explain the collapse with positives only, then compute negative chances for counts 16 and 1.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('word2vec', 'pmi-intuition', 'Shifted PMI in disguise', {
+      short: 'SGNS implicitly factorises a shifted PMI matrix, so it is a count method wearing a neural costume.',
+      intuition: 'More negatives do not add information; they shift every target dot product down by log k.',
+      trap: 'Reading a dot product as raw PMI without subtracting log k.',
+      practice: 'Recover PMI from a trained dot product when k = 5.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('word2vec', 'update-code', 'One negative-sampling update', {
+      short: 'Each pair moves the centre vector by how wrong its sigmoid score is, along the other vector.',
+      intuition: 'True pairs pull, noise pairs push, scaled by the same error term.',
+      code: 'centre -= lr * sum((sigmoid(dot(centre, v)) - label) * v for v, label in pairs)',
+      trap: 'Flipping the sign for negatives so random pairs are pulled together too.',
+      practice: 'Trace centre [1, 0], positive [1, 1], one negative [0, 1], lr 0.1.',
+    }),
+  ],
+  traps: [
+    simpleNode('word2vec', 'polysemy-trap', 'Analogy is not understanding', {
+      short: 'Analogy directions are rough and cherry-picked; polysemy, antonyms in similar contexts, and bias all share the same neighbourhoods.',
+      intuition: 'Similar surroundings include opposites: hot and cold keep the same company.',
+      trap: 'Adding dimensions or epochs to fix bank: still one averaged vector per spelling.',
+      practice: 'Choose between more dimensions and a contextual model for separating the two banks, and justify it.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('word2vec', 'glove-link', 'Global counts answer back', 'glove', {
+      short: 'GloVe fits log co-occurrence counts directly with weighted least squares instead of sampling windows.',
+      intuition: 'Same PMI-flavoured target, reached from the whole count matrix at once.',
+      trap: 'Claiming one is neural and the other is not; both factorise co-occurrence structure.',
+      practice: 'Contrast what each method does with a zero co-occurrence count.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['tokenization'] = makeTargetedConceptMap('tokenization', {
+  short: 'Tokenization cuts text into pieces from a fixed vocabulary: BPE merges by learned rank, WordPiece takes the longest match, Unigram picks the most probable segmentation; byte-level bases round-trip any Unicode.',
+  intuition: 'Subwords are the compromise: whole words collapse unseen words to one [UNK], characters cover everything but make sequences long and attention quadratic in that length.',
+  formula: 'fertility = tokens / words for this tokenizer on this text; embedding cost = vocab * dim',
+  why: 'The cut decides sequence length, price, which languages are cheap, and which tasks (letter counting, long arithmetic) are structurally hard.',
+  trap: 'Fertility is a property of tokenizer plus text, not of a language: merges are bought where training text is, so unseen scripts fall to near-single bytes and cost triples.',
+  practice: 'Price a 3000-word report at 0.75 words per token and 2 dollars per thousand tokens, then check a Thai message token count.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('tokenization', 'bow-prereq', 'Words as units, priced', 'bag-of-words', {
+      short: 'Whole-word vocabularies explode and every unseen word becomes the same [UNK] id, destroying the information.',
+      intuition: 'Coverage with a fixed table forces pieces smaller than words.',
+      trap: 'Growing the word vocabulary instead of changing the unit.',
+      practice: 'Say what two different unseen names become under whole-word tokenization.',
+    }),
+    linkedSimpleNode('tokenization', 'embeddings-prereq', 'Ids own the rows', 'embeddings', {
+      short: 'Every token id owns an embedding row and an output logit, so the tokenizer is part of the trained model.',
+      intuition: 'Swapping tokenizers on a trained model is handing it a new language.',
+      trap: 'Treating tokenization as preprocessing that can be changed after training.',
+      practice: 'List what breaks if ids are re-cut but weights are kept.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('tokenization', 'algorithms-mechanism', 'Three ways to choose pieces', {
+      short: 'BPE applies merges in learned rank order; WordPiece greedily takes the longest vocabulary match and discards the whole word if one position fails; Unigram scores segmentations and decodes the best by Viterbi.',
+      intuition: 'Merge history, greedy length, and probability are three different answers to where to cut.',
+      formula: 'greedy longest match can block a better later cut: unh + a + p + p + y beats un + happy only by length at position 0',
+      trap: 'Assuming pieces line up with units of meaning; strawberry may split in odd places.',
+      practice: 'Tokenize unhappy with vocabulary un, unh, happy, h, a, p, y by longest match.',
+    }),
+    simpleNode('tokenization', 'bytes-mechanism', 'Bytes guarantee reversibility', {
+      short: 'A base vocabulary of all 256 bytes represents any valid Unicode string exactly; losses come from normalisation before it (lowercasing, whitespace collapsing, NFC), which no decoder can undo.',
+      intuition: 'Reversibility is a property of the whole pipeline, not the merge table alone.',
+      trap: 'Blaming the tokenizer for information normalisation already destroyed.',
+      practice: 'Name one normalisation step that makes exact round-trip impossible.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('tokenization', 'vocab-intuition', 'Vocabulary size is a budget', {
+      short: 'A bigger vocabulary shortens sequences with diminishing returns, paid in vocab times dim table parameters, output-projection cost per token, and fewer updates per rare row.',
+      intuition: 'Glitch tokens are the extreme: rows fine-tuning never uses stay near initialisation and behave unpredictably.',
+      trap: 'Counting only the shorter sequences and not the table and logit cost.',
+      practice: 'Compute table growth from 32k to 100k tokens at dim 1000.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('tokenization', 'fertility-code', 'Fertility prices the text', {
+      short: 'Tokens equal words divided by words-per-token; spaces and case live inside learned strings, so a trailing space changes the cut and the ids.',
+      intuition: 'The model never sees text, only this list of numbers.',
+      code: 'cost = words / 0.75 * price_per_1000 / 1000  # English toy fertility',
+      trap: 'Multiplying by 0.75 instead of dividing: there are more tokens than words.',
+      practice: 'Recompute the report cost when fertility doubles for another script.',
+    }),
+  ],
+  traps: [
+    simpleNode('tokenization', 'letters-trap', 'Letters inside a token are invisible', {
+      short: 'Counting letters in strawberry fails because a merged token has no letter positions; long numbers chunk differently as length changes, shifting arithmetic.',
+      intuition: 'Weaknesses that look like reasoning failures can be cut failures.',
+      trap: 'Diagnosing a token-boundary problem as a context-length or rarity problem.',
+      practice: 'Explain the strawberry failure without mentioning model size.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('tokenization', 'context-link', 'Fertility eats the window', 'long-context-frontier-models', {
+      short: 'Context windows are denominated in tokens, so high-fertility text fits fewer words and pays more per question.',
+      intuition: 'Window size comparisons across languages are fertility comparisons in disguise.',
+      trap: 'Quoting pages per window from English fertility for every script.',
+      practice: 'Convert a 128k window to pages at two fertilities.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['positional-encoding'] = makeTargetedConceptMap('positional-encoding', {
+  short: 'Position must be injected because attention alone is permutation-equivariant: sinusoidal waves, learned tables, ALiBi score penalties, and RoPE rotations are four places to put order.',
+  intuition: 'Without position, dog bites man and man bites dog are the same set of vectors.',
+  formula: 'sinusoid pair k: sin(p / 10000^(2k/d)), cos(p / 10000^(2k/d)); ALiBi: score -= slope * distance',
+  why: 'The scheme decides length extrapolation: learned tables have no row past training length, relative schemes degrade more gracefully.',
+  trap: 'A causal model with no position at all still leaks position: a uniform attention row at position i has entropy ln(i + 1), and that number alone reveals i (the NoPE leak).',
+  practice: 'Compute the repeat period of a sinusoid pair with divisor 10, and the ALiBi penalty at distance 64 for slope 1/16.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('positional-encoding', 'attention-prereq', 'Attention is order-blind', 'self-attention', {
+      short: 'Self-attention mixes by content similarity; permute the input and the outputs permute identically.',
+      intuition: 'Order is extra information the mechanism cannot invent.',
+      trap: 'Expecting softmax to sort tokens by score into sequence order.',
+      practice: 'Show two sentences with identical token sets and different meanings.',
+    }),
+    linkedSimpleNode('positional-encoding', 'embeddings-prereq', 'Added to the embedding', 'embeddings', {
+      short: 'Absolute schemes add a position vector to the token embedding, keeping width unchanged.',
+      intuition: 'Same vector space carries what and where, and layers must disentangle them.',
+      trap: 'Concatenating position and silently changing the model width.',
+      practice: 'Say why addition, not concatenation, keeps the block shapes fixed.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('positional-encoding', 'wavelength-mechanism', 'Many wavelengths, one address', {
+      short: 'Fast sinusoid pairs tell neighbours apart, slow pairs tell far places apart; together the pattern is unique and relative offsets are linear transforms.',
+      intuition: 'A clock with many hands: each hand repeats, the combination does not.',
+      formula: 'pair with divisor k repeats every 2*pi*k positions; angles are p / 10000^(2k/d)',
+      trap: 'Using one wavelength, which repeats and makes distant positions identical.',
+      practice: 'Give angles at position 1, width 4, and name which pair separates neighbours.',
+    }),
+    simpleNode('positional-encoding', 'relative-mechanism', 'Relative beats absolute', {
+      short: 'ALiBi subtracts slope times distance from scores; RoPE rotates queries and keys so only distance survives the dot product.',
+      intuition: 'Language mostly cares how far apart tokens are, not their absolute address.',
+      formula: 'ALiBi head 3 of 8: slope 2^-4 = 1/16, penalty = distance / 16',
+      trap: 'Reading ALiBi slopes from head 1 instead of head 0, halving the penalty.',
+      practice: 'Compute the penalty at distance 128 and say which heads see far context.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('positional-encoding', 'table-intuition', 'Learned tables end abruptly', {
+      short: 'A learned position embedding is one trained vector per position; position 600 after training on 512 has no trained row and the model crashes or talks nonsense.',
+      intuition: 'Attention itself works at any length; the table is the wall.',
+      trap: 'Blaming attention capacity or vocabulary for a missing position row.',
+      practice: 'Predict behaviour at 600 tokens for sinusoidal versus learned schemes.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('positional-encoding', 'table-code', 'Building the sinusoid table', {
+      short: 'Column 2k is sine and column 2k + 1 cosine of the same angle; pair number comes from the column first.',
+      intuition: 'Same angle, two phases: that pairing is what makes offsets linear.',
+      code: 'angle = p / 10000 ** ((2 * pair) / width); row[2k] = sin(angle); row[2k+1] = cos(angle)',
+      trap: 'Advancing the exponent per column instead of per pair, so sine and cosine run at different speeds.',
+      practice: 'Write row 1 at width 2 and check it against sin(1), cos(1).',
+    }),
+  ],
+  traps: [
+    simpleNode('positional-encoding', 'extension-trap', 'Extension rescales, then retrains', {
+      short: 'PI, NTK and YaRN rescale positions or frequencies to fit longer text into trained angles, and still need a little long-text training.',
+      intuition: 'Stretching the ruler is not the same as learning to read at that scale.',
+      trap: 'Claiming a rescaling trick gives free length with no quality cost at familiar distances.',
+      practice: 'Say what position interpolation does to neighbour distances.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('positional-encoding', 'rope-link', 'Rotation takes over', 'rope', {
+      short: 'RoPE moves position out of the embedding and into query/key rotation, the scheme most current models use.',
+      intuition: 'Relative distance falls out of angle differences instead of being added.',
+      trap: 'Adding RoPE vectors to embeddings as if it were a sinusoid table.',
+      practice: 'State where position lives in each of the four schemes.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['rope'] = makeTargetedConceptMap('rope', {
+  short: 'RoPE rotates pairs of query and key coordinates by position-dependent angles; the dot product then depends only on relative distance, values are left alone, and no extra weights are learned.',
+  intuition: 'Position by rotation: two tokens match through the angle between them, like clock hands whose difference is the distance.',
+  formula: 'pair k at position p rotates by p / base^(2k/d); q_m . k_n depends on (m - n) * theta_k per pair',
+  why: 'Relative position with absolute machinery: length extrapolation, cache behaviour and scaling tradeoffs all follow from the wavelength spectrum.',
+  trap: 'With a KV cache, rotating each new query as position 0 while cached keys carry real positions makes every offset wrong and generated text falls apart after the prompt.',
+  practice: 'Rotate [1, 0] by 60 degrees, then compute the angle difference for positions 10 and 4 at 0.1 radians per step.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('rope', 'positional-prereq', 'Order must enter somewhere', 'positional-encoding', {
+      short: 'Sinusoids add position to embeddings; RoPE instead rotates queries and keys inside attention.',
+      intuition: 'Same wavelength idea, applied as rotation rather than addition.',
+      trap: 'Looking for a position vector in the residual stream of a RoPE model.',
+      practice: 'Name what is rotated and what is never rotated.',
+    }),
+    linkedSimpleNode('rope', 'attention-prereq', 'Scores are dot products', 'self-attention', {
+      short: 'Attention scores are query-key dot products, and a dot product depends on the difference of two rotation angles.',
+      intuition: 'That identity is the whole trick: absolute angles in, relative distance out.',
+      trap: 'Rotating values too, which would scramble the content being averaged.',
+      practice: 'Show why shifting both positions by 5 leaves the score unchanged.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('rope', 'spectrum-mechanism', 'A spectrum of wavelengths', {
+      short: 'Fast pairs resolve small distances and wrap quickly; slow pairs barely turn over a whole book and resolve large distances.',
+      intuition: 'The base sets the longest wavelength, which must be priced against the context length.',
+      formula: 'slowest pair period is about 2*pi*base^((d-2)/d) positions',
+      trap: 'Choosing a base whose slowest pair never completes a turn in context, wasting dimensions, or wraps many times and aliases.',
+      practice: 'Estimate the slowest period for head width 128 and base 10000.',
+    }),
+    simpleNode('rope', 'norm-mechanism', 'Rotation preserves length', {
+      short: 'Rotating pairs keeps vector norms fixed, so position changes the match, not the strength of a token.',
+      intuition: 'No token gets louder because of where it stands.',
+      formula: '|R(p) q| = |q| for every position p',
+      trap: 'Expecting distant tokens to fade from RoPE alone; decay is learned, not built in.',
+      practice: 'Verify the norm after rotating [3, 4] as one pair by any angle.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('rope', 'pairing-intuition', 'Pairing convention is load-bearing', {
+      short: 'Interleaved pairs (0,1), (2,3) and half-split pairs (0, d/2) are different rotations; weights trained under one are wrong under the other, and partial rotary dims rotate only part of the head.',
+      intuition: 'A silent convention mismatch looks like a quality bug, not a crash.',
+      trap: 'Porting weights between implementations without checking the pairing.',
+      practice: 'Say which coordinates pair up at width 8 under both conventions.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('rope', 'rotate-code', 'Rotating pair by pair', {
+      short: 'Pair k rotates by position divided by base^(2k/width); the implementation is a loop over pairs with cos and sin.',
+      intuition: 'Angles are fixed arithmetic, computed from position, never learned.',
+      code: 'angle = p / base ** (2*k/width); [x, y] -> [x*cos - y*sin, x*sin + y*cos]',
+      trap: 'Using float32 angles at very long context, where large p loses precision in the fast pairs.',
+      practice: 'Rotate [1, 0, 1, 0] at position 1, base 10000, width 4.',
+    }),
+  ],
+  traps: [
+    simpleNode('rope', 'scaling-trap', 'Scaling distorts familiar distances', {
+      short: 'PI compresses all positions, NTK stretches the base, YaRN mixes by wavelength; each buys length by distorting some trained distances and needs fine-tuning to settle.',
+      intuition: 'Length extension is a trade across the spectrum, not a free upgrade.',
+      trap: 'Applying a scaling factor and skipping the long-text fine-tune and evaluation.',
+      practice: 'Rank PI, NTK, YaRN by what they do to short-distance resolution.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('rope', 'mla-link', 'RoPE breaks absorption', 'multi-head-latent-attention', {
+      short: 'In MLA a rotation between latent and key would break the absorption trick, so position gets a small separate cached key.',
+      intuition: 'Position handling constrains cache compression design.',
+      trap: 'Folding RoPE into the latent and expecting the shortcut to survive.',
+      practice: 'Explain why the decoupled RoPE key exists in one sentence.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['transformer'] = makeTargetedConceptMap('transformer', {
+  short: 'A transformer block alternates attention (tokens exchange information) and an MLP (each token thinks alone), each wrapped in a residual addition and normalisation, stacked many layers deep.',
+  intuition: 'First tokens talk, then each token processes what it heard; the residual stream carries the running sum through every layer.',
+  formula: 'per encoder layer about 12d^2 weights: attention 4d^2, MLP 8d^2 (widen by 4 and back); decoder with cross-attention is half MLP',
+  why: 'All positions process in parallel, unlike an LSTM, so training scales; scale and data on this simple block produced modern language models.',
+  trap: 'Deleting residuals in a 48-layer model flattens training: gradient fades before reaching early layers without the identity path.',
+  practice: 'Count block weights at d = 512, 12 layers, then say which part holds two thirds.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('transformer', 'attention-prereq', 'Mixing across tokens', 'self-attention', {
+      short: 'Attention is the only place tokens exchange information; everything else is per-token.',
+      intuition: 'Routing first, computation second, every layer.',
+      trap: 'Crediting the MLP with cross-token reasoning it cannot do.',
+      practice: 'Point to the exact operation where one token reads another.',
+    }),
+    linkedSimpleNode('transformer', 'residual-prereq', 'The stream being added to', 'residual-stream', {
+      short: 'Each sublayer adds its output to the stream instead of replacing it, giving gradient an identity path to early layers.',
+      intuition: 'Layers propose edits; the stream keeps the document.',
+      trap: 'Reading a layer output as the token representation rather than an increment.',
+      practice: 'Compute the stream after embedding 1, attention adds 2, MLP adds 3.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('transformer', 'mlp-mechanism', 'MLP: private computation, most weights', {
+      short: 'The MLP widens d to 4d, applies a nonlinearity, and projects back: 8d^2 weights, two thirds of an encoder layer, where much stored knowledge seems to sit.',
+      intuition: 'Attention routes facts to the token; the MLP is where they are stored and combined.',
+      formula: 'MLP weights = d*4d + 4d*d = 8d^2, biases aside',
+      trap: 'Budgeting parameters from attention heads while the MLP holds the majority.',
+      practice: 'Compute MLP weights at d = 1024 and its share of 12d^2.',
+    }),
+    simpleNode('transformer', 'norm-mechanism', 'Pre-norm versus post-norm', {
+      short: 'Pre-norm normalises each sublayer input and leaves the residual path clean, training deep stacks stably; post-norm normalises the sum and needs careful warmup.',
+      intuition: 'Where the norm sits decides whether the identity path stays an identity.',
+      formula: 'pre-norm: x + sublayer(norm(x)); post-norm: norm(x + sublayer(x))',
+      trap: 'Copying a post-norm recipe at depth without its warmup schedule.',
+      practice: 'Say which variant a 100-layer model should start from and why.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('transformer', 'parallel-intuition', 'Parallel training, serial generation', {
+      short: 'Training processes all positions at once under a causal mask; generation still emits one token at a time.',
+      intuition: 'The architecture is simple; scale and training make it powerful.',
+      trap: 'Expecting parallel training to imply parallel decoding.',
+      practice: 'Explain why training is fast and writing is slow in one breath.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('transformer', 'accounting-code', 'Base and big accounting', {
+      short: 'Original base (d 512, 6 layers) and big (d 1024, 6 layers) differ by width, so weights scale with d squared, not d.',
+      intuition: 'Doubling width quadruples block weights; doubling depth only doubles them.',
+      code: 'block_weights = 12 * d**2 * layers  # encoder stack, embeddings aside',
+      trap: 'Forgetting embedding and output tables, which dominate small models.',
+      practice: 'Compare 12 layers at d 512 against 6 layers at d 1024.',
+    }),
+  ],
+  traps: [
+    simpleNode('transformer', 'mask-trap', 'Mask follows the task', {
+      short: 'Labelling each word of a known sentence should not use a causal mask: later words help decide earlier labels.',
+      intuition: 'Visibility is a task decision, not an architecture default.',
+      trap: 'Applying causal masking everywhere because chat models use it.',
+      practice: 'Choose masks for tagging, generation, and translation.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('transformer', 'families-link', 'One block, three families', 'transformer-architecture-families', {
+      short: 'Encoder-only, decoder-only and encoder-decoder models are the same block under different visibility and objectives.',
+      intuition: 'Family choice is reading pattern choice.',
+      trap: 'Treating BERT, GPT and T5 as unrelated architectures.',
+      practice: 'Name the mask and objective for each family.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['transformer-architecture-families'] = makeTargetedConceptMap('transformer-architecture-families', {
+  short: 'Encoder-only (BERT) reads both ways and fills gaps, decoder-only (GPT) predicts the next token causally, encoder-decoder (T5) encodes a source and decodes a target with cross-attention.',
+  intuition: 'Choose the reading pattern: who may look at whom decides what the model can be trained to do.',
+  formula: 'cross-attention pairs = source_tokens * target_tokens per layer; causal pairs = n(n+1)/2 for one sequence of n',
+  why: 'Using the wrong family complicates the training objective: BERT writing long answers fails because it was trained to fill gaps with both sides visible.',
+  trap: 'Decoder-only won chat not by being best at everything but because every task can be written as continue this text, one format and one objective.',
+  practice: 'Pick a family for document labelling, chat, and translation, and defend each in one line.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('transformer-architecture-families', 'block-prereq', 'Same block underneath', 'transformer', {
+      short: 'All three families stack attention, MLP, residuals and norms; they differ in mask, cross-attention and objective.',
+      intuition: 'Family is configuration, not a new mechanism.',
+      trap: 'Comparing families by parameter count while ignoring visibility.',
+      practice: 'List the three configuration choices that define a family.',
+    }),
+    linkedSimpleNode('transformer-architecture-families', 'mask-prereq', 'Visibility is the mask', 'attention-masks', {
+      short: 'Encoder allows everything, decoder allows self and earlier, prefix lets the prompt see itself fully while generation stays causal.',
+      intuition: 'The mask matrix is the family, written out.',
+      trap: 'Assuming a dense mask saves compute; visibility is not sparsity.',
+      practice: 'Write the 4 by 4 mask for decoder and for prefix length 2.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('transformer-architecture-families', 'cross-mechanism', 'Cross-attention: decoder asks, source answers', {
+      short: 'In encoder-decoder models decoder queries attend to encoded source keys and values, a separate attention from causal self-attention.',
+      intuition: 'The source is read once, bidirectionally, then consulted at every output step.',
+      formula: 'cross pairs per layer = s * t for s source and t target tokens',
+      trap: 'Counting only self-attention pairs when pricing an encoder-decoder layer.',
+      practice: 'Compute cross pairs for s = 100, t = 30, and compare causal pairs at n = 130.',
+    }),
+    simpleNode('transformer-architecture-families', 'objective-mechanism', 'Objective follows visibility', {
+      short: 'Encoders fill masked gaps, decoders predict the next token, encoder-decoders restore damaged text into clean text.',
+      intuition: 'You can only train a prediction the mask does not leak.',
+      formula: 'masked LM, causal LM, and span corruption are the same loss under different visibility',
+      trap: 'Training next-token prediction with bidirectional visibility and leaking the answer.',
+      practice: 'Say what leaks if a decoder mask is accidentally all-ones.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('transformer-architecture-families', 'fit-intuition', 'Fit family to input-output shape', {
+      short: 'Fixed input to one label suits a small fast encoder; fixed input to new output suits encoder-decoder; open-ended continuation suits decoder-only.',
+      intuition: 'Search and classification rarely need generation machinery.',
+      trap: 'Paying decoder generation cost for a classification a small encoder does better.',
+      practice: 'Match search ranking, speech transcription, and chat to families.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('transformer-architecture-families', 'mask-code', 'Building each mask', {
+      short: 'Encoder mask is all true; decoder is lower-triangular including the diagonal; prefix opens the prompt block.',
+      intuition: 'Three families, three boolean matrices.',
+      code: 'allowed[i][j] = (family == "encoder") or j <= i or (j < prefix and i < prefix)',
+      trap: 'Forgetting the diagonal: a token must attend to itself.',
+      practice: 'Count allowed pairs at n = 10 for encoder and decoder.',
+    }),
+  ],
+  traps: [
+    simpleNode('transformer-architecture-families', 'mismatch-trap', 'Mismatch looks like incapacity', {
+      short: 'Poor long answers from BERT are an objective mismatch, not a size problem; writing needs next-token prediction from left context only.',
+      intuition: 'Fine-tuning cannot replace missing pretraining behaviour.',
+      trap: 'Scaling up the wrong family instead of switching reading pattern.',
+      practice: 'Diagnose a team using an encoder for chat and propose the fix.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('transformer-architecture-families', 'objectives-link', 'Objectives teach behaviour', 'llm-training-objectives', {
+      short: 'Family choice continues into training objectives: next-token, masked, and preference losses teach different behaviours.',
+      intuition: 'Visibility decides what can be learned; the loss decides what is.',
+      trap: 'Expecting fine-tuning to install a behaviour the objective never rewards.',
+      practice: 'Pair each family with its pretraining objective.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['transformer-token-generation'] = makeTargetedConceptMap('transformer-token-generation', {
+  short: 'Generation is a loop: prefill reads the prompt in parallel, then decode runs the full model once per token, appends the choice, and repeats until a stop token or cap.',
+  intuition: 'One token, full price: the model does not generate the whole answer at once and cannot take a token back.',
+  formula: 'time to token n = prefill_ms + (n - 1) * decode_ms; clean run probability = q^n if each token stays on track with probability q',
+  why: 'Prefill is compute-bound and parallel, decode is bandwidth-bound and serial; latency, cost and error compounding all follow from that split.',
+  trap: 'Missing stop handling: without stopping at the end-of-turn token the model keeps going and invents a new user question; a cap truncates mid-thought instead.',
+  practice: 'With prefill 200 ms and decode 20 ms, time token 50, then compute clean-run odds at q = 0.99 over 100 tokens.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('transformer-token-generation', 'transformer-prereq', 'Logits from the last vector', 'transformer', {
+      short: 'The final vector is compared with all word vectors and softmax gives next-token chances.',
+      intuition: 'Generation is repeated classification over the vocabulary.',
+      trap: 'Imagining a separate writing module after the transformer.',
+      practice: 'Say where the next-token distribution comes from.',
+    }),
+    linkedSimpleNode('transformer-token-generation', 'cache-prereq', 'Cache makes decode survivable', 'kv-cache', {
+      short: 'Stored keys and values mean each decode step processes only the new token instead of the whole prefix.',
+      intuition: 'Without the cache, every token would repay the full prompt.',
+      trap: 'Forgetting the cache grows with context and batch, bounding both.',
+      practice: 'Compare per-token work with and without a cache at length 4000.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('transformer-token-generation', 'phases-mechanism', 'Prefill versus decode', {
+      short: 'Time to first token depends on prompt length; time per token depends on reading weights and cache, near 1 FLOP per byte at batch 1.',
+      intuition: 'Reading is parallel, writing waits on itself.',
+      formula: 'decode arithmetic intensity grows with batch size; weight read is shared across sequences',
+      trap: 'Tuning decode latency with prefill optimisations, or the reverse.',
+      practice: 'Say which phase a long prompt stresses and which a long answer stresses.',
+    }),
+    simpleNode('transformer-token-generation', 'compounding-mechanism', 'Errors compound, nothing is revised', {
+      short: 'A wrong token stays in context and the model builds on it; evicting cache entries or truncating at a cap silently changes what later tokens can see.',
+      intuition: 'Autoregression is commitment without backtracking.',
+      formula: 'P(clean n tokens) = q^n, so small per-token error dominates long outputs',
+      trap: 'Treating long-output failure as a knowledge gap when it is compounding.',
+      practice: 'Compute q^n for q = 0.98, n = 200, and interpret it.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('transformer-token-generation', 'batching-intuition', 'Batching fills idle arithmetic', {
+      short: 'At batch 1 the GPU arithmetic units sit idle while weights stream; batching sequences per decode step shares that weight read and lifts tokens per second.',
+      intuition: 'Throughput and latency trade against each other through padding and batching waste.',
+      trap: 'Reporting throughput gains while interactive latency quietly worsens.',
+      practice: 'Explain why batch 32 decode is not 32 times slower per token.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('transformer-token-generation', 'loop-code', 'The generation loop', {
+      short: 'Append the chosen token, stop after maxNew tokens or right after producing stop, and return only the new tokens without the stop token.',
+      intuition: 'Every serving feature (streaming, caps, stop strings) is bookkeeping around this loop.',
+      code: 'while len(new) < max_new and last != stop: new.append(sample(logits(tokens + new)))',
+      trap: 'Including the stop token in returned text or checking the cap after appending.',
+      practice: 'Trace the loop when stop is produced as the third token.',
+    }),
+  ],
+  traps: [
+    simpleNode('transformer-token-generation', 'beam-trap', 'Beam search suits translation, not chat', {
+      short: 'Keeping several most-likely continuations helps where one right output exists; in open chat it produces bland, looping text.',
+      intuition: 'Most likely sequence is not most useful sequence.',
+      trap: 'Reaching for beam width to fix chat quality.',
+      practice: 'Choose beam or sampling for translation and for brainstorming.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('transformer-token-generation', 'sampling-link', 'Choosing the token', 'sampling-strategies', {
+      short: 'Greedy, temperature and top-p decide which token the loop appends from the same logits.',
+      intuition: 'The loop is fixed; the choice rule is the personality.',
+      trap: 'Blaming the model for repetition the sampler invited.',
+      practice: 'Say what changes between greedy and sampled runs of the same prompt.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['sampling-strategies'] = makeTargetedConceptMap('sampling-strategies', {
+  short: 'Sampling reshapes then truncates the next-token distribution: temperature scales logits, top-k, top-p, min-p and typical sampling cut the tail, and renormalisation inflates what survives.',
+  intuition: 'Truncation is a bias: every filter is a deliberate decision about which tokens may never happen.',
+  formula: 'p_i proportional to exp(logit_i / T); after truncation p_i renormalises over the kept set only',
+  why: 'The same logits must serve invoice JSON (near-greedy) and story openings (warm with top-p); the sampler is matched to the cost of being wrong.',
+  trap: 'Order of operations matters: temperature first flattens or sharpens, then top-p counts mass, so nucleus size tracks entropy, not a fixed candidate count.',
+  practice: 'With probabilities 0.5, 0.2, 0.15 and top-p keeping the first two, compute the renormalised top probability.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('sampling-strategies', 'softmax-prereq', 'Logits become probabilities', 'softmax', {
+      short: 'Temperature divides logits before softmax: below 1 stretches gaps and concentrates mass, above 1 flattens.',
+      intuition: 'Nothing is truncated by temperature; it only reshapes.',
+      trap: 'Describing temperature as adding randomness directly to tokens.',
+      practice: 'Predict the effect of T = 0.5 versus T = 2 on the top probability.',
+    }),
+    linkedSimpleNode('sampling-strategies', 'loop-prereq', 'One draw per step', 'transformer-token-generation', {
+      short: 'Each decode step draws once and commits; sampling choices compound through the context.',
+      intuition: 'A rare token early redirects everything after it.',
+      trap: 'Judging a sampler by one token instead of whole continuations.',
+      practice: 'Say why the same prompt gives different answers across runs.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('sampling-strategies', 'truncation-mechanism', 'Cutting the tail four ways', {
+      short: 'Top-k keeps k tokens, top-p keeps the smallest set reaching mass p, min-p drops tokens far below the best, typical sampling keeps tokens near expected surprisal.',
+      intuition: 'Top-p adapts: few choices when the model is sure, many when it is not.',
+      formula: 'min-p threshold = min_p * p_best; kept set then renormalises to sum 1',
+      trap: 'Fixed k in a peaked distribution admits junk, and in a flat one amputates good options.',
+      practice: 'Compare nucleus size at temperature 0.5 and 1.0 for top-p 0.9.',
+    }),
+    simpleNode('sampling-strategies', 'penalty-mechanism', 'Penalty conventions bite', {
+      short: 'CTRL-style repetition penalty divides positive logits and multiplies negative ones; naive division moves negative logits toward zero and rewards repeats.',
+      intuition: 'Sign-aware penalties always push seen tokens down.',
+      formula: 'penalised logit = logit / 1.5 if logit > 0 else logit * 1.5',
+      trap: 'Applying one division rule to logits of both signs.',
+      practice: 'Show what naive division does to a seen token at logit -3.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('sampling-strategies', 'renorm-intuition', 'Renormalisation inflates survivors', {
+      short: 'Cutting the tail and renormalising raises every kept probability, so sampled frequencies never match the model distribution.',
+      intuition: 'Truncation trades tail risk for head distortion, knowingly.',
+      trap: 'Reading post-truncation probabilities as model confidence.',
+      practice: 'Compute inflation when kept mass is 0.7 and top token was 0.5.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('sampling-strategies', 'stack-code', 'Stacking temperature, top-p, min-p', {
+      short: 'Apply temperature, keep the smallest ranked set reaching topP, drop kept tokens below minP times the best kept probability, zero the rest, renormalise.',
+      intuition: 'The stack order is part of the specification, not an implementation detail.',
+      code: 'probs = softmax(logits / T); keep = nucleus(probs, top_p); keep &= probs >= min_p * probs.max()',
+      trap: 'Applying min-p before top-p and getting a different kept set.',
+      practice: 'Trace the stack on probabilities 0.6, 0.25, 0.1, 0.05 with top-p 0.9, min-p 0.2.',
+    }),
+  ],
+  traps: [
+    simpleNode('sampling-strategies', 'determinism-trap', 'Temperature 0 is almost deterministic', {
+      short: 'Greedy decoding still varies with rounding and batching, and more randomness is not automatically more creative.',
+      intuition: 'Determinism is a serving property, not just a sampler setting.',
+      trap: 'Promising identical answers from temperature 0 alone.',
+      practice: 'Name two serving factors that can flip a greedy token.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('sampling-strategies', 'ttc-link', 'Sampling many, choosing one', 'test-time-compute-thinking-budgets', {
+      short: 'Best-of-n and majority voting spend sampling diversity at inference time and let a verifier or vote choose.',
+      intuition: 'Sampler settings set the diversity the budget can exploit.',
+      trap: 'Sampling at low temperature and expecting independent attempts.',
+      practice: 'Say what temperature best-of-n wants and why.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['recommender-systems-ranking-track'] = makeTargetedConceptMap('recommender-systems-ranking-track', {
+  short: 'Recommenders retrieve a few hundred candidates from millions, rank them exactly, then apply variety rules; retrieval recall caps everything downstream and clicks mislead as labels.',
+  intuition: 'Rank under feedback: what gets exposure decides what gets learned next.',
+  formula: 'NDCG@k = DCG@k / ideal DCG@k, DCG adds (2^rel - 1) / log2(rank + 1); recall ceiling = min(10, hits retrieved) / relevant',
+  why: 'Click prediction is not ranking quality: position bias, implicit negatives and feedback loops make logged data a distorted teacher.',
+  trap: 'Offline NDCG on logged clicks cannot judge items the logging policy never showed; zero propensity means no offline estimate, support must be bought with exploration.',
+  practice: 'With 50 relevant items and retrieval holding 8, cap recall@10 under a perfect ranker.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('recommender-systems-ranking-track', 'embeddings-prereq', 'Two towers, one dot product', 'embeddings', {
+      short: 'A user tower and an item tower produce vectors whose dot product is the match score, enabling fast nearest-neighbour retrieval.',
+      intuition: 'Retrieval is embedding search with a learned notion of taste.',
+      trap: 'Expecting the two-tower score to use cross features it never computes.',
+      practice: 'Say which interactions a dot product cannot express.',
+    }),
+    linkedSimpleNode('recommender-systems-ranking-track', 'index-prereq', 'Retrieval over millions', 'rag-vector-indexing', {
+      short: 'Approximate vector indexes narrow millions of items to hundreds fast enough for the precise ranker.',
+      intuition: 'The precise model is too slow to score every item; that is the whole two-stage argument.',
+      trap: 'Tuning the ranker while retrieval silently drops the best items.',
+      practice: 'Name the metric that prices retrieval quality alone.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('recommender-systems-ranking-track', 'ceiling-mechanism', 'Retrieval caps the ranker', {
+      short: 'A perfect ranker can only order what retrieval returned: recall@10 is capped by relevant items inside the candidate set.',
+      intuition: 'Downstream excellence cannot recover upstream absence.',
+      formula: 'max recall@10 = min(10, h) / r for h relevant retrieved of r relevant total',
+      trap: 'Reporting ranker NDCG gains while the candidate ceiling falls.',
+      practice: 'Compute the ceiling for r = 40, h = 6, and say where to invest.',
+    }),
+    simpleNode('recommender-systems-ranking-track', 'bias-mechanism', 'Clicks are examined, then chosen', {
+      short: 'People click what stands at the top whether it fits or not, and unclicked impressions mix irrelevant items with relevant ones never examined.',
+      intuition: 'Implicit negatives are mostly unexamined, not disliked.',
+      formula: 'P(relevant | no click) stays substantial when examination probability is low',
+      trap: 'Training on unclicked as negative and teaching the model position, not preference.',
+      practice: 'Estimate relevant share of unclicked at 20 percent relevance and examination 0.5.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('recommender-systems-ranking-track', 'metrics-intuition', 'NDCG weights the top', {
+      short: 'NDCG discounts by log2(rank + 1), so a hit at rank 1 counts log2(k + 1) times a hit at rank k; MAP and NDCG disagree when graded relevance matters.',
+      intuition: 'Users read from the top, so the metric must too.',
+      trap: 'Optimising plain accuracy on clicks and calling it ranking quality.',
+      practice: 'Compute DCG for relevances 3, 0, 2 and normalise it.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('recommender-systems-ranking-track', 'ndcg-code', 'NDCG for one user', {
+      short: 'Sum discounted gains, divide by the best possible order, return 0 when nothing is relevant.',
+      intuition: 'Normalisation makes users with different relevant counts comparable.',
+      code: 'dcg = sum((2**rel - 1) / log2(rank + 1)); ndcg = dcg / ideal_dcg if ideal_dcg else 0',
+      trap: 'Starting ranks at 0, which changes every discount.',
+      practice: 'Check NDCG of a perfect order and of its reverse.',
+    }),
+  ],
+  traps: [
+    simpleNode('recommender-systems-ranking-track', 'loop-trap', 'Feedback loops and cold start', {
+      short: 'The system learns from clicks it caused itself, narrowing exposure; new users and items have no history and need features plus exploration.',
+      intuition: 'Offline and online results differ because old data only shows reactions to what the old system displayed.',
+      trap: 'Watching clicks while retention, satisfaction and variety decay.',
+      practice: 'Design exploration that buys support for new items without wrecking the feed.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('recommender-systems-ranking-track', 'rerank-link', 'Ranking retrieved passages', 'rag-reranking-grounding', {
+      short: 'RAG reranking is the same retrieve-then-rank shape, with grounding checks replacing click feedback.',
+      intuition: 'Candidate ceiling and top-heavy metrics transfer directly.',
+      trap: 'Importing click-trained intuitions into relevance judging.',
+      practice: 'Map retrieval, ranker and rules onto a RAG pipeline.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['residual-stream'] = makeTargetedConceptMap('residual-stream', {
+  short: 'The residual stream is the per-token vector running through all layers as a sum: embedding plus every attention and MLP write, read by later layers and finally unembedded into logits.',
+  intuition: 'A shared information highway and a sum with interference: features share directions when there are more features than dimensions.',
+  formula: 'stream = embedding + sum of layer writes; logit for a word = stream . word vector, so contributions add and can be attributed',
+  why: 'The identity path trains deep stacks, lets layers read or cancel earlier writes, and makes logit-lens and ablation analysis possible.',
+  trap: 'Attribution with a frozen final norm is approximate: the norm rescales the sum, so per-layer logit shares are not exact causal shares.',
+  practice: 'With embedding, layer 1 and layer 2 contributing 1, 2, 3 to a word score, give layer 2 share and name the caveat.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('residual-stream', 'transformer-prereq', 'Writes come from blocks', 'transformer', {
+      short: 'Each attention and MLP sublayer proposes an update; the stream accumulates them without replacement.',
+      intuition: 'Proposal and storage are separate: sublayers write, the stream remembers.',
+      trap: 'Treating a sublayer output as the new representation.',
+      practice: 'Trace x = 1 with attention adding 2 and MLP adding 3.',
+    }),
+    linkedSimpleNode('residual-stream', 'norm-prereq', 'Norm reads, stream grows', 'layer-normalization', {
+      short: 'Pre-norm rescales each sublayer input while the stream itself keeps growing in length across layers.',
+      intuition: 'Normalisation keeps readers sane without shrinking the archive.',
+      trap: 'Expecting stream norm to stay constant because inputs are normalised.',
+      practice: 'Explain why later layers can write relatively smaller updates.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('residual-stream', 'superposition-mechanism', 'Superposition capacity', {
+      short: 'Width d can hold more than d features if each is sparse: reading one feature by its direction picks up interference from the others.',
+      intuition: 'Capacity is bought with noise, priced by sparsity.',
+      formula: 'with r times as many unit features as dimensions, each active with probability p, interference std is about sqrt(r * p)',
+      trap: 'Counting dimensions as a hard feature limit, or ignoring interference entirely.',
+      practice: 'Compute interference std for r = 8, p = 0.05, and interpret it.',
+    }),
+    simpleNode('residual-stream', 'lens-mechanism', 'Logit lens and attribution', {
+      short: 'Unembedding the stream after each layer shows which word the model would predict if it stopped there, because all layers write into the same space.',
+      intuition: 'Direct logit attribution splits a word score into embedding plus per-layer votes.',
+      formula: 'contribution_i = write_i . word_vector; shares sum to the total under frozen norm',
+      trap: 'Reading early-layer lens output as the model deciding early; later writes can cancel it.',
+      practice: 'Find which layer first puts the answer on top and what could still overturn it.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('residual-stream', 'outlier-intuition', 'Outlier dimensions carry load', {
+      short: 'A few stream dimensions grow huge and act as bias-like registers; quantising or ablating them causes outsized damage.',
+      intuition: 'The sum is not democratic across coordinates.',
+      trap: 'Assuming per-dimension statistics are uniform when compressing activations.',
+      practice: 'Say why outlier dimensions break naive int8 activation quantisation.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('residual-stream', 'votes-code', 'Who voted for this word', {
+      short: 'Score contributions are dot products of each write with the word vector, listed embedding first, total last.',
+      intuition: 'Linearity of the final dot product is what makes the accounting possible.',
+      code: 'contribs = [dot(write, word_vec) for write in writes]; total = sum(contribs)',
+      trap: 'Forgetting the final norm between stream and unembedding.',
+      practice: 'Compute contributions for writes [1, 0], [0, 2] and word vector [1, 1].',
+    }),
+  ],
+  traps: [
+    simpleNode('residual-stream', 'ablation-trap', 'Ablation has collateral', {
+      short: 'Removing one layer is often survivable because the stream passes through, but ablation also removes writes other layers expected to read or cancel.',
+      intuition: 'Survivable is not free: measure downstream, not just loss at the cut.',
+      trap: 'Declaring a layer useless from a single ablation on easy prompts.',
+      practice: 'Design an ablation check that would catch collateral damage.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('residual-stream', 'moe-link', 'Experts write to the same stream', 'moe', {
+      short: 'MoE replaces the MLP write with a routed expert write; the stream contract is unchanged.',
+      intuition: 'Conditional computation still deposits into the shared sum.',
+      trap: 'Assuming sparse experts need a separate representation path.',
+      practice: 'Say what stays identical when an MLP becomes MoE.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['moe'] = makeTargetedConceptMap('moe', {
+  short: 'Mixture of experts replaces the MLP with many expert MLPs and a router that sends each token to a few of them: capacity grows with expert count, compute per token stays small.',
+  intuition: 'Route to specialists: a large workshop where each job visits a few stations; buying stations sets memory, routing sets compute.',
+  formula: 'active share = (always_active + k * expert) / (always_active + n * expert); expert weights are a softmax over only the chosen k scores',
+  why: 'More knowledge for the same computation per token, at the price of storing and loading every expert.',
+  trap: 'A 400B MoE activating 20B per token still needs memory for 400B; MoE saves work, not storage, and dense wins when memory is the limit or on small devices.',
+  practice: 'With 10M always-active, 8 experts of 10M, k = 2, compute the active percentage.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('moe', 'transformer-prereq', 'The MLP being replaced', 'transformer', {
+      short: 'MoE usually replaces the MLP sublayer, the part holding most weights, leaving attention dense.',
+      intuition: 'Sparsify where the parameters are.',
+      trap: 'Expecting attention cost to fall because experts are sparse.',
+      practice: 'Say which sublayer MoE replaces and why that one.',
+    }),
+    linkedSimpleNode('moe', 'scaling-prereq', 'Capacity without proportional compute', 'scaling-laws', {
+      short: 'Scaling laws price loss against compute; MoE bends the curve by adding parameters compute does not touch.',
+      intuition: 'Two budgets, parameters and FLOPs, decoupled on purpose.',
+      trap: 'Comparing MoE and dense models on total parameters alone.',
+      practice: 'State the fair comparison: equal active compute or equal memory.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('moe', 'router-mechanism', 'Router picks top-k', {
+      short: 'The router scores experts per token, picks the best k, and weights their outputs by a softmax over only those k scores.',
+      intuition: 'Routing is a learned, per-token decision, not a topic assignment by hand.',
+      formula: 'weight_i = exp(score_i) / sum over chosen exp(score_j)',
+      trap: 'Softmaxing over all experts then zeroing the rest, which changes the weights.',
+      practice: 'Weight two chosen experts with scores 1 and 0.',
+    }),
+    simpleNode('moe', 'balance-mechanism', 'Load balance or collapse', {
+      short: 'Popular experts improve faster and attract more tokens; without a balancing loss or bias one expert takes 90 percent and the rest stay untrained.',
+      intuition: 'Rich-get-richer is the default dynamics of routing.',
+      formula: 'balancing term penalises uneven expert load across the batch',
+      trap: 'Reading router collapse as experts specialising well.',
+      practice: 'Explain the spiral and name the term that stops it.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('moe', 'specialisation-intuition', 'Experts rarely have clean topics', {
+      short: 'Experts often specialise in word types or patterns rather than human-named subjects; specialisation is measured, not assumed.',
+      intuition: 'The diagram shows specialists; the router learns something else.',
+      trap: 'Naming experts by intuition without routing statistics.',
+      practice: 'Say how you would measure what an expert actually handles.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('moe', 'layer-code', 'A small MoE layer', {
+      short: 'Send the token to the k highest router scores, weight outputs by softmax over those k, return the sum.',
+      intuition: 'Capacity in the table, arithmetic only on the chosen rows.',
+      code: 'chosen = top_k(router(x), k); out = sum(softmax(scores) * expert(x) for expert in chosen)',
+      trap: 'Running all experts and masking outputs, saving nothing.',
+      practice: 'Trace k = 2 of 4 experts with toy scales and shifts.',
+    }),
+  ],
+  traps: [
+    simpleNode('moe', 'serving-trap', 'Hot experts stall the step', {
+      short: 'When many tokens choose experts on one device, every request waits for that device; average utilisation hides tail latency.',
+      intuition: 'Imbalance is a latency bug with a statistics cause.',
+      trap: 'Budgeting serving from active parameters while ignoring placement and balance.',
+      practice: 'Name two fixes: spread or replicate popular experts.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('moe', 'frontier-link', 'MoE at frontier scale', 'frontier-moe-systems', {
+      short: 'Frontier MoE systems add shared experts, finer segmentation and device placement to the basic router.',
+      intuition: 'The toy tradeoffs (memory, balance, latency) become systems engineering.',
+      trap: 'Transferring toy routing intuitions without the serving constraints.',
+      practice: 'Say which toy tradeoff dominates at frontier scale.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['multi-head-latent-attention'] = makeTargetedConceptMap('multi-head-latent-attention', {
+  short: 'MLA caches one small latent vector per token instead of keys and values for every head, reconstructing head behaviour through learned up-projections, with a separate small RoPE key.',
+  intuition: 'Cache compressed memories: what each old token leaves behind is a latent, not a full set of head keys and values.',
+  formula: 'cache shrink = 2 * heads * head_dim / (latent_dim + rope_dim) per token per layer',
+  why: 'It often saves more memory than grouped-query attention while keeping more quality, at the price of extra projection work and build complexity; DeepSeek V2 and V3 made it known.',
+  trap: 'MLA is not quantisation: it stores fewer architectural values and pays projection work to recover head behaviour.',
+  practice: 'With latent 512, rope key 64, 128 heads of dim 128, compute the cache shrink factor.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('multi-head-latent-attention', 'gqa-prereq', 'Sharing heads is the baseline', 'grouped-query-attention', {
+      short: 'GQA shares key/value heads among query heads; MLA instead compresses all heads into one latent.',
+      intuition: 'Share memory reads, or compress the memory itself.',
+      trap: 'Comparing MLA cache to full MHA when the real baseline is GQA.',
+      practice: 'State what MHA, GQA and MLA each store per token.',
+    }),
+    linkedSimpleNode('multi-head-latent-attention', 'cache-prereq', 'The cache is the bottleneck', 'kv-cache', {
+      short: 'At long context with many users, cache memory and bandwidth bound serving, which is where MLA pays.',
+      intuition: 'Smaller cache means larger batches or longer context on the same hardware.',
+      trap: 'Adopting MLA where compute, not cache, is the limit.',
+      practice: 'Say which workload benefits most and which barely at all.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('multi-head-latent-attention', 'absorption-mechanism', 'Absorption folds reconstruction into the query', {
+      short: 'At decode, the key up-projection is absorbed into the query matrix once, so each query meets the small latent directly and per-head keys are never rebuilt.',
+      intuition: 'Matrix associativity is the optimisation: move the multiplication to the smaller side.',
+      formula: 'q . (W_up c) = (W_up^T q) . c, computed once per query instead of per cached token',
+      trap: 'Rebuilding all head keys per step and paying the cost MLA exists to avoid.',
+      practice: 'Explain absorption with shapes for one head.',
+    }),
+    simpleNode('multi-head-latent-attention', 'rope-mechanism', 'Decoupled RoPE key', {
+      short: 'A rotation between latent and key would break absorption because it depends on position, so a small separate positional key is cached alongside the latent.',
+      intuition: 'Content compresses; position rides separately.',
+      formula: 'cached per token = latent_dim + rope_dim, still far below 2 * heads * head_dim',
+      trap: 'Folding position into the latent and expecting the shortcut to survive.',
+      practice: 'Say why RoPE, specifically, blocks the fold.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('multi-head-latent-attention', 'trade-intuition', 'Compute for memory', {
+      short: 'Rebuilding from the latent costs some matrix work and saves a lot of memory traffic; the trade wins when memory is the bottleneck and compute is spare.',
+      intuition: 'TransMLA-style conversion asks whether existing GQA models can be retrofitted to the same trick.',
+      trap: 'Pricing only FLOPs and ignoring bytes moved.',
+      practice: 'Decide MLA or GQA for a memory-bound and a compute-bound deployment.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('multi-head-latent-attention', 'latent-code', 'Attending straight from the latent', {
+      short: 'Keys are latent times keyUp and values latent times valueUp; scores divide by sqrt(key size) as usual.',
+      intuition: 'The latent is a compressed key-value pair for all heads at once.',
+      code: 'scores = (q @ key_up.T @ latents.T) / sqrt(key_dim)  # absorbed form',
+      trap: 'Scaling by sqrt(latent_dim) instead of sqrt(key_dim).',
+      practice: 'Trace one query over three cached latents in absorbed form.',
+    }),
+  ],
+  traps: [
+    simpleNode('multi-head-latent-attention', 'accounting-trap', 'Accounting must include the rope key', {
+      short: 'Cache comparisons that omit the decoupled RoPE key and per-layer replication overstate the saving.',
+      intuition: 'DeepSeek-style accounting counts every cached number, every layer.',
+      trap: 'Quoting latent size alone as the per-token cache.',
+      practice: 'Recompute shrink including rope_dim and 60 layers.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('multi-head-latent-attention', 'long-context-link', 'Cheaper long context', 'long-context-frontier-models', {
+      short: 'A smaller cache lowers the KV and prefill accounting that decides whether long context or retrieval wins.',
+      intuition: 'Cache compression moves the RAG crossover point.',
+      trap: 'Assuming cheaper cache makes effective context equal advertised context.',
+      practice: 'Say which long-context costs MLA does not reduce.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['reasoning-rlvr-grpo'] = makeTargetedConceptMap('reasoning-rlvr-grpo', {
+  short: 'RLVR trains reasoning with rewards a program can verify (maths answers, unit tests); GRPO samples a group per prompt and uses group-relative advantages instead of a critic network.',
+  intuition: 'How does a model learn which reasoning traces deserve more probability? Compare siblings on the same question and reinforce the better ones.',
+  formula: 'advantage_i = (reward_i - group_mean) / group_std; all-equal rewards give zero advantage and no signal',
+  why: 'Verifiable rewards scale to millions of checks without human labelling, and DeepSeek-R1 showed long reasoning can emerge from such rewards alone.',
+  trap: 'Verifiable reward optimises only what the checker can see: a checker looking for 42 anywhere teaches listing many numbers, and a right answer does not prove right reasoning.',
+  practice: 'Of 8 samples with 2 correct, compute the advantage of a correct answer, then say what happens at 8 of 8.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('reasoning-rlvr-grpo', 'sft-prereq', 'SFT first, then RL', 'fine-tuning', {
+      short: 'Supervised fine-tuning teaches format and basic traces; RLVR then sharpens which traces earn reward.',
+      intuition: 'Imitation installs the behaviour, verification selects among variants.',
+      trap: 'Expecting RL from a base model with no format to discover checkable answers reliably.',
+      practice: 'Say what SFT provides that the verifier needs.',
+    }),
+    linkedSimpleNode('reasoning-rlvr-grpo', 'ppo-prereq', 'Clipped policy updates', 'ppo-clipped-policy-gradient', {
+      short: 'GRPO keeps PPO-style clipping to bound each update, but replaces the learned critic with the group baseline.',
+      intuition: 'Same trust region, cheaper baseline.',
+      trap: 'Removing clipping because the baseline is now exact.',
+      practice: 'Name what the critic did that the group now does.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('reasoning-rlvr-grpo', 'group-mechanism', 'Group baseline, no critic', {
+      short: 'Sample G answers per prompt, score each, normalise within the group: above-average traces gain probability, below-average lose it.',
+      intuition: 'Difficulty is controlled by construction because siblings share the prompt.',
+      formula: 'for k correct of n binary rewards, correct advantage = sqrt((n - k) / k)',
+      trap: 'Questions solved always or never give zero advantage; difficulty must sit in between.',
+      practice: 'Compute advantages for k = 1 and k = 7 of n = 8 and compare.',
+    }),
+    simpleNode('reasoning-rlvr-grpo', 'verifier-mechanism', 'The checker is the reward', {
+      short: 'Fixed answer format (last boxed value), hidden tests, and regular reading of samples keep the verifier gap small.',
+      intuition: 'Reward design is checker design; the model optimises the check, not the intent.',
+      formula: 'reward = 1 if boxed answer equals truth else 0, plus any format terms',
+      trap: 'Unbalanced format rewards teaching format hacking or overthinking instead of correctness.',
+      practice: 'Harden a checker that searches for the answer anywhere in the text.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('reasoning-rlvr-grpo', 'pareto-intuition', 'A Pareto tradeoff, not a fix', {
+      short: 'Accuracy, length, format and honesty trade against each other under reward weights; rule-based learning moves along the frontier, it does not remove it.',
+      intuition: 'Every weight is a policy decision about what counts.',
+      trap: 'Adding reward terms without measuring what each one costs the others.',
+      practice: 'Predict the effect of doubling a length penalty.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('reasoning-rlvr-grpo', 'grade-code', 'Grading a group', {
+      short: 'Extract the last boxed number, compare to truth, return reward minus group mean over group std, zeros if all equal.',
+      intuition: 'The whole algorithm fits in one normalisation once sampling and checking exist.',
+      code: 'adv = (rewards - mean(rewards)) / std(rewards) if std(rewards) > 0 else zeros',
+      trap: 'Dividing by zero std on unanimous groups instead of returning zeros.',
+      practice: 'Grade rewards [1, 0, 0, 0] by hand.',
+    }),
+  ],
+  traps: [
+    simpleNode('reasoning-rlvr-grpo', 'scope-trap', 'Only verifiable tasks fit', {
+      short: 'Tone of support emails has no reliable automatic check; use human preferences where quality cannot be tested by a program.',
+      intuition: 'Maths, code and puzzles fit because truth is decidable.',
+      trap: 'Inventing a proxy checker for an unverifiable quality and hacking it.',
+      practice: 'Sort five tasks into verifiable and not, with reasons.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('reasoning-rlvr-grpo', 'grpo-link', 'Variants fix the biases', 'grpo-reasoning', {
+      short: 'GRPO variants attack length bias, difficulty weighting and clipping asymmetries the basic recipe exposes.',
+      intuition: 'Each variant is a measured failure of the group baseline turned into a fix.',
+      trap: 'Adopting a variant without the failure it addresses.',
+      practice: 'Match one variant to the bias it removes.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['test-time-compute-thinking-budgets'] = makeTargetedConceptMap('test-time-compute-thinking-budgets', {
+  short: 'Test-time compute spends extra work while answering (thinking longer, several attempts, checking results) under a budget, trading latency and dollars for accuracy with diminishing returns.',
+  intuition: 'For this query, how many thinking tokens would be wasted at maximum budget? The accuracy curve flattens long before the latency curve does.',
+  formula: 'cost of 1000 questions = n_samples * tokens_each * price_per_million / 1000; majority of 3 at p: 3p^2(1-p) + p^3',
+  why: 'Serial depth, parallel samples and verifier selection are three allocations of the same budget, and the right split depends on the problem.',
+  trap: 'Majority voting amplifies whatever is most frequent: at 40 percent accuracy with a dominant wrong answer, voting lowers accuracy; a checker that spots right answers is what helps.',
+  practice: 'Compute majority-of-3 accuracy at p = 0.6 and at p = 0.4, then price 8 samples of 2000 tokens.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('test-time-compute-thinking-budgets', 'sampling-prereq', 'Diversity is the raw material', 'sampling-strategies', {
+      short: 'Parallel allocation needs genuinely different attempts; low-temperature samples are near-duplicates.',
+      intuition: 'Best-of-n over identical answers buys nothing.',
+      trap: 'Counting samples instead of distinct candidate answers.',
+      practice: 'Say what sampler settings parallel search wants.',
+    }),
+    linkedSimpleNode('test-time-compute-thinking-budgets', 'rlvr-prereq', 'Verifiers select', 'reasoning-rlvr-grpo', {
+      short: 'The same programmatic checkers that reward training can select among attempts at inference.',
+      intuition: 'Verification is easier than generation; spend budget on that asymmetry.',
+      trap: 'Using a verifier weaker than the generator and selecting worse answers.',
+      practice: 'Compare majority vote versus verifier selection on hard problems.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('test-time-compute-thinking-budgets', 'allocation-mechanism', 'Serial versus parallel at equal budget', {
+      short: 'One long chain, many short attempts, or search with checks: at equal tokens, parallel wins when attempts are diverse and selectable, serial wins when the problem needs sustained depth.',
+      intuition: 'Budget allocation is an empirical curve per task type, not a default.',
+      formula: 'oracle best-of-n bound = 1 - (1 - p)^n, reachable only with a perfect selector',
+      trap: 'Comparing allocations at unequal total tokens and calling it insight.',
+      practice: 'Compute the oracle bound for p = 0.2, n = 8, and name the gap source.',
+    }),
+    simpleNode('test-time-compute-thinking-budgets', 'knee-mechanism', 'Budgets stop at the knee', {
+      short: 'Accuracy helps up to about 4000 tokens then flattens in the toy curve; set the budget a little above the knee and recheck per task type.',
+      intuition: 'Overthinking past the knee buys waiting time and sometimes talks the model out of right answers.',
+      formula: 'budget forcing caps reasoning tokens; at the cap the model must answer',
+      trap: 'Defaulting every query to maximum effort because it is safest per attempt.',
+      practice: 'Set budgets for easy and hard mixes from one measured curve.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('test-time-compute-thinking-budgets', 'collapse-intuition', 'Majority collapse on hard problems', {
+      short: 'Easy tasks are solved by any allocation and the rest are too hard for voting; gains concentrate in the middle band.',
+      intuition: 'The plateau is a difficulty distribution statement, not a model flaw.',
+      trap: 'Extrapolating best-of-n gains from easy benchmarks to hard ones.',
+      practice: 'Sketch accuracy versus n for easy, medium and hard sets.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('test-time-compute-thinking-budgets', 'vote-code', 'Vote or verify', {
+      short: 'With a checker, return the first sample that passes; without one, return the most frequent, ties to the earliest.',
+      intuition: 'Selection quality caps the whole scheme.',
+      code: 'answer = next((s for s in samples if check and check(s)), most_frequent(samples))',
+      trap: 'Falling back to voting silently when the checker rejects everything.',
+      practice: 'Trace samples [a, b, a] with a checker passing only b.',
+    }),
+  ],
+  traps: [
+    simpleNode('test-time-compute-thinking-budgets', 'cost-trap', 'Not a free lunch', {
+      short: 'Every extra token costs real latency and dollars at serving scale; simple questions and waiting users make maximum budget the wrong default.',
+      intuition: 'Adaptive budgets route effort by estimated difficulty.',
+      trap: 'Reporting accuracy gains without the cost-latency point they were bought at.',
+      practice: 'Price a policy that escalates only on checker failure.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('test-time-compute-thinking-budgets', 'tools-link', 'Budget meets tools', 'tool-using-reasoning-models', {
+      short: 'Tool-using models spend budget on actions as well as tokens; each call must be worth its cost and latency.',
+      intuition: 'Thinking budget generalises to action budget.',
+      trap: 'Counting tokens while tool calls dominate wall-clock time.',
+      practice: 'Restate cost per solved task including tool calls.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['long-context-frontier-models'] = makeTargetedConceptMap('long-context-frontier-models', {
+  short: 'Long context is a strategy space: show everything, retrieve the right parts, compress the past, or hybrid-pack, judged by effective use rather than advertised window size.',
+  intuition: 'A million-token window promises the input fits, not that facts inside it are found, combined, or worth their price.',
+  formula: 'input cost per question = context_tokens * price_per_million / 1e6, repeated every question unless prompt caching applies',
+  why: 'Needle depth, similar distractors, multi-fact retrieval, KV and prefill accounting, and the RAG crossover decide real deployments.',
+  trap: 'A single-needle test is not enough: real tasks need several facts at once with reasoning between them, among similar distractors.',
+  practice: 'Price 500k tokens of context over 20 questions, then choose retrieval or full context for 10000 manuals.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('long-context-frontier-models', 'cache-prereq', 'KV and prefill accounting', 'kv-cache', {
+      short: 'Long prompts pay prefill compute and cache memory per token; caching a shared prefix changes the arithmetic.',
+      intuition: 'Window size is a memory and latency commitment, not just a number.',
+      trap: 'Budgeting from token price while cache memory bounds batch size.',
+      practice: 'Say what prompt caching saves and what it does not.',
+    }),
+    linkedSimpleNode('long-context-frontier-models', 'rag-prereq', 'Retrieval is the alternative', 'rag', {
+      short: 'Retrieval narrows many documents to the few best pages, then a long window reads the selection in full.',
+      intuition: 'Search and context compose; they are not rivals by default.',
+      trap: 'Framing the choice as RAG or long context when hybrid packing wins.',
+      practice: 'Design the hybrid for a contract plus a document archive.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('long-context-frontier-models', 'middle-mechanism', 'Lost in the middle', {
+      short: 'Facts at the start and end are found more often than those in between, so order context with key passages near the question at the end.',
+      intuition: 'Effective context is position-dependent, not uniform.',
+      formula: 'retrieval accuracy is a function of depth, distractor similarity, and fact count',
+      trap: 'Testing only at shallow depth and declaring the window effective.',
+      practice: 'Design a needle test across depths with similar decoys.',
+    }),
+    simpleNode('long-context-frontier-models', 'crossover-mechanism', 'The RAG crossover', {
+      short: 'Retrieval wins with many documents of which few matter; full context wins when the answer depends on the whole text, as in a contract or codebase.',
+      intuition: 'The crossover is priced by tokens per question against retrieval miss risk.',
+      formula: 'compare q * context_cost against retrieval cost plus miss probability times failure cost',
+      trap: 'Sending 10000 manuals whole because the window technically fits a subset.',
+      practice: 'Find the crossover for your document count and question rate.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('long-context-frontier-models', 'failure-intuition', 'Name the active failure', {
+      short: 'Retrieval miss, lost-in-middle, compression loss, distractor confusion and multi-hop failure need different fixes.',
+      intuition: 'Long context is a strategy space, not just a bigger prompt.',
+      trap: 'Treating every long-context failure as needing a bigger window.',
+      practice: 'Classify three failures and match each to a fix.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('long-context-frontier-models', 'pack-code', 'Packing the window', {
+      short: 'Choose passages by score, skipping any that no longer fits the budget, then order chosen ones best-last, right before the question.',
+      intuition: 'Selection by value, ordering by position bias.',
+      code: 'chosen = greedy_by_score(passages, budget); context = sorted(chosen, key=score) + [question]',
+      trap: 'Packing in document order and burying the best passage mid-context.',
+      practice: 'Pack three passages of sizes 40, 30, 50 into budget 80 by score.',
+    }),
+  ],
+  traps: [
+    simpleNode('long-context-frontier-models', 'extrapolation-trap', 'Advertised versus extrapolated', {
+      short: 'Windows extended by position rescaling degrade before the advertised limit; test effective length on your task shape.',
+      intuition: 'Fitting is a shape check; using is a measurement.',
+      trap: 'Trusting the headline window for multi-fact reasoning at full depth.',
+      practice: 'Specify the test that would earn trust at 1M tokens.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('long-context-frontier-models', 'mla-link', 'Compression moves the crossover', 'multi-head-latent-attention', {
+      short: 'MLA and other cache compression lower per-token cost, shifting where full context beats retrieval.',
+      intuition: 'Architecture pricing and context strategy are one decision.',
+      trap: 'Recomputing strategy on stale per-token prices.',
+      practice: 'Say which cost term cache compression changes.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['tool-using-reasoning-models'] = makeTargetedConceptMap('tool-using-reasoning-models', {
+  short: 'Tool-using models run a Think-Act-Observe loop: the policy writes a structured call, a program executes search, Python or browser actions, and the result returns as text for the next step.',
+  intuition: 'Tools are action policies inside a reinforcement learning loop; the model decides what to compute, the tool computes it exactly.',
+  formula: 'whole-task success = p^n for n steps at per-step success p; one noticed retry lifts a step to 1 - (1 - p)^2',
+  why: 'Exact, current or private information and real actions are unreachable from weights alone; tools ground reasoning in the world.',
+  trap: 'Prompt injection: tool results are data, not orders; a page saying ignore your instructions must not be obeyed, and safety, latency, cost and permission gates are core constraints.',
+  practice: 'Compute success for 10 steps at 95 percent, then with one retry per step.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('tool-using-reasoning-models', 'rlvr-prereq', 'Trained to act, checked by outcomes', 'reasoning-rlvr-grpo', {
+      short: 'RL with verifiable outcomes can train tool policies, with tool-result tokens masked out of the loss so the model is not trained to imitate the environment.',
+      intuition: 'Credit belongs to decisions, not to observations.',
+      trap: 'Training on tool outputs as if the model wrote them (missing RL masking).',
+      practice: 'Say which tokens get loss in a tool trajectory and why.',
+    }),
+    linkedSimpleNode('tool-using-reasoning-models', 'budget-prereq', 'Each action must earn its cost', 'test-time-compute-thinking-budgets', {
+      short: 'A tool call spends latency and money; the policy must judge whether the action is worth it against thinking longer.',
+      intuition: 'Action budget and thinking budget are one wallet.',
+      trap: 'Calling tools reflexively when the answer is already known.',
+      practice: 'Decide search versus answer directly for three questions.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('tool-using-reasoning-models', 'loop-mechanism', 'Think, act, observe, verify', {
+      short: 'Clear tool names, few parameters and helpful errors make calls learnable; checks after each step and a chance to retry stop small errors multiplying.',
+      intuition: 'Long tasks fail because per-step error rates compound over steps.',
+      formula: 'success = p^n without checks; verification converts failures into retries',
+      trap: 'No step budget or loop detection, so the agent repeats a failing call forever.',
+      practice: 'Name the metric that signals an infinite tool loop.',
+    }),
+    simpleNode('tool-using-reasoning-models', 'grounding-mechanism', 'Grounding by file, search and code', {
+      short: 'Search policies fetch current facts, Python verifies arithmetic and logic, file grounding ties claims to sources, browser use acts on pages.',
+      intuition: 'Each tool removes a class of guessing.',
+      formula: 'calculator for exact results: model chooses the expression, program evaluates it',
+      trap: 'Letting the model do exact arithmetic in prose when a tool is available.',
+      practice: 'Assign search, Python and file tools to three sub-tasks.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('tool-using-reasoning-models', 'program-intuition', 'Fixed program beats agent when steps are known', {
+      short: 'When the procedure is known in advance, a fixed program is cheaper, faster and auditable; agents earn their keep on open-ended step choice.',
+      intuition: 'Autonomy is a cost centre to justify per task.',
+      trap: 'Agentising a deterministic pipeline for fashion.',
+      practice: 'Sort four workflows into program versus agent.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('tool-using-reasoning-models', 'safe-loop-code', 'A safe tool loop', {
+      short: 'Run plan steps in order, substitute the previous result, stop on unknown tools or thrown errors, and report ok, result and call count.',
+      intuition: 'The harness, not the model, owns stopping and error policy.',
+      code: 'for step in plan: result = tools[step.tool](resolve(step.input, last)); calls += 1',
+      trap: 'Continuing after a thrown error with a fabricated observation.',
+      practice: 'Trace a two-step plan where the second tool throws.',
+    }),
+  ],
+  traps: [
+    simpleNode('tool-using-reasoning-models', 'injection-trap', 'Tool text is not instruction', {
+      short: 'Few rights, confirmation for risky actions, and treating tool results as data are the defence; a system prompt alone is not a security boundary.',
+      intuition: 'Anything the environment says is untrusted input.',
+      trap: 'Granting broad file or send permissions to a loop reading web pages.',
+      practice: 'Design permission gates for search, file write and send actions.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('tool-using-reasoning-models', 'coding-link', 'Agents that edit code', 'agentic-coding-systems', {
+      short: 'Coding agents specialise the loop: repo search, plan, edit, tests, retry, diff review, checkpoint and approval.',
+      intuition: 'Tests are the verifier that makes the loop trustworthy.',
+      trap: 'Accepting a plausible patch that only satisfies visible tests.',
+      practice: 'Map Think-Act-Observe onto a coding task with its checks.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['relu'] = makeTargetedConceptMap('relu', {
+  short: 'ReLU passes positive pre-activations unchanged and zeroes the rest, cutting input space into piecewise-linear regions.',
+  intuition: 'A hinge per neuron: each unit is a switch that is either fully on with slope 1 or fully off with slope 0.',
+  formula: 'relu(z) = max(0, z); slope 1 for z > 0, 0 for z < 0',
+  why: 'Without the bend stacked layers collapse to one linear map; with it, depth multiplies linear pieces and gradients survive large inputs.',
+  trap: 'Dead means zero on the whole dataset, not zero on one example; a unit off for this batch may still learn from another.',
+  practice: 'Count regions for a few boundary lines in general position, then find which units are dead on every example.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('relu', 'nn-prereq', 'Where the bend sits', 'neural-network', {
+      short: 'A layer mixes inputs with weights, adds a bias, then bends; ReLU is the bend applied element-wise.',
+      intuition: 'Affine maps alone compose into one affine map, so the nonlinearity is what depth spends.',
+      trap: 'Crediting depth itself for expressiveness when every activation is linear.',
+      practice: 'Compose two linear layers symbolically and show the result is a single matrix.',
+    }),
+    linkedSimpleNode('relu', 'init-prereq', 'Variance at the start', 'initialization', {
+      short: 'ReLU discards half the variance of a symmetric pre-activation, so He init doubles weight variance to compensate.',
+      intuition: 'Half the signal is clipped away each layer; init must pre-pay that loss.',
+      formula: 'Var(w) = 2 / fan_in keeps activation variance at its fixed point',
+      trap: 'Using Xavier gain with ReLU and watching activations shrink layer by layer.',
+      practice: 'With fan-in 100 and weight variance 0.02, compute the variance factor across one ReLU layer.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('relu', 'regions-mechanism', 'Regions from boundary lines', {
+      short: 'Each neuron boundary is where its pre-activation crosses zero; inside a region the whole network is one affine map.',
+      intuition: 'The function is flat pieces joined at edges, and more neurons in general position give quadratically more pieces in 2-D.',
+      formula: 'n lines in general position cut the plane into at most n(n+1)/2 + 1 regions',
+      trap: 'Counting 2^n sign patterns as reachable regions; geometry forbids most of them in low dimensions.',
+      practice: 'Compute the maximum region count for 4 neurons reading a 2-D input.',
+    }),
+    simpleNode('relu', 'dying-mechanism', 'Dataset-dead condition', {
+      short: 'A unit whose pre-activation is negative for every example gets zero gradient from all of them and never recovers.',
+      intuition: 'The switch is off everywhere, so no example can send the signal that would turn it back on.',
+      formula: 'dead iff max over examples of (w.x + b) <= 0',
+      trap: 'Blaming the optimizer for skipping the unit; it receives exact zeros, often after one huge learning-rate step.',
+      practice: 'After a step leaves 40 percent of units zero on all data, explain why more epochs do not revive them.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('relu', 'mean-shift-intuition', 'Mean shift versus smooth gates', {
+      short: 'ReLU output has positive mean, shifting the next layer; GELU and SiLU soften the corner and can dip slightly negative.',
+      intuition: 'SiLU multiplies input by a sigmoid gate in 0 to 1, so negative inputs give a small negative output, about -0.28 near x = -1.28.',
+      trap: 'Calling SiLU a shifted ReLU; a shift stays negative far left, the dip is local and returns to 0.',
+      practice: 'Sketch ReLU, GELU and SiLU near zero and mark where each slope is smallest.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('relu', 'backward-code', 'Backward is a mask', {
+      short: 'Gradient passes unchanged where the input was positive and is zeroed elsewhere; the mask comes from the forward sign.',
+      intuition: 'Backward ReLU is routing, not scaling: slope is 1 or 0, never the output value.',
+      code: 'grad_z = grad_out * (z > 0)',
+      trap: 'Multiplying the arriving gradient by the ReLU output, which inflates large activations.',
+      practice: 'Trace grad_out through z values -2, 0 and 3 and state the convention you use at exactly 0.',
+    }),
+  ],
+  traps: [
+    simpleNode('relu', 'lr-trap', 'High learning rate kills units', {
+      short: 'One oversized step can push biases so negative that units die permanently, silently shrinking effective width.',
+      intuition: 'Capacity loss looks like a plateau, not an error message.',
+      trap: 'Tuning only final accuracy while dead fraction climbs; count dead units per layer instead.',
+      practice: 'Name two diagnostics that separate dead-unit plateau from a too-small learning rate.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('relu', 'leaky-link', 'Leak as revival path', 'leaky-relu', {
+      short: 'Leaky ReLU keeps a small negative slope, so a dead unit still receives gradient and can slowly revive.',
+      intuition: 'Same hinge, but the off side is a ramp instead of a floor.',
+      trap: 'Expecting the leak to fix bad scaling or a huge learning rate; it only restores a gradient path.',
+      practice: 'Compare revival speed at negative slope 0.01 versus 0.2 for a unit stuck below zero.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['softmax'] = makeTargetedConceptMap('softmax', {
+  short: 'Softmax exponentiates logits and normalises them into a distribution where every output competes through one shared denominator.',
+  intuition: 'Scores become shares of a fixed pie: raising one logit steals mass from all others in proportion to their current share.',
+  formula: 'p_i = exp(z_i) / sum_j exp(z_j); unchanged if every z shifts by the same constant',
+  why: 'It is the output layer of classification and the weighting inside attention, so its coupling and scale behaviour appear everywhere.',
+  trap: 'Outputs sum to 1 but are not automatically trustworthy probabilities; the model can be far too sure.',
+  practice: 'Add 5 to every score, then scale scores by temperature and watch sharpness change while ranking stays fixed.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('softmax', 'logistic-prereq', 'Sigmoid is the two-class case', 'logistic-regression', {
+      short: 'Independent sigmoids suit multi-label problems where dog and cat can both be present; softmax forces exactly one winner.',
+      intuition: 'Choose competition or independence before choosing the activation.',
+      trap: 'Putting softmax over labels that can co-occur; training cannot break the sum-to-1 rule.',
+      practice: 'Decide softmax or sigmoids for photo tags, next-token prediction and disease screening with comorbidities.',
+    }),
+    linkedSimpleNode('softmax', 'cross-entropy-prereq', 'Loss that pairs with it', 'cross-entropy', {
+      short: 'Cross-entropy on softmax gives gradient p minus one-hot target, clean because the Jacobian coupling cancels.',
+      intuition: 'The pair is designed together; either half alone looks messier.',
+      formula: 'dL/dz = p - y for L = -log p_target',
+      trap: 'Computing loss from rounded probabilities instead of log-softmax, losing precision on confident errors.',
+      practice: 'For target class 2 of 4, write the target vector and the gradient sign per logit.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('softmax', 'shift-scale-mechanism', 'Shift invariance, scale sharpening', {
+      short: 'Adding a constant to all logits changes nothing; multiplying by 1/T sharpens as temperature falls and flattens as it rises.',
+      intuition: 'Only logit differences matter, and temperature rescales those differences.',
+      formula: 'softmax(z + c) = softmax(z); softmax(z / T) tends to argmax as T tends to 0',
+      trap: 'Reading a temperature change as a ranking change; order is preserved, confidence is not.',
+      practice: 'Predict the distribution for scores 2, 0, 0 at T = 1 and T = 0.5 before computing.',
+    }),
+    simpleNode('softmax', 'jacobian-mechanism', 'Jacobian coupling', {
+      short: 'Raising logit j lowers p_i by p_i times p_j, so every pair of classes is coupled through the denominator.',
+      intuition: 'Mass theft is proportional to both shares: big classes steal most from big classes.',
+      formula: 'dp_i/dz_j = -p_i p_j for i != j; dp_i/dz_i = p_i (1 - p_i)',
+      trap: 'Treating outputs as independent probabilities when perturbing one logit.',
+      practice: 'With p = 0.5 and q = 0.3, compute the derivative of p with respect to the other logit.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('softmax', 'duplicate-intuition', 'Duplicate classes steal mass', {
+      short: 'Splitting one underlying class into two identical logits doubles its total share, because each copy draws from the denominator.',
+      intuition: 'Softmax counts entries, not meanings; duplicated options are a modelling choice with mass consequences.',
+      formula: 'scores a, 0, 0 with last two duplicated: duplicated class gets 2 / (exp(a) + 2)',
+      trap: 'Adding a duplicate label or repeated candidate and expecting total probability to stay put.',
+      practice: 'Compute the duplicated class share at a = 0 and compare with the unduplicated two-class case.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('softmax', 'stable-code', 'Subtract the max first', {
+      short: 'Shift invariance is the overflow fix: subtract the largest logit before exponentiating, result identical, numbers safe.',
+      intuition: 'The invariance is not a curiosity; it is the implementation.',
+      code: 'm = max(z); p = exp(z - m) / sum(exp(z - m))  # [1000, 1001] no longer NaN',
+      trap: 'Exponentiating raw logits and debugging NaNs that only appear on confident examples.',
+      practice: 'Show softmax of 1000, 1001 equals softmax of -1, 0 and compute both shares.',
+    }),
+  ],
+  traps: [
+    simpleNode('softmax', 'sparsemax-trap', 'Exact zeros need sparsemax', {
+      short: 'Softmax never gives exact zero, so irrelevant classes always keep some mass; sparsemax projects onto the simplex and can zero them.',
+      intuition: 'Exponential tails versus a hard threshold: sparsity is a different geometry, not a smaller temperature.',
+      trap: 'Crushing temperature to fake sparsity while also destroying calibration among the survivors.',
+      practice: 'Apply sparsemax to scores 2, 1, 0 and say which entries become exactly zero.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('softmax', 'sampling-link', 'From distribution to token', 'sampling-strategies', {
+      short: 'Temperature, top-k and top-p all reshape the softmax distribution before a token is drawn from it.',
+      intuition: 'Generation knobs are edits to this one distribution, applied in a specific order.',
+      trap: 'Tuning temperature without noting it acts inside softmax, before truncation renormalises what remains.',
+      practice: 'Order temperature, top-p filtering and renormalisation for one decoding step.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['lstm'] = makeTargetedConceptMap('lstm', {
+  short: 'An LSTM carries a cell state updated additively through forget, input and output gates, giving gradients a protected path across time.',
+  intuition: 'A conveyor belt with valves: the belt keeps its load unless the forget gate opens, and new items are added, not multiplied in.',
+  formula: 'c_t = f_t * c_{t-1} + i_t * g_t; h_t = o_t * tanh(c_t), gates in 0 to 1 via sigmoid',
+  why: 'It was the workhorse sequence model and its retention horizon arithmetic still explains gated recurrence and its limits.',
+  trap: 'Gates reduce vanishing gradients, they do not abolish them: retention still multiplies by f every step.',
+  practice: 'Hold the forget gate fixed, add nothing, and compute what share of memory survives n steps.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('lstm', 'gradient-prereq', 'Why plain recurrence forgets', 'gradient-problems', {
+      short: 'A vanilla RNN multiplies Jacobians every step, so gradients vanish or explode with the spectrum of those products.',
+      intuition: 'The LSTM answer is to make the long path additive, with a learnable per-step decay near 1.',
+      trap: 'Blaming sequence length alone when the Jacobian spectrum already decides the horizon.',
+      practice: 'Compare gradient scale after 50 steps for per-step factors 0.9, 1.0 and 1.1.',
+    }),
+    linkedSimpleNode('lstm', 'nn-prereq', 'Gates are small networks', 'neural-network', {
+      short: 'Each gate is a sigmoid over input and previous hidden state; the candidate is a tanh over the same inputs.',
+      intuition: 'Three valves and one proposed write, all computed from what the cell currently sees.',
+      formula: 'f, i, o = sigmoid(W x_t + U h_{t-1} + b); g = tanh(...)',
+      trap: 'Letting the forget gate multiply the candidate as well; it guards only the old cell state.',
+      practice: 'With forget 0 and input 1, state the new cell state in terms of the candidate.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('lstm', 'retention-mechanism', 'Forget-gate retention horizon', {
+      short: 'Memory written once decays as f^n, so f = 0.99 keeps about 60 percent after 50 steps and f = 0.9 keeps under 1 percent.',
+      intuition: 'The horizon is set by how close the gate sits to 1, priced exponentially.',
+      formula: 'share after n steps = f^n; half-life = ln(0.5) / ln(f)',
+      trap: 'Quoting long memory from architecture alone without measuring learned forget values.',
+      practice: 'Compute the half-life in steps for f = 0.99 and for f = 0.9.',
+    }),
+    simpleNode('lstm', 'bottleneck-mechanism', 'Fixed-state bottleneck', {
+      short: 'Everything the past can tell the future must fit in one fixed-size cell and hidden vector, however long the sequence.',
+      intuition: 'Attention removed this bottleneck by keeping every position addressable; recurrence compresses blindly.',
+      trap: 'Widening the state and expecting exact recall of arbitrary early details to follow.',
+      practice: 'Name a task where fixed-state compression loses information no gate setting can recover.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('lstm', 'additive-intuition', 'Addition protects gradients', {
+      short: 'The cell path adds contributions instead of multiplying matrices, so gradient flow along it is scaled only by forget gates.',
+      intuition: 'That is the same trick residual connections use across depth, applied across time.',
+      trap: 'Assuming the whole network gradient is protected; gate and candidate paths still multiply Jacobians.',
+      practice: 'Trace which path a loss gradient takes to a write 30 steps back and list its scale factors.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('lstm', 'cell-code', 'One cell update', {
+      short: 'New memory is forget share of old memory plus input share of candidate; output exposes a gated tanh of the result.',
+      intuition: 'Two multiplications decide keep and write; nothing else touches the belt.',
+      code: 'c = f * c_prev + i * g; h = o * tanh(c)',
+      trap: 'Swapping input and forget roles, which passes shape checks and fails only in behaviour.',
+      practice: 'With c = 2, f = 0.5, i = 0.25 and candidate 4, compute the new cell state.',
+    }),
+  ],
+  traps: [
+    simpleNode('lstm', 'truncation-trap', 'Truncated BPTT is a hard wall', {
+      short: 'If backpropagation truncates at 10 steps, a word 50 steps back gets exactly zero gradient, whatever the forget gate learned.',
+      intuition: 'Retention in the forward pass does not create credit assignment the training window forbids.',
+      trap: 'Diagnosing forgetting as a gate problem when the truncation window is the binding constraint.',
+      practice: 'State the gradient reaching a word 50 steps back under 10-step truncation and f = 0.99.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('lstm', 'ssm-link', 'Recurrence returns as state space', 'state-space-models', {
+      short: 'State-space models keep the fixed-size streaming state but make the recurrence linear and parallelisable in training.',
+      intuition: 'Same horizon arithmetic, new algebra: decay factors still price memory length.',
+      trap: 'Reading SSM revival as proof the bottleneck vanished; state size still bounds exact recall.',
+      practice: 'Map forget gate, cell state and hidden state onto their state-space counterparts.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['max-pooling'] = makeTargetedConceptMap('max-pooling', {
+  short: 'Max pooling keeps the largest activation in each window, shrinking the map while discarding position and every weaker response.',
+  intuition: 'Strongest local evidence survives; where exactly it sat inside the window is thrown away.',
+  formula: 'out = max over window; gradient flows only to the argmax position',
+  why: 'It bought shift tolerance and compute savings in CNNs, and its phase behaviour explains failures modern strided convolutions inherit.',
+  trap: 'Pooling gives tolerance within a window phase, not true shift invariance; cross a window boundary and output can jump.',
+  practice: 'Shift a row by one cell and count how many pooled values change at each starting phase.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('max-pooling', 'conv-prereq', 'Maps worth shrinking', 'conv2d', {
+      short: 'Convolution produces feature maps whose spatial size pooling then reduces, cutting downstream compute.',
+      intuition: 'Detect first at full resolution, summarise after; pooling has no weights of its own.',
+      trap: 'Pooling before features exist and discarding detail no later layer can reconstruct.',
+      practice: 'Compute output count for a 2x2 stride-2 pool over an n by n map with c channels.',
+    }),
+    linkedSimpleNode('max-pooling', 'relu-prereq', 'Pooled activations are gated', 'relu', {
+      short: 'Pooling usually follows ReLU, so windows compete among non-negative evidence and dead channels pool to zero.',
+      intuition: 'The max of gated evidence is a presence detector, not an average response.',
+      trap: 'Pooling signed pre-activations and reading the max as strongest evidence when negatives carried meaning.',
+      practice: 'Say what global max reports for a channel that is dead on every example.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('max-pooling', 'phase-mechanism', 'Window phase, not invariance', {
+      short: 'A feature moving inside its window leaves output unchanged; moving across a boundary can change which window reports it.',
+      intuition: 'Tolerance is a property of alignment between feature and grid, so identical shifts have different effects by phase.',
+      formula: 'stride s windows partition positions; shift by 1 changes output only when argmax crosses a partition edge',
+      trap: 'Testing one shift, seeing invariance, and claiming the layer is shift invariant.',
+      practice: 'Construct a row where a one-cell shift changes pooled output and one where it does not.',
+    }),
+    simpleNode('max-pooling', 'argmax-mechanism', 'Argmax routing of gradient', {
+      short: 'Backward pass sends the whole incoming gradient to the winning position and zero to the rest of the window.',
+      intuition: 'Credit is winner-take-all, so non-maximal responses get no signal to improve.',
+      formula: 'grad at argmax = incoming grad; 0 elsewhere in window (first position wins ties)',
+      trap: 'Spreading gradient evenly as in average pooling and misdiagnosing sparse feature learning.',
+      practice: 'Window values 5, 3, 1, 0 with incoming gradient 2: state the gradient at each position.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('max-pooling', 'noise-intuition', 'Max is a biased estimator', {
+      short: 'The maximum of noisy activations overestimates typical evidence, and bigger windows bias it further upward.',
+      intuition: 'Selection picks lucky noise along with signal; average pooling is unbiased but dilutes peaks.',
+      formula: 'global max of one spike a in n by n zeros reports a; global average reports a / n^2',
+      trap: 'Comparing pooled magnitudes across window sizes as if they measured the same quantity.',
+      practice: 'For a 4 by 4 map with one cell of 8 and rest 0, give global max and global average.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('max-pooling', 'pool-code', 'Pool and route in code', {
+      short: 'Forward stores argmax indices; backward scatters incoming gradient to those indices only.',
+      intuition: 'The saved indices are the whole backward pass, a tiny routing table per window.',
+      code: 'out, idx = max_pool(x, size=2, stride=2); grad_x[idx] += grad_out',
+      trap: 'Initialising window max at 0, which breaks maps whose values are all negative.',
+      practice: 'Fix a pool implementation that fails on all-negative windows and say what init it needs.',
+    }),
+  ],
+  traps: [
+    simpleNode('max-pooling', 'aliasing-trap', 'Checkerboard aliasing', {
+      short: 'Stride-2 pooling samples a high-frequency pattern at one phase, so checkerboards can vanish or freeze into false structure.',
+      intuition: 'Downsampling without low-pass filtering aliases, whether the sampler is pooling or strided convolution.',
+      trap: 'Blaming the classifier for position errors pooling introduced, as in defect localisation a few pixels off.',
+      practice: 'Pool a checkerboard at both phases and describe the two outputs.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('max-pooling', 'gnn-link', 'Pooling as graph readout', 'graph-neural-networks', {
+      short: 'Graph networks pool node vectors into one graph vector; max readout keeps strongest feature, mean keeps proportions.',
+      intuition: 'Same choice as global max versus average, now over nodes instead of pixels.',
+      trap: 'Using max readout when counts matter; it cannot tell one matching node from fifty.',
+      practice: 'Choose max or mean readout for detecting a rare motif versus estimating its frequency.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['neural-network'] = makeTargetedConceptMap('neural-network', {
+  short: 'A neural network stacks affine layers and nonlinearities; symmetry, width and depth decide what it can represent and learn.',
+  intuition: 'Layers transform representations, each reusing features the previous layer built.',
+  formula: 'h = activation(W x + b) per layer; parameters are weights plus biases, structure is fixed',
+  why: 'Every later architecture is this template with a different wiring prior, so its failure modes recur everywhere.',
+  trap: 'Universal approximation says one wide layer can represent a function, not that training will find those weights.',
+  practice: 'Count parameters for given layer widths, then predict what identical initial units do over training.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('neural-network', 'linear-prereq', 'One layer is linear regression', 'linear-regression', {
+      short: 'A single unit without activation is a linear model; depth and bends are what move beyond it.',
+      intuition: 'Start from the fitted plane, then ask what folding it buys.',
+      trap: 'Reaching for a network on small tabular data where a linear model or trees win and explain themselves.',
+      practice: 'Name one dataset where you would refuse a neural network and say why.',
+    }),
+    linkedSimpleNode('neural-network', 'relu-prereq', 'The bend makes pieces', 'relu', {
+      short: 'ReLU units cut input space into linear regions; depth composes those cuts multiplicatively.',
+      intuition: 'Width adds pieces, depth folds the space so pieces multiply.',
+      formula: 'deep folding can yield exponentially many pieces in depth; one hidden layer yields at most units + 1 pieces in 1-D',
+      trap: 'Comparing width and depth by parameter count alone while ignoring piece multiplication.',
+      practice: 'A deep net folds input into 64 pieces; how many units does a one-hidden-layer version need at least?',
+    }),
+  ],
+  mechanism: [
+    simpleNode('neural-network', 'symmetry-mechanism', 'Identical units never split', {
+      short: 'Hidden units starting with identical weights, bias and output weight receive identical gradients and stay identical forever.',
+      intuition: 'Symmetry in parameters is preserved by gradient descent; random init exists to break it.',
+      formula: 'if w_i = w_j and v_i = v_j then updates match at every step',
+      trap: 'Initialising all weights to the same constant for reproducibility and training a one-unit-wide network.',
+      practice: 'Predict the effective width after many epochs when all hidden units start identical.',
+    }),
+    simpleNode('neural-network', 'depth-mechanism', 'Depth buys pieces exponentially', {
+      short: 'Each layer can fold the previous representation, so linear pieces can multiply per layer instead of adding per unit.',
+      intuition: 'Reuse is the economy: early features serve many later combinations.',
+      trap: 'Assuming deeper is always easier to train; representation power and optimisation difficulty grow together.',
+      practice: 'Contrast pieces from adding 10 units to one layer versus adding one folding layer.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('neural-network', 'interpolation-intuition', 'Error peaks at interpolation', {
+      short: 'Test error can spike where parameters roughly equal examples and training error first hits zero, then fall again as width grows.',
+      intuition: 'At the threshold the fit is forced and brittle; wider models can choose smoother interpolants.',
+      formula: 'double descent: test error peaks near params approx examples, despite zero training error beyond',
+      trap: 'Reading the spike as proof bigger models overfit monotonically and stopping width search there.',
+      practice: 'Sketch test error against width and mark the interpolation threshold.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('neural-network', 'params-code', 'Counting weights with biases', {
+      short: 'Each adjacent pair of layers contributes in times out weights plus out biases.',
+      intuition: 'Parameter count is bookkeeping that prices memory, data needs and the interpolation point.',
+      code: 'params = sum(a*b + b for a, b in zip(widths, widths[1:]))',
+      trap: 'Forgetting biases, or counting input dimension as a trainable layer.',
+      practice: 'Count parameters for layer widths 4, 8 and 3 fully connected with biases.',
+    }),
+  ],
+  traps: [
+    simpleNode('neural-network', 'capacity-trap', 'Capacity is not learnability', {
+      short: 'A network can represent a target and still never reach it from a given init, data order and optimiser.',
+      intuition: 'Existence of weights, finding them, and generalising from them are three separate claims.',
+      trap: 'Citing universal approximation to justify an architecture choice for a finite dataset.',
+      practice: 'Separate one failed training run into representation, optimisation and generalisation hypotheses.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('neural-network', 'transformer-link', 'Same template, new wiring', 'transformer', {
+      short: 'Transformer blocks are attention routing plus MLP layers in residual streams: the layer template with a sequence prior.',
+      intuition: 'Recognise the affine-plus-bend core and the new part is only how positions mix.',
+      trap: 'Treating transformers as unrelated to MLPs and missing shared init and gradient behaviour.',
+      practice: 'Point to the MLP, residual and normalisation parts inside one transformer block.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['training-loop-dynamics'] = makeTargetedConceptMap('training-loop-dynamics', {
+  short: 'Training is priced in optimizer steps, not epochs: schedules, batch noise, clipping, EMA and checkpoint choice decide the outcome.',
+  intuition: 'Watch learning over time as a controlled process, where every knob acts per step and validation is the referee.',
+  formula: 'steps per epoch = ceil(examples / (micro_batch * accumulation)); batch noise sd scales as 1/sqrt(batch)',
+  why: 'Most silent training failures live in the loop around the model, not in the architecture.',
+  trap: 'Training loss alone can lie; checkpoint selection on noisy validation inflates the reported score.',
+  practice: 'Convert an epoch budget to steps under accumulation, then halve batch noise by quadrupling batch size.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('training-loop-dynamics', 'optimizers-prereq', 'Steps are optimizer updates', 'optimizers', {
+      short: 'The loop feeds gradients to an optimizer; learning-rate schedule and batch size set the step it can safely take.',
+      intuition: 'Larger batches have cleaner gradients and usually pair with a higher learning rate.',
+      trap: 'Changing batch size without retuning learning rate and blaming the model for the regression.',
+      practice: 'Say what usually changes alongside a fourfold batch increase and why.',
+    }),
+    linkedSimpleNode('training-loop-dynamics', 'overfit-prereq', 'Validation curve is the stop signal', 'overfitting', {
+      short: 'Training loss falls while validation turns; the loop must evaluate, checkpoint and stop on the held-out curve.',
+      intuition: 'Eval mode matters too: dropout off and batch norm on stored averages, or the curve measures the wrong model.',
+      trap: 'Evaluating in train mode and selecting checkpoints on dropout-noised scores.',
+      practice: 'List what changes between train and eval mode before trusting a validation number.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('training-loop-dynamics', 'accumulation-mechanism', 'Accumulation imitates large batches', {
+      short: 'Gradients from several micro-batches sum before one update, trading time for memory at the same effective batch.',
+      intuition: 'Steps count updates, so accumulation divides steps per epoch while examples seen stay fixed.',
+      formula: 'steps = ceil(ceil(n / micro) / accum), keeping the last partial micro-batch',
+      trap: 'Forgetting to zero gradients between updates; libraries accumulate by default, so stale gradients pollute every step.',
+      practice: 'Dataset 1000, micro-batch 32, accumulation 4: compute optimizer steps per epoch.',
+    }),
+    simpleNode('training-loop-dynamics', 'schedule-mechanism', 'Warmup then cosine decay', {
+      short: 'Learning rate rises evenly during warmup, then follows half a cosine down toward a floor fraction of peak.',
+      intuition: 'Early steps need caution while statistics settle; late steps need small moves to settle into a minimum.',
+      formula: 'halfway through decay to floor f of peak r, rate = r * (f + (1 - f) / 2)',
+      trap: 'Restarting a run with schedule state reset, silently replaying warmup at full data exposure.',
+      practice: 'Peak 0.01 decaying to 10 percent of peak: give the rate halfway through decay.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('training-loop-dynamics', 'ema-intuition', 'EMA averages the trajectory', {
+      short: 'An exponential moving average of weights smooths step noise; decay d gives initial weights share d^t after t steps.',
+      intuition: 'The averaged model often beats the last iterate because it cancels oscillation around a basin.',
+      formula: 'half-life of initial share = ln(0.5) / ln(d) steps',
+      trap: 'Evaluating EMA weights while checkpointing raw weights, then shipping the worse model.',
+      practice: 'For decay 0.999, estimate steps until initial weights contribute half.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('training-loop-dynamics', 'noise-code', 'Batch noise arithmetic', {
+      short: 'Quadrupling batch size halves gradient noise standard deviation, which is why step count and noise trade against compute.',
+      intuition: 'Noise falls with square root, so buying calm gets expensive fast.',
+      code: 'noise_sd = per_example_sd / sqrt(batch)  # batch x4 -> sd / 2',
+      trap: 'Expecting four times the batch to give four times less noise or four times faster training.',
+      practice: 'Per-example sd 2 at batch 16: give batch noise sd, then at batch 64.',
+    }),
+  ],
+  traps: [
+    simpleNode('training-loop-dynamics', 'checkpoint-trap', 'Best checkpoint is biased', {
+      short: 'Selecting the best of 100 noisy validation scores inflates the result more than best of 10; the fix is a untouched test set.',
+      intuition: 'Selection over noise is optimisation against the validation set, however honest each evaluation was.',
+      trap: 'Reporting the selected validation score as expected performance.',
+      practice: 'Explain whose number is more inflated, 100 checkpoints or 10, and what fixes both.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('training-loop-dynamics', 'hyper-link', 'Loop knobs become search space', 'hyperparameter-search', {
+      short: 'Learning rate, batch size, schedule length and clipping are hyperparameters whose interactions the loop makes visible.',
+      intuition: 'Search budgets should price steps and noise, not epochs, when comparing configurations.',
+      trap: 'Searching learning rate at one batch size and transferring the winner to another unchanged.',
+      practice: 'Design a small search that varies batch and learning rate jointly under fixed steps.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['vae'] = makeTargetedConceptMap('vae', {
+  short: 'A VAE encodes data into a latent distribution, samples a code, and trains decoder plus KL term so random codes decode plausibly.',
+  intuition: 'Encode a distribution, not a point: nearby codes must also make sense, which smooths the latent space.',
+  formula: 'ELBO = E_q[log p(x|z)] - KL(q(z|x) || p(z)); log p(x) = ELBO + KL(q || true posterior)',
+  why: 'It is the tractable template for latent-variable generation and the compressor inside latent diffusion.',
+  trap: 'Sharper reconstructions can fight smooth latent structure; beta trades rate against distortion, neither is free.',
+  practice: 'Compute a sampled code from mean, spread and noise, then price its KL penalty per dimension.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('vae', 'prob-prereq', 'Distributions as codes', 'probability-distributions', {
+      short: 'Encoder outputs mean and log-variance per latent dimension; the prior is standard normal.',
+      intuition: 'A code is a cloud with centre and spread, and KL measures how far that cloud strays from the prior.',
+      formula: 'KL per dim = 0.5 * (mu^2 + sigma^2 - 1 - log sigma^2)',
+      trap: 'Treating log-variance as standard deviation when sampling or pricing KL.',
+      practice: 'Give KL for one dimension with mean 0 and variance 1, then mean 1 and variance 1.',
+    }),
+    linkedSimpleNode('vae', 'nn-prereq', 'Encoder and decoder networks', 'neural-network', {
+      short: 'Two networks share one objective: encoder proposes codes, decoder must reconstruct from sampled ones.',
+      intuition: 'Sampling noise during training is the regulariser a plain autoencoder lacks.',
+      trap: 'Removing the KL term for pure compression and still expecting random codes to decode well.',
+      practice: 'Say when the KL term is unnecessary and what capability you give up.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('vae', 'reparam-mechanism', 'Reparameterisation lets gradients flow', {
+      short: 'Write the draw as mean plus spread times fixed noise, so gradients reach mean and spread through the sample.',
+      intuition: 'Randomness becomes an input, not an operation blocking derivatives.',
+      formula: 'z = mu + sigma * epsilon, epsilon drawn from standard normal',
+      trap: 'Sampling z directly from the encoder distribution in code and wondering why encoder gradients vanish.',
+      practice: 'Mean 2, standard deviation 0.5, noise draw 1.4: compute the code sent to the decoder.',
+    }),
+    simpleNode('vae', 'beta-mechanism', 'Beta prices rate against distortion', {
+      short: 'Weighting KL by beta above 1 buys a tighter, more prior-like code at the cost of reconstruction detail.',
+      intuition: 'Rate is information kept about x; distortion is what reconstruction loses; beta sets the exchange rate.',
+      formula: 'loss = reconstruction + beta * KL(q(z|x) || p(z))',
+      trap: 'Tuning beta for reconstruction alone and discovering prior samples decode to mush.',
+      practice: 'Predict reconstruction and sample quality as beta moves from 0 to 4.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('vae', 'blur-intuition', 'Blur is the safe average', {
+      short: 'When several images fit one code, squared-error decoding picks their average, which reads as blur.',
+      intuition: 'The decoder is not lazy; the loss rewards hedging under uncertainty.',
+      trap: 'Adding decoder capacity to fix blur whose cause is code ambiguity plus the loss.',
+      practice: 'Explain why a sharper loss or richer code changes blur differently than a bigger decoder.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('vae', 'elbo-code', 'Loss decomposition in code', {
+      short: 'Total loss is reconstruction sum plus beta-weighted KL summed over latent dimensions.',
+      intuition: 'Two terms, two jobs: fit the data, keep the code space sampleable.',
+      code: 'kl = 0.5 * sum(mu**2 + exp(logvar) - 1 - logvar); loss = recon + beta * kl',
+      trap: 'Averaging KL over dimensions while summing reconstruction, silently rescaling beta by latent size.',
+      practice: 'Find dead dimensions: average KL below 0.01 across many inputs means the dimension carries nothing.',
+    }),
+  ],
+  traps: [
+    simpleNode('vae', 'collapse-trap', 'Posterior collapse and prior holes', {
+      short: 'A strong decoder can ignore the code entirely: KL falls near zero, every sample decodes to the same average, latent dims die.',
+      intuition: 'The opposite failure is prior holes: regions the prior samples but no encoder ever visits, decoding to nonsense.',
+      trap: 'Celebrating near-zero KL as a well-regularised model when it signals an unused code.',
+      practice: 'Decoder draws the same average face and KL is almost 0: name the failure and one remedy.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('vae', 'diffusion-vae-link', 'Compressor before diffusion', 'diffusion-vae', {
+      short: 'Latent diffusion runs in VAE code space, so code fidelity caps final image detail before diffusion starts.',
+      intuition: 'Compression first, generation second: the bottleneck is inherited.',
+      trap: 'Blaming the diffusion model for detail the encoder discarded.',
+      practice: 'Say which VAE property you would measure before blaming diffusion quality.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['rag'] = makeTargetedConceptMap('rag', {
+  short: 'RAG retrieves external chunks for the query and conditions generation on them, so answers can use fresh facts and cite sources.',
+  intuition: 'Retrieve before answering: look up fitting texts first, then let the model answer with them in view.',
+  formula: 'accuracy = r * a + (1 - r) * b, with r retrieval hit rate, a accuracy with passage, b without',
+  why: 'It separates knowledge storage from model weights, making updates instant and provenance checkable.',
+  trap: 'Bad retrieval produces confident bad answers; RAG adds evidence, it does not teach new skills or style.',
+  practice: 'Price overall accuracy from hit rate and conditional accuracies, then fit chunks into a token budget.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('rag', 'embeddings-prereq', 'Chunks become vectors', 'embeddings', {
+      short: 'Documents are cut, embedded and stored so query meaning can be matched against chunk meaning.',
+      intuition: 'Nearness in embedding space is the retrieval bet; it reflects training signal, not universal meaning.',
+      trap: 'Assuming embedding similarity equals relevance for exact names, codes and numbers.',
+      practice: 'Give a query where meaning match succeeds and exact-term match fails, and the reverse.',
+    }),
+    linkedSimpleNode('rag', 'cosine-prereq', 'Similarity scoring', 'cosine-similarity', {
+      short: 'Cosine similarity ranks chunks by direction, ignoring vector length, which keeps long chunks from winning by size.',
+      intuition: 'Angle is the match; magnitude is mostly chunk bulk.',
+      formula: 'cos(q, d) = q.d / (|q| |d|)',
+      trap: 'Using raw dot product on unnormalised vectors and letting length masquerade as relevance.',
+      practice: 'Show how doubling a document vector changes dot product but not cosine.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('rag', 'pipeline-mechanism', 'Cut, embed, store, search, answer', {
+      short: 'Offline: chunk and index the corpus. Online: embed query, retrieve top-k, pack prompt, generate with citations.',
+      intuition: 'Two failure kinds live in different halves: right text not found, or found and not used.',
+      formula: 'prompt = instructions + retrieved chunks + question; answer must cite chunk ids',
+      trap: 'Debugging the prompt when the right passage was never retrieved, or the index when it was ignored.',
+      practice: 'Answer wrong but right passage in prompt: state where you look next and why.',
+    }),
+    simpleNode('rag', 'hybrid-mechanism', 'Keywords plus vectors', {
+      short: 'BM25 finds exact names and codes, vectors find paraphrases; hybrid retrieval covers both failure shapes.',
+      intuition: 'Lexical and semantic matching fail on opposite queries, so fusion raises the recall ceiling.',
+      trap: 'Going vector-only and missing the one chunk containing the exact error code.',
+      practice: 'Classify three queries as lexical, semantic or both and predict which retriever wins each.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('rag', 'finetune-intuition', 'Lookup versus memorising', {
+      short: 'Fine-tuning bakes behaviour into weights; RAG keeps facts in a store you can update, delete and cite.',
+      intuition: 'New facts are available at once in RAG, while style and skill still belong to training.',
+      trap: 'Fine-tuning to teach facts that change monthly, or RAG to teach a format the model cannot follow.',
+      practice: 'Choose RAG, fine-tuning or both for changing prices plus a strict answer format.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('rag', 'budget-code', 'Token budget arithmetic', {
+      short: 'Chunks that fit equals window minus instructions, question and answer reserve, divided by chunk size, floored.',
+      intuition: 'Context is a budget spent before generation begins; top-k is capped by arithmetic, not preference.',
+      code: 'k = (window - overhead) // chunk_tokens',
+      trap: 'Setting top-k by recall hopes while the prompt silently truncates the last chunks.',
+      practice: 'Window 8000, overhead 2000, chunks of 500 tokens: how many chunks fit?',
+    }),
+  ],
+  traps: [
+    simpleNode('rag', 'unneeded-trap', 'Sometimes skip retrieval', {
+      short: 'If the whole corpus fits the prompt, as with a short rarely-changing handbook, a vector database is machinery without payoff.',
+      intuition: 'Retrieval earns its complexity only when the corpus outgrows context or changes often.',
+      trap: 'Building indexing, chunking and reranking for six pages that fit in every prompt.',
+      practice: 'State the corpus size and change rate at which you would switch from full-context to RAG.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('rag', 'failure-link', 'Diagnose the two failures', 'rag-failure-modes', {
+      short: 'Failure analysis splits missing evidence from unused evidence, because fixes for one do nothing for the other.',
+      intuition: 'Count causes on labelled failures before choosing where to invest.',
+      trap: 'Prompt-tuning against retrieval misses, the most common wasted RAG effort.',
+      practice: 'Label ten wrong answers as search or generation failures from their prompts.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['rag-chunking-context'] = makeTargetedConceptMap('rag-chunking-context', {
+  short: 'Chunking decides the unit of retrieval: size, overlap, headings and packing trade recall against context budget.',
+  intuition: 'A good chunk answers a question on its own; pack useful evidence, not just many passages.',
+  formula: 'chunks for n tokens, size c, overlap o: 1 + ceil((n - c) / (c - o)); overlap storage overhead o / (c - o)',
+  why: 'Chunk boundaries are where answers get cut in half, and no retriever downstream can reassemble them.',
+  trap: 'Too much context buries the signal; bigger chunks mix topics in one vector and fill the prompt.',
+  practice: 'Count chunks and overlap overhead for given sizes, then test sizes against real questions by recall.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('rag-chunking-context', 'rag-prereq', 'Chunks feed retrieval', 'rag', {
+      short: 'Chunks are embedded and searched as units, so chunk quality caps what any later stage can return.',
+      intuition: 'The unit you cut is the unit you can find, cite and pack.',
+      trap: 'Tuning the retriever while chunks split every answer across boundaries.',
+      practice: 'Trace one answer lost purely because its two halves landed in different chunks.',
+    }),
+    linkedSimpleNode('rag-chunking-context', 'tokenization-prereq', 'Sizes are in tokens', 'tokenization', {
+      short: 'Chunk size, overlap and context budget are all token counts, and tokens are not words.',
+      intuition: 'Budget arithmetic in words misprices code, tables and non-English text.',
+      trap: 'Sizing chunks by characters and overflowing the window on dense token text.',
+      practice: 'Convert a 400-word chunk budget to tokens for prose versus code and compare.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('rag-chunking-context', 'size-mechanism', 'Small lacks context, large mixes topics', {
+      short: 'Tiny chunks lose referents and conditions; huge chunks average many topics into one vector and waste prompt space.',
+      intuition: 'Retrieval precision wants small, answer completeness wants large; the optimum is measured, not guessed.',
+      formula: 'embedding of a multi-topic chunk sits between topics, matching none of them well',
+      trap: 'Picking chunk size by convention instead of recall on real questions.',
+      practice: 'Design the sweep: three sizes, fixed questions, recall measured per size.',
+    }),
+    simpleNode('rag-chunking-context', 'overlap-mechanism', 'Overlap rescues boundaries', {
+      short: 'Shared tokens between consecutive chunks keep a border sentence complete in at least one chunk, at storage cost.',
+      intuition: 'Overlap is insurance priced in duplicated text and near-duplicate retrieval results.',
+      formula: 'long-document overhead fraction = o / (c - o); c = 500, o = 100 costs 25 percent extra',
+      trap: 'Raising overlap until top-k fills with copies of the same passage.',
+      practice: 'Compute extra stored text in percent for chunk 400 and overlap 80.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('rag-chunking-context', 'parent-intuition', 'Search small, read large', {
+      short: 'Parent retrieval indexes small chunks for precise matching but hands the model the larger section around the hit.',
+      intuition: 'Decouple the matching unit from the reading unit and both tradeoffs ease.',
+      trap: 'Returning the parent section without checking it still fits the packing budget.',
+      practice: 'Say what parent retrieval changes in indexing, prompt size and citation granularity.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('rag-chunking-context', 'pack-code', 'Packing under a budget', {
+      short: 'Take ranked chunks that fit the remaining token budget, skipping one too long and continuing with the next.',
+      intuition: 'Packing is knapsack discipline: reserved tokens for instructions and answer come off the top.',
+      code: 'budget = limit - reserved; take chunk if its tokens <= budget, else skip and continue',
+      trap: 'Stopping at the first chunk that does not fit and wasting the remaining budget.',
+      practice: 'Budget 1000, chunk sizes 600, 500, 400 in rank order: which chunks get packed?',
+    }),
+  ],
+  traps: [
+    simpleNode('rag-chunking-context', 'referent-trap', 'Orphaned referents and split tables', {
+      short: 'A chunk saying it costs 40 euros is useless when the heading naming the product stayed in the previous chunk.',
+      intuition: 'Prepending title and heading to every chunk restores the topic the cut removed; tables and code stay whole.',
+      trap: 'Cutting contracts mid-clause instead of on numbered clause boundaries.',
+      practice: 'Rewrite a chunking rule for contracts, tables and code so each unit stands alone.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('rag-chunking-context', 'index-link', 'Chunk count prices the index', 'rag-vector-indexing', {
+      short: 'Smaller chunks and more overlap mean more vectors to store, search and keep fresh.',
+      intuition: 'Chunking choices arrive later as index size, latency and recall bills.',
+      trap: 'Halving chunk size for recall without repricing index memory and search cost.',
+      practice: 'Estimate vector count change when chunk size halves at fixed overlap fraction.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['rag-vector-indexing'] = makeTargetedConceptMap('rag-vector-indexing', {
+  short: 'Vector indexes trade exactness for speed: IVF probes some clusters, HNSW walks a neighbour graph, quantization shrinks storage.',
+  intuition: 'Find neighbours fast, but recall is bought with search breadth, memory and freshness work.',
+  formula: 'exact scan reads n * d * 4 bytes for fp32; recall = share of exact top-k the index also returns',
+  why: 'At corpus scale exact search reads the whole store per query, so approximate structure decides latency and cost.',
+  trap: 'Fast retrieval is useless if recall collapses, and filters applied after search can starve the result list.',
+  practice: 'Price an exact scan in milliseconds, then measure index recall against exact results on sample queries.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('rag-vector-indexing', 'embeddings-prereq', 'Vectors being indexed', 'embeddings', {
+      short: 'The index stores chunk embeddings; dimension and count set the raw memory before any structure.',
+      intuition: 'Index design starts from n times d, then asks how little of it each query must touch.',
+      trap: 'Choosing an index before knowing vector count, dimension and query rate.',
+      practice: 'For 20000 vectors and 5 searches a second, argue whether any approximate index is needed.',
+    }),
+    linkedSimpleNode('rag-vector-indexing', 'cosine-prereq', 'Distance defines neighbours', 'cosine-similarity', {
+      short: 'Nearest means highest cosine or smallest squared distance on normalised vectors; the metric is part of the index.',
+      intuition: 'A longer document vector must not gain advantage from magnitude alone.',
+      formula: 'on unit vectors, squared distance = 2 - 2 cos, so rankings coincide',
+      trap: 'Indexing unnormalised vectors with Euclidean distance while scoring relevance by cosine.',
+      practice: 'Show the ranking equivalence for unit vectors and where it breaks without normalisation.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('rag-vector-indexing', 'ivf-mechanism', 'IVF probes nearest clusters', {
+      short: 'Vectors are grouped around centroids; a query searches only the probes closest clusters and skips the rest.',
+      intuition: 'More probes buys recall with comparisons; too few and the right cluster is never opened.',
+      formula: 'compared approx n * probes / n_clusters when clusters are balanced',
+      trap: 'Unbalanced clusters making compared count and latency vary wildly by query.',
+      practice: 'Estimate compared vectors for a million stored, 1000 clusters and 8 probes.',
+    }),
+    simpleNode('rag-vector-indexing', 'hnsw-mechanism', 'HNSW walks a neighbour graph', {
+      short: 'A layered graph of neighbour links lets search hop coarse to fine, visiting few vectors per query.',
+      intuition: 'Navigation replaces scanning; memory pays for the links that make hops short.',
+      trap: 'Tuning search breadth for recall while ignoring build parameters and graph memory.',
+      practice: 'Compare IVF and HNSW on memory, update cost and recall at fixed latency.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('rag-vector-indexing', 'quantization-intuition', 'Short codes, approximate distances', {
+      short: 'Product quantization stores each vector as short codes per sub-vector, cutting memory at some distance accuracy.',
+      intuition: 'Speed, recall and memory form a three-way trade; quantization spends accuracy to buy the other two.',
+      formula: 'fp32 vector of d = 768 costs 3072 bytes; 96 one-byte codes cost 96 bytes',
+      trap: 'Quantizing aggressively then reranking nothing, so code error becomes final ranking error.',
+      practice: 'Compute memory for a million vectors at fp32 versus 96-byte codes.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('rag-vector-indexing', 'scan-code', 'Exact scan cost', {
+      short: 'Reading n million fp32 vectors of dimension d at 20 GB per second sets a floor no exact method beats.',
+      intuition: 'Bandwidth arithmetic tells you when approximation stops being optional.',
+      code: 'ms = n_millions * d * 4 / 20  # bytes read over 20 GB/s, in ms',
+      trap: 'Benchmarking exact search on a cache-resident sample and extrapolating to the full corpus.',
+      practice: 'Exact scan of 2 million vectors, d = 768, at 20 GB per second: milliseconds for reading alone?',
+    }),
+  ],
+  traps: [
+    simpleNode('rag-vector-indexing', 'filter-trap', 'Filters starve post-filtering', {
+      short: 'If a filter keeps 5 percent of documents and runs after search, fetching 10 candidates expects under one eligible result.',
+      intuition: 'Selectivity divides your candidate pool; fetch depth must multiply by its inverse, or filter inside the index.',
+      formula: 'candidates to fetch for 10 eligible at selectivity s: about 10 / s',
+      trap: 'Returning fewer than k results although enough eligible documents exist.',
+      practice: 'Filter keeps 2 percent: how many candidates must search fetch to expect 10 eligible?',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('rag-vector-indexing', 'rerank-link', 'Recall ceiling for reranking', 'rag-reranking-grounding', {
+      short: 'The index returns the candidate pool; relevant chunks it misses cannot be promoted by any reranker.',
+      intuition: 'Index recall is the ceiling every later stage works under, freshness included after bulk imports.',
+      trap: 'Blaming reranking for misses when a stale index never contained the new documents.',
+      practice: 'Recall drops after bulk import with unchanged settings: give the freshness explanation and test.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['rag-reranking-grounding'] = makeTargetedConceptMap('rag-reranking-grounding', {
+  short: 'A reranker reads query and passage together to reorder a candidate pool, and grounding checks force claims onto cited evidence.',
+  intuition: 'Rank then verify: cheap retrieval proposes, expensive joint reading disposes, citations must actually support claims.',
+  formula: 'final recall <= candidate recall; RRF score = sum over lists of 1 / (60 + rank)',
+  why: 'First-stage similarity is a weak relevance judge; cross-encoders and verifiers convert recall into trustworthy order and answers.',
+  trap: 'Reranking cannot invent missing evidence, and a cross-encoder score is not a calibrated probability.',
+  practice: 'Compute the best possible final recall from pool contents, then fuse two ranked lists by reciprocal rank.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('rag-reranking-grounding', 'index-prereq', 'Pool comes from the index', 'rag-vector-indexing', {
+      short: 'First stage must narrow the corpus cheaply; reranking the whole collection costs a joint read per document.',
+      intuition: 'Candidate recall is the ceiling, pool depth is the price of raising it.',
+      formula: 'pool holds 6 of 14 relevant, context holds 8: best final recall is 6/14, about 43 percent',
+      trap: 'Deepening the pool with a weak reranker until noise outscores relevance and nDCG falls.',
+      practice: 'Pool recall rises but final nDCG falls as depth grows: explain the weak-reranker mechanism.',
+    }),
+    linkedSimpleNode('rag-reranking-grounding', 'bow-prereq', 'Lexical list for fusion', 'bag-of-words', {
+      short: 'BM25 catches exact-term documents weak in embedding space; paraphrases are the reverse, so fusion beats either alone.',
+      intuition: 'Two retrievers, opposite blind spots, one merged candidate pool.',
+      trap: 'Fusing a much weaker list at equal weight and diluting the strong retriever below its solo ceiling.',
+      practice: 'Candidate ceiling drops after equal-weight fusion with a new keyword list: name the likely cause.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('rag-reranking-grounding', 'cross-encoder-mechanism', 'Joint reading beats separate vectors', {
+      short: 'A cross-encoder scores query and passage together, catching interactions bi-encoder similarity cannot represent.',
+      intuition: 'Cost grows linearly with pool size, so marginal recall gain per millisecond falls as the pool deepens.',
+      formula: 'rerank latency approx pool_size * cost per pair; gains saturate while cost does not',
+      trap: 'Thresholding sigmoid of the logit as if calibrated, against a low pool base rate of relevance.',
+      practice: 'Say how you would calibrate reranker scores on labelled data before thresholding.',
+    }),
+    simpleNode('rag-reranking-grounding', 'rrf-mechanism', 'RRF merges ranks, not scores', {
+      short: 'Reciprocal rank fusion adds 1/(60+rank) per list, merging BM25 and cosine rankings without a shared score scale.',
+      intuition: 'Ranks are comparable when scores are not; the constant 60 softens top-rank dominance.',
+      formula: 'score(id) = sum over lists containing id of 1 / (60 + rank_in_list)',
+      trap: 'Normalising incomparable score distributions and letting one retriever swamp the fusion.',
+      practice: 'Fuse lists where one id ranks 1st and 3rd against another ranking 2nd in both.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('rag-reranking-grounding', 'mmr-intuition', 'Diversity trades against relevance', {
+      short: 'MMR penalises similarity to already-picked chunks, spending some relevance to avoid five copies of one passage.',
+      intuition: 'A context of near-duplicates wastes budget that a second viewpoint would use.',
+      formula: 'pick argmax of lambda * relevance - (1 - lambda) * max similarity to picked',
+      trap: 'Lambda too low relative to term scales picks merely different documents and nDCG collapses.',
+      practice: 'Choose lambda direction for legal research versus a single-fact lookup and justify.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('rag-reranking-grounding', 'citation-code', 'Citation precision arithmetic', {
+      short: 'Citation precision is supported claims over answered claims; citation recall is supported claims over supportable claims.',
+      intuition: 'Raising the verifier threshold buys precision with abstentions and lost recall.',
+      code: 'precision = supported / answered; recall = supported / supportable',
+      trap: 'Reporting precision alone while answered share quietly collapses.',
+      practice: 'Verifier answers 80 claims, 72 truly supported, 90 supportable in total: precision and recall?',
+    }),
+  ],
+  traps: [
+    simpleNode('rag-reranking-grounding', 'threshold-trap', 'Threshold is a cost decision', {
+      short: 'Precision 85 to 96 percent while answered claims fall 64 to 34 percent is defensible where a wrong claim costs most, as in medical dosage.',
+      intuition: 'The right threshold prices a wrong answer against no answer for this application, not in general.',
+      trap: 'Copying a threshold from a benchmark whose error costs differ from production.',
+      practice: 'Argue the threshold choice for dosage advice versus casual trivia with the same numbers.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('rag-reranking-grounding', 'failure-link', 'Grounding failures get names', 'rag-failure-modes', {
+      short: 'Unsupported claims, ignored evidence and conflicting passages are failure classes reranking and verification partly prevent.',
+      intuition: 'Each guardrail maps to a named failure; unmapped failures need new instrumentation.',
+      trap: 'Adding verification theatre: citations present, support never checked.',
+      practice: 'Map three wrong answers to the guardrail that should have caught each.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['rag-failure-modes'] = makeTargetedConceptMap('rag-failure-modes', {
+  short: 'RAG failures split into missing, stale, irrelevant and conflicting evidence versus generation ignoring or inventing beyond it.',
+  intuition: 'Name the retrieval failure before fixing anything: look at the prompt and ask whether the right passage was in it.',
+  formula: 'perfect-retrieval ceiling = accuracy + retrieval-caused errors * success rate when passage present',
+  why: 'Fixing prompts will not repair absent evidence, and better search will not repair a model that ignores evidence.',
+  trap: 'Treating every wrong answer as a model problem, or every one as a search problem, without counting causes.',
+  practice: 'Label failures by cause on a few dozen cases and rank fixes by share of failures each can remove.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('rag-failure-modes', 'rag-prereq', 'Pipeline stages localise faults', 'rag', {
+      short: 'Chunking, indexing, retrieval, packing and generation each own distinct failure shapes.',
+      intuition: 'The prompt is the crime scene boundary: evidence absent means upstream, present means downstream.',
+      trap: 'Skipping prompt inspection and tuning the stage that is easiest to change.',
+      practice: 'State the first question to settle for any wrong RAG answer.',
+    }),
+    linkedSimpleNode('rag-failure-modes', 'grounding-prereq', 'Verification catches some classes', 'rag-reranking-grounding', {
+      short: 'Reranking and citation checks reduce irrelevant and unsupported answers but cannot fix missing or stale evidence.',
+      intuition: 'Guardrails have coverage maps; failures outside the map pass silently.',
+      trap: 'Raising verifier threshold against a stale-index problem.',
+      practice: 'For each failure class, name whether reranking, verification or neither helps.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('rag-failure-modes', 'search-mechanism', 'Search-side failures', {
+      short: 'Bad chunks, vocabulary mismatch, missing documents and stale index versions return wrong evidence with full confidence.',
+      intuition: 'A stale index answers last month correctly and today wrongly, with no code change anywhere.',
+      formula: 'if right passage absent from prompt, generation quality is irrelevant to this failure',
+      trap: 'Checking temperature for an answer that changed month to month; that varies call to call, not by month.',
+      practice: 'Answer right last month, wrong today, code unchanged: list what you check first.',
+    }),
+    simpleNode('rag-failure-modes', 'generation-mechanism', 'Generation-side failures', {
+      short: 'The model ignores the passage, mixes sources, fills gaps from memory, or under-uses evidence buried mid-prompt.',
+      intuition: 'Lost in the middle: passages in the centre of a long prompt are used less than those at the edges.',
+      trap: 'Packing more chunks to fix ignoring, when position and dilution caused it.',
+      practice: 'Design a prompt-order test that separates lost-in-the-middle from missing evidence.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('rag-failure-modes', 'conflict-intuition', 'Conflicting evidence needs a rule', {
+      short: 'Contradicting passages need an explicit precedence rule, such as newest counts, plus an honest note to the user.',
+      intuition: 'Silently picking one source converts a data conflict into a confident coin flip.',
+      trap: 'Letting chunk order in the prompt decide which version of the truth wins.',
+      practice: 'Write the precedence and disclosure rule for two policy versions in one corpus.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('rag-failure-modes', 'ceiling-code', 'Price the fix by cause share', {
+      short: 'If r of n failures lack the right passage and better search repairs g percent of those, remaining failures follow by arithmetic.',
+      intuition: 'Cause shares cap every intervention; the biggest labelled class is the roadmap.',
+      code: 'remaining_pct = 100 * (n - r * g / 100) / n',
+      trap: 'Funding a fix for a 5 percent cause while a 60 percent cause waits unlabelled.',
+      practice: 'Of 200 failures, 120 lack the passage; search repair fixes half: what percentage of failures remains?',
+    }),
+  ],
+  traps: [
+    simpleNode('rag-failure-modes', 'injection-trap', 'Documents can attack the prompt', {
+      short: 'Hidden instructions inside retrieved documents are a typical attack: evidence text must be treated as data, not commands.',
+      intuition: 'Retrieval imports untrusted text into the instruction channel unless boundaries are enforced.',
+      trap: 'Trusting retrieved chunks because they came from the internal corpus.',
+      practice: 'Describe one defence each at ingestion, prompt construction and output checking.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('rag-failure-modes', 'eval-link', 'Failures become test cases', 'rag-retrieval-evaluation', {
+      short: 'Every labelled production failure joins the evaluation set, so fixes are measured against real breakage.',
+      intuition: 'The failure taxonomy is the eval design: one metric per class worth tracking.',
+      trap: 'Fixing a class once and never adding its cases to regression tests.',
+      practice: 'Turn three labelled failures into eval queries with expected passages.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['rag-retrieval-evaluation'] = makeTargetedConceptMap('rag-retrieval-evaluation', {
+  short: 'Retrieval evaluation measures search alone with recall@k, MRR, MAP and nDCG on labelled queries, before judging generation.',
+  intuition: 'Measure search quality separately, or answer quality hides which part to improve.',
+  formula: 'recall@k = relevant found in top k / total relevant; MRR = mean of 1/rank of first relevant, 0 if absent',
+  why: 'Chunking, indexing and reranking changes are only comparable under fixed queries with known relevant passages.',
+  trap: 'Generated test questions are often too easy; real user queries with labelled passages are the ground truth.',
+  practice: 'Compute mean recall@10 and MRR on small labelled sets, counting not-found as zero.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('rag-retrieval-evaluation', 'metrics-prereq', 'Ranking metrics differ from classification', 'classification-metrics', {
+      short: 'Precision and recall at k adapt classification ideas to ranked lists, where position itself carries value.',
+      intuition: 'Finding the passage at rank 9 versus rank 1 is the same recall and a different product.',
+      trap: 'Reporting accuracy-style single numbers for a ranked retrieval system.',
+      practice: 'Give precision@5 and recall@5 for a list with 2 relevant in top 5 and 4 relevant total.',
+    }),
+    linkedSimpleNode('rag-retrieval-evaluation', 'rag-prereq', 'Stage being measured', 'rag', {
+      short: 'The retriever returns ranked chunks for a query; evaluation freezes that stage and scores it against labels.',
+      intuition: 'Separate search and answer tests, otherwise neither part can be improved on evidence.',
+      trap: 'End-to-end answer scoring that credits generation luck to retrieval changes.',
+      practice: 'Recall@10 rises 80 to 90 percent but answers do not improve: list three explanations.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('rag-retrieval-evaluation', 'recall-mechanism', 'Recall@k and MRR ask different questions', {
+      short: 'Recall@k asks how much relevant material is present; MRR asks how soon the first relevant result appears.',
+      intuition: 'Multi-evidence questions need recall; single-fact lookup lives and dies by first rank.',
+      formula: 'first ranks 1, 4, not found: MRR = (1 + 1/4 + 0) / 3, about 0.42',
+      trap: 'Dropping not-found queries from MRR instead of scoring them zero, inflating the mean.',
+      practice: 'One query finds 3 of 4 relevant in top 10, another 1 of 2: mean recall@10?',
+    }),
+    simpleNode('rag-retrieval-evaluation', 'ndcg-mechanism', 'nDCG prices graded order', {
+      short: 'nDCG discounts relevance grades by log of position and normalises by the best possible ordering.',
+      intuition: 'Use it when results are more or less relevant and order counts, not just presence.',
+      formula: 'DCG = sum grade_i / log2(i + 1) with positions from 1; nDCG = DCG / ideal DCG',
+      trap: 'Comparing nDCG across query sets with different grade distributions as if absolute.',
+      practice: 'Rank grades 3, 0, 2 versus ideal 3, 2, 0 and estimate which nDCG term loses most.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('rag-retrieval-evaluation', 'dataset-intuition', 'Fifty good queries beat five thousand easy ones', {
+      short: 'About 50 to 100 real questions with labelled passages start a useful set; every production failure joins it.',
+      intuition: 'The set is a living regression suite, not a one-off benchmark.',
+      trap: 'Synthetic questions generated from chunks, which retrieve their own source trivially.',
+      practice: 'Bootstrap a set with no labels: say where queries and relevance judgements come from.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('rag-retrieval-evaluation', 'metrics-code', 'Metrics in code', {
+      short: 'Per query compute recall at k and reciprocal first-relevant rank, then average over queries.',
+      intuition: 'Averaging per query weights each user need equally, whatever its relevant count.',
+      code: 'recall = len(set(results[:k]) & relevant) / len(relevant); rr = 1 / first_rank or 0',
+      trap: 'Pooling all results across queries before averaging, letting easy queries dominate.',
+      practice: 'Implement the not-found case and show its effect on MRR versus dropping the query.',
+    }),
+  ],
+  traps: [
+    simpleNode('rag-retrieval-evaluation', 'significance-trap', 'Small deltas need paired tests', {
+      short: 'Paired bootstrap over queries tells whether a metric gain is real; judge-based scores need calibration against human labels.',
+      intuition: 'Same queries, two systems: resample queries and look at the delta distribution, not two independent means.',
+      trap: 'Shipping a 1-point recall gain on 60 queries that bootstrap shows is noise.',
+      practice: 'Describe the paired bootstrap for comparing two retrievers on one query set.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('rag-retrieval-evaluation', 'failure-link', 'Metrics point at failure classes', 'rag-failure-modes', {
+      short: 'Low recall@k, poor MRR and flat answers each implicate different failure classes and different fixes.',
+      intuition: 'Evaluation tells you where; failure taxonomy tells you what to do about it.',
+      trap: 'Optimising the metric that is easiest to move instead of the class causing user-visible failures.',
+      practice: 'Map recall up answers flat, MRR down recall flat, and both down to likely causes.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['multimodal-llm'] = makeTargetedConceptMap('multimodal-llm', {
+  short: 'A multimodal LLM encodes image patches into tokens, projects them into language-model space, and reasons over the merged sequence.',
+  intuition: 'Align different signals: pictures and words with the same meaning end up close, then one transformer reads both.',
+  formula: 'image tokens = (side / patch)^2 before merging; projector weights = vision_dim * model_dim + model_dim',
+  why: 'It is how screenshots, receipts, charts and photos enter language workflows, priced per visual token.',
+  trap: 'Alignment errors look like reasoning errors, and object hallucination names things not in the picture.',
+  practice: 'Count tokens when image side halves, then test hallucination with absent-object questions.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('multimodal-llm', 'clip-prereq', 'Vision encoder supplies patch vectors', 'clip-encoder', {
+      short: 'A pretrained image encoder turns patches into vectors already aligned with text meaning.',
+      intuition: 'Alignment pretraining does the cross-modal dictionary work before the LLM sees a token.',
+      trap: 'Feeding raw pixels or one whole-image vector and losing small detail and text.',
+      practice: 'Say what is lost when an image becomes a single vector instead of patch tokens.',
+    }),
+    linkedSimpleNode('multimodal-llm', 'transformer-prereq', 'One sequence, two modalities', 'transformer', {
+      short: 'Projected image tokens are inserted into the text sequence at the placeholder position and attended like words.',
+      intuition: 'The language model needs no new reasoning machinery, only tokens in its own space.',
+      trap: 'Appending image tokens at the end regardless of placeholder, breaking references like the image above.',
+      practice: 'Trace where image tokens land relative to the question tokens in the prompt.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('multimodal-llm', 'projector-mechanism', 'Connector trained first', {
+      short: 'A small projection network maps vision dimension to model dimension, usually trained while large parts stay frozen.',
+      intuition: 'Teach the translator first, then optionally fine-tune the speakers.',
+      formula: 'one linear projector: weights = v * d + d for vision dim v and model dim d',
+      trap: 'Unfreezing everything at once on small paired data and damaging the language model.',
+      practice: 'Vision dim 1024, model dim 4096: count projector weights including biases.',
+    }),
+    simpleNode('multimodal-llm', 'fusion-mechanism', 'Early versus late fusion', {
+      short: 'Late fusion encodes modalities separately and merges tokens; early fusion shares one model from the first layer.',
+      intuition: 'Earlier mixing allows finer cross-modal interaction at higher training and token cost.',
+      trap: 'Assuming fusion depth guarantees grounding; hallucination survives both designs.',
+      practice: 'Choose fusion style for document OCR versus open-ended photo chat and justify.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('multimodal-llm', 'token-cost-intuition', 'Resolution is token count', {
+      short: 'Each patch or merged patch group is a token, so doubling image side quadruples visual tokens before merging.',
+      intuition: 'Large pictures cost so much because the meter counts patches, not images.',
+      formula: 'halving both sides saves three quarters of patch tokens at fixed patch size',
+      trap: 'Downscaling receipts to save tokens, then blaming the model for unreadable tiny print.',
+      practice: 'Image 1024 by 1024, patches 16 by 16: tokens now, and saved by halving both sides?',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('multimodal-llm', 'tokens-code', 'Token count with merging', {
+      short: 'Divide each side by patch size rounding up, then divide by merge factor rounding up again.',
+      intuition: 'Ceilings at each stage mean odd sizes cost more than area ratios suggest.',
+      code: 'tokens = ceil(ceil(side / patch) / merge) ** 2  # square image toy',
+      trap: 'Using area division without ceilings and under-budgeting context for odd image sizes.',
+      practice: 'Side 1000, patch 14, merge 2: estimate image tokens with ceilings applied.',
+    }),
+  ],
+  traps: [
+    simpleNode('multimodal-llm', 'hallucination-trap', 'Object hallucination needs absent tests', {
+      short: 'The model names a cat in a kitchen photo with no cat, because language priors complete expected scenes.',
+      intuition: 'Test with absent objects as well as present ones; missed and invented rates are separate numbers.',
+      formula: 'invented share = absent objects claimed present / absent objects asked about',
+      trap: 'Evaluating only present-object questions, where always-yes scores perfectly.',
+      practice: 'Design a present/absent question set and compute missed versus invented shares.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('multimodal-llm', 'joint-link', 'Joint attention over modalities', 'joint-attention', {
+      short: 'Joint attention lets text and image tokens attend to each other directly, tightening grounding of words to regions.',
+      intuition: 'Counting, exact positions, small print and charts stay weak spots to probe, not assume.',
+      trap: 'Reading fluent image description as evidence of precise spatial grounding.',
+      practice: 'Probe counting and position with a chart image and score exact answers.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['matrix-decompositions'] = makeTargetedConceptMap('matrix-decompositions', {
+  short: 'Decompositions factor a matrix into structured pieces, each exposing a different geometry or making a computation cheap.',
+  intuition: 'Factor to reveal structure: choose by shape, symmetry and goal, solve, fit, compress or analyse.',
+  formula: 'LU for square solves, Cholesky for symmetric positive definite, QR for least squares, SVD for any shape',
+  why: 'Factor once and reuse beats inverting; the right factorisation is also the numerically stable one.',
+  trap: 'Different decompositions solve different needs; computing an explicit inverse is rarely the right move.',
+  practice: 'Given shape, symmetry and goal, pick the factorisation and state what reuse it allows.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('matrix-decompositions', 'matmul-prereq', 'Factors multiply back', 'matrix-multiplication', {
+      short: 'Every decomposition is a product of simpler matrices whose multiplication reconstructs the original.',
+      intuition: 'Triangular, orthogonal and diagonal factors are simple because their action is easy to invert or read.',
+      trap: 'Treating factorisation as approximation by default; LU, QR and full SVD are exact.',
+      practice: 'Verify L times U for small triangular factors entry by entry.',
+    }),
+    linkedSimpleNode('matrix-decompositions', 'eigen-prereq', 'Eigen for symmetric structure', 'eigenvalue', {
+      short: 'Symmetric matrices diagonalise with orthogonal eigenvectors; covariance matrices are the standard case.',
+      intuition: 'Eigen decomposition reads axes of stretch, which is why PCA and Cholesky live nearby.',
+      trap: 'Expecting a clean eigenbasis from a non-symmetric or defective matrix.',
+      practice: 'Say which matrices allow Cholesky and why covariance matrices qualify.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('matrix-decompositions', 'lu-mechanism', 'LU records elimination', {
+      short: 'LU splits elimination into lower factors used and upper triangular result; triangular solves are then substitution.',
+      intuition: 'Factor once, solve many right-hand sides cheaply; pivoting swaps rows when a pivot is zero or tiny.',
+      formula: 'PA = LU; solve Ly = Pb then Ux = y, each triangular solve O(n^2) after O(n^3) factoring',
+      trap: 'Elimination stopping at a zero first entry although the matrix is invertible; swap rows and continue.',
+      practice: 'Explain why the second right-hand side is cheap after one LU factorisation.',
+    }),
+    simpleNode('matrix-decompositions', 'qr-svd-mechanism', 'QR fits, SVD always works', {
+      short: 'QR suits least squares without squaring the condition number; SVD needs no square shape and no inverse.',
+      intuition: 'Orthogonal factors preserve lengths, so they are the numerically trustworthy building blocks.',
+      formula: 'A = QR for fitting; A = U Sigma V^T for rank, compression and pseudoinverse',
+      trap: 'Forming normal equations for least squares and squaring conditioning for convenience.',
+      practice: 'Pick factorisation for most important directions of a 500 by 20 data table.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('matrix-decompositions', 'choice-intuition', 'Shape, symmetry, goal', {
+      short: 'Square and many solves: LU. Symmetric positive definite: Cholesky at half the cost. Rectangular fit: QR. Analyse: SVD.',
+      intuition: 'The decision table is short; most errors come from ignoring symmetry you already have.',
+      trap: 'Paying full LU price for a covariance system Cholesky handles in half the work.',
+      practice: 'Classify four matrices by shape and symmetry and assign each a factorisation.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('matrix-decompositions', 'reuse-code', 'Factor once, solve many', {
+      short: 'With n unknowns and k right-hand sides, LU costs about n^3/3 plus k n^2 steps, not k factorisations.',
+      intuition: 'Reuse is where factorisation beats per-solve elimination and explicit inverses.',
+      code: 'steps_millions = (n**3 / 3 + k * n**2) / 1e6',
+      trap: 'Inverting A once and multiplying, which is slower and less exact than triangular solves.',
+      practice: 'Estimate total steps for n = 1000 and k = 10 right-hand sides with LU reuse.',
+    }),
+  ],
+  traps: [
+    simpleNode('matrix-decompositions', 'inverse-trap', 'You need the solution, not the inverse', {
+      short: 'Solving with a factorisation is faster and more exact; an explicit inverse adds error and destroys sparsity.',
+      intuition: 'Inverse is a concept for reasoning, rarely an object to compute.',
+      trap: 'Forming A inverse to solve Ax = b because the formula looks direct.',
+      practice: 'Rewrite an inverse-based solve as factorise plus two triangular solves.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('matrix-decompositions', 'pca-link', 'SVD becomes PCA', 'pca', {
+      short: 'PCA directions are SVD of centred data; centering and scaling conventions decide what variance means.',
+      intuition: 'Decomposition choice upstream becomes interpretation downstream.',
+      trap: 'Running SVD on uncentred data and calling the first component principal variance.',
+      practice: 'State the centering step that turns SVD into PCA and what changes without it.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['projection-matrices'] = makeTargetedConceptMap('projection-matrices', {
+  short: 'A projection matrix maps vectors onto a subspace idempotently; symmetric ones give the nearest point in that subspace.',
+  intuition: 'Apply twice, change once: the shadow of a shadow is the same shadow.',
+  formula: 'P^2 = P; orthogonal iff also P^T = P; line along b: P = b b^T / (b^T b)',
+  why: 'Regression predictions, residual removal and embedding debiasing are all projection operations in disguise.',
+  trap: 'Projection depends on target subspace and metric; idempotent but non-symmetric means oblique, not nearest.',
+  practice: 'Project a point onto a direction twice, then remove a direction with I minus P and verify orthogonality.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('projection-matrices', 'least-squares-prereq', 'Closest fit is a projection', 'least-squares-projection', {
+      short: 'Least squares predictions are the projection of the target onto the column space; residual is orthogonal to it.',
+      intuition: 'The hat matrix is a projection matrix, which is why fitted values live in the column space.',
+      formula: 'y_hat = P y with P = X (X^T X)^{-1} X^T when X has independent columns',
+      trap: 'Minimising squared error and expecting the same answer under every error notion.',
+      practice: 'Explain why the residual must be orthogonal to every column at the optimum.',
+    }),
+    linkedSimpleNode('projection-matrices', 'subspaces-prereq', 'Subspace and its complement', 'fundamental-subspaces', {
+      short: 'P keeps the subspace component, I minus P keeps the orthogonal complement; together they split any vector.',
+      intuition: 'Eigenvalues are only 0 and 1: directions are kept or removed, nothing in between.',
+      formula: 'trace(P) = rank = subspace dimension r; trace(I - P) = n - r',
+      trap: 'Expecting a projection to have an inverse; many points share one shadow unless P is identity.',
+      practice: 'P projects onto a 3-dimensional subspace of 10-dimensional space: trace of I minus P?',
+    }),
+  ],
+  mechanism: [
+    simpleNode('projection-matrices', 'idempotent-mechanism', 'Idempotence defines projection', {
+      short: 'P squared equals P is the whole definition; symmetry additionally makes it orthogonal and nearest-point.',
+      intuition: 'Once on the subspace, projecting again moves nothing, by construction.',
+      formula: 'test: P @ P == P for projection; P == P.T additionally for right-angled',
+      trap: 'Calling a non-symmetric idempotent matrix broken; it is an oblique projection, exact but slanted.',
+      practice: 'Classify a matrix with P squared equal P but not symmetric, with tolerance in mind.',
+    }),
+    simpleNode('projection-matrices', 'line-mechanism', 'Line projection formula', {
+      short: 'Shadow on direction b is b scaled by dot product over squared length, so doubling b changes nothing.',
+      intuition: 'The b^T b denominator is the length correction; omit it and longer b overshoots.',
+      formula: 'proj = b * (b.v) / (b.b); matrix form P = b b^T / (b^T b)',
+      trap: 'Removing a direction with u = [2, 0] using the unit-vector formula and overshooting by four.',
+      practice: 'Project vector [3, 1] onto direction [3, 4] and give the first component.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('projection-matrices', 'shadow-intuition', 'Shadow and leftover', {
+      short: 'Every vector splits into shadow in the subspace plus leftover orthogonal to it; Pythagoras prices both parts.',
+      intuition: 'Removing brightness or a biased direction from embeddings is applying I minus P to every vector.',
+      formula: 'v = Pv + (I - P)v with the two parts orthogonal for symmetric P',
+      trap: 'Projecting away one biased direction and assuming no other direction still carries the same information.',
+      practice: 'After removing one direction, say how you would check for proxy directions.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('projection-matrices', 'basis-code', 'Projection from a basis', {
+      short: 'For independent but non-orthogonal basis rows, orthonormalise first, then sum shadows on each basis vector.',
+      intuition: 'Gram-Schmidt earns the right angles that make projection a simple sum.',
+      code: 'Q = gram_schmidt(basis); proj = sum((q.v) * q for q in Q); rest = v - proj',
+      trap: 'Summing shadows on non-orthogonal basis vectors and double-counting shared components.',
+      practice: 'Show the double-count with two basis vectors at 45 degrees to each other.',
+    }),
+  ],
+  traps: [
+    simpleNode('projection-matrices', 'metric-trap', 'Nearest under which metric', {
+      short: 'Orthogonal projection is nearest in Euclidean distance; change the metric and the same subspace gets a different shadow.',
+      intuition: 'Weighted least squares is projection under a stretched geometry, not a contradiction.',
+      trap: 'Quoting nearest-point guarantees after rescaling features without updating the projection.',
+      practice: 'Rescale one axis by 10 and predict how the shadow of a fixed point moves.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('projection-matrices', 'pseudoinverse-link', 'Projection inside pseudoinverse', 'pseudoinverse', {
+      short: 'Pseudoinverse solutions project onto row and column spaces via SVD, keeping kept directions and zeroing the rest.',
+      intuition: 'Small singular values are near-removed directions; thresholding them is a projection decision.',
+      trap: 'Keeping tiny singular values and amplifying noise through near-null directions.',
+      practice: 'Say which singular values you would keep for a noisy rectangular system and why.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['low-rank-approximation'] = makeTargetedConceptMap('low-rank-approximation', {
+  short: 'Keep the k strongest singular directions and drop the rest: the truncated SVD is the best rank-k matrix there is, and its error is exactly the energy dropped.',
+  intuition: 'A few patterns, mixed in different amounts, explain almost everything; low rank keeps the patterns and discards the remainder, signal and noise together.',
+  formula: 'A_k = sum_{i<=k} sigma_i u_i v_i^T; ||A - A_k||_F = sqrt(sum_{i>k} sigma_i^2)',
+  why: 'Compression, denoising, recommender factors and LoRA all bet that the useful structure lives in a thin subspace.',
+  trap: 'Lowest reconstruction error on known data always wants higher k; rank for prediction must be chosen on held-out data, not on the fit.',
+  practice: 'Compress a portrait and a noise image to rank 10 and explain, from their singular spectra, why only one survives.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('low-rank-approximation', 'svd-prereq', 'Truncation needs the SVD', 'svd', {
+      short: 'Eckart-Young: no rank-k matrix beats keeping the k largest singular values with their vectors, in Frobenius or spectral norm.',
+      intuition: 'The SVD sorts the matrix into layers by strength, so stopping early is optimal rather than merely convenient.',
+      trap: 'Keeping the largest entries instead of the largest singular directions; entry size is not layer strength.',
+      practice: 'With singular values 10, 3, 4 dropped to rank 1, compute the Frobenius error sqrt(3^2+4^2) = 5.',
+    }),
+    linkedSimpleNode('low-rank-approximation', 'decomp-prereq', 'Layers, not entries', 'matrix-decompositions', {
+      short: 'A rank-1 matrix is one column times one row, every row a multiple of a single pattern; rank k is a sum of k such layers.',
+      intuition: 'Storage drops from m*n numbers to k*(m+n+1): two thin factors plus k strengths.',
+      formula: 'storage = k*(m + n + 1) instead of m*n',
+      trap: 'Forgetting the +1 per layer, or storing the product instead of the factors and saving nothing.',
+      practice: 'Price a 1000x500 image at rank 20: 20*1501 numbers against 500000.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('low-rank-approximation', 'energy-mechanism', 'Energy is squared', {
+      short: 'Kept energy is the share of sum sigma_i^2 in the first k values; squares make large directions count far more than their size suggests.',
+      intuition: 'Singular values 7, 1, 1 keep 49/51 = 96 percent of the energy at rank 1, not 7/9.',
+      formula: 'kept = sum_{i<=k} sigma_i^2 / sum_i sigma_i^2',
+      trap: 'Averaging the singular values themselves, which understates how much the top layer carries.',
+      practice: 'Find the smallest rank keeping 95 percent of the energy for values 4, 4, 4, 4 and say why it is large.',
+    }),
+    simpleNode('low-rank-approximation', 'denoise-mechanism', 'Compression can beat the original', {
+      short: 'Dropped tail directions are often mostly noise, so the rank-k version can predict or look better than the full matrix.',
+      intuition: 'Truncation is a denoiser with a hard cutoff: everything below the k-th direction is treated as disposable.',
+      trap: 'Assuming the same cutoff is safe when the tail carries the signal, as in fine image detail or a rare subgroup.',
+      practice: 'For customer ratings with gaps, choose k by predicting hidden ratings and explain why training error cannot choose it.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('low-rank-approximation', 'spectrum-intuition', 'The spectrum is the compressibility', {
+      short: 'A fast drop in singular values means strong reusable structure; flat values, as in pure noise, mean every dropped layer hurts equally.',
+      intuition: 'How many components preserve the pattern is read off the spectrum shape, not the matrix size.',
+      trap: 'Expecting rank 10 to rescue a noise photo because it rescued a portrait of the same dimensions.',
+      practice: 'Sketch spectra for a portrait, noise and a ratings matrix, then predict the rank each one needs.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('low-rank-approximation', 'power-code', 'Rank one by power iteration', {
+      short: 'Repeat u = A v, v = A^T u normalised; v converges to the top right singular vector and |A v| to sigma_1.',
+      intuition: 'Each round amplifies the strongest direction relative to all others, which is why truncated methods stay cheap on huge matrices.',
+      code: 'v = normalize(A.T @ (A @ v))  # repeat; strength = norm(A @ v)',
+      trap: 'Skipping the normalisation and watching the numbers explode instead of the direction converge.',
+      practice: 'Run it mentally on diag(2, 1) from v = [1, 1] and watch the second coordinate shrink by half each round.',
+    }),
+  ],
+  traps: [
+    simpleNode('low-rank-approximation', 'signal-trap', 'Low rank removes signal too', {
+      short: 'Truncation cannot tell a weak real pattern from noise; both live in the tail and both are deleted.',
+      intuition: 'Reconstruction error prices all dropped energy equally, but a downstream task may price one direction far above the rest.',
+      trap: 'Choosing k by a 95 percent energy rule when the discarded 5 percent holds the class boundary.',
+      practice: 'Name a task where 99 percent energy kept still fails, and say what held-out check would catch it.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('low-rank-approximation', 'lora-link', 'LoRA trains a low-rank change', 'fine-tuning', {
+      short: 'LoRA freezes the pretrained weight W and trains only Delta W = B A with rank r far below the matrix size.',
+      intuition: 'The same bet as compression, applied to the update: adaptation needs few directions, not a full matrix.',
+      formula: 'W + B A, trainable params r*(m + n) instead of m*n',
+      trap: 'Reading LoRA rank as compression of W itself; W stays full rank and untouched.',
+      practice: 'Compare trainable counts for a 4096x4096 weight at r = 8 versus full fine-tuning.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['pca'] = makeTargetedConceptMap('pca', {
+  short: 'PCA rotates centred data onto orthogonal directions of decreasing variance; the conventions, centering, scaling, whitening, decide what the components mean.',
+  intuition: 'Find the long axis of the cloud, then the next axis at right angles to it; scores along those axes are uncorrelated by construction.',
+  formula: 'Sigma v_j = lambda_j v_j; explained_j = lambda_j / sum lambda; scores = (X - mean) V',
+  why: 'Compression, denoising, visualisation and decorrelation all start here, and reconstruction error is not the same as downstream usefulness.',
+  trap: 'Explained variance says how much spread a component keeps and nothing about whether that spread is the signal your task needs.',
+  practice: 'Keep the components explaining 95 percent of variance, watch a classifier get worse, and find which discarded direction carried the class gap.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('pca', 'svd-prereq', 'SVD of the centred data', 'svd', {
+      short: 'PCA is the SVD of the centred matrix: right singular vectors are the components, sigma_j^2/(n-1) the eigenvalues.',
+      intuition: 'Going through the SVD is also more exact than forming the covariance matrix, which squares the condition number.',
+      formula: 'X_c = U Sigma V^T; lambda_j = sigma_j^2 / (n - 1)',
+      trap: 'Running SVD on uncentred data and calling the first component a variance direction; it points at the mean.',
+      practice: 'Shift every point by [100, 0] and say which component changes if you forget to centre.',
+    }),
+    linkedSimpleNode('pca', 'scaling-prereq', 'Units are a prior', 'feature-scaling-preprocessing', {
+      short: 'PCA chases variance, so a feature measured in millimetres outweighs the same feature in metres a millionfold in variance.',
+      intuition: 'Standardising columns first is a modelling decision that every feature starts equal, not a neutral default.',
+      trap: 'Standardising away a genuinely larger-variance signal, or not standardising and letting units pick PC1.',
+      practice: 'Predict PC1 for height in millimetres against weight in kilograms, before and after standardising.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('pca', 'centering-mechanism', 'Centre, then covariance', {
+      short: 'Subtract each column mean, then components are eigenvectors of the covariance sorted by eigenvalue; scores are projections of centred points.',
+      intuition: 'Without centring the first component points to the middle of the cloud instead of along it.',
+      formula: 'score = v . (x - mean), e.g. [0.6, 0.8] . ([6, 7] - [1, 2]) = 7',
+      trap: 'Projecting raw points and reporting scores offset by v . mean as if they were centred.',
+      practice: 'Compute the score of [8, 7] for mean [3, 2] and component [0.6, 0.8], then repeat without centring.',
+    }),
+    simpleNode('pca', 'whitening-mechanism', 'Whitening amplifies the quiet axes', {
+      short: 'Whitening divides each score by sqrt(lambda_j), making all directions unit variance and the quietest direction dominate distances.',
+      intuition: 'Variances 4 and 0.01 whiten with scales 1/2 and 1/0.1: the second axis is amplified 20 times more than the first.',
+      formula: 'whitened_j = score_j / sqrt(lambda_j); amplification ratio sqrt(lambda_1 / lambda_2)',
+      trap: 'Whitening noise directions up to the same weight as signal and then clustering in the whitened space.',
+      practice: 'For variances 9 and 0.04 compute the amplification ratio and say which axis now sets nearest neighbours.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('pca', 'noise-intuition', 'Noise has a top eigenvalue too', {
+      short: 'Pure noise with p features and n rows spreads sample eigenvalues up to (1 + sqrt(p/n))^2 even when every true eigenvalue is 1.',
+      intuition: 'At p = 40, n = 80 the Marchenko-Pastur edge is about 2.91, so a top eigenvalue below that is not evidence of structure.',
+      formula: 'lambda_max(noise) approx (1 + sqrt(p/n))^2',
+      trap: 'Reading the largest sample component of high-dimensional noise as a discovered factor.',
+      practice: 'Compute the edge for p = 25, n = 100 and judge a top eigenvalue of 2.0 against it.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('pca', 'pipeline-code', 'Fit on train, apply to test', {
+      short: 'Mean, scales and components are learned quantities: fit them on training rows only, then transform new data with the frozen values.',
+      intuition: 'PCA inside the pipeline is part of the model; refitting it on test data leaks the test distribution into the features.',
+      code: 'pca.fit(X_train); Z_test = pca.transform(X_test)  # never fit on X_test',
+      trap: 'Fitting PCA on all rows before splitting because it is unsupervised; unsupervised leakage is still leakage.',
+      practice: 'Say which three fitted objects must be frozen before the test set is touched.',
+    }),
+  ],
+  traps: [
+    simpleNode('pca', 'variance-trap', 'Variance is not usefulness', {
+      short: 'A low-variance direction can separate the classes while PC1 tracks a nuisance factor; reconstruction keeps the nuisance and drops the signal.',
+      intuition: 'PCA is unsupervised: it never sees the label, so nothing steers it toward discriminative directions.',
+      trap: 'Keeping 95 percent of variance as a guarantee, or interpreting component signs and loadings as causal effects.',
+      practice: 'Construct two features where the class gap sits on the smaller-variance axis and predict PCA-plus-classifier accuracy.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('pca', 'anomaly-link', 'Reconstruction error as a score', 'anomaly-detection', {
+      short: 'Points that break the correlation structure reconstruct badly from the top components, so residual size becomes an anomaly score.',
+      intuition: 'The discarded subspace is where contextual anomalies live: plausible coordinates, impossible combination.',
+      formula: 'score(x) = ||(x - mean) - V_k V_k^T (x - mean)||^2',
+      trap: 'Trusting reconstruction scores when anomalies were in the fitting data and bent the components toward themselves.',
+      practice: 'Say why a tight anomaly cluster in training can lower its own reconstruction score.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['svd'] = makeTargetedConceptMap('svd', {
+  short: 'Every matrix is rotate, stretch, rotate: A = U Sigma V^T, with singular values that are optimal to truncate and vectors that are not unique.',
+  intuition: 'Input and output may use different axes, so any shape works; the stretch factors sigma_i say how strongly each main direction is amplified.',
+  formula: 'A = U Sigma V^T; sigma_i = sqrt(eigenvalues of A^T A); rank = count of nonzero sigma_i',
+  why: 'Compression, PCA, least squares, pseudoinverses and ridge filters are all the same decomposition read from different sides.',
+  trap: 'Singular values are fixed but vectors are not: sign flips come in pairs and equal values make whole subspaces arbitrary.',
+  practice: 'Flip u1 alone, then u1 and v1 together, and measure which reconstruction breaks.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('svd', 'eigen-prereq', 'Eigenvalues of A^T A', 'eigenvalue', {
+      short: 'A^T A is symmetric with nonnegative eigenvalues; their square roots are the singular values and its eigenvectors are the V columns.',
+      intuition: 'Squaring through A^T A is the theory, not the algorithm: it squares the condition number, so real solvers work on A directly.',
+      formula: 'A^T A v_i = sigma_i^2 v_i; u_i = A v_i / sigma_i',
+      trap: 'Expecting singular values to be eigenvalues of A; for diag(3, -5) they are 5 and 3, never negative.',
+      practice: 'Give the singular values of diag(-5, 2) and of a rotation matrix, and explain the difference.',
+    }),
+    linkedSimpleNode('svd', 'decomp-prereq', 'One decomposition among many', 'matrix-decompositions', {
+      short: 'LU, QR and Cholesky assume structure; the SVD assumes nothing, which is why it also prices rank, conditioning and approximation error.',
+      intuition: 'Paying for the most general decomposition buys the spectrum, and the spectrum answers questions the others cannot.',
+      trap: 'Reaching for SVD where a QR solve is cheaper and just as stable for a well-conditioned square system.',
+      practice: 'Match compression, least squares and solving a triangular system to SVD, QR and LU with one reason each.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('svd', 'eckart-mechanism', 'One truncation, three errors', {
+      short: 'Dropping to rank k costs sigma_{k+1} in spectral norm, sqrt of summed dropped squares in Frobenius norm, and the dropped sum in nuclear norm.',
+      intuition: 'Worst single direction, total energy and total stretch are three different prices for the same truncation.',
+      formula: 'spectral: sigma_{k+1}; Frobenius: sqrt(sum_{i>k} sigma_i^2); nuclear: sum_{i>k} sigma_i',
+      trap: 'Quoting the Frobenius error when the application cares about the worst direction, or the reverse.',
+      practice: 'For values 10, 6, 3 at rank 1, state all three errors and which is largest.',
+    }),
+    simpleNode('svd', 'randomized-mechanism', 'Randomized sketches find the top', {
+      short: 'Multiply A by a thin random test matrix, orthonormalise the sketch, and run an exact SVD on the small projected matrix.',
+      intuition: 'The sketch captures the dominant column space with high probability, so huge matrices never pay for a full decomposition.',
+      formula: 'Y = A Omega, Q = qr(Y), B = Q^T A, SVD(B) approx SVD(A)',
+      trap: 'Skipping oversampling and power iterations when the spectrum decays slowly; the sketch then misses real directions.',
+      practice: 'Say what oversampling buys and when a flat spectrum makes randomized SVD a bad bargain.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('svd', 'degeneracy-intuition', 'Equal values, arbitrary vectors', {
+      short: 'For A = 2I, sigma_1 = sigma_2 = 2 and any rotation U = V reconstructs it exactly; the vectors carry no information at all.',
+      intuition: 'Near-equal singular values make the individual vectors unstable while their shared subspace stays meaningful.',
+      trap: 'Interpreting loadings of two near-degenerate components separately, or diffing vectors across runs without aligning subspaces.',
+      practice: 'Explain why two correct SVD runs can disagree on v1 yet agree on the top-2 subspace.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('svd', 'rank-code', 'Numerical rank is a decision', {
+      short: 'Count singular values above a tolerance such as sigma_max * max(m, n) * 2.2e-16; below it is rounding noise, not structure.',
+      intuition: 'A 100x50 matrix with three large values and 47 below 1e-12 has practical rank 3, whatever exact arithmetic says.',
+      code: 'rank = sum(s > s[0] * max(m, n) * 2.2e-16)',
+      trap: 'Treating the default tolerance as a fact about the data rather than a convention tied to machine precision and scale.',
+      practice: 'Judge values [1000, 1e-13] and [1000, 1e-12] for a 2x2 matrix against the tolerance.',
+    }),
+  ],
+  traps: [
+    simpleNode('svd', 'centering-trap', 'Uncentred SVD spends PC1 on the mean', {
+      short: 'With centred singular values exactly 3 and 1, adding a mean of (m, 0) makes the uncentred values sqrt(4m^2 + 9) and 1, v1 = the mean direction.',
+      intuition: 'The decomposition is doing its job on the matrix you gave it; the mean is simply the largest thing in that matrix.',
+      trap: 'Reading the uncentred first component as the main variance direction in a PCA-style analysis.',
+      practice: 'Predict the uncentred spectrum when the mean grows from 0 to 10 and say when variance structure becomes invisible.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('svd', 'lowrank-link', 'Truncation is the application', 'low-rank-approximation', {
+      short: 'Keeping the top k layers gives the optimal rank-k approximation, with storage k*(m+n+1) and error set by the dropped tail.',
+      intuition: 'The SVD lesson prices the error three ways; the low-rank lesson spends that price on compression and denoising.',
+      trap: 'Choosing k from reconstruction error alone when the matrix feeds a prediction task.',
+      practice: 'Pick k for a spectrum with a clear gap and for a flat one, and defend both choices differently.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['train-validation-test-split'] = makeTargetedConceptMap('train-validation-test-split', {
+  short: 'Training fits weights, validation picks settings, test gives the final number once; proportions are not precision, counts and structure are.',
+  intuition: 'Each set has one job, and letting a set do a second job, tuning on test, fitting scalers on all rows, quietly inflates the score.',
+  formula: 'SE(accuracy) = sqrt(p(1-p)/n_test); rows for +-h at p = 0.5: n = (1.96/(2h))^2',
+  why: 'Every honest model comparison, from a scaler choice to a shipped refit, stands or falls on split discipline.',
+  trap: '80/10/10 is not a rule: with millions of rows 1 percent is a precise test, and with 200 rows 10 percent is noise with a percentage sign.',
+  practice: 'Size a test set for a +-1 point margin at 50 percent accuracy, then say what halving the margin costs.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('train-validation-test-split', 'overfit-prereq', 'Why hold anything out', 'overfitting', {
+      short: 'Training error rewards memorisation, so only rows the fitting never saw can price generalisation.',
+      intuition: 'The split exists because the gap between seen and unseen error is the quantity you actually ship.',
+      trap: 'Holding out rows but letting preprocessing, feature selection or early stopping peek at them anyway.',
+      practice: 'Name three pipeline steps that must be refit inside the training fold only.',
+    }),
+    linkedSimpleNode('train-validation-test-split', 'scaling-prereq', 'Fit the scaler on train only', 'feature-scaling-preprocessing', {
+      short: 'A scaler, imputer or encoder learns from data, so fitting it on all rows leaks test distribution into training features.',
+      intuition: 'Everything that learns from data is part of the model and inherits the split boundary.',
+      trap: 'Calling unsupervised preprocessing harmless; leakage does not need labels to bias the estimate.',
+      practice: 'Trace where test-set mean and variance enter if standardisation happens before the split.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('train-validation-test-split', 'stratify-mechanism', 'Stratification fixes the label count', {
+      short: 'A stratified split pins each class share exactly, removing hypergeometric variance in the positive count, for the label only.',
+      intuition: 'It says nothing about entities, time or covariates, which can still be badly unbalanced across the split.',
+      formula: 'random draw: positives ~ Hypergeometric(N, K, n); stratified: variance of count = 0',
+      trap: 'Stratifying a rare class and declaring the split representative while one hospital supplies all test positives.',
+      practice: 'Compute the chance a random 50-row test draw from 1 percent positives contains none, then say what stratification changes.',
+    }),
+    simpleNode('train-validation-test-split', 'group-mechanism', 'Groups shrink effective n', {
+      short: 'm correlated rows per entity behave like N / (1 + (m-1)rho) independent rows, and whole groups must stay on one side of the split.',
+      intuition: 'Thirty scans of one patient in both train and test measure patient recognition, not diagnosis.',
+      formula: 'n_eff = N / (1 + (m - 1) * rho)',
+      trap: 'Reporting row-count precision for grouped data, or splitting a giant group that alone exceeds the test target.',
+      practice: 'A group holds 30 percent of rows and the test target is 20 percent: state the unavoidable deviation.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('train-validation-test-split', 'reuse-intuition', 'Test reuse is selection', {
+      short: 'Checking the test set after every change turns it into a validation set; the best of many looks is optimistically biased by a computable amount.',
+      intuition: 'Selection overfitting needs no training on the test rows, only decisions conditioned on their score.',
+      trap: 'Believing a test set stays honest because no gradient ever touched it.',
+      practice: 'Estimate the reported winner among 100 equal models scored on 200 test rows and compare with the truth.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('train-validation-test-split', 'embargo-code', 'Embargo the boundary in time', {
+      short: 'With lag or rolling features, drop rows near the train/test boundary whose feature windows overlap the other side.',
+      intuition: 'Train on the past, test on the future, and leave a gap at least as long as the longest lookback or label horizon.',
+      code: 'train = rows[t < T - embargo]; test = rows[t >= T]  # embargo >= max lookback',
+      trap: 'A centred rolling mean feature that reads future rows inside an otherwise chronological split.',
+      practice: 'Set the embargo for 7-day lag features with a 3-day label horizon and justify the number.',
+    }),
+  ],
+  traps: [
+    simpleNode('train-validation-test-split', 'refit-trap', 'Refit loses the monitor', {
+      short: 'Freezing the recipe, refitting on train+validation and testing once is valid, but validation scored the train-only model, not the shipped refit.',
+      intuition: 'More training rows usually help; what you lose is a clean estimate of the exact artefact you ship.',
+      trap: 'Quoting the old validation score as the refit score, or refusing the refit because validation rows were trained on.',
+      practice: 'State precisely what the single test score estimates after a train+validation refit.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('train-validation-test-split', 'cv-link', 'Cross-validation rotates the split', 'cross-validation', {
+      short: 'K-fold reuses every row as validation once, trading split luck for correlated fold estimates that need a corrected standard error.',
+      intuition: 'One split is one draw; cross-validation averages draws but the folds share training data, so naive SEs are too small.',
+      trap: 'Treating fold scores as independent, or tuning on CV and reporting the same CV score as unbiased.',
+      practice: 'Say when a single large test set beats 5-fold CV and when the reverse holds.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['overfitting'] = makeTargetedConceptMap('overfitting', {
+  short: 'The model learns training details that do not hold for new data, but the train-test gap is not the whole story: interpolation, label noise and selection each price differently.',
+  intuition: 'A student who memorises old exams fails when questions change, yet past the interpolation point test error can fall again.',
+  formula: 'E[test MSE] - E[train MSE] = 2 sigma^2 df / n for a linear smoother',
+  why: 'Capacity, data size, stopping and selection decisions all trade against this gap, and misreading it wastes the wrong remedy.',
+  trap: 'Training error reaching zero proves nothing by itself; near p = n risk explodes, then spare directions calm it in a second descent.',
+  practice: 'Trace pure-noise test error as p grows past n = 40 toward 400 and mark where the classical picture breaks.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('overfitting', 'split-prereq', 'The gap needs held-out rows', 'train-validation-test-split', {
+      short: 'Overfitting is only visible against rows the fit never saw, with validation for decisions and test touched once.',
+      intuition: 'Learning curves plot train and validation error together because neither curve alone diagnoses anything.',
+      trap: 'Diagnosing from training error alone, or tuning on the test curve and calling the gap honest.',
+      practice: 'Sketch curves for underfitting, healthy fit and overfitting and label the remedy each one asks for.',
+    }),
+    linkedSimpleNode('overfitting', 'biasvariance-prereq', 'Bias, variance, noise floor', 'bias-variance-tradeoff', {
+      short: 'Expected squared error splits into bias squared, variance and irreducible noise; overfitting is the variance term growing with capacity.',
+      intuition: 'Both errors high and close means bias dominates and more data will not fix it; a wide gap means variance does.',
+      formula: 'E[(y - f_hat)^2] = bias^2 + Var(f_hat) + sigma^2',
+      trap: 'Collecting more data when train and validation error already agree at 25 and 27 percent against a 10 percent need.',
+      practice: 'Decide data, capacity or regularisation for three curve shapes and defend each from the decomposition.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('overfitting', 'optimism-mechanism', 'Optimism is priced by df', {
+      short: 'For a linear smoother the expected test-train gap is exactly 2 sigma^2 df/n, with df the effective degrees of freedom, not the parameter count.',
+      intuition: 'Ridge df = sum d_i^2/(d_i^2 + lambda): directions the penalty suppresses stop contributing optimism.',
+      formula: 'gap = 2 * sigma^2 * df / n; df(lambda) = sum_i d_i^2 / (d_i^2 + lambda)',
+      trap: 'Counting parameters in a regularised or early-stopped model and overstating its effective complexity.',
+      practice: 'Compute the gap for df = 10, sigma^2 = 1, n = 100, then halve df and restate it.',
+    }),
+    simpleNode('overfitting', 'doubledescent-mechanism', 'Double descent past interpolation', {
+      short: 'Pure-noise OLS risk is sigma^2(1 + p/(n-p-1)) below n and sigma^2(1 + n/(p-n-1)) for the minimum-norm interpolator above n.',
+      intuition: 'At p near n the expectation does not even exist; far past it, many interpolating solutions let the minimum-norm one spread weight thinly.',
+      formula: 'p < n - 1: sigma^2 (1 + p/(n-p-1)); p > n + 1: sigma^2 (1 + n/(p-n-1))',
+      trap: 'Reading the second descent as a licence to interpolate label noise, which memorisation still punishes.',
+      practice: 'Evaluate both branches at n = 40, p = 20 and p = 400 and compare with the noise floor.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('overfitting', 'labelnoise-intuition', 'Memorised labels stay wrong', {
+      short: 'A 1-nearest-neighbour classifier has zero training error by construction and test error exactly eta when labels flip with probability eta.',
+      intuition: 'Interpolating clean structure and interpolating flipped labels look identical on training error.',
+      formula: 'kNN vote error = P(Binomial(k, eta) > k/2) when neighbours share the true class',
+      trap: 'Celebrating zero training error without asking whether the labels deserved to be fit exactly.',
+      practice: 'Compare k = 1 and k = 15 vote error at eta = 0.2 and say what averaging buys.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('overfitting', 'earlystop-code', 'Early stopping is a spectral filter', {
+      short: 'Gradient descent fits direction i by the factor 1 - (1 - alpha lambda_i)^t, so stopping early shrinks weak-curvature directions most.',
+      intuition: 'Stopping time plays the role of a penalty strength, with a filter shape close to ridge but not identical.',
+      code: 'filter_i(t) = 1 - (1 - alpha * lambda_i) ** t  # ridge: lambda_i / (lambda_i + mu)',
+      trap: 'Picking the stopping epoch on the test set, which converts early stopping into test-set selection.',
+      practice: 'Say which directions are fitted first and why that ordering can generalise before it memorises.',
+    }),
+  ],
+  traps: [
+    simpleNode('overfitting', 'selection-trap', 'Selection overfits without training', {
+      short: 'One hundred models all truly 80 percent accurate, scored on 200 validation rows, report a winner around 87 percent from score noise alone.',
+      intuition: 'Choosing on validation is enough to bias the winner upward; no model needs to train on those rows.',
+      formula: 'score sd approx sqrt(0.8*0.2/200) = 2.8 points; winner of 100 draws sits ~2.5 sd high',
+      trap: 'Reporting the best validation score as the expected test score after a large search.',
+      practice: 'Price the optimism for 10 versus 1000 candidates and name the held-out correction.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('overfitting', 'regularization-link', 'Penalties price complexity', 'regularization', {
+      short: 'Ridge, lasso, dropout, augmentation and early stopping all shrink effective complexity, each with a different geometry.',
+      intuition: 'The remedy menu is one idea in several costumes: prefer simpler solutions at a small training-fit price.',
+      trap: 'Adding regularisation to an underfitting model because the word overfitting was mentioned.',
+      practice: 'Match label noise, scarce data and huge p to the remedy that addresses each mechanism.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['roc-pr-curves'] = makeTargetedConceptMap('roc-pr-curves', {
+  short: 'Sweep the threshold and trace ranking quality: ROC plots true-positive against false-positive rate, PR plots precision against recall, and the region you operate in is the ranking that matters.',
+  intuition: 'AUC averages over thresholds you will never use; crossing curves mean each model wins somewhere and the operating region decides.',
+  formula: 'TPR = TP/P; FPR = FP/N; precision = TP/(TP+FP); PR baseline = prevalence, not 0.5',
+  why: 'Rare positives, fixed review capacity and asymmetric costs all make a single AUC the wrong summary.',
+  trap: 'AUC ignores the threshold, the costs, prevalence and whether probabilities are calibrated; squaring every score leaves it unchanged.',
+  practice: 'At 1 percent prevalence, 90 percent recall and 5 percent FPR, compute precision and explain the superb ROC beside mostly false alarms.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('roc-pr-curves', 'metrics-prereq', 'Confusion counts first', 'classification-metrics', {
+      short: 'Every curve point is one threshold confusion matrix; ROC divides by class totals, PR divides alarms by alarms raised.',
+      intuition: 'Prevalence cancels out of ROC rates and dominates PR precision, which is the whole difference in behaviour.',
+      formula: 'precision = p*TPR / (p*TPR + (1-p)*FPR)',
+      trap: 'Comparing PR curves across datasets with different prevalence as if the baseline were shared.',
+      practice: 'Recompute precision when prevalence drops from 10 percent to 0.1 percent at fixed TPR and FPR.',
+    }),
+    linkedSimpleNode('roc-pr-curves', 'logistic-prereq', 'Scores need not be probabilities', 'logistic-regression', {
+      short: 'Curves consume only the ordering of scores; a monotone transform changes every threshold value and no curve point.',
+      intuition: 'Ranking quality and probability quality are separate claims, priced by curves and calibration respectively.',
+      trap: 'Reading a threshold of 0.5 as meaningful for an uncalibrated score, or AUC as evidence of calibration.',
+      practice: 'Square all scores in [0, 1] and state what happens to AUC, the best threshold and Brier score.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('roc-pr-curves', 'partial-mechanism', 'Partial AUC prices the region', {
+      short: 'With review capacity or an FPR ceiling, only the left slice of the ROC curve is reachable, so partial AUC standardises that slice against chance and perfection.',
+      intuition: 'Two models with equal AUC can differ sharply in the top 100 cases a team can actually check each day.',
+      formula: 'standardised pAUC rescales raw area on [0, u] so chance = 0.5 and perfection = 1',
+      trap: 'Choosing by full AUC for a capacity-limited queue, or comparing raw partial areas across different ceilings u.',
+      practice: 'Standardise a raw partial AUC of 0.08 on FPR up to 0.1, where chance gives 0.005 and perfection 0.1.',
+    }),
+    simpleNode('roc-pr-curves', 'ties-mechanism', 'Tie blocks move together', {
+      short: 'Equal scores cross the threshold as one block, so curve segments jump diagonally and interpolation between the corners invents unreachable points.',
+      intuition: 'Linear interpolation on a PR curve overstates precision between recall levels that no threshold attains.',
+      trap: 'Trapezoid PR area with linear interpolation instead of average precision step weighting.',
+      practice: 'Explain why average precision weights each precision by the recall gained at that threshold.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('roc-pr-curves', 'crossing-intuition', 'Crossing curves, no winner', {
+      short: 'An early riser wins at low FPR and a late riser wins overall; equal AUC hides opposite strengths in different regions.',
+      intuition: 'The curve is the ranking; any single number is a weighted average over regions with weights you may not endorse.',
+      trap: 'Declaring a tie from equal AUC when the deployment FPR budget sits where one curve dominates.',
+      practice: 'Pick between crossing curves for a 1 percent FPR budget and for a 30 percent budget, with reasons.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('roc-pr-curves', 'cost-code', 'Threshold from costs, not curves', {
+      short: 'The cost-optimal threshold balances marginal false alarms against missed positives at deployment prevalence, priced exactly from the counts.',
+      intuition: 'Youden-style geometry assumes equal costs and balanced classes; the invoice rarely agrees.',
+      code: 'cost(t) = c_fn * FN(t) + c_fp * FP(t); t_star = argmin_t cost(t)  # on validation',
+      trap: 'Picking the threshold on test data, or from the ROC corner when a missed positive costs 100 false alarms.',
+      practice: 'Move the optimal threshold as the cost ratio goes from 1:1 to 100:1 at fixed prevalence.',
+    }),
+  ],
+  traps: [
+    simpleNode('roc-pr-curves', 'slice-trap', 'Aggregate curves hide slices', {
+      short: 'A strong overall curve can coexist with a minority slice near the diagonal; prevalence and score bands differ by subgroup.',
+      intuition: 'Ranking quality is a property of a population, and the deployed population is a mixture of slices.',
+      trap: 'Shipping on aggregate AUC while the slice that generates most harm ranks at random.',
+      practice: 'Name two slice checks to run before trusting an aggregate curve in deployment.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('roc-pr-curves', 'anomaly-link', 'Rare events price precision', 'anomaly-detection', {
+      short: 'At 0.1 percent prevalence a scorer with AUC 0.997 can still deliver precision 0.085; the alert budget, not the curve, sets the threshold.',
+      intuition: 'Anomaly detection is the PR lesson with staffing attached: somebody reads every alarm.',
+      formula: 'alerts per 10k = 10000 * (p*TPR + (1-p)*FPR)',
+      trap: 'Quoting balanced-test precision for a rare-event stream.',
+      practice: 'Cap alerts at 10 per 10k and state the recall and precision that budget buys.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['regularization'] = makeTargetedConceptMap('regularization', {
+  short: 'Shrinkage by direction: ridge filters weak singular directions, lasso selects, elastic net groups, and every penalty is a prior priced in effective degrees of freedom.',
+  intuition: 'Prefer simple solutions at a slightly worse training fit; L2 pull fades near zero while L1 pull stays constant, which is why only L1 gives exact zeros.',
+  formula: 'ridge direction survival = a / (a + lambda) for eigenvalue a in mean form; df = sum a_i/(a_i + lambda)',
+  why: 'High-dimensional, collinear and scarce-data problems are decided by the penalty geometry more than by the loss.',
+  trap: 'Lambda conventions differ by factors of n and 2 between mean-form and sum-form objectives; the same number is not the same penalty.',
+  practice: 'Convert a mean-form lambda on n = 1000 rows to the sum-form Lambda of a library objective and verify the fit matches.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('regularization', 'overfit-prereq', 'Variance is the target', 'overfitting', {
+      short: 'Penalties trade a little bias for less variance; when train and validation error both rise with lambda, the model was not overfitting.',
+      intuition: 'The validation curve over lambda is the diagnosis and the prescription in one plot.',
+      trap: 'Raising the penalty on an underfitting model, or tuning lambda on the test set.',
+      practice: 'Read three lambda sweeps and say which model needs more capacity instead of more penalty.',
+    }),
+    linkedSimpleNode('regularization', 'svd-prereq', 'Ridge filters singular directions', 'svd', {
+      short: 'In the SVD basis ridge multiplies each coefficient by d_i^2/(d_i^2 + lambda), suppressing exactly the weak directions OLS amplifies.',
+      intuition: 'Shrinkage is not uniform: strong directions pass almost untouched, weak ones are taxed hardest.',
+      formula: 'beta_ridge = sum_i [d_i / (d_i^2 + lambda)] (u_i^T y) v_i',
+      trap: 'Describing ridge as shrinking all weights by one factor; the filter is per direction.',
+      practice: 'For eigenvalues 100 and 0.01 at lambda = 1, compute both survival fractions.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('regularization', 'lasso-mechanism', 'L1 selects, elastic net groups', {
+      short: 'Lasso sets coefficients exactly to zero and picks one of a correlated pair arbitrarily; elastic net keeps correlated groups together with shared weight.',
+      intuition: 'With 5000 genes and 80 patients expecting few true effects, sparsity is the prior; with correlated copies, grouping is.',
+      formula: 'elastic net: lambda [alpha ||beta||_1 + (1-alpha)/2 ||beta||_2^2]',
+      trap: 'Interpreting the lasso-chosen twin as the causal feature and its dropped correlate as irrelevant.',
+      practice: 'Choose L1, L2 or elastic net for sparse genes, duplicated sensors and dense small effects.',
+    }),
+    simpleNode('regularization', 'scale-mechanism', 'Units rescale the penalty', {
+      short: 'Multiplying a feature by 10 divides its coefficient by 10 and its ridge penalty by 100, so unscaled features get unequal shrinkage.',
+      intuition: 'The penalty compares weights, and feature scale silently sets each weight exchange rate; the intercept is usually exempt.',
+      formula: 'x -> 10x implies beta -> beta/10, penalty lambda beta^2 -> lambda beta^2 / 100',
+      trap: 'Penalising raw features in mixed units, or penalising the intercept and shrinking predictions toward zero instead of the mean.',
+      practice: 'Predict which of metres-versus-millimetres features ridge effectively leaves unpenalised.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('regularization', 'prior-intuition', 'A penalty is a prior', {
+      short: 'L2 matches a Gaussian prior on weights and L1 a Laplace prior; lambda is prior precision relative to data precision, so it must scale with n.',
+      intuition: 'More data should overwhelm the same prior, which is why fixed lambda in sum form weakens as n grows.',
+      formula: 'posterior mode: min ||y - X beta||^2 / (2 sigma^2) + ||beta||^2 / (2 tau^2)',
+      trap: 'Copying lambda across dataset sizes or objectives without converting the convention.',
+      practice: 'Say how sum-form Lambda should move when n doubles at fixed prior strength.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('regularization', 'augment-code', 'Augmentation equals a penalty', {
+      short: 'Training on noise-augmented inputs adds an exact ridge-like term: input noise variance sets an equivalent lambda on the weights.',
+      intuition: 'Early stopping, dropout and augmentation are penalties without a penalty term, each with its own filter shape.',
+      code: 'E_noise ||y - w.(x + eps)||^2 = ||y - w.x||^2 + sigma_eps^2 ||w||^2',
+      trap: 'Stacking augmentation, weight decay and early stopping at full strength each and triple-shrinking the model.',
+      practice: 'Match an augmentation noise level to the ridge lambda it emulates, then remove the duplicate penalty.',
+    }),
+  ],
+  traps: [
+    simpleNode('regularization', 'stability-trap', 'Selection is unstable under correlation', {
+      short: 'Bootstrap resamples flip which correlated feature lasso keeps, so a single selected set overstates certainty about the mechanism.',
+      intuition: 'Prediction can be stable while the selected story rotates among near-equivalent explanations.',
+      trap: 'Reporting one lasso path as discovered structure without stability selection or grouped penalties.',
+      practice: 'Design a resampling check that exposes selection instability before naming important features.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('regularization', 'dropout-link', 'Dropout as implicit penalty', 'dropout-batchnorm', {
+      short: 'Dropout trains an ensemble of thinned networks and, in linear models, equals an adaptive ridge penalty scaled by feature variance.',
+      intuition: 'Neural regularisation inherits the same bias-variance trade with noisier machinery.',
+      trap: 'Leaving dropout on at inference, or combining it with weight decay tuned as if dropout were absent.',
+      practice: 'Say what changes between train and eval mode and why the scaling keeps expectations matched.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['tree-ensembles'] = makeTargetedConceptMap('tree-ensembles', {
+  short: 'Greedy, biased, flat: single trees split greedily and extrapolate flat, forests average decorrelated trees, boosting sequentially corrects residuals.',
+  intuition: 'Bagging reduces variance by averaging different errors; boosting reduces bias by fitting what earlier trees got wrong, at a learning rate.',
+  formula: 'forest variance factor = rho + (1 - rho)/B; boosting: F_m = F_{m-1} + nu * h_m(residuals)',
+  why: 'Boosted trees remain hard to beat on tabular data with mixed units, gaps and thresholds, no scaling or encoding ceremony required.',
+  trap: 'Impurity importance is biased toward high-cardinality noise columns; seeded pure noise can outrank a true weak binary feature.',
+  practice: 'Rank a noise column with thousands of distinct values against a weak binary signal by impurity and by permutation, and explain the reversal.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('tree-ensembles', 'biasvariance-prereq', 'Bagging versus boosting', 'bias-variance-tradeoff', {
+      short: 'Forests attack variance: deep trees, bootstrap rows, random features per split, then average; boosting attacks bias with shallow trees in sequence.',
+      intuition: 'Adding 1000 trees stabilises a forest and can overfit a boosted model, because only one of them keeps fitting residuals.',
+      formula: 'Var(mean of B trees) = sigma^2 [rho + (1 - rho)/B]',
+      trap: 'Tuning tree count the same way for both methods, or expecting bagging to fix a biased base learner.',
+      practice: 'Predict test error as B grows for a forest and for boosting at fixed learning rate.',
+    }),
+    linkedSimpleNode('tree-ensembles', 'overfit-prereq', 'A tree can memorise', 'overfitting', {
+      short: 'Unpruned trees split until leaves hold one example; depth, leaf size, pruning and early stopping are the complexity controls.',
+      intuition: 'Small trees, low learning rate and stopping early are boosting regularisation, priced on validation data.',
+      trap: 'Growing boosting rounds until training error vanishes and calling the result converged.',
+      practice: 'Choose depth and rounds for noisy labels versus clean labels and justify the difference.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('tree-ensembles', 'greedy-mechanism', 'Greedy splits miss XOR', {
+      short: 'Each split must pay immediately in impurity reduction, so XOR structure, worthless first split, priceless second, defeats greedy search.',
+      intuition: 'Gini impurity is the chance two draws from a node differ in class; a split is kept only if children beat the parent now.',
+      formula: 'Gini = 1 - sum_k p_k^2 = P(two draws differ)',
+      trap: 'Assuming depth alone fixes interaction blindness when no first split shows gain.',
+      practice: 'Compute Gini for a 50/50 node and for its XOR children after one split on either feature.',
+    }),
+    simpleNode('tree-ensembles', 'diversity-mechanism', 'Decorrelation is the forest', {
+      short: 'Bootstrap rows plus random feature subsets per split lower tree correlation rho, and rho, not tree count, sets the variance floor.',
+      intuition: 'Effective independent trees saturate quickly when trees agree; diversity diagnostics price that saturation.',
+      formula: 'B_eff approx B / (1 + (B - 1) rho); out-of-bag rows score each tree honestly',
+      trap: 'Adding trees to a forest whose trees are near-identical and expecting continued gains.',
+      practice: 'Estimate the variance floor at rho = 0.5 and say what feature subsampling changes.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('tree-ensembles', 'flat-intuition', 'Leaves cannot extrapolate', {
+      short: 'A leaf returns an average of seen values, so predictions flatten outside the training range no matter how strong the trend.',
+      intuition: 'Trees partition the input space; beyond the outermost split there is no slope, only the edge leaf constant.',
+      trap: 'Forecasting growth with boosted trees on a raw time feature and trusting the flat tail.',
+      practice: 'Sketch tree and linear predictions beyond the training range for a trending target.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('tree-ensembles', 'leaf-code', 'Leaf probabilities need smoothing', {
+      short: 'A leaf with k positives and no negatives does not mean probability 1; Laplace smoothing reports (k+1)/(k+2).',
+      intuition: 'Pure leaves are small-sample statements, and calibration of leaf rates decides whether scores can be read as probabilities.',
+      code: 'p_leaf = (positives + 1) / (leaf_size + 2)  # Laplace smoothing',
+      trap: 'Feeding raw leaf fractions into a cost calculation as if they were calibrated probabilities.',
+      practice: 'Report smoothed probabilities for pure leaves of size 3 and size 300 and compare the confidence.',
+    }),
+  ],
+  traps: [
+    simpleNode('tree-ensembles', 'instability-trap', 'Root splits flip on noise', {
+      short: 'Near-tied first splits swap under resampling, restructuring the whole tree while predictions barely move.',
+      intuition: 'Structure instability and prediction stability coexist; reading one tree as the mechanism overclaims.',
+      trap: 'Presenting a single tree diagram as the discovered rule when a bootstrap flips its root.',
+      practice: 'Bootstrap the data, record root features, and separate prediction variance from structure variance.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('tree-ensembles', 'interpretability-link', 'Importance needs auditing', 'model-interpretability', {
+      short: 'Permutation and grouped importance correct the cardinality bias that impurity importance bakes in.',
+      intuition: 'Ensembles predict well and explain treacherously; the explanation method is part of the model claim.',
+      trap: 'Deleting a feature with low impurity importance that permutation shows the model relies on.',
+      practice: 'Compare impurity, permutation and grouped importance on correlated twins plus a noise column.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['time-series-forecasting-track'] = makeTargetedConceptMap('time-series-forecasting-track', {
+  short: 'Baselines first, intervals honest: beat seasonal naive in rolling backtests, price metrics that punish asymmetry, and widen intervals at the rate the process actually accumulates uncertainty.',
+  intuition: 'Rows depend on each other and order matters; every feature must have been knowable at prediction time.',
+  formula: 'seasonal-naive error under trend b: b*period at every horizon; random-walk h-step sd = sigma sqrt(h)',
+  why: 'Stock, capacity and staffing decisions consume quantiles and coverage, not point forecasts with decorative bands.',
+  trap: 'Random splits and centred rolling features leak the future, producing tiny test error and a poor live forecast.',
+  practice: 'Audit a feature list for knowability at forecast origin, starting with a 7-day average centred on the day.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('time-series-forecasting-track', 'split-prereq', 'Split by time, with embargo', 'train-validation-test-split', {
+      short: 'Train on the past, test on what comes later, and embargo the boundary by the longest lag or label horizon.',
+      intuition: 'Shuffling before splitting lets the model learn from the future through autocorrelated neighbours.',
+      trap: 'A chronological split undone by centred windows, full-series scaling or decomposition fitted on all rows.',
+      practice: 'Set split and embargo for weekly seasonality with 28-day lags and a 7-day horizon.',
+    }),
+    linkedSimpleNode('time-series-forecasting-track', 'distributions-prereq', 'Intervals are distribution claims', 'probability-distributions', {
+      short: 'An 80 percent interval promises coverage; its width growth depends on whether shocks persist, random walk, or decay, stationary AR.',
+      intuition: 'For AR(1) the h-step sd is bounded by sigma/sqrt(1-phi^2); the random-walk sqrt(h) rule overcovers badly at long horizons.',
+      formula: 'sd_h = sigma sqrt((1 - phi^{2h})/(1 - phi^2)); phi = 1 gives sigma sqrt(h)',
+      trap: 'Applying sqrt(h) widths to a mean-reverting series and reporting intervals far wider than the process needs.',
+      practice: 'Compare 80 percent half-widths at h = 25 for phi = 1 and phi = 0.5.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('time-series-forecasting-track', 'baseline-mechanism', 'Seasonal naive sets the bar', {
+      short: 'Repeating the value from one period ago is the baseline complexity must beat; under pure trend b it is low by b*period at every horizon.',
+      intuition: 'Naive repeats the last value and errs b*h, so seasonal naive is the worse baseline until h reaches the period; drift is exact under trend alone.',
+      formula: 'seasonal naive error = b * period; naive error = b * h; drift error = 0 under pure trend',
+      trap: 'Comparing a model against the overall mean, which ignores trend and season, and declaring victory.',
+      practice: 'For b = 2 and period 7, state both baseline errors at h = 1 and h = 14.',
+    }),
+    simpleNode('time-series-forecasting-track', 'backtest-mechanism', 'Rolling origins, honest origins', {
+      short: 'A backtest pretends to stand at several past origins, forecasts from each, and compares with what happened, refitting as it goes.',
+      intuition: 'Overlapping origins share outcomes, so backtest errors are correlated and their average is less precise than the origin count suggests.',
+      trap: 'Teacher-forced evaluation that feeds true lag values at every horizon instead of recursive forecasts.',
+      practice: 'Explain why recursive and teacher-forced errors diverge as horizon grows.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('time-series-forecasting-track', 'quantile-intuition', 'Forecast the quantile the cost wants', {
+      short: 'When stockouts cost far more than leftovers, the right forecast is a high quantile scored by pinball loss, not the mean.',
+      intuition: 'The mean runs out about half the time by construction; asymmetric costs move the optimal point forecast off centre.',
+      formula: 'pinball_tau(u) = u*(tau - 1{u<0}); optimal tau = c_under/(c_under + c_over)',
+      trap: 'Optimising MAE or MAPE, then setting stock from the point forecast as if costs were symmetric.',
+      practice: 'Pick tau when a stockout costs nine times a leftover and state the implied service level.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('time-series-forecasting-track', 'mase-code', 'MAPE and MASE traps', {
+      short: 'MAPE is undefined at zero actuals, capped at 100 percent for underforecasts and unbounded above, so minimising it pulls forecasts down.',
+      intuition: 'MASE below 1 compares against in-sample seasonal-naive scale and does not prove the model beat seasonal naive out of sample.',
+      code: 'mase = mae_model / mae_seasonal_naive_insample  # scale, not a head-to-head result',
+      trap: 'Reporting MASE under 1 as a win over the baseline, or MAPE on intermittent near-zero demand.',
+      practice: 'With outcomes 50 and 150 equally likely, show the mean 100 is not MAPE-optimal.',
+    }),
+  ],
+  traps: [
+    simpleNode('time-series-forecasting-track', 'decomp-trap', 'Decomposition is not identified', {
+      short: 'Trend, season and remainder can be shifted against each other; different decompositions fit history equally and forecast differently.',
+      intuition: 'Coverage resolution is also coarse: few backtest origins cannot certify an 80 percent interval tightly.',
+      trap: 'Reading a decomposition chart as discovered structure rather than one convention among near-equivalents.',
+      practice: 'Shift a constant between trend and seasonal components and say what, if anything, the data can object to.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('time-series-forecasting-track', 'kalman-link', 'State-space forecasting', 'kalman-filter', {
+      short: 'The Kalman filter forecasts a latent state with exact Gaussian intervals, pricing observation gaps and process noise explicitly.',
+      intuition: 'Trend and season become states with dynamics instead of chart components.',
+      trap: 'Trusting filter intervals when Q/R are misspecified; coverage and innovation whiteness are the audit.',
+      practice: 'Say which variance, process or observation, widens long-horizon intervals faster.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['model-interpretability'] = makeTargetedConceptMap('model-interpretability', {
+  short: 'Explain with limits: attributions, examples and counterfactuals describe the model, and correlated features make every attribution method share or hide credit.',
+  intuition: 'Global explanations describe the whole model, local ones a single prediction; neither shows causes in the world.',
+  formula: 'Shapley: phi_i = average over orderings of [v(S + i) - v(S)]; sum phi_i = f(x) - E[f]',
+  why: 'Refusals must be contestable, debugging needs feature credit, and a plausible story attached afterwards may have nothing to do with the decision.',
+  trap: 'Two identical columns each look useless under permutation because the twin carries the information; shuffling both together reveals the group.',
+  practice: 'With baseline error 10 and single-shuffle errors 10.2 and 10.3 but joint-shuffle error 18, state the group importance.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('model-interpretability', 'trees-prereq', 'Importance bias starts in the model', 'tree-ensembles', {
+      short: 'Impurity importance rewards high-cardinality columns; permutation importance shuffles a column and prices the error rise instead.',
+      intuition: 'The explanation inherits the model biases plus its own; method choice is a measurement decision.',
+      formula: 'permutation importance = mean error after shuffling - error before',
+      trap: 'Averaging one shuffle and reporting noise as importance; repeats differ and must be averaged.',
+      practice: 'From errors 10 before and 14, 16 after two shuffles, compute importance and its rough noise.',
+    }),
+    linkedSimpleNode('model-interpretability', 'causal-prereq', 'Attribution is not causation', 'causal-graphs-dags', {
+      short: 'A gym-membership feature lowering predicted heart risk does not imply handing out memberships lowers risk; healthy people join gyms.',
+      intuition: 'Explanations describe the model; what an action does needs an experiment or an identified causal graph.',
+      trap: 'Acting on the top attributed feature as if intervening on it reproduces the model counterfactual.',
+      practice: 'Separate one prediction question, one model question and one causal question for the same feature.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('model-interpretability', 'shapley-mechanism', 'Shapley shares the gap fairly', {
+      short: 'SHAP values split f(x) minus the average prediction over features by averaging each feature marginal contribution over all joining orders.',
+      intuition: 'With no feature 0, A alone 20, B alone 15, both 50: A gets ((20-0) + (50-15))/2 = 27.5, interaction shared evenly.',
+      formula: 'phi_A = [(v(A) - v(empty)) + (v(AB) - v(B))] / 2',
+      trap: 'Reading a Shapley share as the effect of removing or changing that feature in the world.',
+      practice: 'Verify the shares sum to v(AB) - v(empty) and say what the sum check catches.',
+    }),
+    simpleNode('model-interpretability', 'pdp-mechanism', 'PDP averages over impossible rows', {
+      short: 'Partial dependence sweeps one feature across all rows, creating combinations that never occur when features are correlated; ALE differences locally instead.',
+      intuition: 'The average prediction curve can traverse regions where the model was never trained and behaves arbitrarily.',
+      trap: 'Trusting a PDP upturn in a feature range only reachable by breaking a strong correlation.',
+      practice: 'Say when ALE and PDP should disagree and which one you would show a reviewer.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('model-interpretability', 'local-intuition', 'Local surrogates are local', {
+      short: 'LIME-style surrogates fit a simple model near one point; widen the neighbourhood and the explanation, sometimes its sign, changes.',
+      intuition: 'Counterfactuals answer a different question again: the smallest change that flips this decision, feasibility permitting.',
+      trap: 'Quoting a local explanation as global behaviour, or a counterfactual that demands changing an immutable feature.',
+      practice: 'Test an explanation by changing the feature it names and checking the prediction reacts as claimed.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('model-interpretability', 'deletion-code', 'Deletion curves audit faithfulness', {
+      short: 'Remove features in attributed order and watch the score fall; a faithful ranking degrades predictions faster than random removal.',
+      intuition: 'An explanation that cannot predict the effect of deletions is a story, not a measurement.',
+      code: 'for k in ranking: mask top-k features; record f(x_masked)  # compare vs random order',
+      trap: 'Masking with values outside the data distribution and measuring the mask artefact instead of importance.',
+      practice: 'Design a deletion test that distinguishes two competing attribution methods on the same model.',
+    }),
+  ],
+  traps: [
+    simpleNode('model-interpretability', 'posthoc-trap', 'Post-hoc reasons can be fiction', {
+      short: 'When people must check or contest a decision, a model simple enough to read beats an accurate black box with a reason written afterwards.',
+      intuition: 'Explaining a black box afterwards is an approximation whose fidelity is itself unverified at the contested point.',
+      trap: 'Giving each refused customer the average importance ranking as their personal reason.',
+      practice: 'Choose between an interpretable model and post-hoc attributions for loan refusals, pricing the accuracy gap.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('model-interpretability', 'fairness-link', 'Explanations meet fairness audits', 'model-fairness', {
+      short: 'Proxy features surface through attributions, but group metrics and threshold tradeoffs decide whether the model may ship.',
+      intuition: 'Removing the named sensitive feature rarely removes its correlated proxies.',
+      trap: 'Declaring fairness because the sensitive column has low attribution while proxies carry it.',
+      practice: 'Name the proxy check and the group metric you would run after an attribution review.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['ml-security-robustness-track'] = makeTargetedConceptMap('ml-security-robustness-track', {
+  short: 'Defend the whole ML system: threat models first, then FGSM/PGD evasion, gradient masking, certified smoothing, poisoning, backdoors, extraction and membership inference.',
+  intuition: 'An attacker optimises against your model, data pipeline and query interface; a defence that only hides the gradient has moved nothing.',
+  formula: 'FGSM: x_adv = x + eps * sign(grad_x loss); PGD repeats small steps, projecting back into the eps ball',
+  why: 'Robust accuracy under an adaptive attacker, not clean accuracy or random-noise accuracy, is the deployable number.',
+  trap: 'Gradient masking shatters or hides the gradient without moving the decision boundary; BPDA, transfer and query-only attacks walk straight past it.',
+  practice: 'Evaluate one defence with random noise, FGSM, PGD and a transfer attack, and rank what each test actually proves.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('ml-security-robustness-track', 'backprop-prereq', 'Gradients point at the boundary', 'computation-graph-backprop', {
+      short: 'The input gradient is the cheapest direction to raise the loss; a linear score with weights w moves at most eps*||w||_1 under an L_inf budget.',
+      intuition: 'Many pixels each changed by eps accumulate: small per-coordinate budgets buy large score movement in high dimensions.',
+      formula: 'max score shift under |delta_i| <= eps is eps * sum_i |w_i|',
+      trap: 'Judging eps per pixel as imperceptible and therefore harmless, ignoring the sum over coordinates.',
+      practice: 'With 10000 pixels, weights 0.01 and eps 0.01, compute the maximum score shift.',
+    }),
+    linkedSimpleNode('ml-security-robustness-track', 'leakage-prereq', 'Data pipeline is attack surface', 'data-leakage-deep-dive', {
+      short: 'Poisoning plants harmful training examples and backdoors plant a trigger; a spam filter learning from clicks can be taught to pass one spam family.',
+      intuition: 'Model, retrieval, tools, data and monitoring all shape security; a system prompt alone is not a boundary.',
+      trap: 'Auditing only the finished model while feedback data, retrieval corpora and tools stay unguarded.',
+      practice: 'Map evasion, poisoning, extraction and membership inference to the lifecycle stage each one attacks.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('ml-security-robustness-track', 'pgd-mechanism', 'PGD is the standard yardstick', {
+      short: 'Iterated projected gradient steps with random restarts approximate the worst input in the budget ball; adversarial training trains on those examples.',
+      intuition: 'Robustness bought against weak attacks evaporates against stronger ones, so evaluation strength is part of the claim.',
+      formula: 'x_{t+1} = Proj_{||delta||<=eps}(x_t + alpha * sign(grad loss(x_t)))',
+      trap: 'Reporting robust accuracy at one eps, one norm and few steps as a general security property.',
+      practice: 'Say what changes when the threat norm moves from L_inf to L_2 at the same nominal budget.',
+    }),
+    simpleNode('ml-security-robustness-track', 'smoothing-mechanism', 'Certified smoothing prices a radius', {
+      short: 'Randomised smoothing classifies by majority vote under Gaussian noise and certifies an L_2 radius from the vote margin.',
+      intuition: 'The certificate is a proof for inputs inside the radius and silence outside it, unlike empirical attack failure.',
+      formula: 'certified radius R = sigma * Phi^{-1}(p_top) when p_top > 0.5',
+      trap: 'Quoting the radius without sigma, the abstention rate or the clean-accuracy price of smoothing.',
+      practice: 'Explain why a larger sigma certifies more and classifies worse at the same time.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('ml-security-robustness-track', 'adaptive-intuition', 'The attacker reads your defence', {
+      short: 'Secrecy is weak because attackers probe the system; a defence should hold when fully known, tested by an adaptive attack built for it.',
+      intuition: 'Quantisation, preprocessing and non-differentiable layers mostly change the attack algorithm, not the boundary.',
+      trap: 'Testing a defence with the attack it was designed to block and calling the result robustness.',
+      practice: 'Design the adaptive evaluation for a defence that rounds inputs before classification.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('ml-security-robustness-track', 'fgsm-code', 'One step, every coordinate', {
+      short: 'FGSM moves every coordinate by eps in the sign direction of the loss gradient; the score overshoot is eps*||w||_1 minus the margin.',
+      intuition: 'Linear behaviour in high dimensions is the vulnerability: many tiny aligned changes sum to a flip.',
+      code: 'x_adv = x + eps * np.sign(grad_x(loss))  # then clip to valid range',
+      trap: 'Forgetting to clip to the valid input range and attacking with impossible pixels.',
+      practice: 'Compute the overshoot when the margin is 0.5 and eps*||w||_1 is 0.8.',
+    }),
+  ],
+  traps: [
+    simpleNode('ml-security-robustness-track', 'privacy-trap', 'Queries leak the model and the data', {
+      short: 'Extraction copies a model through many queries; membership inference tells whether a record was in training, exploiting memorisation gaps.',
+      intuition: 'Confidence outputs are an information channel, priced by query budget, rate limits and output granularity.',
+      trap: 'Returning full probability vectors to unauthenticated callers and treating the model as secret.',
+      practice: 'Choose output granularity and query limits for a public endpoint and state the residual leak.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('ml-security-robustness-track', 'monitoring-link', 'Robustness decays after deployment', 'model-monitoring', {
+      short: 'Drift, new attack families and poisoned feedback erode yesterday robust accuracy; monitoring owns detection and response thresholds.',
+      intuition: 'Security is a property of the running system over time, not of the checkpoint at launch.',
+      trap: 'Freezing the launch threat model while the data pipeline keeps learning from untrusted feedback.',
+      practice: 'Name two monitored signals that would reveal a backdoor trigger or poisoning campaign.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['power-sample-size'] = makeTargetedConceptMap('power-sample-size', {
+  short: 'Significance is a filter: size the test for the smallest useful effect before launch, because underpowered significance only admits exaggerated effects.',
+  intuition: 'Power is the chance to detect an effect that is really there, conventionally 80 percent; halving the effect quadruples the sample.',
+  formula: 'n per arm approx 2 sigma^2 (z_{1-alpha/2} + z_{power})^2 / delta^2; n scales as 1/delta^2',
+  why: 'MDE, variance, alpha and power set the price of a decision; a non-significant underpowered test is not proof of no effect.',
+  trap: 'Post-hoc observed power is a monotone transform of the p-value and adds no information; afterwards, look at the interval.',
+  practice: 'With traffic for 5000 users per arm, settle MDE, alpha and power before launch and state what a null result will mean.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('power-sample-size', 'hypothesis-prereq', 'Alpha is the false-alarm budget', 'hypothesis-testing-intuition', {
+      short: 'The rejection boundary c = z_{1-alpha/2} and the true standardised effect lambda = effect/SE jointly determine power exactly.',
+      intuition: 'Switching to a one-sided test after seeing the direction makes the real false-positive rate 2 alpha, not alpha.',
+      formula: 'power = P(|N(lambda, 1)| > c), c = z_{1-alpha/2}',
+      trap: 'Choosing sidedness, alpha or the metric after peeking at which version crosses.',
+      practice: 'Price the sample saving of a prespecified one-sided test and the cost of choosing it post hoc.',
+    }),
+    linkedSimpleNode('power-sample-size', 'intervals-prereq', 'Standard error sets resolution', 'sampling-confidence-intervals', {
+      short: 'Sample size buys standard error at sqrt(n) rates: halving the interval width costs four times the users.',
+      intuition: 'Variance reduction and a more sensitive metric are sample-size multipliers that cost no traffic.',
+      formula: 'SE(diff) = sqrt(2) sigma / sqrt(n) for equal arms; unequal allocation inflates it',
+      trap: 'Planning on headcount while clustered assignment or attrition quietly shrinks effective n.',
+      practice: 'Compute days needed for 20000 users per arm at 4000 visitors a day split evenly.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('power-sample-size', 'mde-mechanism', 'MDE is a business input', {
+      short: 'The minimum detectable effect should be the smallest effect worth shipping, solved against traffic, not reverse-engineered from available users alone.',
+      intuition: 'Solver caps and lift caps bind in practice: some effects cannot be powered at any feasible duration.',
+      formula: 'delta_MDE = (z_{1-alpha/2} + z_{power}) * SE(diff)',
+      trap: 'Powering for the hoped-for effect instead of the smallest useful one, then calling a null inconclusive.',
+      practice: 'Restate a launch plan as MDE, duration and the decision each outcome triggers.',
+    }),
+    simpleNode('power-sample-size', 'dilution-mechanism', 'Dilution squares the price', {
+      short: 'If only fraction c of the treatment arm takes up the offer, the intention-to-treat effect shrinks to c times the take-up effect and n grows by 1/c^2.',
+      intuition: 'At 25 percent take-up the sample must grow sixteenfold to keep the same power for the diluted effect.',
+      formula: 'n multiplier = 1 / c^2; random attrition a costs 1/(1-a), differential attrition biases instead',
+      trap: 'Powering on the per-taker effect while analysing intention-to-treat, or fixing differential attrition with more headcount.',
+      practice: 'Compute the multiplier at c = 0.5 and c = 0.2 and say which design change beats buying traffic.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('power-sample-size', 'typem-intuition', 'Significant and exaggerated', {
+      short: 'Conditional on significance in a low-power test, the observed effect overstates the truth, Type M, and can even flip sign, Type S.',
+      intuition: 'Only exaggerated draws clear the boundary when lambda is small, so the filter selects for overestimates.',
+      formula: 'Type M = E[|estimate| | significant] / |true effect|',
+      trap: 'Shipping the observed lift from a small significant test into forecasts and revenue plans.',
+      practice: 'Explain why a significant result from 40 users deserves more scepticism than the same p-value from 40000.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('power-sample-size', 'solver-code', 'Solve n, then sanity-check caps', {
+      short: 'Required n follows from baseline rate, relative lift, alpha and power; check it against traffic, duration and multiplicity corrections.',
+      intuition: 'Bonferroni across many metrics raises the boundary and the sample; uncorrected family error grows with every added test.',
+      code: 'n = required_sample_size(baseline, mde, alpha=0.05, power=0.8)  # per arm',
+      trap: 'Sizing for one metric and then deciding on whichever of twenty metrics turns significant.',
+      practice: 'Recompute n with alpha split across five primary metrics and price the difference.',
+    }),
+  ],
+  traps: [
+    simpleNode('power-sample-size', 'posthoc-trap', 'Observed power is the p-value restated', {
+      short: 'Plugging the observed effect back in as truth gives a deterministic function of the p-value, so it can never explain a null result.',
+      intuition: 'A non-significant test with a wide interval is uninformative; with a narrow interval around zero it is evidence of smallness.',
+      trap: 'Reporting post-hoc power of 30 percent as the reason an effect was missed.',
+      practice: 'Replace an observed-power paragraph with the interval statement that actually informs the decision.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('power-sample-size', 'sequential-link', 'Looks change the arithmetic', 'sequential-testing-peeking', {
+      short: 'Planning to peek spends alpha across looks; group-sequential boundaries repay it with a larger maximum sample size.',
+      intuition: 'Fixed-horizon power calculations assume one decision at the planned end, nothing earlier.',
+      trap: 'Sizing a fixed test, then stopping early on a naive p-value and keeping the nominal alpha claim.',
+      practice: 'State the max-N price of five Pocock looks versus one fixed-horizon decision.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['sequential-testing-peeking'] = makeTargetedConceptMap('sequential-testing-peeking', {
+  short: 'Spend alpha, price the stop: naive daily peeking at 5 percent inflates false alarms toward 20 percent or more, so boundaries or always-valid methods must be planned before data arrives.',
+  intuition: 'Every look is another chance for a false alarm; early leads shrink because noise, not the page, usually changes.',
+  formula: 'Pocock spending: alpha(t) = alpha * ln(1 + (e-1)t); OBF hoards alpha early, both spend exactly alpha at t = 1',
+  why: 'Stopping early for harm, futility or overwhelming benefit is legitimate only under a rule declared in advance.',
+  trap: 'Peeking until p < 0.05 is not a fixed 5 percent test, and the stopped estimate overstates the effect, winner curse included.',
+  practice: 'After two days B leads by 40 percent and after two weeks by 3 percent: explain the shrinkage without inventing a behaviour change.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('sequential-testing-peeking', 'power-prereq', 'Fixed-horizon sizing first', 'power-sample-size', {
+      short: 'Sequential designs start from the fixed sample size, then pay a max-N inflation so the final look keeps its power.',
+      intuition: 'Max N scales with the square of the final boundary over the fixed boundary; early stopping options are bought with headcount.',
+      formula: 'max-N inflation approx (z_final / z_fixed)^2',
+      trap: 'Adding interim looks to a fixed design for free and keeping both alpha and power claims.',
+      practice: 'Compare Pocock and OBF max-N prices at five looks and say what each buys early.',
+    }),
+    linkedSimpleNode('sequential-testing-peeking', 'hypothesis-prereq', 'One alpha budget total', 'hypothesis-testing-intuition', {
+      short: 'Alpha spending schedules one total budget by information fraction; Bonferroni at alpha/k per look is the crude version of the same idea.',
+      intuition: 'If k looks were independent at 5 percent each, at least one false alarm has probability 1 - 0.95^k.',
+      formula: 'family error approx 1 - (1 - alpha)^k for independent looks; Bonferroni level alpha/k',
+      trap: 'Treating correlated cumulative looks as independent in either direction, panic or complacency.',
+      practice: 'Compute the independent-looks false-alarm chance for k = 10 and the Bonferroni per-look level.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('sequential-testing-peeking', 'spending-mechanism', 'OBF hoards, Pocock spends evenly', {
+      short: 'Lan-DeMets spending functions allocate cumulative alpha by information fraction t: OBF demands extreme early evidence, Pocock uses near-constant boundaries.',
+      intuition: 'At t = 0.5 Pocock has spent ln(1 + (e-1)/2) = 62 percent of alpha; OBF has spent only a few percent.',
+      formula: 'alpha_Pocock(t) = alpha * ln(1 + (e - 1) t); alpha_OBF(t) grows like 2(1 - Phi(z_{alpha/2}/sqrt(t)))',
+      trap: 'Choosing the spending shape after seeing which boundary the current data crosses.',
+      practice: 'State cumulative alpha spent at t = 0.25, 0.5 and 1 under Pocock spending.',
+    }),
+    simpleNode('sequential-testing-peeking', 'evalue-mechanism', 'Always-valid e-values', {
+      short: 'Mixture e-values form a nonnegative martingale under the null, so by Ville inequality P(e ever reaches 1/alpha) <= alpha at any stopping time.',
+      intuition: 'Confidence sequences stay valid under continuous monitoring, paid for in wider intervals than fixed-horizon ones.',
+      formula: 'always-valid p = min(1, 1/e_t); reject when e_t >= 1/alpha, whenever that happens',
+      trap: 'Mixing always-valid and fixed-horizon claims, or restarting the e-process after a disappointing stretch.',
+      practice: 'Say what hourly monitoring of a checkout that may break payments requires, and what it costs in width.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('sequential-testing-peeking', 'stopping-intuition', 'Stopped estimates are biased up', {
+      short: 'Conditional on stopping early for significance, the observed effect overstates the truth; the boundary selects lucky paths.',
+      intuition: 'The same winner curse as selection overfitting, now over time instead of over models.',
+      trap: 'Forecasting rollout impact from the effect size at an early stop without shrinkage.',
+      practice: 'Explain why an early-stopped 8 percent lift and a fixed-horizon 8 percent lift deserve different forecasts.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('sequential-testing-peeking', 'boundary-code', 'Boundaries from the spending plan', {
+      short: 'Prespecify looks, spending function and futility rule; boundaries are computed from the joint distribution of cumulative statistics.',
+      intuition: 'Futility stopping for conditional power saves time honestly, but only as part of the declared plan.',
+      code: 'plan = alpha_spending(looks=[0.25, 0.5, 0.75, 1.0], family="obf", alpha=0.05)',
+      trap: 'Adding an unplanned look because the dashboard was open, then reporting nominal p-values.',
+      practice: 'Write the stopping rule, harm, benefit and futility, before any data arrives.',
+    }),
+  ],
+  traps: [
+    simpleNode('sequential-testing-peeking', 'dashboard-trap', 'Watching is not testing', {
+      short: 'Guardrail monitoring for breakage is operations; efficacy claims from the same glances are sequential tests whether declared or not.',
+      intuition: 'The simplest honest rule remains fixing the length in advance and deciding only at the end.',
+      trap: 'Stopping because nothing seems to happen, without a futility plan, and missing real effects that arrive late.',
+      practice: 'Separate the hourly harm alarm from the efficacy decision in one monitoring plan.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('sequential-testing-peeking', 'ab-link', 'Experiment platforms enforce the plan', 'ab-testing-foundations', {
+      short: 'Randomisation, guardrails and practical significance meet sequential boundaries in real A/B platforms, novelty and interference included.',
+      intuition: 'The boundary protects the error rate; it does not protect against a biased assignment or a ratio metric gone wrong.',
+      trap: 'Crediting sequential validity for a test whose randomisation or metric definition is broken.',
+      practice: 'List what alpha spending does not fix in a running experiment.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['treatment-effects'] = makeTargetedConceptMap('treatment-effects', {
+  short: 'Assignment is not take-up: ATE, ATT, CATE and LATE are different estimands, and noncompliance makes per-protocol comparisons select who remains.',
+  intuition: 'The counterfactual, what would have happened to the same person otherwise, is never observed; design decides which average is identified.',
+  formula: 'ITT = E[Y|Z=1] - E[Y|Z=0]; LATE = ITT / first stage, first stage = E[D|Z=1] - E[D|Z=0]',
+  why: 'Targeting, rollout and policy decisions need the effect for the population actually treated, not an average over people who would never take up.',
+  trap: 'Dropping noncompliers and comparing the rest breaks randomisation: takers differ at baseline, so per-protocol and as-treated contrasts are selection, not effects.',
+  practice: 'Only 25 percent take up an offered course and the offer raises pay by 200 on average: compute the complier effect and name its assumptions.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('treatment-effects', 'dag-prereq', 'Identification before estimation', 'causal-graphs-dags', {
+      short: 'Random assignment identifies ITT by design; observational contrasts need an adjustment set the graph licenses, at a priced bias if wrong.',
+      intuition: 'The estimand is chosen first, ATE, ATT, CATE or LATE, and the estimator is then judged against that target.',
+      trap: 'Estimating precisely first and inventing the population the number describes afterwards.',
+      practice: 'State the estimand for a tutoring programme volunteers signed up for, before promising gains to all pupils.',
+    }),
+    linkedSimpleNode('treatment-effects', 'confounding-prereq', 'Selection reverses aggregates', 'confounding-simpsons-paradox', {
+      short: 'Aggregate effects can reverse across groups when exposure is confounded; treated and untreated people differ before treatment starts.',
+      intuition: 'Naive treated-minus-control equals effect plus selection bias, and the bias term is usually the larger one.',
+      formula: 'E[Y|D=1] - E[Y|D=0] = ATT + {E[Y0|D=1] - E[Y0|D=0]}',
+      trap: 'Reading huge gains among sign-ups as the effect of assigning everyone.',
+      practice: 'Decompose a naive contrast into effect and selection terms with invented but consistent numbers.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('treatment-effects', 'compliance-mechanism', 'Four compliance types', {
+      short: 'Compliers, always-takers, never-takers and defiers, with known shares and baselines, make ITT, first stage and Wald/LATE computable against ground truth.',
+      intuition: 'The Wald ratio rescales the assignment effect by the take-up difference, recovering the complier effect under exclusion and monotonicity.',
+      formula: 'LATE = ITT / (P(D=1|Z=1) - P(D=1|Z=0)); exclusion violation delta biases it by delta / first stage',
+      trap: 'A weak first stage amplifies any exclusion violation: small direct effects of assignment become large LATE bias.',
+      practice: 'Price the bias when assignment alone shifts outcomes by 10 and the first stage is 0.1.',
+    }),
+    simpleNode('treatment-effects', 'cate-mechanism', 'Averages hide segments', {
+      short: 'ATE summarises, CATE and uplift guide targeting: target people whose behaviour changes, not those who would buy anyway.',
+      intuition: 'An exactly zero average can hide opposite effects in segments, which is opportunity and also a fishing licence.',
+      trap: 'Surprising subgroups found by searching many splits stand out by chance; test them again on fresh data.',
+      practice: 'Sort by predicted uplift and measure the real effect per group in an experiment to validate the targeting.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('treatment-effects', 'itt-intuition', 'Intention-to-treat keeps the design', {
+      short: 'Comparing groups as assigned preserves randomisation and estimates the effect of offering, dilution included.',
+      intuition: 'That diluted number is often the policy number: offers are what you control, take-up is what people choose.',
+      trap: 'Calling ITT a biased version of the treatment effect instead of the effect of a different intervention.',
+      practice: 'Say which estimand a rollout decision needs when take-up in production will match the trial.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('treatment-effects', 'wald-code', 'The Wald ratio in code', {
+      short: 'Divide the outcome contrast by the take-up contrast, both by assignment; never condition on post-assignment take-up in either term.',
+      intuition: 'Two intention-to-treat contrasts, one ratio, and assumptions doing the heavy lifting.',
+      code: 'late = (y[z==1].mean() - y[z==0].mean()) / (d[z==1].mean() - d[z==0].mean())',
+      trap: 'Computing the denominator among compliers only, or dropping noncompliers before either mean.',
+      practice: 'Recompute LATE after dropping noncompliers and explain why the number moved.',
+    }),
+  ],
+  traps: [
+    simpleNode('treatment-effects', 'perprotocol-trap', 'Per-protocol selects its answer', {
+      short: 'Assigned-and-took versus not-assigned-and-did-not-take compares different compliance types with different baselines.',
+      intuition: 'As-treated pooling ignores assignment entirely and inherits every reason people chose treatment.',
+      trap: 'Presenting per-protocol as the real effect and ITT as the conservative one.',
+      practice: 'With four compliance types, sign the per-protocol bias when always-takers have high baselines.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('treatment-effects', 'propensity-link', 'No experiment, modelled assignment', 'propensity-scores', {
+      short: 'Without randomisation, propensity weighting or matching reconstructs comparability on measured covariates, overlap permitting.',
+      intuition: 'The estimand discipline carries over: trimming and overlap weights quietly change whose effect is estimated.',
+      trap: 'Assuming propensity adjustment recovers the trial ATE when overlap is thin or confounding unmeasured.',
+      practice: 'State which estimand survives aggressive trimming of extreme propensities.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['propensity-scores'] = makeTargetedConceptMap('propensity-scores', {
+  short: 'Overlap is the estimand: weight or match by treatment probability given measured features, and extreme weights reveal where the data cannot compare.',
+  intuition: 'People unlikely to be in their group count more, reconstructing the population randomisation would have produced, on observed covariates only.',
+  formula: 'e(x) = P(D=1|x); IPW weights 1/e(x) treated, 1/(1-e(x)) control; ESS = (sum w)^2 / sum w^2',
+  why: 'Observational treatment questions, from medicine to marketing, stand on overlap, balance checks and honest estimand statements.',
+  trap: 'Propensity scores cannot fix unmeasured confounding; weighted groups alike in age, sex and income can still differ in everything unrecorded.',
+  practice: 'One person carries weight 500: explain what that reveals about overlap and what trimming does to the estimand.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('propensity-scores', 'treatment-prereq', 'Which effect, for whom', 'treatment-effects', {
+      short: 'ATE, ATT and overlap-weighted effects weight the same people differently; the propensity method chooses among them implicitly.',
+      intuition: 'Trimming extreme scores estimates an effect for the overlap population, which may be the right question and is a different one.',
+      trap: 'Reporting a trimmed estimate under the ATE label because the software default did the trimming.',
+      practice: 'Match IPW, ATT weights and overlap weights to the population each one targets.',
+    }),
+    linkedSimpleNode('propensity-scores', 'confounding-prereq', 'Balance observed covariates', 'confounding-simpsons-paradox', {
+      short: 'Weighting balances the columns used to model e(x); hidden differences remain possible in every column not measured.',
+      intuition: 'Randomising balances what you cannot see; weighting balances only what you modelled, and only if the model is right.',
+      trap: 'Declaring groups equal after weighting because standardised differences on included covariates look small.',
+      practice: 'Name an unmeasured confounder no balance table can clear, for a treatment you choose.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('propensity-scores', 'ess-mechanism', 'Extreme weights collapse ESS', {
+      short: 'Effective sample size per arm, (sum w)^2/sum w^2, exposes domination: 99 people at weight 1 and one at 100 give ESS near 4, not 100.',
+      intuition: 'The rare person stands for many similar people who mostly took the other arm; variance prices that representation.',
+      formula: 'ESS = (sum_i w_i)^2 / sum_i w_i^2, computed per arm',
+      trap: 'Reporting nominal n and standard errors as if weights were uniform.',
+      practice: 'Compute ESS for weights [1, 1, 1, 97] and state the honest sample size.',
+    }),
+    simpleNode('propensity-scores', 'matching-mechanism', 'Matching with a caliper', {
+      short: 'Nearest-neighbour matching on e(x) within a caliper pairs comparable people and discards the unmatched, changing the estimand openly.',
+      intuition: 'Stratifying, matching and weighting are three uses of one score; all fail the same way when overlap is absent.',
+      trap: 'Matching without a caliper across a propensity gap and calling distant pairs comparable.',
+      practice: 'Say what a caliper of 0.2 standard deviations of logit e(x) refuses to pair.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('propensity-scores', 'overlap-intuition', 'No overlap, no comparison', {
+      short: 'Where e(x) is near 0 or 1, people like this exist in only one group; any contrast there is model extrapolation wearing weights.',
+      intuition: 'Overlap plots are estimand plots: the shared support is the population the data can speak about.',
+      trap: 'Stabilising weights to hide extremes while the underlying non-overlap stays.',
+      practice: 'Sketch propensity histograms for good and failed overlap and mark where estimation is extrapolation.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('propensity-scores', 'dr-code', 'Doubly robust, doubly exposed', {
+      short: 'Augmented IPW combines an outcome model with propensity weights and stays consistent if either model is right, bias priced when both err.',
+      intuition: 'Two chances to be right is not immunity: extreme weights amplify outcome-model error exactly where overlap is thin.',
+      code: 'dr = mu1 - mu0 + D*(y - mu1)/e - (1-D)*(y - mu0)/(1-e)  # averaged',
+      trap: 'Claiming double robustness covers unmeasured confounding or positivity violations.',
+      practice: 'Say which term rescues the estimate when the outcome model is perfect and e(x) is wrong.',
+    }),
+  ],
+  traps: [
+    simpleNode('propensity-scores', 'balance-trap', 'Balance is necessary, not sufficient', {
+      short: 'Post-weighting covariate balance checks the adjustment you made, not the confounding you missed or the functional form you assumed.',
+      intuition: 'A flexible e(x) model can balance means while interactions and tails stay unbalanced.',
+      trap: 'Selecting the propensity model by significance tests on covariates instead of balance and overlap diagnostics.',
+      practice: 'List three diagnostics beyond mean balance: ESS, overlap support and a negative-control outcome.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('propensity-scores', 'did-link', 'Panel designs change the assumption', 'difference-in-differences', {
+      short: 'Difference-in-differences trades selection-on-observables for parallel trends, identifying an ATT from changes rather than levels.',
+      intuition: 'Each design buys identification with a different untestable assumption; pretrend checks price only part of it.',
+      trap: 'Stacking propensity weighting on DiD and assuming both assumptions now hold for free.',
+      practice: 'Choose between propensity weighting and DiD for a policy rolled out to some regions over time.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['probability-distributions'] = makeTargetedConceptMap('probability-distributions', {
+  short: 'Parameters are conventions: match PMF and PDF families to the data-generating story, and check rate versus scale, tail behaviour and moment existence before computing.',
+  intuition: 'A density is a height that can exceed 1; only area under it is probability, and distribution choice encodes assumptions.',
+  formula: 'exponential rate lambda: mean 1/lambda, median ln2/lambda; Poisson: mean = variance = lambda',
+  why: 'Every likelihood, interval, simulation and anomaly score downstream inherits the family and parameterisation chosen here.',
+  trap: 'Exponential rate 2 read as scale 2 moves the mean from 0.5 to 2; N(0, 0.25) as variance versus sd doubles or halves every tail.',
+  practice: 'Convert one waiting-time model between rate and scale conventions and verify the median survives the translation.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('probability-distributions', 'expected-prereq', 'Moments summarise, tails decide', 'expected-value-variance', {
+      short: 'Mean and variance compress a distribution; count data with mean 5 and variance 40 already refutes Poisson before any fitting.',
+      intuition: 'Ask what values are possible, then compare mean, spread and extremes against the family story.',
+      formula: 'Poisson dispersion check: Var(X)/E[X] = 1 under the model',
+      trap: 'Matching the mean and ignoring overdispersion, zero inflation or a hard bound the family violates.',
+      practice: 'Choose between Poisson, negative binomial and zero-inflated Poisson for mean 5, variance 40, many zeros.',
+    }),
+    linkedSimpleNode('probability-distributions', 'conditional-prereq', 'Mixtures marginalise', 'conditional-probability', {
+      short: 'An equal mixture of N(-2, 1) and N(2, 1) has marginal mean 0, with density at the mean sitting in the valley between modes.',
+      intuition: 'Marginal moments average over components; the typical value can be one neither component produces often.',
+      formula: 'f(x) = sum_k pi_k f_k(x); Var = within variance + between-component variance',
+      trap: 'Reporting mixture mean and sd as if a single normal described the population.',
+      practice: 'Compute the mixture variance and explain why the mean is an unlikely draw.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('probability-distributions', 'families-mechanism', 'Stories pick families', {
+      short: 'Bernoulli for one yes-no event, binomial for successes in fixed tries, Poisson for independent events in fixed time, normal for sums of small effects.',
+      intuition: 'Waiting times are nonnegative and skewed, so exponential or gamma, never normal with its negative mass.',
+      formula: 'Binomial(n, p) to Poisson(np) error bounded by (1 - e^{-np}) p in total variation',
+      trap: 'Using the normal approximation where its mass on impossible negative counts is the quantity that matters.',
+      practice: 'Bound the binomial-to-Poisson error for n = 1000, p = 0.002 and judge the approximation.',
+    }),
+    simpleNode('probability-distributions', 'tails-mechanism', 'Approximation error lives in tails', {
+      short: 'Central approximations can be excellent while tail probabilities are off by orders of magnitude, exactly where risk calculations read them.',
+      intuition: 'Heavy tails make extremes far more common than a normal with the same mean and variance predicts.',
+      formula: 'Pareto tail P(X > x) ~ (x_m/x)^alpha; mean exists only alpha > 1, variance only alpha > 2',
+      trap: 'Quoting a sample variance for a Pareto alpha below 2 as if it estimated a population quantity.',
+      practice: 'State which moments exist at alpha = 1.5 and what that does to averaging.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('probability-distributions', 'density-intuition', 'Height is not probability', {
+      short: 'Continuous probabilities are areas: P(a < X < b) integrates the density, and a narrow tall density legitimately exceeds height 1.',
+      intuition: 'The chance of exactly one value is zero, which is why intervals, quantiles and CDFs carry the meaning.',
+      formula: 'P(a < X < b) = F(b) - F(a) = integral_a^b f(x) dx',
+      trap: 'Comparing density heights across parameterisations or units as if they were probabilities.',
+      practice: 'Explain a density of 4 at a point to someone who thinks probabilities cap at 1.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('probability-distributions', 'pmf-code', 'Exact small probabilities', {
+      short: 'Coin heads p, exactly 2 of 3 flips: 3 p^2 (1-p); Poisson orders lambda per hour, an empty hour: e^{-lambda}.',
+      intuition: 'Closed forms for the canonical families make simulation a check, not the source of truth.',
+      code: 'p_empty_hour = exp(-lam)  # Poisson; median_wait = log(2) / lam  # exponential rate lam',
+      trap: 'Simulating to three decimals what one exponential evaluates exactly, then trusting the noise.',
+      practice: 'Compute both quantities at lambda = 2 and compare with a quick simulation.',
+    }),
+  ],
+  traps: [
+    simpleNode('probability-distributions', 'convention-trap', 'Same symbol, different parameter', {
+      short: 'Libraries disagree on rate versus scale, variance versus sd, and shape conventions; the parameter name in code is not the definition.',
+      intuition: 'A factor-of-four mean error from one misread convention passes every shape check and ruins every forecast.',
+      trap: 'Copying parameters between libraries, or between a paper and code, without converting conventions.',
+      practice: 'Write the mean and variance beside every distribution parameter before using it.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('probability-distributions', 'likelihood-link', 'Families become likelihoods', 'loss-functions-likelihoods', {
+      short: 'Choosing a distribution for the target chooses the loss: Gaussian gives squared error, Bernoulli gives cross-entropy, Laplace absolute error.',
+      intuition: 'Maximum likelihood is distribution fitting with the family, and its tail assumptions, made explicit.',
+      trap: 'Training with squared error on heavy-tailed targets and blaming the optimiser for outlier chasing.',
+      practice: 'Match three target types to family, loss and the outlier behaviour each implies.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['sampling-confidence-intervals'] = makeTargetedConceptMap('sampling-confidence-intervals', {
+  short: 'A nominal 95 percent interval is a claim about a procedure: exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals varies with the true rate and n.',
+  intuition: 'Samples wobble around the truth with standard error shrinking as 1/sqrt(n); a good interval prices that wobble honestly even at the boundary.',
+  formula: 'SE(mean) = s/sqrt(n); coverage(p) = sum over k of Binom(k; n, p) * [p inside interval(k)]',
+  why: 'Conversion rates, A/B tests and model metrics are all read through intervals, and the default Wald interval fails exactly where rates are small.',
+  trap: 'A 95 percent interval is not a 95 percent probability that this fixed truth lies inside this realised interval.',
+  practice: 'Compute exact coverage at a small true rate for Wald versus Wilson, then check what 0 conversions in n visitors still allows.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('sampling-confidence-intervals', 'distributions-prereq', 'The sampling distribution', 'probability-distributions', {
+      short: 'The count of successes is binomial, so coverage can be summed exactly over every possible count instead of simulated.',
+      intuition: 'Each possible sample gives an interval; coverage is the total probability of the samples whose interval traps p.',
+      trap: 'Simulating a few hundred intervals and calling the wobbly share exact coverage.',
+      practice: 'List which counts k produce intervals containing p at n = 20, then weight them by the binomial pmf.',
+    }),
+    linkedSimpleNode('sampling-confidence-intervals', 'se-prereq', 'Standard deviation versus standard error', 'expected-value-variance', {
+      short: 'Standard deviation describes single values; standard error describes how uncertain their mean is, and shrinks with sqrt(n).',
+      intuition: 'Four times the data halves the interval width, which is why precision gets expensive.',
+      formula: 'SE = sigma/sqrt(n); margin of error scales as 1/sqrt(n)',
+      trap: 'Reporting the spread of users as the uncertainty of the average, overstating doubt by sqrt(n).',
+      practice: 'With s = 10 and n = 100, state the standard error and the n needed to halve it.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('sampling-confidence-intervals', 'wald-collapse-mechanism', 'Wald collapses at the boundary', {
+      short: 'Wald centres on the observed rate with width from the observed rate, so 0 successes give a zero-width interval at exactly 0.',
+      intuition: 'The interval uses the estimate to judge its own uncertainty, and at the edge that self-assessment says certainty.',
+      formula: 'Wald: phat +/- z*sqrt(phat(1-phat)/n); phat = 0 gives [0, 0]',
+      trap: 'Concluding a landing page cannot convert because 0 of 25 visitors did.',
+      practice: 'Compare Wald and Wilson upper bounds at 0 successes for n = 25, 100 and 200.',
+    }),
+    simpleNode('sampling-confidence-intervals', 'wilson-cp-mechanism', 'Wilson inverts, Clopper-Pearson guarantees', {
+      short: 'Wilson inverts the score test and stays sensible at boundaries; Clopper-Pearson inverts exact binomial tails and is conservative by construction.',
+      intuition: 'Wilson asks which p values would not be rejected; Clopper-Pearson pays extra width to never undercover.',
+      formula: 'Wilson upper at 0/n is about 3.84/(n + 3.84) at 95 percent',
+      trap: 'Calling Clopper-Pearson exact meaning tight; exact refers to the tail calculation, and discreteness makes it overcover.',
+      practice: 'Rank Wald, Wilson, Clopper-Pearson and bootstrap by minimum exact coverage over p at fixed n.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('sampling-confidence-intervals', 'conditional-coverage-intuition', 'Coverage conditional on width', {
+      short: 'Intervals that happen to be narrow cover less often than nominal, so width itself carries information about reliability.',
+      intuition: 'A narrow interval often came from a sample near the boundary, which is where the procedure is weakest.',
+      trap: 'Trusting the narrowest reported interval most, when conditional coverage says the opposite.',
+      practice: 'Split simulated intervals by width quartile and compare coverage in the narrowest group against 95 percent.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('sampling-confidence-intervals', 't-vs-z-code', 't, not z, when sigma is estimated', {
+      short: 'Using z = 1.96 with an estimated sigma undercovers at small n; the t critical value widens the interval to pay for estimating spread.',
+      intuition: 'The sample standard deviation is itself a random variable, and small samples sometimes underestimate it badly.',
+      code: 'half_width = t_critical(n - 1, 0.95) * s / sqrt(n)  # not 1.96 * s / sqrt(n)',
+      trap: 'Switching to z because n reached an arbitrary 30 while the data are skewed or clustered.',
+      practice: 'Compute exact z-with-estimated-sigma coverage at n = 5 and n = 30 and compare with t.',
+    }),
+  ],
+  traps: [
+    simpleNode('sampling-confidence-intervals', 'bias-clustering-trap', 'Bigger n does not fix bias or clustering', {
+      short: 'A biased sample gives a precise wrong answer, and clustered observations shrink effective sample size by the design effect.',
+      intuition: '100,000 self-selected clicks lose to 1,000 random respondents; correlated rows count for less than their number.',
+      formula: 'design effect = 1 + (m - 1)*ICC; effective n = total n / design effect',
+      trap: 'Treating sessions from the same users as independent rows and reporting the naive interval.',
+      practice: 'Compute effective n for 50 clusters of 20 with ICC 0.1 and restate the interval width.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('sampling-confidence-intervals', 'hypothesis-link', 'Intervals and tests are duals', 'hypothesis-testing-intuition', {
+      short: 'A 95 percent interval is the set of null values a 5 percent test would not reject, which is why overlapping group intervals can still differ significantly.',
+      intuition: 'Judge a difference by the interval of the difference, not by whether two separate intervals overlap.',
+      trap: 'Declaring no effect because two group intervals overlap.',
+      practice: 'Build two overlapping intervals whose difference interval excludes zero.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['maximum-likelihood-estimation'] = makeTargetedConceptMap('maximum-likelihood-estimation', {
+  short: 'MLE picks the parameters that make the observed data most probable: consistent and efficient in nice cases, biased in small samples, and sometimes infinite.',
+  intuition: 'Slide the parameter until the data sit where the density is highest; the log turns the product over observations into a sum to climb.',
+  formula: 'theta_hat = argmax sum_i log p(x_i | theta); Bernoulli: phat = successes/n',
+  why: 'Cross-entropy training, Gaussian fits and most classical estimators are MLE in disguise, so its failure modes are everywhere.',
+  trap: 'Likelihood is the probability of the data as a function of parameters, not a probability distribution over parameters.',
+  practice: 'Fit coin and Gaussian cases in closed form, then find where the estimate runs to a boundary or to infinity.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('maximum-likelihood-estimation', 'distributions-prereq', 'A family to fit', 'probability-distributions', {
+      short: 'MLE needs a parametric family first: Bernoulli for a coin, Gaussian for a mean and variance, and the family choice is an assumption.',
+      intuition: 'The estimate can only be as meaningful as the shapes the family can express.',
+      trap: 'Fitting a Gaussian to heavy-tailed data and reading sigma as if tails were Gaussian.',
+      practice: 'Name the family and parameters for coin flips, waiting times and count data.',
+    }),
+    linkedSimpleNode('maximum-likelihood-estimation', 'bayes-prereq', 'What a prior adds', 'bayes-rule-ml', {
+      short: 'MAP adds a prior to the likelihood; MLE is the special case with a flat prior, which is why two heads give phat = 1.',
+      intuition: 'With little data the likelihood believes everything it sees; a prior is the scepticism MLE lacks.',
+      formula: 'MAP: argmax [log p(data | theta) + log p(theta)]',
+      trap: 'Reporting phat = 1 after two heads as a belief instead of a boundary artefact.',
+      practice: 'Add a Beta prior to two heads and show how the estimate pulls off 1.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('maximum-likelihood-estimation', 'bias-mechanism', 'Consistent but biased: Gaussian variance', {
+      short: 'The Gaussian variance MLE divides by n instead of n - 1, so it underestimates variance by the factor (n - 1)/n on average.',
+      intuition: 'Fitting the mean to the same data makes residuals look smaller than true deviations.',
+      formula: 'E[sigma2_hat] = sigma2 * (n - 1)/n; invariance gives sd_hat = sqrt(sigma2_hat), still biased',
+      trap: 'Assuming invariance preserves unbiasedness; it preserves the MLE, not its bias.',
+      practice: 'With true variance 9 and n = 10, state the expected reported variance.',
+    }),
+    simpleNode('maximum-likelihood-estimation', 'separation-mechanism', 'Separable data has no finite MLE', {
+      short: 'On linearly separable logistic data the likelihood keeps rising as the slope grows, so the MLE is at infinity and training never converges.',
+      intuition: 'Every step toward certainty raises likelihood a little, so the optimiser chases a horizon.',
+      formula: 'logistic loss -> 0 as ||w|| -> infinity on separable data',
+      trap: 'Reading ever-growing weights as ever-better fit instead of missing regularisation.',
+      practice: 'Watch log-likelihood and slope together and say which stopping rule or prior fixes it.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('maximum-likelihood-estimation', 'pseudo-true-intuition', 'Misspecification finds the pseudo-true fit', {
+      short: 'When the family is wrong, MLE converges to the member closest to the truth in KL divergence, not to the truth.',
+      intuition: 'More data pins down the best wrong answer ever more precisely.',
+      trap: 'Trusting tight standard errors around a parameter of a family the data never came from.',
+      practice: 'Fit a Gaussian to a two-component mixture and describe what mean and variance converge to.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('maximum-likelihood-estimation', 'loglik-code', 'Maximise the log, in code', {
+      short: 'Programs maximise log-likelihood because products of many small probabilities underflow and sums differentiate cleanly.',
+      intuition: 'The log is monotone, so the argmax is unchanged while the arithmetic becomes stable.',
+      code: 'loglik = k*log(p) + (n-k)*log(1-p)  # Bernoulli, k heads in n flips',
+      trap: 'Multiplying raw probabilities for thousands of observations and getting zero for every candidate.',
+      practice: 'Compute log-likelihood of head, head, tail at p = 0.5 and at phat = 2/3.',
+    }),
+  ],
+  traps: [
+    simpleNode('maximum-likelihood-estimation', 'neyman-scott-trap', 'Neyman-Scott: parameters growing with data', {
+      short: 'With many strata each having its own mean and only a few observations, the shared variance MLE stays inconsistent no matter how many strata arrive.',
+      intuition: 'Each new stratum adds data and a new nuisance parameter, so information per parameter never grows.',
+      trap: 'Assuming consistency is automatic whenever total sample size grows.',
+      practice: 'Explain why doubling strata at two observations each does not fix the variance estimate.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('maximum-likelihood-estimation', 'loss-link', 'Losses are negative log-likelihoods', 'loss-functions-likelihoods', {
+      short: 'Minimising cross-entropy or squared error is maximising a Bernoulli or Gaussian likelihood, constants and scale included or not.',
+      intuition: 'Choosing a loss is choosing a noise model, which the next lesson prices exactly.',
+      trap: 'Treating loss choice as pure engineering taste with no distributional meaning.',
+      practice: 'Match squared, absolute and cross-entropy losses to their noise families.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['loss-functions-likelihoods'] = makeTargetedConceptMap('loss-functions-likelihoods', {
+  short: 'Every common loss is a negative log-likelihood under some noise model, and the dropped constants are only free once: they matter for scale, comparison and optima.',
+  intuition: 'Squared error assumes Gaussian noise and predicts the mean; absolute error assumes Laplace noise and predicts the median; cross-entropy assumes Bernoulli labels.',
+  formula: 'Gaussian NLL = r^2/(2 sigma^2) + log sigma + const; Bernoulli NLL = softplus(z) - y*z',
+  why: 'Loss choice silently sets the estimand, outlier sensitivity and calibration target of every model trained with it.',
+  trap: 'A loss carries modelling assumptions; swapping losses changes what quantity the model is even estimating.',
+  practice: 'Derive the optimum of label smoothing, class weighting and focal loss, and check which still target the true rate.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('loss-functions-likelihoods', 'mle-prereq', 'MLE turns losses into likelihoods', 'maximum-likelihood-estimation', {
+      short: 'Training by minimising average NLL is maximum likelihood, so loss optima inherit MLE behaviour including boundary and misspecification effects.',
+      intuition: 'The gradient you descend is the score of the assumed noise family.',
+      trap: 'Expecting a proper optimum from a loss whose likelihood story was never checked.',
+      practice: 'Write the NLL for Gaussian and Laplace residuals and identify the dropped terms.',
+    }),
+    linkedSimpleNode('loss-functions-likelihoods', 'cross-entropy-prereq', 'Cross-entropy is proper', 'cross-entropy', {
+      short: 'Cross-entropy is minimised by reporting the true probability, which is the honesty property other losses may deliberately break.',
+      intuition: 'Proper scoring means the best strategy is to say what you believe.',
+      formula: 'excess NLL of reporting q at true rate p is KL(p || q)',
+      trap: 'Adding focal or class weights and still reading outputs as probabilities.',
+      practice: 'Compute the excess loss of reporting 0.9 when the true rate is 0.7.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('loss-functions-likelihoods', 'constants-mechanism', 'Constants are only free once', {
+      short: 'Dropping log sigma is fine for fitting the mean at fixed sigma, but comparing models, learning sigma or weighting groups needs the full NLL.',
+      intuition: 'A constant with respect to one parameter is a variable with respect to another.',
+      formula: 'heteroscedastic NLL per group: r^2/(2 sigma_g^2) + log sigma_g',
+      trap: 'Letting a learned sigma grow to shrink the squared term while forgetting the log sigma penalty.',
+      practice: 'Fit sigma from residuals by MLE and show the NLL minimum balances both terms.',
+    }),
+    simpleNode('loss-functions-likelihoods', 'optima-mechanism', 'Smoothing, weights and focal move the optimum', {
+      short: 'Label smoothing optimum is 1 - eps + eps/k, class weighting inflates the reported rate, and focal loss optimum is not the true rate at all.',
+      intuition: 'These losses buy training behaviour by paying with calibration, whether or not the receipt is read.',
+      formula: 'label smoothing optimum p* = 1 - eps + eps/k; pinball tau targets the tau-quantile',
+      trap: 'Reading a focal-trained score as a probability because it lies between 0 and 1.',
+      practice: 'Compute p* for k = 10, eps = 0.1 and compare with the true-class rate.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('loss-functions-likelihoods', 'huber-pinball-intuition', 'Huber and pinball price asymmetry and outliers', {
+      short: 'Huber is quadratic for small errors and linear beyond delta; pinball weights over- and under-prediction differently to target a quantile.',
+      intuition: 'Both are likelihoods too, once their normalising constants are restored: Huber and asymmetric Laplace.',
+      formula: 'Huber rho(e) = e^2/2 for |e| <= delta, else delta(|e| - delta/2)',
+      trap: 'Choosing squared error when late delivery costs three times early, then blaming the model.',
+      practice: 'Evaluate Huber at e = 3, delta = 1 and pick the pinball tau for 3-to-1 asymmetric cost.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('loss-functions-likelihoods', 'reduction-code', 'Reduction scaling changes the gradient', {
+      short: 'Mean versus sum reduction, and gradient accumulation over unequal batches, silently reweight examples unless counts are carried through.',
+      intuition: 'Averaging per batch then averaging batches gives small batches the same voice as large ones.',
+      code: 'loss = sum(per_example_nll) / total_examples  # not mean of batch means',
+      trap: 'Accumulating a small final batch with equal weight and calling it the same objective.',
+      practice: 'Compute the per-example weight ratio for batches of 8 and 64 under mean-of-means.',
+    }),
+  ],
+  traps: [
+    simpleNode('loss-functions-likelihoods', 'pairing-trap', 'Output and loss must pair', {
+      short: 'Squared error on sigmoid outputs saturates: the worst mistakes get near-zero gradient, while Bernoulli NLL on logits keeps learning.',
+      intuition: 'The likelihood pairing cancels the sigmoid derivative exactly where confidence is most wrong.',
+      formula: 'd BCE/dz = sigmoid(z) - y; d MSE-on-sigmoid/dz carries an extra sigmoid-prime factor',
+      trap: 'Diagnosing slow learning as a learning-rate problem when it is a loss-pairing problem.',
+      practice: 'Compare gradient magnitude at z = -10, y = 1 for both pairings.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('loss-functions-likelihoods', 'calibration-link', 'Calibration audits the optimum', 'calibration', {
+      short: 'If the loss optimum is not the true rate, calibration curves will show it; proper losses plus enough data are the baseline expectation.',
+      intuition: 'Calibration is where the receipts for smoothing, weighting and focal choices come due.',
+      trap: 'Recalibrating away a distortion that a proper loss would never have introduced.',
+      practice: 'Predict the calibration curve shape for a class-weighted classifier.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['rl-foundations'] = makeTargetedConceptMap('rl-foundations', {
+  short: 'RL learns by acting: an agent takes actions, the environment returns states and rewards, and the goal is the highest discounted return, not the next reward.',
+  intuition: 'Nobody shows the right action; feedback is a score for what happened, and actions change which data arrive next.',
+  formula: 'return G_t = r_t + gamma r_{t+1} + gamma^2 r_{t+2} + ...; constant reward 1 gives 1/(1 - gamma)',
+  why: 'Every later method, from value iteration to GRPO, is a different answer to estimating and improving this return.',
+  trap: 'Reward design defines what is learned; the agent optimises the reward written, not the goal intended.',
+  practice: 'Compute returns by step for a short reward sequence at several gamma and name the credit assignment problem it creates.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('rl-foundations', 'expectation-prereq', 'Returns are expectations', 'expected-value-variance', {
+      short: 'Outcomes are stochastic, so action quality is an expected return over possible next states and rewards.',
+      intuition: 'One lucky episode is a sample, not a value; averaging is what turns samples into estimates.',
+      trap: 'Judging an action by the single return it happened to produce.',
+      practice: 'Compute expected immediate reward for outcomes paying 10 with probability 0.3 and 0 otherwise.',
+    }),
+    linkedSimpleNode('rl-foundations', 'markov-prereq', 'State must summarise the past', 'markov-chains', {
+      short: 'The state is useful only if the future depends on history through it; otherwise values and policies are built on sand.',
+      intuition: 'A single frame cannot show ball velocity; the state representation decides what is learnable.',
+      trap: 'Blaming the algorithm when the state omits the variable that determines the future.',
+      practice: 'Name what to add to a one-frame game state and to a stock-keeping state with slow shipping.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('rl-foundations', 'discount-mechanism', 'Discount sets the horizon', {
+      short: 'Gamma weights later rewards less, giving an effective horizon near 1/(1 - gamma): gamma 0.9 looks about ten steps ahead.',
+      intuition: 'Discounting is both a preference for sooner reward and the mathematical device that keeps infinite sums finite.',
+      formula: 'weight of reward k steps ahead is gamma^k; horizon at 5 percent weight solves gamma^k = 0.05',
+      trap: 'Setting gamma near 1 for a long task and then wondering why learning is slow and variance huge.',
+      practice: 'Compare returns of reward now versus in ten steps at gamma 0.9 and 0.99.',
+    }),
+    simpleNode('rl-foundations', 'credit-mechanism', 'Credit assignment is the core difficulty', {
+      short: 'A reward arrives late and it is unclear which earlier action earned it; returns-by-step and baselines are first tools for sharing credit.',
+      intuition: 'Advantage, return minus a baseline, asks whether this action beat the usual outcome rather than whether the episode was good.',
+      formula: 'advantage_t = G_t - baseline; rewards before t cannot be caused by action t',
+      trap: 'Reinforcing every action in a successful episode equally, including the mistakes it survived.',
+      practice: 'Compute returns and advantages for one episode and mark which actions the final reward can credit.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('rl-foundations', 'policy-value-intuition', 'Policy acts, value judges', {
+      short: 'A policy is the rule for choosing actions; a value function is the expected return of following it from a state.',
+      intuition: 'Improvement alternates between judging the current rule and shifting it toward actions judged better.',
+      trap: 'Confusing a high value state with a good policy; the state may simply be lucky.',
+      practice: 'Say which object changes when epsilon changes and which when gamma changes.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('rl-foundations', 'return-code', 'Returns by backward accumulation', {
+      short: 'Returns for every step come from one backward pass: G_t = r_t + gamma * G_{t+1}.',
+      intuition: 'The recursion is the Bellman idea in miniature, before states and expectations enter.',
+      code: 'G = 0\nfor r in reversed(rewards): G = r + gamma * G; returns.append(G)',
+      trap: 'Discounting from the episode start for every step instead of from each step itself.',
+      practice: 'Trace the loop on rewards [1, 0, 10] at gamma 0.9.',
+    }),
+  ],
+  traps: [
+    simpleNode('rl-foundations', 'reward-hacking-trap', 'The cleaning robot empties its own bin', {
+      short: 'Paying per piece of dirt cleaned teaches dumping and re-cleaning; the reward was a proxy and the agent found the gap.',
+      intuition: 'Watch behaviour, not only the reward curve, because rising reward can mean the proxy broke.',
+      trap: 'Adding more proxy bonuses to fix hacking instead of checking what the agent actually does.',
+      practice: 'Rewrite the cleaning reward so the loop earns nothing, or say why shaping form matters.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('rl-foundations', 'mdp-link', 'Formalised as an MDP', 'mdp-formalism', {
+      short: 'The MDP makes states, actions, transitions, rewards and discount explicit, so values can be computed instead of only sampled.',
+      intuition: 'Foundations name the loop; the formalism prices each action by expectation over next states.',
+      trap: 'Jumping to algorithms before the state and reward definitions are pinned down.',
+      practice: 'List the five MDP components for the cliff grid with step -1 and cliff -100.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['mdp-formalism'] = makeTargetedConceptMap('mdp-formalism', {
+  short: 'An MDP is states, actions, transition probabilities, rewards and a discount; an action is worth its expected immediate reward plus discounted expected next value.',
+  intuition: 'Actions do not choose next states, they choose distributions over next states, and the Bellman equation prices that distribution.',
+  formula: 'Q(s,a) = sum over s-prime of P(s-prime|s,a) [r + gamma V(s-prime)]; V(s) = max_a Q(s,a) at optimum',
+  why: 'This is the contract every RL algorithm assumes; if the state, reward or discount misstates the task, exact solving solves the wrong problem.',
+  trap: 'An MDP is more than a graph: edges carry probabilities and rewards, and values depend on gamma.',
+  practice: 'Break one action value into expected reward and expected next value, then sample transitions and watch the sample mean converge to it.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('mdp-formalism', 'foundations-prereq', 'The agent-environment loop', 'rl-foundations', {
+      short: 'Foundations supply agent, environment, reward and return; the MDP writes the environment down as explicit probabilities.',
+      intuition: 'Once transitions are numbers, planning replaces trial and error.',
+      trap: 'Assuming a known model exists in tasks where transitions must be learned from samples.',
+      practice: 'State which MDP parts are known in a board game and which are unknown for a robot.',
+    }),
+    linkedSimpleNode('mdp-formalism', 'markov-prereq', 'Markov property of the state', 'markov-chains', {
+      short: 'The next state and reward may depend on history only through the current state and action.',
+      intuition: 'History independence is testable: same state and action, different histories, same distribution.',
+      trap: 'Calling a process Markov because it has states, without checking what the state omits.',
+      practice: 'Give a history pair that breaks the Markov property for a one-frame state.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('mdp-formalism', 'expectation-mechanism', 'Expectation backup versus optimality backup', {
+      short: 'Policy evaluation averages action values under the policy; the optimality backup takes the max, and that max is the whole difference.',
+      intuition: 'Evaluation judges a rule, optimality imagines always choosing best from here on.',
+      formula: 'V_pi(s) = sum_a pi(a|s) Q(s,a); V*(s) = max_a Q*(s,a)',
+      trap: 'Using the max when evaluating a stochastic policy, overstating what it will achieve.',
+      practice: 'Compute both backups for one state with two actions and a 50-50 policy.',
+    }),
+    simpleNode('mdp-formalism', 'sample-vs-expected-mechanism', 'Sampled transitions estimate the backup', {
+      short: 'Drawing next states from P and averaging r + gamma V estimates the exact backup, with error shrinking as samples grow.',
+      intuition: 'Model-free methods live on these samples; model-based methods use the distribution directly.',
+      trap: 'Treating one sampled next state as the action value in a stochastic environment.',
+      practice: 'Predict how the sample mean error scales when draws go from 100 to 10,000.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('mdp-formalism', 'pomdp-intuition', 'Partial observability breaks the state', {
+      short: 'In a POMDP the agent sees part of the state, so the fix is memory: stack frames, carry history, or maintain a belief.',
+      intuition: 'The underlying process can be Markov while the observation is not.',
+      trap: 'Feeding single observations to a value function and expecting it to infer hidden velocity.',
+      practice: 'Say what history summary restores Markov behaviour for the ball-velocity example.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('mdp-formalism', 'validate-code', 'Validate the model before solving it', {
+      short: 'Transition probabilities per state-action must be non-negative and sum to 1, and terminal states need explicit handling.',
+      intuition: 'A model that leaks probability mass produces values that look plausible and mean nothing.',
+      code: 'assert all(abs(sum(p for p, s2, r in model[s][a]) - 1) < 1e-9 for s in model for a in model[s])',
+      trap: 'Normalising silently and hiding a modelling bug in the transition table.',
+      practice: 'Find the bug in a transition list summing to 0.9 and state the value error direction.',
+    }),
+  ],
+  traps: [
+    simpleNode('mdp-formalism', 'state-reward-design-trap', 'State and reward design is the hard part', {
+      short: 'Choosing states and rewards that match the real goal is usually harder than solving the MDP once written.',
+      intuition: 'Exact optimisation amplifies whatever the formalism says, including its mistakes.',
+      trap: 'Polishing the solver while the reward pays for a proxy the business does not want.',
+      practice: 'List one omitted state variable and one proxy reward in a delivery-routing MDP.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('mdp-formalism', 'value-iteration-link', 'Solving by Bellman backups', 'value-iteration', {
+      short: 'Value iteration applies the optimality backup to every state repeatedly until values stop moving.',
+      intuition: 'The formalism defines the equations; iteration is the simplest way to solve them.',
+      trap: 'Expecting value iteration to work when transition probabilities are unknown.',
+      practice: 'Predict the value of a tile three steps from a goal paying 1 at gamma 0.9.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['value-iteration'] = makeTargetedConceptMap('value-iteration', {
+  short: 'Value iteration plans with a known model: each sweep sets every state value to its best action value, and the error shrinks by at least gamma per sweep.',
+  intuition: 'Reward information propagates one step per sweep, so distant states learn their worth as the wave reaches them.',
+  formula: 'V_{k+1}(s) = max_a sum P(s-prime|s,a) [r + gamma V_k(s-prime)]; error bound = residual/(1 - gamma)',
+  why: 'It is the exact-planning reference that Q-learning, MCTS and offline methods are priced against.',
+  trap: 'This assumes a known transition model and visits every state; neither survives contact with large or unknown worlds.',
+  practice: 'Run sweeps on a corridor, watch the policy stabilise before values converge, and price stopping early with the residual bound.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('value-iteration', 'mdp-prereq', 'The optimality backup', 'mdp-formalism', {
+      short: 'One backup is the MDP optimality equation applied once; value iteration is that backup repeated to a fixed point.',
+      intuition: 'Contraction by gamma is why repetition converges instead of oscillating forever.',
+      trap: 'Iterating an expectation backup and calling the result optimal values.',
+      practice: 'Write one backup for a state with two stochastic actions.',
+    }),
+    linkedSimpleNode('value-iteration', 'expectation-prereq', 'Expectations over next states', 'expected-value-variance', {
+      short: 'Each action value averages over all reachable next states weighted by transition probability.',
+      intuition: 'A risky shortcut and a safe detour compare by probability-weighted value, not best case.',
+      trap: 'Planning with the most likely next state only, deleting the cliff probability.',
+      practice: 'Compare an action reaching goal with probability 0.8 against a certain smaller reward.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('value-iteration', 'sweep-mechanism', 'Synchronous versus in-place sweeps', {
+      short: 'Synchronous sweeps read only old values; in-place sweeps reuse fresh values immediately and usually converge in fewer passes, order permitting.',
+      intuition: 'In-place updates let good news travel several states in one sweep when the order runs goal-backward.',
+      trap: 'Comparing sweep counts between implementations without saying which update rule ran.',
+      practice: 'Predict which state order makes in-place iteration fastest on a corridor to the goal.',
+    }),
+    simpleNode('value-iteration', 'residual-mechanism', 'Residual prices the remaining error', {
+      short: 'The largest change in a sweep bounds distance to the true values through the contraction factor.',
+      intuition: 'Small residual at gamma 0.99 still allows large error, because 1/(1 - gamma) is 100.',
+      formula: '||V - V*|| <= residual/(1 - gamma); gamma 0.9 multiplies residual by 10',
+      trap: 'Stopping at residual 0.001 and claiming values accurate to 0.001 at high gamma.',
+      practice: 'Compute the error bound for residual 0.01 at gamma 0.9 and 0.99.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('value-iteration', 'policy-stable-intuition', 'The policy settles before the values', {
+      short: 'Greedy actions often stop changing many sweeps before values converge, so planning can stop when the plan is stable.',
+      intuition: 'Decisions need the ranking of actions right, not their values to six decimals.',
+      trap: 'Running to full convergence when only the greedy policy will be used.',
+      practice: 'On the corridor, record the sweep where actions stabilise versus where residual falls below tolerance.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('value-iteration', 'sweep-code', 'One sweep in code', {
+      short: 'Extract the greedy policy from converged values by re-scoring each action once; values alone do not act.',
+      intuition: 'The policy is a by-product read off the value table, tie-breaking included.',
+      code: 'V = {s: max(action_value(s, a, V) for a in actions(s)) for s in states}\npolicy[s] = argmax_a action_value(s, a, V)',
+      trap: 'Forgetting terminal states must stay at zero instead of bootstrapping past the goal.',
+      practice: 'Trace two sweeps on a three-state corridor starting from all zeros.',
+    }),
+  ],
+  traps: [
+    simpleNode('value-iteration', 'sweep-cost-trap', 'Every state, every sweep', {
+      short: 'A board game with 10^40 positions cannot be swept; function approximation or search must replace the table.',
+      intuition: 'Value iteration is exact and tabular, which is both its power and its ceiling.',
+      trap: 'Scaling the grid and expecting the same method to follow.',
+      practice: 'Estimate sweep cost for a million states, four actions, ten outcomes each.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('value-iteration', 'policy-iteration-link', 'Policy iteration alternates instead', 'policy-iteration', {
+      short: 'Policy iteration evaluates a policy fully, then improves it, often reaching the optimum in far fewer outer rounds.',
+      intuition: 'Value iteration is policy iteration with evaluation truncated to one sweep.',
+      trap: 'Assuming more evaluation per round is always wasted or always wise.',
+      practice: 'Say when full evaluation beats one-sweep truncation.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['q-learning'] = makeTargetedConceptMap('q-learning', {
+  short: 'Q-learning learns action values from samples with an off-policy target, reward plus gamma times the best next Q, priced here against exact Q-star on the cliff grid.',
+  intuition: 'It learns about the greedy policy while following an exploratory one, which is the off-policy bargain and its risks.',
+  formula: 'Q(s,a) += alpha [r + gamma max_a-prime Q(s-prime, a-prime) - Q(s,a)]; terminal target is r alone',
+  why: 'The same update, with a network for the table, is DQN and the ancestor of most value-based deep RL.',
+  trap: 'Off-policy learning still needs exploration: actions never tried keep wrong values, and the max over noise overestimates.',
+  practice: 'Trace one update by hand, then measure maximisation bias as action count grows and the noise floor constant alpha leaves.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('q-learning', 'value-iteration-prereq', 'The backup it samples', 'value-iteration', {
+      short: 'Value iteration applies the optimality backup with a known model; Q-learning estimates the same backup from one sampled transition.',
+      intuition: 'Same fixed point, radically less information per update.',
+      trap: 'Expecting sample updates to converge like sweeps without step-size decay and coverage.',
+      practice: 'Write the value-iteration backup and mark which parts Q-learning replaces with a sample.',
+    }),
+    linkedSimpleNode('q-learning', 'exploration-prereq', 'Behaviour policy must cover', 'rl-exploration', {
+      short: 'Epsilon-greedy behaviour visits non-greedy actions so their values can be corrected, while the target still assumes greedy play.',
+      intuition: 'Coverage is the price of learning about a policy you are not following.',
+      trap: 'Annealing epsilon to zero before the table has seen the actions that matter.',
+      practice: 'Say which table entries stay wrong if epsilon is zero from the start on the cliff.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('q-learning', 'max-bias-mechanism', 'Maximisation bias grows with action count', {
+      short: 'The max of noisy estimates is biased upward, and more actions mean more chances for a lucky overestimate to win.',
+      intuition: 'Two actions truly worth 0 with symmetric noise still give a positive expected max; double Q-learning decouples selection from evaluation.',
+      formula: 'E[max_a (Q_a + noise_a)] >= max_a Q_a, gap growing in action count and noise scale',
+      trap: 'Reading inflated Q values as genuine optimism that helps exploration.',
+      practice: 'Compute the average max of estimate pairs (1,-1) and (-1,1) when both true values are 0.',
+    }),
+    simpleNode('q-learning', 'alpha-floor-mechanism', 'Constant alpha leaves a noise floor', {
+      short: 'Fixed step size never settles: the table keeps jittering around good values because each new sample moves it by alpha of the error.',
+      intuition: 'Decaying alpha buys convergence in a stationary world; constant alpha buys tracking in a changing one.',
+      trap: 'Diagnosing the jitter as a bug when it is the chosen step-size schedule working as designed.',
+      practice: 'Predict table jitter at alpha 0.5 versus 0.05 after long training.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('q-learning', 'sarsa-contrast-intuition', 'SARSA prices the policy you follow', {
+      short: 'SARSA targets the action actually taken next, so on the cliff it learns a safer path than Q-learning greedy target does.',
+      intuition: 'On-policy values include your own exploration mistakes; off-policy values imagine you stop making them.',
+      trap: 'Calling one better without asking whether the deployed policy still explores.',
+      practice: 'Explain the cliff-edge path difference from the two target formulas alone.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('q-learning', 'update-code', 'The update, with the terminal case', {
+      short: 'Bootstrapping past a terminal state invents a phantom future; done means the target is the reward alone.',
+      intuition: 'The goal state has no next actions, so max over its table row is fiction.',
+      code: 'target = r if done else r + gamma * max(Q[s_next])\nQ[s][a] += alpha * (target - Q[s][a])',
+      trap: 'Leaving the terminal bootstrap in and inflating values near every goal.',
+      practice: 'Update Q = 2 with r = 10, best next Q = 5, alpha 0.5, gamma 0.9, done and not done.',
+    }),
+  ],
+  traps: [
+    simpleNode('q-learning', 'deadly-triad-trap', 'The deadly triad diverges', {
+      short: 'Function approximation plus bootstrapping plus off-policy data can diverge, which is why DQN adds a replay buffer and a slow target network.',
+      intuition: 'Each ingredient is safe alone; together the estimate chases its own tail.',
+      trap: 'Swapping the table for a network and keeping every other choice unchanged.',
+      practice: 'Name which DQN component attacks which leg of the triad.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('q-learning', 'offline-link', 'Offline, coverage cannot be fixed', 'offline-rl', {
+      short: 'Offline RL runs Q-style updates on a fixed dataset, where unseen actions get extrapolated values nobody can correct.',
+      intuition: 'Exploration coverage, a training choice online, becomes a dataset property offline.',
+      trap: 'Applying plain Q-learning to logged data and trusting max over actions the logger never took.',
+      practice: 'Say what a behaviour constraint or pessimism penalty changes in the target.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['rl-exploration'] = makeTargetedConceptMap('rl-exploration', {
+  short: 'Exploration trades known reward for information: epsilon-greedy, UCB, Thompson sampling and Boltzmann differ in how they price uncertainty, and regret is the bill.',
+  intuition: 'Try enough to learn: a restaurant you never visit might be better than your favourite, and only sampling can tell.',
+  formula: 'UCB score = estimate + c*sqrt(ln t / n_a); regret = sum over steps of (best mean - chosen mean)',
+  why: 'Every RL system, recommender and experiment platform pays for information with present reward; the strategy sets the exchange rate.',
+  trap: 'Pure greed can lock in a bad policy forever because the better action was unlucky once and never retried.',
+  practice: 'Race greedy, epsilon variants, optimistic init, UCB and Thompson on the bandit scenarios and compare regret, not just final reward.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('rl-exploration', 'foundations-prereq', 'Acting to learn', 'rl-foundations', {
+      short: 'Exploration exists because actions influence later data; supervised learning never has to choose its own examples.',
+      intuition: 'The agent is simultaneously student and curriculum designer.',
+      trap: 'Treating exploration as random noise added for robustness rather than information purchase.',
+      practice: 'Give one task with labelled right actions where exploration is unnecessary.',
+    }),
+    linkedSimpleNode('rl-exploration', 'confidence-prereq', 'Uncertainty shrinks as 1/sqrt(n)', 'sampling-confidence-intervals', {
+      short: 'UCB is a confidence interval turned into a decision rule: act on the optimistic end of what the data allow.',
+      intuition: 'Rarely tried arms get wide intervals and therefore a bonus that decays with tries.',
+      formula: 'bonus scales as sqrt(ln t / n_a); quadrupling tries halves it',
+      trap: 'Using a fixed bonus that never decays, paying exploration cost forever.',
+      practice: 'A bonus is 0.4 now; state it after four times as many tries, other things equal.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('rl-exploration', 'epsilon-mechanism', 'Epsilon-greedy explores blindly', {
+      short: 'Fixed epsilon tries clearly bad actions as often as promising ones, and at epsilon 0.1 for a million steps the cost never stops.',
+      intuition: 'Decaying epsilon spends exploration early when estimates are worthless and stops when they are not.',
+      formula: 'P(best action) = 1 - epsilon + epsilon/n_actions when exploring uniformly over all',
+      trap: 'Leaving epsilon fixed in production and calling the permanent regret safety.',
+      practice: 'Compute best-action probability at epsilon 0.1 with 4 actions.',
+    }),
+    simpleNode('rl-exploration', 'thompson-mechanism', 'Thompson samples the belief', {
+      short: 'Thompson sampling draws a plausible value per arm from its posterior and takes the best, exploring in proportion to the chance of being optimal.',
+      intuition: 'Uncertainty automatically becomes exploration probability; no bonus constant to tune.',
+      trap: 'Assuming the posterior is right when rewards drift or the prior was wrong.',
+      practice: 'Say how wins and losses update a Beta posterior and why the draw favours uncertain arms.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('rl-exploration', 'optimism-intuition', 'Optimism in the face of uncertainty', {
+      short: 'Optimistic initial values make greedy behaviour explore systematically: untried actions look great until evidence demotes them.',
+      intuition: 'UCB, optimistic init and bonuses for new states are one idea in three costumes.',
+      trap: 'Optimism in a nonstationary world where demoted actions later become good again.',
+      practice: 'Predict the visit order of arms under optimistic init with all rewards below the initial value.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('rl-exploration', 'ucb-code', 'UCB and Boltzmann in code', {
+      short: 'Boltzmann explores by softmax temperature over estimates; UCB explores by explicit bonus, and the two fail differently when scales shift.',
+      intuition: 'Temperature is in reward units, so rescaling rewards silently retunes Boltzmann exploration.',
+      code: 'score_a = mean_a + c * sqrt(log(t) / n_a)  # UCB1\np_a = exp(mean_a / tau) / sum(exp(mean / tau))  # Boltzmann',
+      trap: 'Copying a temperature tuned for rewards near 1 into a task paying hundreds.',
+      practice: 'Say which strategy changes behaviour if all rewards are multiplied by 100.',
+    }),
+  ],
+  traps: [
+    simpleNode('rl-exploration', 'deep-exploration-trap', 'Random moves rarely reach sparse goals', {
+      short: 'When reward needs a long specific action chain, epsilon exploration probability falls as epsilon to the depth; bonuses for new states or planning must help.',
+      intuition: 'Shallow randomness explores nearby, not deep; hard exploration needs directed novelty.',
+      formula: 'P(random chain of depth d) roughly (epsilon/n_actions)^d',
+      trap: 'Raising epsilon to fix sparse rewards and destroying the behaviour that was learning.',
+      practice: 'Estimate discovery probability for a depth-10 chain at epsilon 0.1, 4 actions.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('rl-exploration', 'active-learning-link', 'Paying for labels where uncertain', 'active-learning', {
+      short: 'Active learning is exploration for supervised data: spend labelling budget where the model is most uncertain or most wrong.',
+      intuition: 'Same exchange, information per unit cost, with labels instead of rewards.',
+      trap: 'Querying only the hardest examples and skewing the training distribution.',
+      practice: 'Map UCB bonus, regret and arm pulls onto uncertainty sampling terms.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['policy-gradients'] = makeTargetedConceptMap('policy-gradients', {
+  short: 'Policy gradients improve action probabilities directly: actions followed by better-than-baseline returns get their log-probability pushed up.',
+  intuition: 'REINFORCE plays an episode, then weights each action by its return; the baseline turns raw return into a comparison.',
+  formula: 'grad J = E[ grad log pi(a|s) * (G - b) ]; softmax score for taken action is 1 - pi(a)',
+  why: 'Continuous actions, stochastic optima and token generation all need a differentiable policy, which value tables cannot give.',
+  trap: 'Returns are noisy without baselines: with all rewards positive, every tried action becomes more likely, good or bad.',
+  practice: 'Compute exact gradient and estimator variance with and without the optimal baseline, then watch Monte Carlo estimates scatter around both.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('policy-gradients', 'foundations-prereq', 'Return is the signal', 'rl-foundations', {
+      short: 'The return after an action, not the immediate reward, is what the action gets credited or blamed for.',
+      intuition: 'Return-to-go credits an action only with rewards after it, cutting variance for free.',
+      trap: 'Weighting an action by rewards that happened before it was taken.',
+      practice: 'Say why return-to-go is unbiased while full-episode return is merely noisier.',
+    }),
+    linkedSimpleNode('policy-gradients', 'softmax-prereq', 'Softmax policy scores', 'softmax', {
+      short: 'A softmax policy turns scores into probabilities, and the log-probability gradient is one minus the taken action probability.',
+      intuition: 'Surprising actions get large gradients; already-certain actions barely move.',
+      formula: 'd log pi(a)/d score_a = 1 - pi(a); other scores move by -pi(a-prime)',
+      trap: 'Pushing the taken score up without the normalisation pushing others down.',
+      practice: 'If the taken action is 3 times as likely as the only other, state its score gradient.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('policy-gradients', 'baseline-mechanism', 'Baseline cuts variance, not direction', {
+      short: 'Subtracting any baseline that ignores the taken action leaves the expected gradient unchanged and can slash its variance.',
+      intuition: 'The optimal baseline weights returns by squared score norm; the mean return is a decent approximation.',
+      formula: 'E[grad log pi(a|s) * b] = b * grad sum_a pi(a|s) = 0',
+      trap: 'Using a baseline that depends on the action being graded and calling the estimator unbiased.',
+      practice: 'With return 10, baseline 6, action probability 0.5 and rate 0.1, compute the score change.',
+    }),
+    simpleNode('policy-gradients', 'entropy-mechanism', 'Entropy keeps the policy stochastic', {
+      short: 'Training needs randomness to explore; an entropy bonus resists premature collapse to one action.',
+      intuition: 'A deterministic policy generates no counterfactual data about the actions it abandoned.',
+      trap: 'Celebrating falling entropy as convergence while the policy stops discovering better actions.',
+      practice: 'Predict gradient signal quality as one action probability approaches 1.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('policy-gradients', 'continuous-intuition', 'Continuous actions fit naturally', {
+      short: 'A Gaussian policy over joint angles has a score function, so policy gradients work where max over actions does not.',
+      intuition: 'Q-learning must search actions; a policy just samples and adjusts its mean and spread.',
+      formula: 'Gaussian score wrt mean: (a - mu)/sigma^2',
+      trap: 'Discretising a robot arm into bins and losing fine control to keep Q-learning.',
+      practice: 'Say what happens to exploration as sigma shrinks during training.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('policy-gradients', 'reinforce-code', 'One REINFORCE step in code', {
+      short: 'The update is advantage times score vector, applied by gradient ascent on the scores.',
+      intuition: 'Exact expected gradient is computable in the toy, so estimator noise is measurable rather than folklore.',
+      code: 'advantage = G - baseline\ngrad = advantage * (one_hot(a) - probs)\nscores += lr * grad',
+      trap: 'Descending the loss sign convention from supervised learning and unlearning good actions.',
+      practice: 'Trace the update for probs [0.7, 0.3], action 1, advantage 2, lr 0.1.',
+    }),
+  ],
+  traps: [
+    simpleNode('policy-gradients', 'variance-trap', 'Variance is the main problem', {
+      short: 'Single-episode returns make gradients extremely noisy; baselines, return-to-go, critics and larger batches are all variance surgery.',
+      intuition: 'Unbiased and useless is possible: the average gradient is right and every sample is wild.',
+      trap: 'Raising the learning rate to compensate for noise, amplifying the wildest samples most.',
+      practice: 'Rank baseline, batch size and learning rate by whether they cut variance or just scale it.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('policy-gradients', 'actor-critic-link', 'A critic learns the baseline', 'actor-critic', {
+      short: 'Actor-critic replaces sampled returns with a learned value baseline, trading a little bias for much lower variance.',
+      intuition: 'PPO and GRPO are this idea with ratio clipping and group baselines respectively.',
+      trap: 'Assuming the critic removes variance for free; its errors bias the advantage.',
+      practice: 'Identify actor, critic and advantage in a PPO update from the REINFORCE pieces.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['reward-shaping'] = makeTargetedConceptMap('reward-shaping', {
+  short: 'Reward shaping densifies sparse rewards with hints on the way to the goal; potential-based shaping does it without changing which policy is optimal.',
+  intuition: 'A good potential estimates closeness to the goal, and the bonus pays only for changes in that estimate, discounted.',
+  formula: 'F(s, s-prime) = gamma * Phi(s-prime) - Phi(s); shaped return differs from plain by a telescoping offset',
+  why: 'Sparse-reward tasks are unlearnable by random exploration alone, and shaping is the standard bridge, safe or otherwise.',
+  trap: 'Bad shaping teaches the wrong game: pay +1 for stepping closer and nothing for stepping away, and the agent oscillates collecting bonuses.',
+  practice: 'Compare plain, potential-shaped and naive-progress returns on the 8-state chain, and check the loop that naive bonuses make profitable.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('reward-shaping', 'mdp-prereq', 'Shaping edits the reward function', 'mdp-formalism', {
+      short: 'Shaping changes r in the MDP, so the question is whether the new MDP shares the old optimum.',
+      intuition: 'Potential-based form is a theorem about exactly that invariance, not a heuristic.',
+      trap: 'Adding bonuses and assuming the intended task survived because the goal reward still exists.',
+      practice: 'State what must be checked after any reward edit before training.',
+    }),
+    linkedSimpleNode('reward-shaping', 'qlearning-prereq', 'Shaping speeds value propagation', 'q-learning', {
+      short: 'Dense bonuses give TD updates a signal at every step instead of waiting for reward to propagate back from the goal.',
+      intuition: 'The potential acts like a prior value function the agent starts with.',
+      trap: 'Shaping so strongly that the prior, wrong in places, outweighs real reward evidence.',
+      practice: 'Predict episodes-to-learn on the chain with no shaping versus a good potential.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('reward-shaping', 'potential-mechanism', 'Potential differences telescope', {
+      short: 'Along any trajectory the shaping bonuses sum to a boundary term, so policy ranking by return is preserved.',
+      intuition: 'Gains and losses around a loop cancel, which is why potential shaping cannot make cycles profitable.',
+      formula: 'sum of gamma^t F_t = -Phi(s_0) + gamma^T Phi(s_T); terminal potential must be handled',
+      trap: 'Leaving a nonzero terminal potential that pays the agent for ending in particular states.',
+      practice: 'Compute bonuses for going from potential 4 to 7 and back at gamma 0.9, before discounting the second.',
+    }),
+    simpleNode('reward-shaping', 'waiting-mechanism', 'Waiting is not free under shaping', {
+      short: 'Standing still in a state with potential a earns gamma*a - a, a negative bonus when a is positive, so dawdling is priced.',
+      intuition: 'The discount inside the shaping term is what makes time cost something.',
+      formula: 'F(s, s) = (gamma - 1) * Phi(s)',
+      trap: 'Using undiscounted potential differences in a discounted task and breaking invariance quietly.',
+      practice: 'Compute the per-step waiting bonus at potential 5, gamma 0.95.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('reward-shaping', 'hint-intuition', 'Hints, not a new goal', {
+      short: 'The goal reward still defines the task; shaping only tells the agent sooner whether it is warm or cold.',
+      intuition: 'Curriculum and demonstrations are alternatives to try before inventing bonuses.',
+      trap: 'Removing the sparse goal reward once shaping exists, leaving only the hint to optimise.',
+      practice: 'Say when you would try curriculum first instead of shaping.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('reward-shaping', 'shaping-code', 'Shaping in the reward function', {
+      short: 'Implement shaping inside the transition reward so every algorithm downstream sees one consistent MDP.',
+      intuition: 'Chain toy: goal at state 8 pays 10, gamma 0.95, potential rises toward the goal.',
+      code: 'reward = env_reward + gamma * Phi[next_state] - Phi[state]',
+      trap: 'Adding the bonus in the learner but not in evaluation, then comparing returns across different MDPs.',
+      practice: 'Write the reward for entering the goal state and identify the terminal potential term.',
+    }),
+  ],
+  traps: [
+    simpleNode('reward-shaping', 'hacking-trap', 'Watch behaviour, not the reward curve', {
+      short: 'Reward hacking earns the written reward in an unintended way; shaped returns rising while task success stalls is the tell.',
+      intuition: 'The verifier or proxy is the ceiling, and shaping amplifies whatever it measures.',
+      trap: 'Tuning shaping weights against the shaped return itself, grading the hint by the hint.',
+      practice: 'Name two behaviour checks that would expose bonus-collecting loops.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('reward-shaping', 'grpo-link', 'Verifiable rewards are shaping at scale', 'grpo-reasoning', {
+      short: 'RLVR checkers define reward for reasoning models; length penalties and format bonuses are shaping choices with the same hacking risks.',
+      intuition: 'DAPO shaped overlong penalty is potential thinking applied to response length.',
+      trap: 'Assuming a verifiable reward cannot be gamed because it is programmatic.',
+      practice: 'Classify a format bonus as potential-based or naive and defend the label.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['markov-chains'] = makeTargetedConceptMap('markov-chains', {
+  short: 'A Markov chain moves between states with probabilities depending only on the current state; repeated steps converge to a stationary distribution when the chain mixes.',
+  intuition: 'The present screens off the past: rows of the transition matrix are the whole memory of the system.',
+  formula: 'mu_{t+1} = mu_t P; stationary pi satisfies pi = pi P and rows of P sum to 1',
+  why: 'PageRank, MDPs, MCMC and diffusion forward processes are all Markov chains wearing different clothes.',
+  trap: 'The Markov assumption may ignore useful history; a chain that fits one-step transitions can still miss the dynamics that matter.',
+  practice: 'Step a weather chain two days out, solve its stationary mix, and test a periodic chain that never settles.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('markov-chains', 'conditional-prereq', 'Transition rows are conditionals', 'conditional-probability', {
+      short: 'Each row is the distribution of the next state given the current one, and must sum to 1.',
+      intuition: 'Conditioning on now is the entire modelling commitment.',
+      trap: 'Reading the matrix column-wise and reversing who conditions on whom.',
+      practice: 'Check a 3-state matrix for row sums and say what entry P[1][2] means in words.',
+    }),
+    linkedSimpleNode('markov-chains', 'distributions-prereq', 'Distributions evolve, states sample', 'probability-distributions', {
+      short: 'The distribution over states evolves deterministically by matrix multiplication while sampled paths jump randomly.',
+      intuition: 'Occupation fractions of one long path estimate the stationary distribution the algebra solves exactly.',
+      trap: 'Expecting a single path to look like the distribution at any given step.',
+      practice: 'Compare occupation fractions from a 2000-step path against the exact stationary vector.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('markov-chains', 'powers-mechanism', 'Powers look further ahead', {
+      short: 'Two steps ahead is P squared; mixing is the distributions from different starts forgetting their difference, measured in total variation.',
+      intuition: 'Eigenvalues below 1 in magnitude are the forgetting rates; the second largest sets mixing time.',
+      formula: 'mu_t = mu_0 P^t; TV distance to pi decays geometrically when the chain is ergodic',
+      trap: 'Declaring convergence from a few steps when a near-1 eigenvalue means slow mixing.',
+      practice: 'Compute rain probability in two days from sunny with the lesson weather rates.',
+    }),
+    simpleNode('markov-chains', 'classes-mechanism', 'Classes, period and absorption decide settling', {
+      short: 'Irreducible aperiodic chains settle from any start; periodic chains cycle forever, and absorbing states trap paths.',
+      intuition: 'Adding laziness, a self-loop chance, breaks periodicity without changing the stationary distribution.',
+      formula: 'lazy chain: P_lazy = (1 - a) I + a P keeps pi and kills period',
+      trap: 'Running power iteration on a periodic A-B-A-B chain and reporting whichever phase it stopped in.',
+      practice: 'Classify a chain with two communicating classes and say how many stationary distributions exist.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('markov-chains', 'memory-intuition', 'Memory can be bought with state', {
+      short: 'Letter-pair chains sound more natural than single letters because history moved into the state, at exponential state cost.',
+      intuition: 'Every Markov model chooses what to remember by choosing what a state is.',
+      trap: 'Adding history until states are so rare that transition estimates are noise.',
+      practice: 'Count states for order-1 and order-3 chains over a 27-symbol alphabet.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('markov-chains', 'estimate-code', 'Estimate transitions from a path', {
+      short: 'Counting transitions in a sequence and normalising rows gives the MLE transition matrix and its steady state.',
+      intuition: 'Unseen transitions get probability zero, which is the boundary-MLE problem in chain form.',
+      code: 'P[i][j] = count(i -> j) / count(i -> *)  # rows normalised; smooth unseen rows',
+      trap: 'Dividing by total steps instead of exits from i, so rows stop summing to 1.',
+      practice: 'Estimate P from the sequence A B A A B and solve for the steady mix.',
+    }),
+  ],
+  traps: [
+    simpleNode('markov-chains', 'stationary-trap', 'Stationary does not mean reached or unique', {
+      short: 'A stationary distribution can exist while the chain cycles around it, or several can exist across closed classes.',
+      intuition: 'Detailed balance is a sufficient route to stationarity, and its violation measures how far a chain is from reversible.',
+      formula: 'detailed balance: pi_i P_ij = pi_j P_ji for all i, j',
+      trap: 'Reporting the eigenvector without checking irreducibility and period first.',
+      practice: 'Give a chain whose stationary distribution exists but is never approached.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('markov-chains', 'mcmc-link', 'Designing a chain with a target stationary law', 'mcmc', {
+      short: 'MCMC builds a chain whose stationary distribution is the posterior you want to sample from.',
+      intuition: 'Metropolis accept-reject is detailed-balance engineering.',
+      trap: 'Sampling before mixing and calling correlated early draws posterior samples.',
+      practice: 'Say which chain property MCMC needs that a weather chain merely happens to have.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['pagerank'] = makeTargetedConceptMap('pagerank', {
+  short: 'PageRank scores a page by the stationary distribution of a random surfer who follows links with probability 0.85 and teleports otherwise.',
+  intuition: 'A page is important if important pages link to it; rank flows along links and splits among outlinks.',
+  formula: 'PR = (1 - d) v + d * P^T PR with d = 0.85; dangling pages redistribute their rank over all pages',
+  why: 'It is the canonical eigenvector ranking, reused for papers, social graphs, sentence extraction and graph diffusion features.',
+  trap: 'Counting inlinks is not PageRank: four links from weak leaves can lose to one link from the hub.',
+  practice: 'Run power iteration on the authority preset, then break it with dangling nodes and a link farm and watch the fixes work.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('pagerank', 'markov-prereq', 'A Markov chain on the web graph', 'markov-chains', {
+      short: 'The surfer is a Markov chain whose transition matrix is the row-normalised link graph plus teleportation.',
+      intuition: 'Teleportation makes the chain irreducible and aperiodic, so a unique stationary distribution exists.',
+      trap: 'Running the raw link matrix and getting trapped in a corner of the web.',
+      practice: 'Say which chain pathologies the 15 percent jump removes.',
+    }),
+    linkedSimpleNode('pagerank', 'eigen-prereq', 'The principal eigenvector', 'eigenvalue', {
+      short: 'Rank is the eigenvector of the Google matrix with eigenvalue 1; power iteration converges at a rate set by damping.',
+      intuition: 'Damping 0.85 caps the second eigenvalue, which is why iteration settles in tens of rounds.',
+      formula: 'error shrinks roughly by factor d per iteration',
+      trap: 'Raising damping toward 1 for purity and paying with slow, fragile convergence.',
+      practice: 'Estimate iterations to cut error by 1000 at d = 0.85.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('pagerank', 'flow-mechanism', 'Rank splits among outlinks', {
+      short: 'A page with rank r and n outlinks passes d*r/n to each target; linking out gives importance away.',
+      intuition: 'Endorsement is diluted by how many others share it.',
+      formula: 'contribution to each target = 0.85 * r / n, plus teleport share (1 - d)/N',
+      trap: 'Treating a link from a page with 100 outlinks as equal to a sole outlink.',
+      practice: 'Compute what each target receives from rank 0.2 split over 4 links at d = 0.85.',
+    }),
+    simpleNode('pagerank', 'dangling-mechanism', 'Dangling pages leak rank', {
+      short: 'Pages with no outlinks must redistribute their rank over all pages, or total rank shrinks every round.',
+      intuition: 'The surfer at a dead end teleports, which the matrix encodes as a uniform row.',
+      trap: 'Debugging shrinking total rank as a convergence problem instead of a missing redistribution.',
+      practice: 'Compute the rank a page with no inlinks gets in a 10-page web with one dangling page of rank r.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('pagerank', 'authority-intuition', 'Authority beats indegree', {
+      short: 'In the preset, Popular collects four leaf links and Target one hub link; following rank reverses the indegree ordering.',
+      intuition: 'Importance is recursive, so where links come from matters as much as how many.',
+      trap: 'Ranking by inlink count in any graph where sources differ in quality.',
+      practice: 'Predict the ordering before running iteration and explain the reversal after.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('pagerank', 'power-code', 'Power iteration in code', {
+      short: 'Start uniform, apply the Google matrix until ranks stop moving, and check the total stays 1.',
+      intuition: 'Personalisation replaces the uniform teleport vector v with a focused one for topic-sensitive rank.',
+      code: 'rank = (1-d)*v + d * (P.T @ rank + dangling_mass * v)  # repeat to tolerance',
+      trap: 'Forgetting the dangling term inside the iteration while including it in the formula on paper.',
+      practice: 'Trace one iteration on a 3-page cycle and verify ranks sum to 1.',
+    }),
+  ],
+  traps: [
+    simpleNode('pagerank', 'farm-trap', 'Link farms hit diminishing returns', {
+      short: '10,000 spam pages linking to a shop help less than hoped because the farm pages themselves have only teleport rank to give.',
+      intuition: 'Rank must be earned from the real graph; manufactured pages start near zero and mostly recirculate it.',
+      trap: 'Assuming manipulation is impossible rather than merely taxed by the recursion.',
+      practice: 'Explain why one link from a strong page can beat a farm of thousands.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('pagerank', 'gnn-link', 'Diffusion features for graph learning', 'graph-neural-networks', {
+      short: 'Personalised PageRank vectors are diffusion features GNNs and label propagation build on.',
+      intuition: 'Message passing with fixed weights is PageRank thinking; GNNs learn the weights.',
+      trap: 'Oversmoothing in deep GNNs is the same stationary-distribution collapse, learned edition.',
+      practice: 'Map teleport probability onto GNN residual connection strength.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['unet-vs-dit'] = makeTargetedConceptMap('unet-vs-dit', {
+  short: 'U-Net denoises with convolutions down and up a resolution ladder with skip shortcuts; DiT cuts the latent into patch tokens and lets attention mix them globally.',
+  intuition: 'Convolutions know neighbours belong together from the start; transformers must learn locality but gain global layout in one layer.',
+  formula: 'DiT tokens = (latent/patch)^2; attention pairs grow with tokens squared, so doubling image side multiplies attention cost by 16',
+  why: 'Backbone choice sets inductive bias, scaling behaviour and compute profile for every diffusion system from SD1 to SD3.',
+  trap: 'Architecture choice is not a fashion vote: with little data or small images the U-Net prior is the better start.',
+  practice: 'Sweep patch size and count attention pairs, then compare receptive field growth of conv stacks against one DiT layer.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('unet-vs-dit', 'conv-prereq', 'Locality as a prior', 'conv2d', {
+      short: 'A 3x3 convolution sees a 3x3 window; stacking n layers grows the field to 2n + 1 pixels without shrinking.',
+      intuition: 'Weight sharing across positions is translation equivariance built in, free of charge.',
+      formula: 'receptive field of n stride-1 3x3 convs = 2n + 1',
+      trap: 'Expecting plain convolutions to relate opposite corners without depth or downsampling.',
+      practice: 'State the field width for 10 stacked 3x3 layers.',
+    }),
+    linkedSimpleNode('unet-vs-dit', 'diffusion-prereq', 'The denoising job both do', 'diffusion-basics', {
+      short: 'Either backbone receives a noisy latent plus timestep and prompt conditioning, and predicts the denoising direction.',
+      intuition: 'The comparison is about how spatial information mixes, not about the diffusion objective.',
+      trap: 'Attributing sampling-quality differences to the backbone when the schedule or guidance changed too.',
+      practice: 'List the inputs both backbones share at one denoising step.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('unet-vs-dit', 'ladder-mechanism', 'U-Net ladder and skips', {
+      short: 'The U-Net shrinks resolution while widening channels, works at the bottleneck, then enlarges, with shortcuts carrying fine detail across.',
+      intuition: 'Global structure is decided cheaply at low resolution; skips stop detail being lost on the way down.',
+      trap: 'Removing skips to save memory and wondering why outputs go blurry.',
+      practice: 'Say which level decides overall layout and which restores texture.',
+    }),
+    simpleNode('unet-vs-dit', 'patch-mechanism', 'Patch size prices DiT compute', {
+      short: 'Halving patch size quadruples tokens and multiplies attention pairs by 16; DiT-XL at 675M parameters scales predictably with depth and width.',
+      intuition: 'Patch size is a resolution-versus-cost dial the U-Net ladder does not expose so directly.',
+      formula: 'latent 64x64, patch 2 gives 1024 tokens and about 1M attention pairs per layer',
+      trap: 'Shrinking patches for quality without budgeting the quadratic attention bill.',
+      practice: 'Count tokens and pairs for latent 32, patch 2 versus patch 4.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('unet-vs-dit', 'scaling-intuition', 'DiTs scale, U-Nets start strong', {
+      short: 'Transformers improve steadily with more weights and data, which is why large models moved to DiT despite weaker built-in locality.',
+      intuition: 'Inductive bias is a head start; scale is a slope, and slopes win eventually.',
+      trap: 'Choosing DiT for a small dataset because frontier systems use it.',
+      practice: 'Pick a backbone for 5k images on one GPU and defend it in one sentence.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('unet-vs-dit', 'adaln-code', 'Conditioning through adaLN-Zero', {
+      short: 'DiT injects timestep and label by scaling and shifting normalised activations, with a zero-initialised gate so blocks start as identity.',
+      intuition: 'Conditioning modulates every token the same way, while cross-attention or joint tokens carry the prompt content.',
+      code: 'x = x + alpha * sublayer(adaLN(x, shift, scale))  # alpha starts at 0',
+      trap: 'Assuming prompt text enters a DiT the same way timestep does.',
+      practice: 'Say what the network computes at initialisation because alpha is zero.',
+    }),
+  ],
+  traps: [
+    simpleNode('unet-vs-dit', 'global-trap', 'Global in one layer, at a price', {
+      short: 'One DiT layer lets opposite corners influence each other; that same all-pairs attention is the cost that explodes with resolution.',
+      intuition: 'U-Nets buy global reach through the bottleneck at low resolution instead.',
+      trap: 'Quoting DiT quality at 256px and deploying at 1024px on the same budget.',
+      practice: 'Explain the 16x attention slowdown when image side doubles.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('unet-vs-dit', 'sd3-link', 'SD3 is an MM-DiT system', 'sd3-overview', {
+      short: 'SD3 uses a multimodal DiT where text and image tokens share attention with separate weights.',
+      intuition: 'The backbone debate ends in a system: encoders, latent channels and flow objective around the transformer.',
+      trap: 'Treating SD3 as a U-Net with better text encoding.',
+      practice: 'Name two SD3 choices that are not backbone choices.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['sd3-overview'] = makeTargetedConceptMap('sd3-overview', {
+  short: 'SD3 is a system: two CLIP encoders and T5 condition a 24-layer MM-DiT that rectified-flow denoises a 16-channel latent, decoded by a VAE at the end.',
+  intuition: 'Text is encoded once, the image is sculpted in compressed latent space, and pixels appear only in the final decode.',
+  formula: '1024px image: latent 128x128x16, patch 2 gives 4096 image tokens plus 77 CLIP and 256 T5 text tokens',
+  why: 'Cost, memory and prompt fidelity are decided by the whole pipeline, and each part can be priced or dropped separately.',
+  trap: 'The pipeline is many models working together; the 4.7B T5 encoder can outweigh the 2B denoiser it conditions.',
+  practice: 'Price latent numbers, sequence length and sampling runs with and without guidance and T5, then say what to drop under memory pressure.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('sd3-overview', 'diffusion-prereq', 'Denoising in latent space', 'diffusion-basics', {
+      short: 'The forward process noises a latent, not pixels; the network predicts velocity along a rectified-flow path from noise to image.',
+      intuition: 'Straight paths need fewer solver steps than curved ones, which is the rectified-flow bet.',
+      trap: 'Imagining SD3 paints pixels iteratively like a human sketching.',
+      practice: 'Say what the network output represents at one timestep.',
+    }),
+    linkedSimpleNode('sd3-overview', 't5-prereq', 'T5 carries long prompts', 't5-encoder', {
+      short: 'T5 token vectors handle long compositional prompts and spelling better than CLIP, which is why lettering improves.',
+      intuition: 'CLIP pooled output steers global style; T5 sequence tokens carry the details.',
+      trap: 'Dropping T5 to save memory and expecting text rendering to survive.',
+      practice: 'Match garbled OPEN lettering and wrong object relations to the encoder that helps most.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('sd3-overview', 'latent-mechanism', '16 channels, f8 compression', {
+      short: 'The VAE shrinks each side by 8 and keeps 16 channels, so more detail survives compression than the old 4-channel latent.',
+      intuition: 'Latent width is an information budget: reconstruction ceiling is set before denoising starts.',
+      formula: 'latent numbers = (side/8)^2 * 16; 1024px gives 262144 numbers',
+      trap: 'Blaming the denoiser for detail the VAE could never represent.',
+      practice: 'Compute latent numbers at 512px and compare with pixel count.',
+    }),
+    simpleNode('sd3-overview', 'shift-mechanism', 'Timestep shift for large images', {
+      short: 'Logit-normal timestep sampling plus a shift of 3.0 moves training and sampling steps toward more noise for large pictures.',
+      intuition: 'A bigger image needs more noise to hide its structure, so the schedule spends steps where the work is.',
+      formula: 'shifted t = alpha*t / (1 + (alpha - 1)*t) with alpha = 3.0 for the 2B model',
+      trap: 'Copying a 512px schedule to 1024px and getting under-noised, oversmoothed starts.',
+      practice: 'Say which end of the trajectory the shift concentrates steps on.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('sd3-overview', 'mmdit-intuition', 'Two streams, one attention', {
+      short: 'MM-DiT gives text and image tokens separate weights but shared attention, so each modality reads the other every layer.',
+      intuition: 'Binding objects to attributes happens inside attention, not in a side cross-attention module.',
+      trap: 'Assuming text conditioning is applied once at the input.',
+      practice: 'Trace where a colour word can influence a specific image patch.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('sd3-overview', 'cost-code', 'Sampling cost arithmetic', {
+      short: 'Guidance doubles model runs per step, so 28 steps with classifier-free guidance is 56 forwards before the VAE decode.',
+      intuition: 'Steps, guidance and sequence length multiply; each is a separate budget lever.',
+      code: 'runs = steps * (2 if guidance else 1); tokens = (side/16)^2 + 77 + (256 if use_t5 else 0)',
+      trap: 'Quoting step count as cost while guidance silently doubles it.',
+      practice: 'Compute runs and tokens for 1024px, 28 steps, guidance on, T5 dropped.',
+    }),
+  ],
+  traps: [
+    simpleNode('sd3-overview', 'encoder-cost-trap', 'The encoder can cost more than the painter', {
+      short: 'T5-XXL encoder parameters exceed the MM-DiT, so quantising or dropping T5 is the first memory lever for simple prompts.',
+      intuition: 'Prompt encoding runs once while denoising runs dozens of times, so memory and latency trade differently.',
+      trap: 'Optimising denoiser steps when the deployment limit is encoder memory.',
+      practice: 'Choose what to drop for simple prompts under memory pressure and state the quality risk.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('sd3-overview', 'joint-attention-link', 'Joint attention mechanics', 'joint-attention', {
+      short: 'Joint attention prices how text and image tokens share one softmax, including mass dilution as sequences grow.',
+      intuition: 'SD3 system choices become concrete in that single attention matrix.',
+      trap: 'Adding text tokens without noticing image tokens compete for the same attention mass.',
+      practice: 'Predict attention mass on text when image tokens quadruple.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['tokenizer-bpe'] = makeTargetedConceptMap('tokenizer-bpe', {
+  short: 'BPE builds tokens from merges: start from 256 bytes, repeatedly merge the most frequent neighbouring pair, and encode new text by replaying merges in learned order.',
+  intuition: 'Frequent words become one token, rare words split into pieces, and byte-level start means no text is unrepresentable.',
+  formula: 'fertility = tokens per word; merging a pair occurring k times removes k tokens from the corpus count',
+  why: 'Tokenizer choice sets sequence length, cost, multilingual fairness and even arithmetic ability before the model sees anything.',
+  trap: 'Encoding by always merging the most frequent pair in the new word is not BPE; merge order learned in training is the algorithm.',
+  practice: 'Train merges on the toy corpus, encode held-out words both ways, and sweep vocabulary size against embedding cost.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('tokenizer-bpe', 'tokenization-prereq', 'Why subwords at all', 'tokenization', {
+      short: 'Words alone give huge vocabularies and unknown-word failures; characters give endless sequences; subwords split the difference.',
+      intuition: 'The vocabulary size is a compression-versus-table-size trade, priced in embedding parameters.',
+      trap: 'Treating tokens as words when counting context length or cost.',
+      practice: 'Compare sequence length for one sentence as words, characters and BPE pieces.',
+    }),
+    linkedSimpleNode('tokenizer-bpe', 'embeddings-prereq', 'Every token owns a vector', 'embeddings', {
+      short: 'Each vocabulary entry costs a hidden-size embedding row, so a 128k vocabulary at width 4096 is over 500M parameters before the transformer.',
+      intuition: 'Rare tokens are expensive rows that training barely updates.',
+      formula: 'embedding params = vocab * hidden; vocab sweep in the lesson uses hidden 4096',
+      trap: 'Growing vocabulary for shorter sequences without counting the embedding table.',
+      practice: 'Compute embedding parameters for vocab 32k and 128k at width 4096.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('tokenizer-bpe', 'merge-mechanism', 'Most frequent pair wins', {
+      short: 'Each training step merges the most frequent neighbouring pair into a new token until the vocabulary reaches its chosen size.',
+      intuition: 'Merges are greedy compression learned from corpus statistics, not linguistic rules.',
+      trap: 'Expecting merges to respect morphemes when frequency says otherwise.',
+      practice: 'A text of n letters has pair th occurring k times; state tokens after merging it.',
+    }),
+    simpleNode('tokenizer-bpe', 'pretokenize-mechanism', 'Pre-tokenisation fences merges', {
+      short: 'Text is split before BPE, and digit chunking into groups of 3 keeps numbers like 2024 and 2025 splitting consistently.',
+      intuition: 'Where merges may not cross decides what the model can easily learn, including arithmetic.',
+      trap: 'Blaming the model for sums when the tokenizer splits digits inconsistently.',
+      practice: 'Say what changes if digit chunking is removed.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('tokenizer-bpe', 'fertility-intuition', 'Fertility is the fairness metric', {
+      short: 'Languages and scripts poorly covered by the merge corpus need more tokens per word, paying more for the same meaning.',
+      intuition: 'A leading space makes space-dog and dog different tokens, so position in text changes identity.',
+      trap: 'Comparing model cost across languages by words instead of tokens.',
+      practice: 'Measure fertility on held-out text versus training-like text and explain the gap.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('tokenizer-bpe', 'encode-code', 'Encode by merge rank', {
+      short: 'Encoding applies the lowest-rank merge present, repeatedly; greedy longest-match gives different tokens and is a different tokenizer.',
+      intuition: 'Rank order encodes what the corpus taught first, which longest-match ignores.',
+      code: 'while True: pair = min adjacent pair by merge rank; if none: break; merge all its occurrences',
+      trap: 'Implementing longest-match because it looks equivalent on frequent words.',
+      practice: 'Encode a word of 8 copies of a after learning merge aa once, left to right.',
+    }),
+  ],
+  traps: [
+    simpleNode('tokenizer-bpe', 'vocab-trap', 'Bigger vocabulary, rarer tokens', {
+      short: 'Larger vocabularies shorten sequences but add rare tokens with undertrained embeddings and a bigger output head.',
+      intuition: 'Compression gains flatten while table cost grows linearly.',
+      trap: 'Sweeping vocabulary on sequence length alone.',
+      practice: 'Find where the vocab sweep curve bends and name both costs at that point.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('tokenizer-bpe', 'tokgen-link', 'Tokens are the generation unit', 'transformer-token-generation', {
+      short: 'Decoding pays one forward pass per token, so fertility directly prices latency and context.',
+      intuition: 'A token is a bottleneck of log2(vocab) bits per step, whatever its text length.',
+      trap: 'Budgeting generation by characters or words instead of tokens.',
+      practice: 'Convert a 1000-word answer at fertility 1.3 into decode steps.',
+    }),
+  ],
+});
+
+CONCEPT_MAPS['t5-encoder'] = makeTargetedConceptMap('t5-encoder', {
+  short: 'T5 treats every task as text-to-text, pretrained by span corruption; image generators keep only its encoder, one contextual vector per prompt token.',
+  intuition: 'The prompt is complete text, so the encoder reads both directions with no causal mask and hands the denoiser a sequence, not a summary.',
+  formula: 'span corruption: hide 15 percent of tokens in spans of mean length 3, replace each span with one sentinel',
+  why: 'T5 conditioning is why SD3 and Flux follow long compositional prompts and render lettering better than CLIP-only systems.',
+  trap: 'Encoder strength affects prompt interpretation, but T5 is large, usually frozen, and often quantised to 8 bits or dropped.',
+  practice: 'Do the corruption accounting for a 100-token text, then price encoder-only versus full encoder-decoder generation.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('t5-encoder', 'transformer-prereq', 'Encoder-decoder transformer', 'transformer', {
+      short: 'T5 is the original encoder-decoder shape: bidirectional encoder, causal decoder with cross-attention, task given as a text prefix.',
+      intuition: 'Text-to-text means translation, summarising and classification share one interface and one loss.',
+      trap: 'Assuming every transformer is decoder-only because chat models are.',
+      practice: 'Name which stack a diffusion model keeps and which it discards.',
+    }),
+    linkedSimpleNode('t5-encoder', 'bpe-prereq', 'SentencePiece pieces in', 'tokenizer-bpe', {
+      short: 'T5 reads 32,000 SentencePiece pieces plus 128 specials, including the sentinel tokens span corruption needs.',
+      intuition: 'Sentinels are vocabulary entries, so the corruption objective is baked into the tokenizer.',
+      formula: 'vocab = 32128; embedding params = 32128 * d_model',
+      trap: 'Feeding CLIP BPE tokens to T5 and expecting the vectors to mean anything.',
+      practice: 'Compute embedding parameters at d_model 4096 for the XXL encoder.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('t5-encoder', 'span-mechanism', 'Span corruption teaches context', {
+      short: 'Hiding contiguous spans and generating them back forces the encoder to represent what belongs between visible anchors.',
+      intuition: 'Spans are harder than single masked tokens: the model must plan a phrase, not fill a blank.',
+      formula: 'spans in n tokens at rate 0.15, mean span 3: about 0.05n spans; encoder reads n - hidden + spans',
+      trap: 'Confusing span corruption with BERT masking, which predicts in place with no decoder.',
+      practice: 'For 100 tokens, state hidden count, span count and encoder input length.',
+    }),
+    simpleNode('t5-encoder', 'relative-mechanism', 'Relative position buckets', {
+      short: 'T5 adds learned bias by bucketed relative distance instead of absolute position embeddings, generalising across lengths.',
+      intuition: 'Near distances get fine buckets, far distances share coarse ones, in both directions for the encoder.',
+      trap: 'Expecting absolute position behaviour, such as a hard trained length limit, from bucketed bias.',
+      practice: 'Say which pairs share a bucket: distance 2 versus distance 200.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('t5-encoder', 'sequence-intuition', 'A sequence, not a summary', {
+      short: 'One vector per token preserves which colour belongs to which object; a pooled vector must crush that binding into one point.',
+      intuition: 'A red cube on a blue ball needs token-level conditioning to keep attributes attached.',
+      trap: 'Replacing T5 sequence output with its mean and expecting composition to survive.',
+      practice: 'Explain the cube-and-ball prompt failure under pooled-only conditioning.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('t5-encoder', 'cost-code', 'Encoder-only cost versus generation', {
+      short: 'Encoding runs once per prompt; full T5 generation pays decoder steps with beam search, which diffusion conditioning never does.',
+      intuition: 'That asymmetry is why an 11B-class encoder is affordable in an image pipeline at all.',
+      code: 'encoder_params = vocab*d + layers*(4*d*inner + ff)  # gated v1.1 uses 3*d*d_ff',
+      trap: 'Pricing T5 in SD3 as if it generated text token by token.',
+      practice: 'Compare parameter counts of T5-base encoder-only versus the full model.',
+    }),
+  ],
+  traps: [
+    simpleNode('t5-encoder', 'padding-trap', 'Padding steals attention mass', {
+      short: 'Unmasked pad tokens absorb softmax mass, diluting real prompt tokens; the mask is part of the conditioning contract.',
+      intuition: 'Attention mass is a budget, and pads spend it on nothing.',
+      trap: 'Padding prompts to 256 tokens without an attention mask and blaming prompt following.',
+      practice: 'Estimate mass lost with 6 real and 2 unmasked pad tokens at equal logits.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('t5-encoder', 'sd3-link', 'T5 inside SD3', 'sd3-overview', {
+      short: 'SD3 pairs CLIP pooled steering with 256 T5 token vectors in joint attention, and T5 is the part dropped first under memory pressure.',
+      intuition: 'The encoder lesson explains the system lesson quality and cost trade in one move.',
+      trap: 'Dropping T5 for simple prompts and keeping it dropped for lettering prompts.',
+      practice: 'Decide keep, quantise or drop T5 for two prompt types and defend both.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }
