@@ -36711,6 +36711,86 @@ CONCEPT_MAPS['gans'] = makeTargetedConceptMap('gans', {
   ],
 });
 
+
+CONCEPT_MAPS['causal-discovery'] = makeTargetedConceptMap('causal-discovery', {
+  short: 'Run the real PC algorithm on a planted linear-Gaussian DAG: Fisher-z skeleton search with sepsets, v-structure and Meek orientation to the CPDAG, equivalence class enumerated, faithfulness and latent-confounder failures, do(B) breaking the tie.',
+  intuition: 'Only colliders confess their direction; chains and forks keep both stories consistent with the same independencies.',
+  formula: 'z = sqrt(n - |S| - 3) atanh(r_ij.S); same skeleton + same v-structures = Markov equivalent; here |[G]| = 2',
+  why: 'Discovery output feeds adjustment and policy; knowing which arrows are compelled and which are coin flips is the difference between evidence and decoration.',
+  trap: 'A-B in A -> B -> D <- C is unorientable at any observational n; a fully oriented report smuggled in an assumption or a tie-break.',
+  practice: 'Predict the CPDAG and class size before running PC, then say which intervention orients the remaining edge.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('causal-discovery', 'dag-prereq', 'DAGs: adjustment given a graph', 'causal-graphs-dags', {
+      short: 'The DAG lesson assumes arrows and prices adjustment sets; discovery asks which arrows data can supply in the first place.',
+      intuition: 'Adjustment spends assumptions; discovery audits how many the data can pay for.',
+      trap: 'Treating a discovered graph as an assumed-true graph in adjustment.',
+      practice: 'Name which adjustment conclusions change if A-B flips.',
+    }),
+    linkedSimpleNode('causal-discovery', 'testing-prereq', 'Hypothesis testing: alpha is a budget', 'hypothesis-testing-intuition', {
+      short: 'Every PC deletion is a Fisher-z test at level alpha; alpha and n trade spurious edges against deleted true ones.',
+      intuition: 'The skeleton is hundreds of small verdicts, each with an error rate.',
+      trap: 'Believing fixed alpha washes out with n: precision at n=5000 was 0.995, not 1.',
+      practice: 'Predict precision and recall when alpha goes from 0.01 to 0.2.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('causal-discovery', 'skeleton-mechanism', 'Skeleton by separating sets', {
+      short: 'Edges die when some conditioning set makes the pair independent; A-C and B-C separate marginally, A-D given B, leaving path A-B-D-C with sepsets recorded.',
+      intuition: 'Cross-examine each pair under growing conditioning sets; remember what separated them.',
+      formula: 'delete i-j if p-value of Fisher-z(r_ij.S) exceeds alpha for some S',
+      trap: 'Deleting at level 0 and never re-adding: exact cancellation hides a real edge that conditioning would reveal.',
+      practice: 'List the sepset of each deleted pair in the main graph.',
+    }),
+    simpleNode('causal-discovery', 'vstructure-mechanism', 'V-structures and Meek rules', {
+      short: 'Unshielded B-D-C with D missing from sepset(B, C) compels B -> D <- C; A-B-D does not qualify since B separates A and D; Meek rules add nothing here.',
+      intuition: 'Conditioning on a collider creates dependence, so its absence from the sepset is the confession.',
+      formula: 'X-Y-Z unshielded, Y not in sepset(X, Z) => X -> Y <- Z',
+      trap: 'One wrong sepset at small n manufactures a collider and compels a wrong arrow: 0.32 per run at n=50.',
+      practice: 'Say why A-B-D is not a v-structure in the main graph.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('causal-discovery', 'equivalence-intuition', 'Equivalence caps orientation', {
+      short: 'Skeleton exact at n=500 in all 200 replicates and in the population limit, yet compelled arrows cap at 2 of 3: the class {A -> B, A <- B} has size two.',
+      intuition: 'More data sharpens the skeleton and leaves the coin flip untouched.',
+      trap: 'Reporting either member as the discovered graph overclaims by one arrow.',
+      practice: 'Enumerate the class for a bare path A-B-C: three members, all but the collider.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('causal-discovery', 'fisher-code', 'Partial correlation and Fisher-z in code', {
+      short: 'Partial correlation comes from the precision matrix of the pair plus conditioning set; Fisher-z scales atanh(r) by sqrt(n - |S| - 3).',
+      intuition: 'Regress out the conditioning set from both sides, then test what remains.',
+      code: 'r = -P[0][1] / sqrt(P[0][0] * P[1][1]); z = sqrt(n - s - 3) * atanh(r)',
+      trap: 'Using the marginal correlation where a partial is needed, or forgetting the conditioning set in the degrees of freedom.',
+      practice: 'Compute z for r=0.3, n=103, one conditioning variable.',
+    }),
+  ],
+  traps: [
+    simpleNode('causal-discovery', 'assumption-traps', 'Faithfulness and latent confounders', {
+      short: 'Cancelling paths make cov(A, C) exactly 0 despite a direct edge (recall 2/3, wrong arrow compelled); a latent L keeps a spurious X-Y edge, skeleton precision 0.5.',
+      intuition: 'PC believes every independence and every dependence; nature can lie both ways.',
+      trap: 'Reading a kept edge as causation or a deleted edge as absence without the assumptions.',
+      practice: 'State which assumption each failure scenario breaks.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('causal-discovery', 'treatment-link', 'Treatment effects after identification', 'treatment-effects', {
+      short: 'Once a graph is settled, effect estimation prices assignment and take-up; discovery decides how much of that graph was ever identified.',
+      intuition: 'Orientation first, estimand second, estimate third.',
+      trap: 'Estimating an effect along an arrow that was never compelled.',
+      practice: 'Say which effect in the main graph is identified observationally.',
+    }),
+    linkedSimpleNode('causal-discovery', 'propensity-link', 'Propensity scores and unobserved confounding', 'propensity-scores', {
+      short: 'Propensity methods balance observed covariates; the latent-confounder scenario here is the same unobserved variable, seen from the discovery side.',
+      intuition: 'An unobserved common cause fakes an edge in discovery and bias in adjustment.',
+      trap: 'Assuming balance on observed variables removes the latent edge.',
+      practice: 'Connect the spurious X-Y edge to a backdoor path through L.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

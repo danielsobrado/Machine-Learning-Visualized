@@ -1155,6 +1155,144 @@ causal-graphs-dags:
           return has(m, a) && has(m, b) ? 'fork' : 'chain';
         hint: "Look at the direction of both arrows."
         learned: "Adjusting closes forks and chains, but it opens colliders. That is why \"adjust for everything\" fails."
+causal-discovery:
+  recall:
+    - ["What does PC return, and why not a single DAG?", "A CPDAG: the skeleton with only compelled orientations marked. Undirected edges differ across the Markov equivalence class, so one DAG would overclaim what observational data settled."]
+    - ["How does PC find the skeleton?", "Start from the complete graph and delete an edge when some conditioning set makes the pair independent, testing partial correlations with Fisher-z at growing conditioning-set sizes."]
+    - ["What is a sepset and why record it?", "The conditioning set that separated a deleted pair. Orientation depends on it: an unshielded triple is a v-structure exactly when its middle is missing from the sepset."]
+    - ["Why do colliders orient but chains not?", "Conditioning on a collider creates dependence, so it cannot be in the sepset of its parents; a chain middle separates its ends, so both directions fit the same independencies."]
+    - ["What makes two DAGs Markov equivalent?", "Same skeleton and same v-structures. Here A -> B -> D <- C and A <- B -> D <- C are equivalent, a class of exactly two that no observational n shrinks."]
+    - ["What do alpha and n trade off in PC?", "Large alpha keeps spurious edges (precision fell to 0.93 at alpha 0.2); small n deletes true edges (recall 0.91 at n=50). Fixed alpha does not vanish as n grows."]
+    - ["What is a faithfulness violation?", "An independence the graph does not imply, here direct and indirect paths cancelling so cov(A, C) is exactly 0 despite a direct edge; PC deletes it and compels a wrong arrow."]
+    - ["What does a latent confounder do to PC?", "It breaks causal sufficiency: X and Y stay dependent given every observed set, so PC keeps a spurious X-Y edge it can neither remove nor orient; skeleton precision was 0.5."]
+    - ["How does an intervention orient an edge?", "do(B) cuts arrows into B: if A-B dependence vanishes, A -> B; if it remained, B -> A. Here cov(A, B) fell from 0.8 to 0, collapsing the class to one."]
+  path:
+    - ask: PC on a large observational dataset returns A-B undirected with B -> D and C -> D compelled. What may you claim?
+      pick: B and C cause D; the A-B direction is still unsettled
+      not:
+        - ['A causes B, since PC orients edges in the direction of time', 'PC has no time input; A <- B is Markov equivalent and fits the same independencies exactly.']
+        - ['A and B are unrelated, since no arrow was drawn between them', 'The edge is in the skeleton, so they are dependent given every tested set; only its direction is unsettled.']
+      why: The v-structure at D compels both arrows into D. A-B differs across the two-member equivalence class, so claiming either direction needs an intervention, time order or functional-form assumption.
+    - ask: In A-B-D-C, B and C separated marginally while A and D separated only given B. Why is B-D-C a v-structure but A-B-D not?
+      pick: D is missing from the sepset of B and C; B is in the sepset of A and D
+      not:
+        - ['D has two neighbours in the skeleton while B also has two neighbours', 'Both middles have degree two; the sepset membership, not the degree, decides collider status.']
+        - ['C is a root variable while A is also a root variable in the truth', 'PC does not know the truth; it reads orientation off which conditioning sets separated which pairs.']
+      why: Conditioning on a collider creates dependence, so a collider middle cannot separate its parents. A chain middle does separate its ends, which is exactly the A-D given B result.
+    - ask: 'A sample partial correlation is {r} from {n} rows conditioning on one variable. What is the Fisher-z statistic?'
+      with: { r: [0.3, 0.2, -0.4], n: [103, 203] }
+      answer: sqrt(n - 4) * 0.5 * ln((1 + r) / (1 - r))
+      digits: 3
+      traps: { 'sqrt(n) * 0.5 * ln((1 + r) / (1 - r))': 'The conditioning set and the transform cost degrees of freedom: the scale uses n minus conditioning size minus three.', 'sqrt(n - 4) * r': 'That skips the inverse hyperbolic tangent transform, which stretches correlations away from zero before scaling.' }
+      steps: ['Transform the correlation: {= 0.5 * ln((1 + r) / (1 - r))}.', 'Scale by the effective sample size: sqrt({n} - 1 - 3) = {= sqrt(n - 4)}.', 'The statistic is {= sqrt(n - 4) * 0.5 * ln((1 + r) / (1 - r))}.']
+      why: PC deletes the edge when this statistic is small enough that the two-sided p-value exceeds alpha; the same correlation is decisive at large n and inconclusive at small n.
+    - ask: PC deletes the A-C edge at level 0 and compels C -> B, yet conditioning on B shows strong A-C partial correlation. What happened?
+      pick: Direct and indirect paths cancelled marginally, breaking faithfulness
+      not:
+        - ['The sample was too small, so a true marginal correlation was missed', 'This was the population limit: cov(A, C) is exactly zero because -0.64 cancels 0.8 times 0.8, at any sample size.']
+        - ['A latent confounder between A and C hid their direct connection', 'No latent variable is present; the cancellation is between the direct edge and the path through B.']
+      why: Faithfulness says every independence is implied by the graph. Exact cancellation violates it, PC never re-adds the deleted edge, and the empty sepset manufactures a collider that compels C -> B against the truth.
+    - ask: You can run one experiment to orient A-B in A-B-D-C, where B -> D <- C is already compelled. Which design settles it?
+      pick: Set B by intervention and test whether A still moves with it
+      not:
+        - ['Collect ten times more observational rows and rerun PC at smaller alpha', 'Equivalence is not sampling error: A <- B fits the same independencies in the population limit, at every alpha.']
+        - ['Set D by intervention and test whether B and C still move together', 'Both arrows into D are already compelled; intervening there says nothing about the A-B direction.']
+      why: Under do(B) the arrow into B is cut. Dependence vanishing (cov(A, B) from 0.8 to 0 here) means A -> B; dependence remaining would mean B drives A. One experiment buys what infinite observation cannot.
+  build:
+    title: Count the Markov equivalence class
+    task: 'skeleton holds undirected edges as [i, j] pairs, colliders holds unshielded collider triples [a, b, c] meaning a and c both point into b, and nodes lists every node. Count the acyclic orientations of the skeleton whose unshielded colliders are exactly the given triples. That count is the size of the Markov equivalence class.'
+    fn: classSize(skeleton, colliders, nodes)
+    example: [[[[A, B], [B, D], [C, D]], [[B, D, C]], [A, B, C, D]], 2]
+    more: [[[[A, B], [B, C]], [], [A, B, C]], [[[A, B], [B, C]], [[A, B, C]], [A, B, C]], [[[A, B]], [], [A, B]]]
+    hints: ['Try every orientation of the skeleton edges; there are two choices per edge.', 'An orientation counts only if it is acyclic and its unshielded colliders match the given set exactly, no more and no fewer.']
+    solution: |
+      const adjacent = (a, b) => skeleton.some(([i, j]) => (i === a && j === b) || (i === b && j === a));
+      const wanted = new Set(colliders.map(([a, b, c]) => [a, c].sort().join('>') + '>' + b));
+      let count = 0;
+      for (let mask = 0; mask < 2 ** skeleton.length; mask += 1) {
+        const directed = skeleton.map(([i, j], k) => ((mask >> k) & 1 ? [j, i] : [i, j]));
+        const indegree = Object.fromEntries(nodes.map((node) => [node, 0]));
+        directed.forEach(([, to]) => { indegree[to] += 1; });
+        const queue = nodes.filter((node) => indegree[node] === 0);
+        let seen = 0;
+        while (queue.length) {
+          const node = queue.shift();
+          seen += 1;
+          directed.forEach(([from, to]) => {
+            if (from === node) { indegree[to] -= 1; if (indegree[to] === 0) queue.push(to); }
+          });
+        }
+        if (seen < nodes.length) continue;
+        const found = new Set();
+        for (const b of nodes) {
+          const parents = directed.filter(([, to]) => to === b).map(([from]) => from);
+          for (let x = 0; x < parents.length; x += 1) {
+            for (let y = x + 1; y < parents.length; y += 1) {
+              if (!adjacent(parents[x], parents[y])) {
+                found.add([parents[x], parents[y]].sort().join('>') + '>' + b);
+              }
+            }
+          }
+        }
+        if (found.size === wanted.size && [...found].every((item) => wanted.has(item))) count += 1;
+      }
+      return count;
+  drills:
+    warmups:
+      pc-partial-correlation:
+        task: "Return the partial correlation of X and Y given Z from the three pairwise correlations."
+        hint: "Remove what the path through Z predicts, and rescale by the variance left on each side."
+      pc-fisher-z:
+        task: "Return the Fisher-z statistic for a sample partial correlation, given the sample size and conditioning-set size."
+        hint: "Transform the correlation first, then scale by the effective sample size."
+      pc-v-structure:
+        task: "Return whether an unshielded triple is a v-structure, from the sepset of its ends and its middle variable."
+        hint: "A collider middle cannot separate its parents; a chain middle can."
+      pc-skeleton-score:
+        task: "Return skeleton precision and recall from found and true undirected edge lists."
+        hint: "The same edge written in reverse order is still the same edge."
+    steps:
+      - title: "Does the edge survive this test?"
+        task: "r is a sample partial correlation from n rows conditioning on s variables, and crit is the Fisher-z critical value for the chosen alpha. Return whether the edge survives, meaning the statistic is large enough in magnitude to reject independence."
+        fn: "edgeSurvives(r, n, s, crit)"
+        example: [[0.3, 500, 0, 2.576], true]
+        more: [[0.05, 50, 1, 2.576], [-0.4, 200, 2, 1.96]]
+        solution: |
+          const z = Math.sqrt(n - s - 3) * Math.atanh(r);
+          return Math.abs(z) > crit;
+        hint: "Sign does not matter for survival; magnitude against the critical value does."
+        learned: "This verdict, repeated over pairs and conditioning sets, is the whole skeleton phase: alpha sets crit, and n decides how small a correlation still survives."
+      - title: "The broken v-structure test: membership flipped"
+        task: "orientTriple should return the two directed edges [[a, b], [c, b]] when the unshielded triple a-b-c is a v-structure, and an empty list otherwise, given the sepset of a and c. It currently orients exactly the wrong triples. Find and fix the bug."
+        fn: "orientTriple(a, b, c, sepset)"
+        example: [["B", "D", "C", []], [["B", "D"], ["C", "D"]]]
+        more: [["A", "B", "D", ["B"]], ["X", "Y", "Z", ["W"]]]
+        broken: |
+          return sepset.includes(b) ? [[a, b], [c, b]] : [];
+        solution: |
+          return sepset.includes(b) ? [] : [[a, b], [c, b]];
+        hint: "In the lesson graph D is missing from the sepset of B and C, and that absence is the confession."
+        learned: "Flipping this test orients chains as colliders and leaves real colliders undirected: every compelled arrow downstream, via Meek rules, inherits the error."
+      - title: "List the unshielded colliders of an orientation"
+        task: "directed holds [from, to] edges and skeleton holds the undirected [i, j] pairs. Return every unshielded collider triple [a, b, c] with a before c alphabetically, sorted by middle then first parent, where a and c both point into b and are not adjacent in the skeleton."
+        fn: "collidersOf(directed, skeleton)"
+        example: [[[[B, D], [C, D], [A, B]], [[A, B], [B, D], [C, D]]], [[B, D, C]]]
+        more: [[[[A, B], [B, C]], [[A, B], [B, C]]], [[[A, B], [C, B], [A, C]], [[A, B], [C, B], [A, C]]]]
+        solution: |
+          const adjacent = (a, b) => skeleton.some(([i, j]) => (i === a && j === b) || (i === b && j === a));
+          const middles = [...new Set(directed.map(([, to]) => to))].sort();
+          const found = [];
+          for (const b of middles) {
+            const parents = directed.filter(([, to]) => to === b).map(([from]) => from).sort();
+            for (let x = 0; x < parents.length; x += 1) {
+              for (let y = x + 1; y < parents.length; y += 1) {
+                if (!adjacent(parents[x], parents[y])) found.push([parents[x], b, parents[y]]);
+              }
+            }
+          }
+          return found;
+        hint: "Parents of the same middle only form a collider when the skeleton leaves them unconnected."
+        learned: "Same skeleton plus same colliders is Markov equivalence; this list is half of the fingerprint the build task counts orientations by."
 treatment-effects:
   recall:
     - ["What is a counterfactual?", "What would have happened to the same person otherwise."]

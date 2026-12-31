@@ -166,6 +166,7 @@ const animationRegistry = {
   'cuped-variance-reduction': lazy(() => import('./cuped-variance-reduction')),
   'confounding-simpsons-paradox': lazy(() => import('./confounding-simpsons-paradox')),
   'causal-graphs-dags': lazy(() => import('./causal-graphs-dags')),
+  'causal-discovery': lazy(() => import('./causal-discovery')),
   'treatment-effects': lazy(() => import('./treatment-effects')),
   'propensity-scores': lazy(() => import('./propensity-scores')),
   'difference-in-differences': lazy(() => import('./difference-in-differences')),

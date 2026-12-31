@@ -82,4 +82,5 @@ export const SHOWPIECE_SIMS = {
   'anomaly-detection': () => import('./sims/alertStream.js'),
   'reward-modelling': () => import('./sims/proxyClimb.js'),
   'gans': () => import('./sims/modeCollapse.js'),
+  'causal-discovery': () => import('./sims/equivalenceClass.js'),
 };

@@ -161,6 +161,7 @@ const EQUATION_OVERRIDES = {
   'cuped-variance-reduction': 'Y_{cuped}=Y-\\theta(X-\\bar{X}),\\quad Var(Y_{cuped})\\approx Var(Y)(1-\\rho^2)',
   'confounding-simpsons-paradox': '\\tau_{target}=\\sum_s P_{target}(s)[E(Y\\mid T=1,s)-E(Y\\mid T=0,s)]',
   'causal-graphs-dags': 'Backdoor:\\ T\\leftarrow C\\rightarrow Y,\\quad Collider:\\ T\\rightarrow S\\leftarrow U',
+  'causal-discovery': 'z=\\sqrt{n-|S|-3}\\,\\operatorname{atanh}(r_{ij\\cdot S}),\\quad X\\rightarrow Y\\leftarrow Z\\ \\text{compelled},\\quad |[G]|=2\\ \\text{here}',
   'treatment-effects': 'ATE=E[Y(1)-Y(0)],\\quad CATE(x)=E[Y(1)-Y(0)\\mid X=x]',
   'propensity-scores': 'e(x)=P(T=1\\mid X=x),\\quad w_T=1/e(x),\\quad w_C=1/(1-e(x))',
   'difference-in-differences': '\\text{DiD}=(\\bar Y_{T,post}-\\bar Y_{T,pre})-(\\bar Y_{C,post}-\\bar Y_{C,pre}),\\quad \\beta_{TWFE}=\\sum_{g,t}w_{g,t}\\tau_{g,t}',
@@ -365,6 +366,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Manipulate confounding, adjustment, and collider conditioning to see bias risk move.',
     'Mistake to avoid: adding every variable is not always safer; colliders and their descendants open biasing paths, mediators change the estimand, and Markov-equivalent graphs fit the same data.',
     'Check understanding by choosing whether a variable is a confounder, collider, or mediator.',
+  ),
+  'causal-discovery': cardSet(
+    'Causal discovery asks which arrows observational data can orient at all: PC deletes edges by conditional-independence tests, orients colliders, and returns the CPDAG of compelled arrows.',
+    'Think of it as cross-examining pairs of variables: separate them by conditioning, remember what separated them, and only colliders confess their direction.',
+    'Fisher-z tests partial correlations level by level; a v-structure needs the middle missing from the sepset; Markov-equivalent DAGs share skeleton and v-structures, here a class of exactly two.',
+    'Move n and alpha and watch skeleton precision/recall over replicates, then break faithfulness and causal sufficiency and finish with do(B).',
+    'Mistake to avoid: reporting a fully oriented graph from observational data. Here A-B is unorientable at any n; a vendor arrow there came from an unstated assumption or a tie-break.',
+    'Check understanding by predicting the CPDAG and class size for A -> B -> D <- C before running PC.',
   ),
   'treatment-effects': cardSet(
     'Treatment-effect analysis solves the problem of averages hiding who benefits or is harmed, and of offers being mistaken for take-up.',

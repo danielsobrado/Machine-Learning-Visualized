@@ -59,6 +59,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['anomaly-detection'],
   ['reward-modelling'],
   ['gans'],
+  ['causal-discovery'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

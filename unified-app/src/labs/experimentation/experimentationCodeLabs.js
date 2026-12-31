@@ -1472,4 +1472,118 @@ return results;`,
     hints: ['Each design penalty comes from its own slope gap and distance.', 'Compare worst cases, not headline estimates.'],
     explanation: 'Sensitivity bounds replace the pretest verdict: state how large a slope gap the conclusion survives.',
   },
+  {
+    id: 'pc-partial-correlation',
+    stepLabel: '78.1',
+    group: 'PC discovery step',
+    title: 'Partial correlation given one variable',
+    description: 'rXY, rXZ and rYZ are the three pairwise correlations. Return the partial correlation of X and Y given Z.',
+    concept: 'PC tests conditional independence through partial correlation: what association remains after the conditioning variable is accounted for.',
+    objective: 'Remove the part of the X-Y correlation that runs through Z from both sides.',
+    difficulty: 'warmup',
+    starterCode: `function partialCorrelation(rXY, rXZ, rYZ) {
+  // TODO: conditioning removes the through-Z part, it does not subtract correlations raw.
+  return rXY - rXZ - rYZ;
+}`,
+    solution: `function partialCorrelation(rXY, rXZ, rYZ) {
+  return (rXY - rXZ * rYZ) / Math.sqrt((1 - rXZ * rXZ) * (1 - rYZ * rYZ));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('chain separates', partialCorrelation(0.64, 0.8, 0.8), 0);
+check('partial remains', partialCorrelation(0.5, 0.6, 0.4), 0.3546040716334876);
+check('no conditioning effect', partialCorrelation(0.3, 0, 0), 0.3);
+return results;`,
+    hints: ['Ask what correlation the path through Z alone would predict, and what variance is left on each side.'],
+    explanation: 'In the lesson graph this is why A and D separate given B: the marginal correlation is exactly the through-B product, so the partial correlation is zero and PC deletes the edge.',
+  },
+  {
+    id: 'pc-fisher-z',
+    stepLabel: '78.2',
+    group: 'PC discovery step',
+    title: 'Fisher-z statistic for a partial correlation',
+    description: 'r is a sample partial correlation from n rows conditioning on s variables. Return the Fisher-z statistic.',
+    concept: 'Fisher-z turns a partial correlation into an approximately standard-normal statistic under independence, so PC can threshold it.',
+    objective: 'Scale the transformed correlation by the effective sample size.',
+    difficulty: 'warmup',
+    starterCode: `function fisherZ(r, n, s) {
+  // TODO: the transform and the effective sample size both matter.
+  return r * Math.sqrt(n);
+}`,
+    solution: `function fisherZ(r, n, s) {
+  return Math.sqrt(n - s - 3) * Math.atanh(r);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('shipped scale', fisherZ(0.3, 500, 0), 6.900274308813189);
+check('one conditioned', fisherZ(0.3, 103, 1), 3.0796811772030956);
+check('zero correlation', fisherZ(0, 200, 2), 0);
+return results;`,
+    hints: ['The statistic grows with sample size and shrinks as the conditioning set eats degrees of freedom.'],
+    explanation: 'At n=500 a partial correlation of 0.3 is overwhelming evidence against independence; at n=50 the same value can fail to keep a true edge, which is the recall loss in the replicate study.',
+  },
+  {
+    id: 'pc-v-structure',
+    stepLabel: '78.3',
+    group: 'PC discovery step',
+    title: 'Decide a v-structure from the sepset',
+    description: 'sepset holds the variables that separated the two ends of an unshielded triple, and middle is the variable between them. Return whether the triple is a v-structure.',
+    concept: 'A collider is the one triple whose middle must be absent from the sepset, because conditioning on it creates dependence instead of removing it.',
+    objective: 'Check membership of the middle variable in the separating set.',
+    difficulty: 'core',
+    starterCode: `function isVStructure(sepset, middle) {
+  // TODO: chains and forks are separated by their middle; colliders are not.
+  return sepset.includes(middle);
+}`,
+    solution: `function isVStructure(sepset, middle) {
+  return !sepset.includes(middle);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('collider at D', isVStructure([], 'D'), true);
+check('chain through B', isVStructure(['B'], 'B'), false);
+check('other sepset', isVStructure(['C'], 'B'), true);
+return results;`,
+    hints: ['In the lesson graph B and C separated marginally, so D is missing from their sepset.'],
+    explanation: 'This one membership test is where orientation comes from in PC: B-D-C passes it and compels B -> D <- C, while A-B-D fails it and A-B stays undirected forever.',
+  },
+  {
+    id: 'pc-skeleton-score',
+    stepLabel: '78.4',
+    group: 'PC discovery step',
+    title: 'Skeleton precision and recall',
+    description: 'found and truth hold undirected edges as [i, j] pairs in either order. Return [precision, recall] of the found skeleton against the truth.',
+    concept: 'Discovery is scored against planted truth: precision punishes spurious edges, recall punishes deleted true ones, and alpha trades one against the other.',
+    objective: 'Count shared edges once, whichever order each pair is written in.',
+    difficulty: 'core',
+    starterCode: `function skeletonScore(found, truth) {
+  // TODO: edge order inside a pair must not matter.
+  const key = ([i, j]) => i + '-' + j;
+  const truthKeys = new Set(truth.map(key));
+  const tp = found.filter((edge) => truthKeys.has(key(edge))).length;
+  return [tp / found.length, tp / truth.length];
+}`,
+    solution: `function skeletonScore(found, truth) {
+  const key = ([i, j]) => (i < j ? i + '-' + j : j + '-' + i);
+  const truthKeys = new Set(truth.map(key));
+  const tp = found.filter((edge) => truthKeys.has(key(edge))).length;
+  return [tp / found.length, tp / truth.length];
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: JSON.stringify(actual) === JSON.stringify(expected) });
+}
+check('exact', skeletonScore([[0, 1], [1, 3], [2, 3]], [[0, 1], [1, 3], [2, 3]]), [1, 1]);
+check('spurious latent edge', skeletonScore([[0, 1], [1, 2]], [[1, 2]]), [0.5, 1]);
+check('reversed pairs', skeletonScore([[1, 0], [3, 1]], [[0, 1], [1, 3], [2, 3]]), [1, 2 / 3]);
+return results;`,
+    hints: ['Normalise each pair before comparing, so the same edge written backwards still matches.'],
+    explanation: 'These are the replicate-study numbers on the page: large alpha keeps spurious edges and precision falls, small n deletes true edges and recall falls.',
+  },
 ];

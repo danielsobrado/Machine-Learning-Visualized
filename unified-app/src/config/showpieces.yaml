@@ -1456,3 +1456,12 @@ gans:
     seed: 7
     aspect: 1.7
     seconds: 6
+causal-discovery:
+  title: Data orients less than you think
+  caption: "PC run live from the lesson model on the planted linear-Gaussian graph A -> B -> D <- C (Fisher-z partial-correlation tests, sepsets, v-structure orientation, Meek rules, seed 7, alpha 0.01). The collider at D compels B -> D and C -> D in mint, but A-B stays gold and undirected: A <- B -> D <- C implies exactly the same conditional independencies, so the Markov equivalence class has two members and no observational sample size orients that edge. Bars are exact over 200 seeded replicates: at the shipped n=500 the skeleton is exact in every replicate and 2 of 3 true arrows are compelled; at n=50 recall falls to 91% and wrong arrows get compelled, while the compelled share never passes two thirds."
+  controls:
+    - { id: n, type: choice, label: Sample size, value: 500, options: [{ id: 50, label: 'n=50' }, { id: 500, label: 'n=500' }, { id: 5000, label: 'n=5000' }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

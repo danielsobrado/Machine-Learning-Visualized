@@ -85,7 +85,7 @@ export const PRACTICE_FILES = Object.freeze({
     lessons: [
       'model-debugging', 'model-interpretability', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',
       'ml-security-robustness-track', 'ab-testing-foundations', 'power-sample-size', 'sequential-testing-peeking',
-      'cuped-variance-reduction', 'confounding-simpsons-paradox', 'causal-graphs-dags', 'treatment-effects',
+      'cuped-variance-reduction', 'confounding-simpsons-paradox', 'causal-graphs-dags', 'causal-discovery', 'treatment-effects',
       'propensity-scores', 'difference-in-differences',
     ],
   },

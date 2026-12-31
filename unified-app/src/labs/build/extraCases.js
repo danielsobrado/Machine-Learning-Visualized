@@ -48,4 +48,20 @@ export const EXTRA_CASES = Object.freeze({
     [[0.2, true], 0.2],
     [[0.2, false], 0.8],
   ],
+  'causal-discovery--pc-partial-correlation': [
+    [[0.2, 0.5, 0.5], -0.0667],
+    [[0.9, 0.3, 0.3], 0.8901],
+  ],
+  'causal-discovery--pc-fisher-z': [
+    [[0.3, 500, 0], 6.9003],
+    [[-0.2, 50, 2], -1.3600],
+  ],
+  'causal-discovery--pc-v-structure': [
+    [[['B'], 'D'], true],
+    [[['B', 'D'], 'D'], false],
+  ],
+  'causal-discovery--pc-skeleton-score': [
+    [[[[0, 1], [0, 2]], [[0, 1], [1, 2]]], [0.5, 0.5]],
+    [[[[2, 1]], [[1, 2], [0, 1]]], [1, 0.5]],
+  ],
 });

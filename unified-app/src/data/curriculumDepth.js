@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'discovery-vs-adjustment',
+    lessonIds: ['causal-discovery', 'causal-graphs-dags', 'treatment-effects', 'propensity-scores'],
+    title: 'Discovering the graph vs assuming it',
+    left: 'Causal discovery: PC orients only what conditional independencies compel and returns a CPDAG over a Markov equivalence class',
+    right: 'Adjustment and effect estimation: take a DAG as given and price backdoor sets, weights and estimands inside it',
+    leftSummary: 'On A -> B -> D <- C the skeleton is exact at n=500 in all 200 replicates and in the population limit, the v-structure compels B -> D and C -> D, and A-B stays undirected because A <- B is Markov equivalent: class size two, forever, observationally.',
+    rightSummary: 'Causal-graphs, treatment-effects and propensity lessons assume the arrows and ask what follows; their biases come from wrong adjustment or overlap inside an assumed graph, not from unidentifiable orientation.',
+    commonMistake: 'Feeding a fully oriented discovery output into adjustment as if every arrow were data-driven: here one of three arrows is a coin flip between equivalent DAGs, and a latent confounder makes half the skeleton spurious.',
+    diagnostic: 'Ask for the CPDAG and class size, which arrows are compelled, what oriented the rest (intervention, time order, functional form), and whether faithfulness and causal sufficiency are plausible.',
+    glossaryTerms: [],
+  },
+  {
     id: 'game-vs-field',
     lessonIds: ['gans', 'vae', 'diffusion-basics', 'flow-matching'],
     title: 'Adversarial game vs likelihood bound vs learned field',

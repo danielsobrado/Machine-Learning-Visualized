@@ -315,6 +315,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'power-sample-size': { source: 'exp', groups: ['Power and MDE intuition'] },
   'cuped-variance-reduction': { source: 'exp', groups: ['CUPED adjustment'] },
   'causal-graphs-dags': { source: 'exp', groups: ['DAG adjustment-set checks'] },
+  'causal-discovery': { source: 'exp', groups: ['PC discovery step'] },
   'treatment-effects': { source: 'exp', groups: ['Difference in means'] },
   'propensity-scores': { source: 'exp', groups: ['Propensity score weighting'] },
   'difference-in-differences': { source: 'exp', groups: ['Difference-in-differences step'] },
