@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { load } from 'js-yaml';
 import { chromium } from 'playwright';
 
-import { PATH_LENGTH } from '../src/data/practice/practiceQuestions.js';
+import { PRACTICE_FILES } from '../src/data/practice/practiceIndex.js';
+import { PATH_LENGTH, isNumeric, presentQuestion } from '../src/data/practice/practiceQuestions.js';
 import { APP_BASE_PATH } from './route-smoke-plan.mjs';
 
 const PORT = Number(process.env.ASSESSMENT_SMOKE_PORT || 4174);
@@ -46,12 +49,38 @@ async function openAssessment(page, lessonId) {
   await page.locator('.ua-assessment-panel').waitFor({ state: 'visible' });
 }
 
-async function verifyQuestionPath(page) {
+// The authored first step, as a fresh browser profile presents it (stage from
+// the page, first try). A numeric step has no choice buttons to click, so the
+// smoke must type the answer the lesson itself computes.
+function authoredQuestion(lessonId, stage) {
+  const file = Object.entries(PRACTICE_FILES).find(([, { lessons }]) => lessons.includes(lessonId))?.[0];
+  assert.ok(file, `${lessonId} should have practice content`);
+  const practice = load(readFileSync(new URL(`../src/data/practice/${file}.yaml`, import.meta.url), 'utf8'))[lessonId];
+  return practice.path[stage];
+}
+
+async function verifyQuestionPath(page, lessonId) {
   const path = page.locator('.ua-practice');
   await path.waitFor({ state: 'visible' });
   assert.equal(await path.locator('.ua-practice-path li').count(), PATH_LENGTH, 'the question path should show every step');
-  const choices = path.locator('.ua-practice-choices button');
-  for (let index = 0; index < await choices.count() && !(await path.locator('.is-right').count()); index += 1) await choices.nth(index).click();
+  const stage = await path.locator('.ua-practice-path button').evaluateAll(
+    (buttons) => buttons.findIndex((button) => button.getAttribute('aria-current') === 'step'),
+  );
+  assert.ok(stage >= 0, 'the question path should mark the current step');
+  const authored = authoredQuestion(lessonId, stage);
+  if (isNumeric(authored)) {
+    const { answer, shownAnswer } = presentQuestion(authored, 0);
+    const input = path.locator('.ua-practice-number input');
+    await input.waitFor({ state: 'visible' });
+    await input.fill(String(answer + 10));
+    await path.getByRole('button', { name: 'Check' }).click();
+    await path.locator('.ua-practice-note.is-wrong').waitFor({ state: 'visible' });
+    await input.fill(shownAnswer);
+    await path.getByRole('button', { name: 'Check' }).click();
+  } else {
+    const choices = path.locator('.ua-practice-choices button');
+    for (let index = 0; index < await choices.count() && !(await path.locator('.is-right').count()); index += 1) await choices.nth(index).click();
+  }
   await path.locator('.ua-practice-note.is-right').waitFor({ state: 'visible' });
 }
 
@@ -86,7 +115,7 @@ async function run() {
 
     await openAssessment(page, 'probability-distributions');
     assert.ok(await page.locator('.ua-visual-plot').count(), 'visual-state scenario should render a compact plot');
-    await verifyQuestionPath(page);
+    await verifyQuestionPath(page, 'probability-distributions');
     await verifyRecallCards(page);
     await verifyScenarioPagination(page);
 

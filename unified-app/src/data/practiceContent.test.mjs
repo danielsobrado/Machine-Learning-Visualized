@@ -102,6 +102,30 @@ test('every exercise needs work and accepts its solution', () => {
   }
 });
 
+// A triple-wrapped `more` entry passes one array argument instead of the
+// parameters, so the reference returns NaN and any NaN answer "passes"
+// (Object.is(NaN, NaN)). Pin the authored shape and forbid NaN expectations.
+const containsNaN = (value) => (typeof value === 'number'
+  ? Number.isNaN(value)
+  : Array.isArray(value)
+    ? value.some(containsNaN)
+    : Boolean(value) && typeof value === 'object' && Object.values(value).some(containsNaN));
+
+test('extra cases pass one argument per parameter and never expect NaN', () => {
+  for (const [id, practice] of Object.entries(lessons)) {
+    for (const task of [practice.build, ...practice.drills.steps]) {
+      for (const input of task.more) {
+        assert.equal(input.length, task.example[0].length, `${id} ${task.fn}: ${JSON.stringify(input)}`);
+      }
+    }
+  }
+  for (const exercise of Object.values(ramps).flat()) {
+    for (const check of new Function(`${exercise.solution}\n${exercise.testCode}`)()) {
+      assert.ok(!containsNaN(check.expected), `${exercise.id}: ${check.name} expects NaN, so a NaN answer would pass`);
+    }
+  }
+});
+
 const nearlyEqual = (actual, shown) => {
   if (typeof actual === 'number' && typeof shown === 'number') {
     return Object.is(actual, shown) || Math.abs(actual - shown) <= EXAMPLE_TOLERANCE * Math.max(1, Math.abs(shown));

@@ -1876,7 +1876,7 @@ federated-learning:
         task: "update is one client update vector and clip the maximum allowed norm. Return the update scaled down to the cap when its norm exceeds it, unchanged otherwise."
         fn: "fedClip(update, clip)"
         example: [[[3, 4], 2.5], [1.5, 2]]
-        more: [[[[0.3, 0.4], 2.5]], [[[-6, 8], 5]]]
+        more: [[[0.3, 0.4], 2.5], [[-6, 8], 5]]
         solution: |
           const norm = Math.hypot(...update);
           if (norm <= clip) return [...update];
