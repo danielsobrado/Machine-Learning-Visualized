@@ -92,4 +92,5 @@ export const SHOWPIECE_SIMS = {
   'consistency-models': () => import('./sims/consistencyJump.js'),
   'conditional-random-fields': () => import('./sims/crfLattice.js'),
   'learning-to-rank': () => import('./sims/ltrLists.js'),
+  'meta-learning': () => import('./sims/metaAdapt.js'),
 };

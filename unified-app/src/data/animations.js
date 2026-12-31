@@ -112,6 +112,7 @@ export const categories = [
       { id: 'moe', name: 'Mixture of Experts', icon: GitBranch, description: 'Scaling models with conditional computation' },
       { id: 'fine-tuning', name: 'Fine-Tuning: Freeze Most, Price the Rest', icon: Settings, description: 'Optimizer-state memory, LoRA rank and alpha, forgetting, duplicates, imbalance, eval leakage' },
       { id: 'in-context-learning', name: 'In-Context Learning: The Prompt Is a Dataset', icon: Sparkles, description: 'Exact toys, not an LLM: constructed linear attention equals one GD step, Bayesian task posterior concentrates with shots, label flips degrade monotonically, random labels keep only the input channel, recency breaks order invariance' },
+      { id: 'meta-learning', name: 'Meta-Learning: Learning How to Move', icon: Sparkles, description: 'Exact seeded sinusoid tasks and prototype episodes: MAML vs FOMAML vs Reptile vs pooled training land on the same init, meta-learned per-coordinate inner rates and a learned prototype metric are the real win, task shift is negative transfer, support/query leakage inflates the report' },
     ],
   },
   {
@@ -696,6 +697,7 @@ export const curriculumTracks = [
       'rag-retrieval-evaluation',
       'multimodal-llm',
       'fine-tuning',
+      'meta-learning',
       'moe',
       'frontier-llm-architecture-overview',
       'frontier-moe-systems',
@@ -1665,6 +1667,19 @@ const CURRICULUM_OVERRIDES = {
       'Diagnose prompt-order sensitivity as a departure from exact Bayesian updating, and choose prompt versus fine-tune',
     ],
     commonMisconception: 'Demonstrations update the weights, or scrambled labels must destroy few-shot learning completely: here weights never move, random labels keep a small input-distribution gain while losing almost everything, and fully flipped labels are worse than zero-shot.',
+  },
+  'meta-learning': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['in-context-learning', 'fine-tuning', 'gradient-descent'],
+    learningObjectives: [
+      'State the episodic support/query protocol and why leakage invalidates the estimate',
+      'Derive the exact MAML meta-gradient with its (I - alpha H) factor and contrast FOMAML and Reptile',
+      'Compare meta-trained inits against pooled joint training and zero init at paired task streams and budgets',
+      'Explain why meta-learned per-coordinate inner rates and a learned prototype metric transfer when an init does not',
+      'Diagnose negative transfer under task-distribution shift and design an episode protocol that would catch it',
+    ],
+    commonMisconception: 'MAML finds a magic initialisation pooled training cannot: here pooled, MAML, FOMAML and Reptile all land within 0.003 true MSE after 5 steps (0.660-0.663), while meta-learned per-coordinate inner rates reach 0.022 and leaked 1-shot prototypes counterfeit the learned metric (0.928 vs honest 0.519).',
   },
   'frontier-llm-architecture-overview': {
     difficulty: 'advanced',
@@ -2764,7 +2779,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   optimization: [
     'gradient-descent', 'optimization', 'optimizers', 'gradient-problems',
-    'llm-training-objectives', 'fine-tuning', 'feature-scaling-preprocessing',
+    'llm-training-objectives', 'fine-tuning', 'meta-learning', 'feature-scaling-preprocessing',
   ],
 });
 

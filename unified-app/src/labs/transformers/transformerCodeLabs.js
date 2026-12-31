@@ -6517,4 +6517,113 @@ return results;`,
     hints: ['Exact zeros only; near-zero values still carry a code.'],
     explanation: 'In the planted matrix at 4 bits this fraction is 99.4% for quiet channels under a per-tensor scale.',
   },
+  {
+    id: 'meta-inner-step',
+    stepLabel: '51.1',
+    group: 'Meta-learning step',
+    title: 'One inner step',
+    description: 'theta is a parameter value, supportGrad is the support gradient there, and alpha is the inner rate. Return the adapted parameter after one inner gradient step.',
+    concept: 'Adaptation descends the support loss; every meta-learning method here is built from this step.',
+    objective: 'Apply one inner gradient step.',
+    difficulty: 'warmup',
+    starterCode: `function innerStep(theta, supportGrad, alpha) {
+  // TODO: adaptation descends the support loss, it does not climb it.
+  return theta + alpha * supportGrad;
+}`,
+    solution: `function innerStep(theta, supportGrad, alpha) {
+  return theta - alpha * supportGrad;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('descends', innerStep(1.5, 2, 0.25), 1);
+check('zero rate stays', innerStep(1.5, 2, 0), 1.5);
+check('negative gradient rises', innerStep(-0.5, -4, 0.1), -0.1);
+return results;`,
+    hints: ['A zero inner rate must return the init unchanged.'],
+    explanation: 'MAML differentiates through this step; FOMAML and Reptile use it without the Jacobian factor.',
+  },
+  {
+    id: 'meta-prototype-distance',
+    stepLabel: '51.2',
+    group: 'Meta-learning step',
+    title: 'Weighted prototype distance',
+    description: 'point and prototype are equal-length arrays and weights holds a per-dimension metric weight. Return the weighted squared distance from the point to the prototype.',
+    concept: 'A learned diagonal metric suppresses nuisance dimensions: they contribute in proportion to their weight, not their raw variance.',
+    objective: 'Compute a diagonal-metric squared distance.',
+    difficulty: 'warmup',
+    starterCode: `function prototypeDistance(point, prototype, weights) {
+  // TODO: dimensions do not all count equally under a learned metric.
+  return point.reduce((sum, v, d) => sum + (v - prototype[d]) ** 2, 0);
+}`,
+    solution: `function prototypeDistance(point, prototype, weights) {
+  return point.reduce((sum, v, d) => sum + weights[d] * (v - prototype[d]) ** 2, 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('identity weights', prototypeDistance([1, 2], [0, 0], [1, 1]), 5);
+check('nuisance suppressed', prototypeDistance([0, 10], [0, 0], [1, 0]), 0);
+check('signal amplified', prototypeDistance([1, 1], [0, 0], [1.5, 0.5]), 2);
+return results;`,
+    hints: ['With all weights at 1 this must reduce to plain squared Euclidean distance.'],
+    explanation: 'Episodic training drove nuisance weights near zero here, lifting 1-shot prototype accuracy from 0.519 to 0.917.',
+  },
+  {
+    id: 'meta-negative-transfer',
+    stepLabel: '51.3',
+    group: 'Meta-learning step',
+    title: 'Negative-transfer gap',
+    description: 'metaError and zeroError are adapted errors of a meta-trained init and a zero init on the same shifted tasks. Return the negative-transfer gap.',
+    concept: 'A positive gap means meta-training hurt on this task family; the sign is the diagnosis, so keep it.',
+    objective: 'Price negative transfer against the zero-init baseline.',
+    difficulty: 'core',
+    starterCode: `function transferGap(metaError, zeroError) {
+  // TODO: the sign carries the diagnosis; do not take an absolute value.
+  return Math.abs(metaError - zeroError);
+}`,
+    solution: `function transferGap(metaError, zeroError) {
+  return metaError - zeroError;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('shifted family hurt', transferGap(1.81, 0.96), 0.85);
+check('in-family helped', transferGap(0.66, 0.95), -0.29);
+check('no difference', transferGap(1, 1), 0);
+return results;`,
+    hints: ['In-family, where meta-training helps, the gap should come out negative.'],
+    explanation: 'Under the phase shift here scalar-rate methods stayed behind zero init after 5 steps, while learned inner rates recovered.',
+  },
+  {
+    id: 'meta-episode-split',
+    stepLabel: '51.4',
+    group: 'Meta-learning step',
+    title: 'Count leaked query points',
+    description: 'supportIds and queryIds are arrays of example ids for one episode. Return how many query ids also appear in the support set.',
+    concept: 'An honest episode shares no ids between support and query; any overlap is leakage that invalidates the estimate.',
+    objective: 'Audit an episode split for support/query overlap.',
+    difficulty: 'core',
+    starterCode: `function leakedCount(supportIds, queryIds) {
+  // TODO: count the overlap, not the size of either set.
+  return queryIds.length;
+}`,
+    solution: `function leakedCount(supportIds, queryIds) {
+  const support = new Set(supportIds);
+  return queryIds.filter((id) => support.has(id)).length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('honest split', leakedCount([1, 2, 3], [4, 5]), 0);
+check('merged loaders', leakedCount([1, 2, 3], [3, 4, 5]), 1);
+check('fully leaked', leakedCount([1, 2], [1, 2]), 2);
+return results;`,
+    hints: ['The honest answer is zero; make the audit return exactly that for a clean split.'],
+    explanation: 'Leaked prototypes lifted 1-shot accuracy from 0.519 to 0.928 here, counterfeiting the learned metric.',
+  },
 ];

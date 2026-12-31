@@ -1654,6 +1654,105 @@ distributed-training:
           return (stages - 1) / (microbatches + stages - 1);
         hint: "Count idle slots per stage against total slots per stage, work plus idle."
         learned: "At 8 stages the bubble falls from 47% at 8 microbatches to about 10% at 64, paid in activation memory."
+meta-learning:
+  recall:
+    - ["What is an episode in meta-learning?", "One sampled task split into a support set the model adapts on and a query set it is scored on. The meta-objective averages query loss after adaptation over the task distribution, so the split is the protocol everything else depends on."]
+    - ["How do MAML, FOMAML and Reptile differ?", "MAML differentiates query loss through the inner steps, carrying the (I - alpha H_support) factor. FOMAML drops that Jacobian and uses the query gradient at the adapted point. Reptile skips the query set and moves the init toward each task-adapted point."]
+    - ["What happened when pooled training was compared with MAML here?", "They landed in the same place: pooled, MAML, FOMAML and Reptile all reached true MSE 0.660-0.663 after 5 inner steps on held-out sinusoid tasks, ahead of zero init at 0.951. In this linear toy each converges to roughly the mean task."]
+    - ["Why did meta-learned per-coordinate inner rates win?", "They learned to step hard where tasks vary (0.91 and 0.89 on sin x and cos x) and barely move the four coordinates tasks never use, where a scalar rate only injects support noise. One learned-rate step reached true MSE 0.283, better than five scalar steps at 0.663."]
+    - ["What transfers in a prototypical network?", "The embedding or metric, not the classes: class means are rebuilt from support every episode. Here the learned diagonal metric suppressed four nuisance dimensions and lifted 1-shot accuracy from 0.519 to 0.917."]
+    - ["Why must 1-shot prototypes equal 1-NN?", "With one support point per class each prototype is that point, so nearest-prototype and nearest-neighbour are the same rule under any fixed metric. Here both scored 0.519 at 1-shot under the identity metric."]
+    - ["What is negative transfer under task shift?", "Meta-training on phase in [0, pi] produced inits that start far worse than zero on phase in [pi, 2pi] tasks (true MSE 7.405 vs 4.086) and stay behind after 5 steps. The learned inner rates still transferred, recovering to 0.023."]
+    - ["Why is support/query leakage hard to catch?", "It often improves the model while invalidating the estimate: adapting on query points here cut reported error from 0.760 to 0.268 and true error also improved, because the model saw more data. Only the number stops meaning generalisation."]
+    - ["Is the second-order term in MAML worth it?", "It changes the meta-gradient materially (27% relative difference, cosine 0.979 here) but FOMAML reached the same adapted error, 0.663. Worth is an outcome measurement on your task family, not a gradient-norm argument."]
+  path:
+    - ask: A few-shot system adapts on 10 labelled examples and is scored on 50 more from the same task. Which split makes the score a meta-learning estimate?
+      pick: Adapt only on the 10 support examples, score only on the 50 query examples
+      not:
+        - ['Adapt on all 60 examples, then score on the same 60 for stability', 'Scoring on adapted-on points is leakage: here it cut reported error from 0.760 to 0.268 with no honest gain in the estimate.']
+        - ['Adapt on the 50, score on the 10, since more adaptation data is better', 'That reverses the protocol and shrinks the scored set; the support size must match deployment, the query set must stay untouched.']
+      why: 'The meta-objective is query loss after support adaptation. Any path from query labels into adaptation invalidates the estimate, however good the resulting model is.'
+    - ask: Why can meta-learned per-coordinate inner rates beat a meta-learned init with a scalar rate?
+      pick: They precondition adaptation, moving hard where tasks vary and refusing noise-only directions
+      not:
+        - ['They give the model a better starting point closer to every task at once', 'No single point is close to all tasks; here the learned-rates init scored like the others before adapting, 2.959 true MSE at 0 steps.']
+        - ['They increase the support set size the inner loop can use at test time', 'Support stayed at 10 points for every method; only the size of each coordinate step changed.']
+      why: 'Rates learned to 0.91/0.89 on sin x and cos x and near zero elsewhere, reaching true MSE 0.283 in one step against 0.663 for five scalar steps. The update rule, not the start, carried the win.'
+    - ask: 'A parameter starts at {t}, the support gradient there is {g}, and the inner rate is {a}. Where does one inner step land?'
+      with: { t: [1.5, -0.5], g: [2, -4], a: [0.25, 0.1] }
+      answer: t - a * g
+      digits: 3
+      traps: { 't + a * g': 'That climbs the support loss instead of descending it; the inner step subtracts the gradient.', 't - g / a': 'Dividing by the rate makes smaller rates step further, the opposite of what a learning rate means.' }
+      steps: ['The inner step moves against the support gradient, scaled by the rate.', 'Multiply rate {a} by gradient {g}, then subtract from {t}.', 'The adapted parameter is {= t - a * g}.']
+      why: 'Every method on the page is built from this step; MAML additionally differentiates through it, which is where the (I - alpha H) factor comes from.'
+    - ask: After a data-loader refactor, 1-shot prototype accuracy jumps from 0.52 to 0.93 with no model change, while a MAML init adapts worse than zero init on a new task family. What are the two diagnoses?
+      pick: Query points leaked into the prototypes, and the new family shifted off the meta-training distribution
+      not:
+        - ['The metric finally converged, and the inner rate is simply too small now', 'No model change rules out convergence, and a small rate cannot make an init start worse than zero before any step is taken.']
+        - ['Class means need more shots, and MAML needs second-order gradients enabled', 'More shots would not jump accuracy without a data change, and FOMAML matched MAML here while both failed under shift.']
+      why: 'Leaked prototypes scored 0.928 against honest 0.519 here, and shifted phase made MAML start at true MSE 7.405 against zero at 4.086. Check the split first, then the task distribution.'
+    - ask: You must ship few-shot adaptation for a task family that drifts seasonally, with honest reporting. Which design fits?
+      pick: Episodic training with untouched query sets, learned update rule, and a shifted-family probe in validation
+      not:
+        - ['Pooled pretraining only, validated on the training task family, query folded into support for stability', 'Pooled training matched MAML in-family but its init was a liability under shift, and folding query into support destroys the estimate.']
+        - ['Exact second-order MAML with a scalar rate, validated in-family, leakage checked by eye', 'Second-order gradients bought nothing here, the scalar rate was the bottleneck, and leakage needs a structural split, not eyeballing.']
+      why: 'The learned update rule transferred under shift (0.023) where inits did not, and only an untouched query split plus an off-family probe would have shown either fact before shipping.'
+  build:
+    title: Exact MAML meta-gradient for one inner step
+    task: 'supportGrad is the support gradient at the init, queryGrad is the query gradient at the adapted parameters, supportHessian is the support Hessian as an array of rows, and alpha is the scalar inner rate. Return the exact meta-gradient of query loss with respect to the init after one inner step, as an array. A first-order approximation that ignores how adaptation itself moves with the init is not acceptable.'
+    fn: metaGradient(supportGrad, queryGrad, supportHessian, alpha)
+    example: [[[1, 2], [3, 4], [[2, 0], [0, 2]], 0.25], [1.5, 2]]
+    more: [[[0, 0], [1, -1], [[1, 0.5], [0.5, 1]], 0.1], [[2, -1], [0.5, 0.5], [[0, 0], [0, 0]], 0.3]]
+    hints: ['The adapted parameters depend on the init twice: directly, and through the support gradient subtracted in the inner step.', 'When the support Hessian is zero, the exact answer must reduce to the query gradient itself.']
+    solution: |
+      return queryGrad.map((g, i) => g - alpha * supportHessian[i].reduce(
+        (sum, hij, j) => sum + hij * queryGrad[j], 0,
+      ));
+  drills:
+    warmups:
+      meta-inner-step:
+        task: "Return the adapted parameter after one inner gradient step, given the init, the support gradient there, and the inner rate."
+        hint: "Adaptation descends the support loss; check the sign before the size."
+      meta-prototype-distance:
+        task: "Return the weighted squared distance from a query point to a class prototype, given per-dimension metric weights."
+        hint: "Nuisance dimensions should contribute in proportion to their weight, not their raw variance."
+      meta-negative-transfer:
+        task: "Return the negative-transfer gap: adapted error of the meta-trained init minus adapted error of the zero init on the same tasks."
+        hint: "A positive gap means meta-training hurt; keep the sign, it is the diagnosis."
+      meta-episode-split:
+        task: "Return how many query points leaked into adaptation, given the support ids and query ids of an episode."
+        hint: "An honest episode shares no ids between the two sets."
+    steps:
+      - title: "One inner step, per-coordinate rates"
+        task: "theta is the init, grad is the support gradient there, and rates holds a per-coordinate inner rate. Return the adapted parameters after one step."
+        fn: "adaptStep(theta, grad, rates)"
+        example: [[[1, 2, 3], [0.5, -1, 2], [0.9, 0.1, 0]], [0.55, 2.1, 3]]
+        more: [[[0, 0], [1, 1], [0.25, 0.25]], [[2, -2], [4, 4], [0, 0.5]]]
+        solution: |
+          return theta.map((t, j) => t - rates[j] * grad[j]);
+        hint: "Coordinates with a near-zero rate should barely move, however large their gradient is."
+        learned: "This is the step the outer loop shapes when it meta-learns rates: large where tasks vary, near zero where only support noise lives."
+      - title: "The broken meta-gradient"
+        task: "metaGradient1d should return the exact meta-gradient for a one-parameter task after one inner step, given the query gradient at the adapted point, the support Hessian, and the inner rate. It currently returns the first-order approximation. Find and fix the bug."
+        fn: "metaGradient1d(queryGrad, supportHessian, alpha)"
+        example: [[4, 2, 0.25], 2]
+        more: [[3, 0, 0.1], [-2, 1, 0.5]]
+        broken: |
+          return queryGrad;
+        solution: |
+          return queryGrad * (1 - alpha * supportHessian);
+        hint: "Ask how the adapted parameter moves when the init moves; the support gradient is not constant along the way."
+        learned: "Dropping this factor is FOMAML: a deliberate approximation that matched MAML here, but only honest when named as one."
+      - title: "Diagnose task shift from adapted errors"
+        task: "rows holds objects with zeroError and metaError, the adapted errors of a zero init and a meta-trained init on the same shifted tasks. Return the mean negative-transfer gap and whether meta-training hurt overall, as an object with gap and hurt fields."
+        fn: "shiftDiagnosis(rows)"
+        example: [[[{ zeroError: 0.96, metaError: 1.81 }, { zeroError: 1.0, metaError: 1.7 }]], { gap: 0.775, hurt: true }]
+        more: [[[{ zeroError: 0.95, metaError: 0.66 }]], [[{ zeroError: 1, metaError: 1 }]]]
+        solution: |
+          const gap = rows.reduce((sum, r) => sum + (r.metaError - r.zeroError), 0) / rows.length;
+          return { gap, hurt: gap > 0 };
+        hint: "Compare against zero init on the same shifted tasks, not against in-family numbers from training."
+        learned: "A positive gap on shifted tasks indicts the meta-learned prior; here scalar methods stayed behind zero init after 5 steps while learned rates recovered."
 in-context-learning:
   recall:
     - ["What changes during in-context learning, and what does not?", "Activations and behaviour change with the demonstrations; the weights do not, so the lesson leaves with the context."]

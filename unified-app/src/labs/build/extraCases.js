@@ -208,4 +208,20 @@ export const EXTRA_CASES = Object.freeze({
     [[25, 5], 0.2],
     [[50, 1], 0.02],
   ],
+  'meta-learning--meta-inner-step': [
+    [[2, 1, 0.5], 1.5],
+    [[0, -2, 0.25], 0.5],
+  ],
+  'meta-learning--meta-prototype-distance': [
+    [[[2, 0], [0, 0], [0.5, 3]], 2],
+    [[[1, 1, 1], [0, 0, 0], [1, 2, 3]], 6],
+  ],
+  'meta-learning--meta-negative-transfer': [
+    [[0.022, 0.961], -0.939],
+    [[7.405, 4.086], 3.319],
+  ],
+  'meta-learning--meta-episode-split': [
+    [[[10, 11], [12, 13, 14]], 0],
+    [[[10, 11, 12], [12, 10]], 2],
+  ],
 });

@@ -92,6 +92,7 @@ const animationRegistry = {
   'multimodal-llm': lazy(() => import('./multimodal-llm')),
   'fine-tuning': lazy(() => import('./fine-tuning')),
   'in-context-learning': lazy(() => import('./in-context-learning')),
+  'meta-learning': lazy(() => import('./meta-learning')),
 
   // Model Reliability
   'model-debugging': lazy(() => import('./model-debugging')),

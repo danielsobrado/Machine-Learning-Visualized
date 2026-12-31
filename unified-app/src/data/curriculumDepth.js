@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'meta-init-vs-update-rule',
+    lessonIds: ['meta-learning', 'in-context-learning', 'fine-tuning'],
+    title: 'Where adaptation is stored: init, update rule, or prompt',
+    left: 'Initialisation methods: MAML, FOMAML and Reptile meta-train a starting point for inner-loop gradient steps; fine-tuning adapts a pretrained init to one task; in-context learning stores the task in the prompt and never moves weights',
+    right: 'Update-rule methods: meta-learned per-coordinate inner rates and a learned prototype metric change how adaptation moves, preconditioning coordinates and suppressing nuisance dimensions',
+    leftSummary: 'On seeded sinusoid tasks pooled joint training, MAML, FOMAML and Reptile all land at true MSE 0.660-0.663 after 5 steps, and under a phase shift every meta-trained init is worse than zero (7.405 vs 4.086 at 0 steps, still behind after 5).',
+    rightSummary: 'Learned inner rates (0.91/0.89 on sin/cos, near zero elsewhere) reach 0.283 in one step and 0.022 in five, and recover to 0.023 under the same shift; the learned prototype metric lifts 1-shot accuracy 0.519 to 0.917 by driving nuisance weights near zero.',
+    commonMistake: 'Crediting a meta-learned init for gains the update rule earned, or trusting both halves of the artefact under a task shift when only one transfers.',
+    diagnostic: 'Ask where adaptation is stored, whether query points ever touched adaptation, and whether the deployment task family still matches the meta-training distribution.',
+    glossaryTerms: [],
+  },
+  {
     id: 'pointwise-pairwise-listwise-objectives',
     lessonIds: ['learning-to-rank', 'recommender-training', 'rag-reranking-grounding'],
     title: 'Fitting grades vs fitting order vs fitting the metric',

@@ -151,6 +151,7 @@ const EQUATION_OVERRIDES = {
   'tsne-umap': 'H(p(\\cdot\\mid i))=\\log(\\text{perplexity}),\\quad q_{ij}\\propto(1+\\lVert y_i-y_j\\rVert^2)^{-1},\\quad \\min KL(P\\Vert Q)',
   'active-learning': '\\text{margin: }\\arg\\min_x |p(y{=}1\\mid x)-\\tfrac12|,\\quad \\text{BALD: } H(\\mathbb{E}_\\theta p)-\\mathbb{E}_\\theta H(p)',
   'in-context-learning': '\\hat{y}_q+\\eta\\sum_i (x_q\\cdot x_i)(y_i-w\\cdot x_i)=x_q\\cdot w^{\\prime},\\quad P(k\\mid\\text{demos})\\propto\\prod_i P(x_i\\mid k)P(y_i\\mid x_i,k)',
+  'meta-learning': '\\theta_T=\\theta-\\alpha\\nabla_S\\mathcal{L}(\\theta),\\quad \\nabla_\\theta\\mathcal{L}_Q=(I-\\alpha H_S)\\nabla\\mathcal{L}_Q(\\theta_T),\\quad c_k=\\mathrm{mean}_{i\\in S_k} f(x_i)',
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
   'bayes-rule-ml': '\\log\\frac{P(y\\mid x)}{1-P(y\\mid x)}=\\log\\frac{P(y)}{1-P(y)}+\\log\\frac{P(x\\mid y)}{P(x\\mid \\neg y)}',
@@ -911,6 +912,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move budget, outlier share, batch size and seed size and watch label efficiency, outlier share and queried-set accuracy together.',
     'Mistake to avoid: trusting epistemic acquisition near outliers, evaluating on queried labels, or assuming batch top-uncertain points are independent information.',
     'Check understanding by predicting which strategy ends ahead at 8% outliers, and why, before moving the slider.',
+  ),
+  'meta-learning': cardSet(
+    'Meta-learning optimises query loss after support adaptation over a task distribution: MAML differentiates through the inner loop, FOMAML drops the Hessian factor, Reptile moves the init toward adapted points, and prototypical networks rebuild class means per episode under a learned metric.',
+    'Think of the init as where you start and the inner rates or metric as how you move; they are separate artefacts and fail separately.',
+    'Seeded sinusoid tasks, paired streams: pooled, MAML, FOMAML and Reptile all reach true MSE 0.660-0.663 after 5 steps against zero init 0.951, while meta-learned per-coordinate inner rates reach 0.022 and one step beats five scalar steps.',
+    'Switch method, steps and task family on the bench: shifted phase makes every scalar init worse than zero, learned rates recover, and leaked prototypes lift 1-shot accuracy 0.519 to 0.928.',
+    'Mistake to avoid: crediting the init for what the update rule earned, and reporting query numbers from episodes where query points touched adaptation.',
+    'Check understanding by predicting which basis coordinates get large learned inner rates, and whether the init or the rates survive a task shift.',
   ),
   'in-context-learning': cardSet(
     'In-context learning changes behaviour from demonstrations in the prompt with frozen weights: the forward pass computes the lesson and stores it in activations.',

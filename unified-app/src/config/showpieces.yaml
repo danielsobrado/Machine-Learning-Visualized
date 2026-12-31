@@ -1553,3 +1553,12 @@ learning-to-rank:
     seed: 20261231
     aspect: 1.7
     seconds: 6
+meta-learning:
+  title: Learning to adapt is learning how to move, not only where to start
+  caption: "The lesson model's real inner-loop adaptation on its hero held-out sinusoid task (seeded A sin(x+phase) family, linear basis so the Hessian is exact, disclosed): zero init, scalar-rate MAML and MAML with meta-learned per-coordinate inner rates morph through steps 0 to 5 on the same support dots. On 200 held-out tasks true MSE after 5 steps is zero 0.951, pooled/MAML/FOMAML/Reptile all 0.660-0.663, learned rates 0.022, and one learned-rate step (0.283) beats five scalar steps. Switch to shift: phase moved to pi-2pi, MAML starts at 7.405 against zero 4.086 and stays behind, while learned rates recover to 0.023. Motion interpolates exact step snapshots; every number is computed by the lesson model."
+  controls:
+    - { id: view, type: choice, label: Task family, value: adaptation, options: [{ id: adaptation, label: 'Held-out tasks' }, { id: shift, label: 'Shifted tasks (negative transfer)' }] }
+  sim:
+    seed: 20261231
+    aspect: 1.7
+    seconds: 6

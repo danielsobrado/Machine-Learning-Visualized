@@ -233,6 +233,7 @@ export const LESSON_GROUP_MAPPINGS = {
   },
   'fine-tuning': { source: 'transformer', groups: ['LoRA forward step'] },
   'in-context-learning': { source: 'transformer', groups: ['In-context learning step'] },
+  'meta-learning': { source: 'transformer', groups: ['Meta-learning step'] },
   'native-sparse-attention': {
     source: 'transformer',
     groups: ['Block grid', 'Top-k blocks', 'Mask scatter', 'Effective attention region'],

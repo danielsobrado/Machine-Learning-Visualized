@@ -37507,6 +37507,85 @@ CONCEPT_MAPS['learning-to-rank'] = makeTargetedConceptMap('learning-to-rank', {
   ],
 });
 
+CONCEPT_MAPS['meta-learning'] = makeTargetedConceptMap('meta-learning', {
+  short: 'Seeded sinusoid tasks and prototype episodes: MAML vs FOMAML vs Reptile vs pooled training, learned inner rates, task shift, leakage.',
+  intuition: 'Meta-learning buys a prior over tasks; the valuable half is usually how to move, not where to start.',
+  formula: 'theta_T = theta - alpha grad_S L(theta), meta-gradient (I - alpha H_S) grad_Q L(theta_T)',
+  why: 'Few-shot adaptation is the deployment shape of personalisation, robotics and prompt-based systems: small support, scored query, shifting task family.',
+  trap: 'Pooled, MAML, FOMAML and Reptile agree within 0.003 true MSE here; the init is not magic, the learned rates are.',
+  practice: 'Predict which basis coordinates earn large learned inner rates before opening the bench.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('meta-learning', 'icl-prereq', 'Adaptation without weight updates', 'in-context-learning', {
+      short: 'In-context learning adapts inside a forward pass with the prompt as support set; meta-learning makes the inner loop explicit and differentiates through it.',
+      intuition: 'Same support/query shape, different place to store the task.',
+      trap: 'Assuming demonstrations update weights, or that an inner loop is the only adaptation mechanism.',
+      practice: 'Name what plays the support set, query set and inner step in a few-shot prompt.',
+    }),
+    linkedSimpleNode('meta-learning', 'finetune-prereq', 'Adapting a pretrained init to one task', 'fine-tuning', {
+      short: 'Fine-tuning adapts one pretrained model to one task and prices memory and forgetting; meta-learning trains the init across a task distribution for fast adaptation.',
+      intuition: 'Pretraining is pooled training; meta-training optimises the adaptation itself.',
+      trap: 'Treating a pooled-pretrained init as meta-learned because it adapts well once.',
+      practice: 'State what pooled training optimises that MAML does not.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('meta-learning', 'maml-mechanism', 'Differentiate through the inner step', {
+      short: 'Exact MAML carries the (I - alpha H_support) Jacobian factor; here it changes the meta-gradient by 27% of its length at cosine 0.979, yet FOMAML lands at the same adapted error, 0.663.',
+      intuition: 'Second-order information is real and still may not buy outcome.',
+      formula: 'grad_theta L_Q = (I - alpha H_S)^k grad_Q L(theta_T)',
+      trap: 'Claiming a second-order win from gradient difference without measuring adapted query loss.',
+      practice: 'Compute the meta-gradient for a one-parameter quadratic task by hand.',
+    }),
+    simpleNode('meta-learning', 'rates-mechanism', 'Learned inner rates precondition adaptation', {
+      short: 'Per-coordinate inner rates meta-learn to 0.91/0.89 on sin x and cos x and near zero on the four coordinates tasks never use, reaching true MSE 0.283 in one step against 0.663 for five scalar steps.',
+      intuition: 'Move hard where tasks vary, refuse to move where only noise lives.',
+      formula: 'dL/dalpha_j = -grad_S,j * grad_Q,j',
+      trap: 'Tuning one scalar inner rate harder instead of asking which coordinates deserve movement.',
+      practice: 'Predict the learned rate pattern for a task family varying only in amplitude.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('meta-learning', 'proto-intuition', 'The metric transfers, the means do not', {
+      short: 'Prototype class means are rebuilt per episode; the learned diagonal metric suppresses four nuisance dimensions and lifts 1-shot accuracy 0.519 to 0.917, 5-shot to 0.963.',
+      intuition: 'What meta-training stores is a notion of similarity, not the classes.',
+      trap: 'Reporting identity-metric few-shot accuracy as a property of the classes rather than the embedding.',
+      practice: 'Explain why 1-shot prototypes and 1-NN must agree under any fixed metric.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('meta-learning', 'episode-code', 'Support adapts, query scores, never the reverse', {
+      short: 'Each episode splits a task into support for adaptation and query for scoring; the meta-objective averages query loss after adaptation over the task distribution.',
+      intuition: 'The split is the protocol; everything else is optimisation.',
+      code: 'theta_T = adapt(theta, support); loss = query_loss(theta_T, query)',
+      trap: 'Merging support and query loaders in a refactor and reporting the leaked number as progress.',
+      practice: 'Audit an episode pipeline for every path query labels could reach adaptation.',
+    }),
+  ],
+  traps: [
+    simpleNode('meta-learning', 'leakage-trap', 'Leakage counterfeits the method', {
+      short: 'Adapting on query points thirds reported regression error (0.268 vs honest 0.760) and lifts 1-shot prototype accuracy 0.519 to 0.928, near the honest learned metric at 0.917.',
+      intuition: 'A leaked baseline can look exactly like the improvement you hoped to prove.',
+      trap: 'Assuming leakage must worsen the model; here its true error improves too, only the estimate is invalid.',
+      practice: 'Diagnose a refactor that jumps 1-shot accuracy 0.52 to 0.93 with no model change.',
+    }),
+    simpleNode('meta-learning', 'shift-trap', 'A confident prior is a liability off-family', {
+      short: 'Shifting phase to pi-2pi makes MAML start at true MSE 7.405 against zero init 4.086 and stay behind after 5 steps, while learned inner rates recover to 0.023.',
+      intuition: 'The init encodes the old family; the update rule encodes how tasks vary.',
+      trap: 'Trusting the whole meta-learned artefact under shift because it validated in-distribution.',
+      practice: 'Design a shift probe that separates init transfer from update-rule transfer.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('meta-learning', 'leakage-link', 'Leakage at dataset scale', 'data-leakage-deep-dive', {
+      short: 'Support/query leakage is the episodic form of train/test leakage: the estimate stops measuring generalisation while often improving the model.',
+      intuition: 'Same invalid estimate, smaller and faster-moving split.',
+      trap: 'Checking only dataset-level splits while episode construction leaks.',
+      practice: 'Map each leakage channel in an episode pipeline to its dataset-scale analogue.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }
