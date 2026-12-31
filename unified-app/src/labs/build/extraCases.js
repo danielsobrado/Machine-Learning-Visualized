@@ -240,4 +240,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[0.6, 0.4], [0.5, 0.5]], 0.1],
     [[[1, 0, 0], [0.45, 0.35, 0.2]], 0.55],
   ],
+  'second-order-optimization--so-newton-step-1d': [
+    [[3, 6, 2], 0],
+    [[0, -4, 2], 2],
+  ],
+  'second-order-optimization--so-damped-step-1d': [
+    [[3, 2, 1], 1],
+    [[1, 0, 4], 0.25],
+  ],
+  'second-order-optimization--so-condition-number': [
+    [[[50, 2]], 25],
+    [[[-8, 2]], 4],
+  ],
+  'second-order-optimization--so-saddle-check': [
+    [[[4, -2, 1]], true],
+    [[[4, 2, 1]], false],
+  ],
 });

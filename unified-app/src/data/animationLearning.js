@@ -127,6 +127,7 @@ const EQUATION_OVERRIDES = {
   'unet-vs-dit': 'N=(H/P)(W/P),\\quad Attention\\;cost\\propto N^2',
   'gradient-descent': '\\theta_{t+1}=\\theta_t-\\eta\\nabla\\mathcal{L}(\\theta_t)',
   optimization: '\\nabla f(x^*)+\\lambda\\nabla g(x^*)=0,\\quad \\lambda\\ge 0,\\quad \\lambda g(x^*)=0',
+  'second-order-optimization': 'x\\prime=x-P^{-1}g,\\quad (H+\\lambda I)d=g,\\quad H_{GN}=J^TJ/n,\\quad F=J^TJ/(n\\sigma^2),\\quad \\kappa(P^{-1}H)\\to 1',
   optimizers: '\\theta_{t+1}=\\theta_t-\\eta\\,\\operatorname{Update}(g_t,m_t,v_t)',
   initialization: '\\sigma_{xavier}=\\sqrt{\\frac{2}{fan_{in}+fan_{out}}}\\quad \\sigma_{he}=\\sqrt{\\frac{2}{fan_{in}}}',
   'training-loop-dynamics': '\\theta_{t+1}=\\theta_t-\\eta\\hat{g}_{B_t},\\quad monitor:\\mathcal{L}_{train},\\mathcal{L}_{val}',
@@ -641,6 +642,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Sweep kappa and compare GD and momentum step counts; then check the SGD noise floor.',
     'Mistake to avoid: constant-step SGD does not converge to a point, it orbits at a noise floor.',
     'Check understanding by predicting steps to 1e-6 at kappa=100, with and without momentum.',
+  ),
+  'second-order-optimization': cardSet(
+    'A preconditioner rescales coordinates so the valley looks round: Newton (P = H) makes the condition number 1, diagonal methods (Jacobi, Adam) rescale axes only, and damping (H + lambda I) trades the Newton step for a shorter, gradient-like one.',
+    'Think of a rotated canyon: rescaling the map axes cannot straighten a canyon that runs diagonally, and the same curvature map that finds the canyon floor in one step points straight at a saddle pass.',
+    'Exact toys, same start and budget: f after 60 steps GD 29.73, exact diagonal 13.64, Adam 0.061, Newton 0 in one step; steps to f < 1e-4 GD 376, diagonal 284, Adam 378; diagonal condition number 75.5 at 30 degrees, 100 at 45; pure Newton converged to the saddle, damped Newton escaped at step 6; Kronecker captured 83.1% of the Newton reduction at 25 stored numbers vs diagonal 59.9% at 12 and full 144.',
+    'Rotate the valley on the bench and watch diagonal preconditioning die at 45 degrees, then switch the saddle method and watch pure Newton settle on the pass.',
+    'Mistake to avoid: proposing pure Newton to escape a saddle, and reading Adam\'s fast early descent as convergence to tolerance.',
+    'Check understanding by predicting the diagonal condition number at 45 degrees and who escapes from exactly on the stable manifold.',
   ),
   optimization: cardSet(
     'Optimization is the geometry of the problem — convexity, curvature, constraints — before any update rule is chosen.',

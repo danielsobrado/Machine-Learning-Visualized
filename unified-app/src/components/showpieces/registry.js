@@ -94,4 +94,5 @@ export const SHOWPIECE_SIMS = {
   'learning-to-rank': () => import('./sims/ltrLists.js'),
   'meta-learning': () => import('./sims/metaAdapt.js'),
   'energy-based-models': () => import('./sims/energyField.js'),
+  'second-order-optimization': () => import('./sims/curvatureValley.js'),
 };

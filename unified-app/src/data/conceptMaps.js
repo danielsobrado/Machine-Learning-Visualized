@@ -37671,6 +37671,91 @@ CONCEPT_MAPS['energy-based-models'] = makeTargetedConceptMap('energy-based-model
   ],
 });
 
+CONCEPT_MAPS['second-order-optimization'] = makeTargetedConceptMap('second-order-optimization', {
+  short: 'Exact rotated quadratic, saddle and small-net toys: Newton, diagonal preconditioning, Adam, damping, Gauss-Newton/Fisher, KFAC/Shampoo.',
+  intuition: 'Curvature rescales the valley so it looks round; the same map, unrepaired, leads straight to a saddle.',
+  formula: "x' = x - P^-1 g, (H + lambda I) d = g, H_GN = J^T J / n, F = J^T J / (n sigma^2)",
+  why: 'Conditioning prices first-order iteration counts; second-order structure is how that price is renegotiated, at storage and saddle risk.',
+  trap: 'Pure Newton converged to the saddle (f = 0.000, never escaping) while GD escaped at step 22; Newton seeks stationary points, not minima.',
+  practice: 'Predict the diagonal condition number at 45 degrees and who escapes from exactly on the stable manifold.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('second-order-optimization', 'gd-prereq', 'Conditioning sets the first-order budget', 'gradient-descent', {
+      short: 'GD at its optimal fixed step needs 376 steps to f < 1e-4 at kappa = 100 and 4327 at kappa = 1000; that kappa-priced budget is what preconditioning renegotiates.',
+      intuition: 'One step size for every direction means the stiff direction caps and the flat direction crawls.',
+      trap: 'Tuning the learning rate harder instead of fixing the geometry it is fighting.',
+      practice: 'Predict GD steps to tolerance at kappa = 10 from the kappa = 100 count.',
+    }),
+    linkedSimpleNode('second-order-optimization', 'optimizers-prereq', 'Adam is a diagonal preconditioner', 'optimizers', {
+      short: 'Adam estimates a diagonal from squared gradients: here it ends step 60 at f = 0.061, best of the first-order methods, yet needs 378 steps to f < 1e-4 because its step is capped near the learning rate.',
+      intuition: 'Fast early descent and slow final convergence are the same per-coordinate cap seen at two times.',
+      trap: 'Reading a low loss at step 60 as convergence to tolerance.',
+      practice: 'Explain why raising Adam lr from 0.05 to 0.3 cuts steps to tolerance from 1030 to 209 here.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('second-order-optimization', 'rotation-mechanism', 'Rotation defeats the diagonal', {
+      short: 'Exact diagonal preconditioning cuts the condition number from 100 to 75.5 at 30 degrees, to 1 at 0 degrees, and not at all at 45 degrees where both diagonal entries are equal and the preconditioner is a scalar.',
+      intuition: 'Rescaling axes cannot straighten a canyon that runs diagonally.',
+      formula: 'kappa(diag(H)^-1/2 H diag(H)^-1/2): 1 at 0deg, 75.5 at 30deg, 100 at 45deg',
+      trap: 'Estimating the diagonal better (Adam, RMSProp) when the missing part is off-diagonal.',
+      practice: 'Compute the diagonal entries at 45 degrees and show the preconditioner is scalar.',
+    }),
+    simpleNode('second-order-optimization', 'damping-mechanism', 'Damping is a trust region in one parameter', {
+      short: 'Step norm falls monotonically as lambda rises (2.691 at lambda 0 to 0.233 at lambda 1000 here) while the direction rotates from Newton toward the gradient; on the small net damped Gauss-Newton at lambda 0.1 reached loss 0.013, beating full GN (0.140) and Newton (0.087).',
+      intuition: 'Lambda is the price of trusting the quadratic model further than it deserves.',
+      formula: '(H + lambda I) d = g',
+      trap: 'Damping a singular Hessian toward zero lambda, where the manufactured step explodes like g_null / lambda (norm 50.0 at lambda 0.01 here).',
+      practice: 'Choose lambda to hit a target step radius and state what model error that radius is insuring against.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('second-order-optimization', 'saddle-intuition', 'Newton seeks stationary points of any sign', {
+      short: 'On f = 5x^2 - 0.5y^2 + 0.25y^4 pure Newton converged to the saddle at the origin; GD escaped at step 22, damped Newton at step 6, eigenvalue flip at step 5, negative-curvature step at step 8.',
+      intuition: 'The negative eigenvalue is information Newton uses to climb back to the pass.',
+      trap: 'Proposing pure Newton to escape a plateau with tiny gradients.',
+      practice: 'State which repair changes the sign information and which only shrinks the step.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('second-order-optimization', 'gn-fisher-code', 'Gauss-Newton and Fisher drop the residual term', {
+      short: 'H = J^T J / n + sum r_i grad^2 mu_i / n; GN keeps the first term (always PSD), Fisher is J^T J / (n sigma^2), exactly GN over sigma^2 here (eigenvalues 69.6/3.9 vs 0.696/0.039). At the wrong-sign theta the residual term flips the Hessian eigenvalue to -1.217 while GN stays at 0.020.',
+      intuition: 'Near a good fit residuals are noise and the dropped term is small; far from one it carries the sign.',
+      code: 'step = solve(J^T J / n + lambda I, grad)  # Levenberg',
+      trap: 'Expecting the full Gauss-Newton step to be safe because GN is PSD; here it overshot to loss 0.140.',
+      practice: 'Derive why the residual term vanishes in expectation at the truth.',
+    }),
+  ],
+  traps: [
+    simpleNode('second-order-optimization', 'stable-manifold-trap', 'Exactly on the stable manifold, nothing escapes but negative curvature', {
+      short: 'From (0.6, 0) GD, damped Newton and the eigenvalue flip all sit at the saddle forever because the gradient has no component along the escape direction; only the explicit negative-curvature step escapes (step 9).',
+      intuition: 'Repairs that rescale the gradient cannot amplify a component that is exactly zero; noise or an explicit curvature step must supply it.',
+      trap: 'Certifying a saddle repair on perturbed starts only.',
+      practice: 'Design the perturbation or curvature check that covers the exact-manifold case.',
+    }),
+    simpleNode('second-order-optimization', 'kronecker-trap', 'Kronecker structure is an approximation with a price tag', {
+      short: 'Nearest Kronecker error 8.7% vs diagonal 41.8% on the perturbed 12x12 bench, capturing 83.1% of the Newton reduction at 25 stored numbers; exact (error ~0) only when the matrix truly is a Kronecker product. Shampoo factors come from gradients, KFAC factors from Fisher expectations.',
+      intuition: 'Structure buys rotation cheaply and pays in approximation error exactly where the true matrix is not separable.',
+      trap: 'Calling KFAC or Shampoo Newton, or comparing them against full curvature without the storage column.',
+      practice: 'Price full, Kronecker and diagonal storage at a million parameters.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('second-order-optimization', 'optimization-link', 'Geometry, constraints and saddle odds', 'optimization', {
+      short: 'The optimization lesson prices convexity, saddle probability and KKT constraints; this lesson supplies the curvature machinery (damping, eigenvalue repair, negative curvature) those prices assume.',
+      intuition: 'Same landscape, one lesson for its shape and one for the map drawn from its curvature.',
+      trap: 'Treating a stationary point as a minimum without checking the smallest eigenvalue.',
+      practice: 'State the second-order test and where it is inconclusive.',
+    }),
+    linkedSimpleNode('second-order-optimization', 'gradient-descent-link', 'Momentum buys the square root of kappa', 'gradient-descent', {
+      short: 'Momentum improves GD dependence from kappa toward sqrt(kappa) without any curvature estimate; preconditioning attacks kappa itself, which is why the two compose rather than substitute.',
+      intuition: 'Acceleration and rescaling are different renegotiations of the same condition-number price.',
+      trap: 'Choosing between momentum and preconditioning as if only one could apply.',
+      practice: 'Compare step counts at kappa = 1000 for GD, momentum and Newton.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

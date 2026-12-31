@@ -2987,4 +2987,113 @@ return results;`,
     hints: ['The starter computes the recall cap; precision is its mirror image.'],
     explanation: '500 alerts cannot beat precision 0.02 when only 10 anomalies exist per 10,000 events, however perfect the ranking.',
   },
+  {
+    id: 'so-newton-step-1d',
+    stepLabel: '55.1',
+    group: 'Second-order step',
+    title: 'One Newton step',
+    description: 'x is the current point, grad the gradient there and hess the Hessian there. Return the next point after one Newton step.',
+    concept: 'Curvature divides the gradient: steep directions get short steps, flat directions long ones, which is the rescaling gradient descent cannot do with one step size.',
+    objective: 'Apply one Newton step in one dimension.',
+    difficulty: 'warmup',
+    starterCode: `function newtonStep1d(x, grad, hess) {
+  // TODO: multiplying by curvature steps further where the valley is steeper.
+  return x - grad * hess;
+}`,
+    solution: `function newtonStep1d(x, grad, hess) {
+  return x - grad / hess;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('quadratic optimum in one step', newtonStep1d(2, 20, 10), 0);
+check('flat direction, long step', newtonStep1d(2, 2, 1), 0);
+check('already stationary', newtonStep1d(1, 0, 5), 1);
+return results;`,
+    hints: ['On a quadratic this must land exactly on the optimum in one step, whatever the curvature.'],
+    explanation: 'On the lesson quadratic Newton reached the optimum in 1 step against 376 gradient-descent steps to f < 1e-4 at condition number 100.',
+  },
+  {
+    id: 'so-damped-step-1d',
+    stepLabel: '55.2',
+    group: 'Second-order step',
+    title: 'Damped step size',
+    description: 'grad is the gradient, hess the Hessian and lambda the damping value. Return the size of the damped Newton step, the amount subtracted from the point.',
+    concept: 'Damping adds to the curvature before inverting: lambda 0 is Newton, large lambda is a short gradient step, and past |lambda_min| it repairs a saddle.',
+    objective: 'Compute a damped Newton step size.',
+    difficulty: 'warmup',
+    starterCode: `function dampedStepSize(grad, hess, lambda) {
+  // TODO: damping joins the curvature before the division, not after it.
+  return grad / hess + lambda;
+}`,
+    solution: `function dampedStepSize(grad, hess, lambda) {
+  return grad / (hess + lambda);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('no damping is Newton', dampedStepSize(2, 4, 0), 0.5);
+check('saddle repaired past |hess|', dampedStepSize(2, -1, 2), 2);
+check('heavy damping, short step', dampedStepSize(2, 1, 999), 0.002);
+return results;`,
+    hints: ['At a saddle with hess = -1, lambda = 2 must give a positive effective curvature of 1.'],
+    explanation: 'Step norm fell monotonically with lambda on the lesson quadratic (2.691 to 0.233), and lambda = 2 past the saddle eigenvalue -1 escaped at step 6.',
+  },
+  {
+    id: 'so-condition-number',
+    stepLabel: '55.3',
+    group: 'Second-order step',
+    title: 'Condition number from eigenvalues',
+    description: 'eigenvalues is an array of Hessian eigenvalues, none of them zero. Return the condition number.',
+    concept: 'The condition number is the ratio of largest to smallest eigenvalue magnitude, and it prices gradient-descent iterations: 32 steps at kappa 10, 4327 at kappa 1000 here.',
+    objective: 'Compute a condition number from a spectrum.',
+    difficulty: 'warmup',
+    starterCode: `function conditionNumber(eigenvalues) {
+  // TODO: a difference of extremes is not the ratio that prices iterations.
+  return Math.max(...eigenvalues) - Math.min(...eigenvalues);
+}`,
+    solution: `function conditionNumber(eigenvalues) {
+  const magnitudes = eigenvalues.map((v) => Math.abs(v));
+  return Math.max(...magnitudes) / Math.min(...magnitudes);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('lesson valley', conditionNumber([100, 1]), 100);
+check('saddle spectrum', conditionNumber([10, -1]), 10);
+check('round valley', conditionNumber([3, 3]), 1);
+return results;`,
+    hints: ['A negative eigenvalue still has a magnitude; the saddle spectrum 10 and -1 has condition number 10.'],
+    explanation: 'Diagonal preconditioning only cut this from 100 to 75.5 at 30 degrees rotation and not at all at 45 degrees; Newton makes it 1.',
+  },
+  {
+    id: 'so-saddle-check',
+    stepLabel: '55.4',
+    group: 'Second-order step',
+    title: 'Is it a saddle?',
+    description: 'eigenvalues is an array of Hessian eigenvalues at a stationary point. Return whether the point is a saddle.',
+    concept: 'A saddle has curvature of both signs. All-positive is a minimum, all-negative a maximum, and pure Newton converges to any of them.',
+    objective: 'Classify a stationary point from its spectrum.',
+    difficulty: 'core',
+    starterCode: `function isSaddle(eigenvalues) {
+  // TODO: all-negative curvature is a maximum, a different failure.
+  return eigenvalues.every((v) => v < 0);
+}`,
+    solution: `function isSaddle(eigenvalues) {
+  return eigenvalues.some((v) => v < 0) && eigenvalues.some((v) => v > 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('lesson saddle', isSaddle([10, -1]), true);
+check('minimum', isSaddle([10, 1]), false);
+check('maximum', isSaddle([-10, -1]), false);
+return results;`,
+    hints: ['Both signs must be present; either sign alone is an extremum.'],
+    explanation: 'The lesson saddle spectrum is 10 and -1: pure Newton converged to it and never escaped, while damped Newton escaped at step 6.',
+  },
 ];

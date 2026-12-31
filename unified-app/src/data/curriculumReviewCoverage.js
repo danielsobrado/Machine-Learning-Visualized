@@ -71,6 +71,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['learning-to-rank'],
   ['meta-learning'],
   ['energy-based-models'],
+  ['second-order-optimization'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

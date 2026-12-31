@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'diagonal-vs-full-curvature',
+    lessonIds: ['second-order-optimization', 'optimizers', 'gradient-descent'],
+    title: 'Diagonal vs full curvature: what the preconditioner can see',
+    left: 'Diagonal preconditioners (Jacobi, Adam, RMSProp) rescale coordinate axes from an estimated or exact diagonal: cheap at d stored numbers, exact when valley axes align with coordinates, and blind to rotation however well the diagonal is estimated',
+    right: 'Full and Kronecker curvature (Newton, Gauss-Newton/Fisher, KFAC, Shampoo) model rotation between coordinates: Newton makes the condition number 1, Kronecker factors capture layer rotation at about 2d stored numbers, at the price of approximation and saddle-seeking behaviour that damping must repair',
+    leftSummary: 'On the exact kappa = 100 quadratic at 30 degrees the exact diagonal only cuts the condition number to 75.5 (f = 13.64 after 60 steps, 284 steps to 1e-4) and at 45 degrees it is a scalar: condition number 100, matching GD exactly. Adam ends step 60 at f = 0.061 yet needs 378 steps to tolerance.',
+    rightSummary: 'Newton solves the quadratic in 1 step against GD at 376 steps to f < 1e-4, and the nearest Kronecker product captures 83.1% of the exact Newton reduction at 25 stored numbers vs the diagonal at 59.9% and 12; but pure Newton converged to the saddle itself while GD escaped at step 22.',
+    commonMistake: 'Treating Adam as a cheap Newton, or pure Newton as a saddle escape: the diagonal cannot see rotation, and Newton seeks stationary points of any sign.',
+    diagnostic: 'Ask what structure the preconditioner can represent (axes, Kronecker rotation, full), what its condition number is after preconditioning, and what repairs negative curvature.',
+    glossaryTerms: [],
+  },
+  {
     id: 'density-without-normaliser',
     lessonIds: ['energy-based-models', 'gans', 'diffusion-basics'],
     title: 'Generative models and the missing normaliser: estimate it, avoid it, or delete it',

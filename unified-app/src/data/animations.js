@@ -330,6 +330,7 @@ export const categories = [
       { id: 'qr-decomposition', name: 'QR Decomposition: Orthogonality Is Earned', icon: Boxes, description: 'Gram-Schmidt stability variants, Householder sign, pivoting, Kahan rank trap, least squares vs normal equations' },
       { id: 'gradient-descent', name: 'Gradient Descent: Conditioning Sets the Budget', icon: TrendingUp, description: 'Stability limit 2/L, condition number, momentum square root, SGD noise floor' },
       { id: 'optimization', name: 'Optimization: Geometry Before Updates', icon: Target, description: 'Convexity, saddle odds and escape, Newton cost and failure modes, KKT constraints and penalty pricing' },
+      { id: 'second-order-optimization', name: 'Second-Order Optimization: Rescale the Valley', icon: Target, description: 'Exact rotated quadratic, saddle and small-net toys: Newton in one step vs GD 376 steps to tolerance, diagonal preconditioning blind at 45 degrees, Adam fast then orbiting, damping as trust region, Gauss-Newton/Fisher residual term, KFAC/Shampoo Kronecker pricing' },
       { id: 'linear-regression', name: 'Linear Regression: BLUE, With Conditions', icon: LineChart, description: 'OLS assumptions, influence, heteroscedasticity, attenuation and collinearity' },
     ],
   },
@@ -541,6 +542,7 @@ export const curriculumTracks = [
       'softmax',
       'gradient-descent',
       'optimization',
+      'second-order-optimization',
       'expected-value-variance',
       'entropy',
     ],
@@ -809,6 +811,19 @@ const CURRICULUM_OVERRIDES = {
       'Explain the SGD noise floor and why only a decaying schedule removes it',
     ],
     commonMisconception: 'A smaller learning rate is not always safer overall: it slows the flat directions and, under SGD noise, trades a lower floor for a longer wait.',
+  },
+  'second-order-optimization': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['gradient-descent', 'optimization', 'optimizers'],
+    learningObjectives: [
+      'Explain preconditioning as a change of coordinates and price GD iterations from the condition number',
+      'Show why diagonal preconditioners (Jacobi, Adam) fail on rotated valleys however well the diagonal is estimated',
+      'Diagnose pure Newton converging to a saddle and choose between damping, eigenvalue flipping and negative-curvature steps',
+      'Derive Gauss-Newton and Fisher as the Hessian minus its residual term, and price Levenberg damping as a trust region',
+      'Compare full, diagonal and Kronecker (KFAC/Shampoo) curvature by storage, matrix error and step quality captured',
+    ],
+    commonMisconception: 'Second-order methods escape saddles that trap gradient descent: here pure Newton converged to the saddle itself (f = 0.000, never escaping) while GD escaped at step 22, and Adam, best at step 60 (f = 0.061), needed 378 steps to reach f < 1e-4, no better than GD at 376.',
   },
   optimizers: {
     difficulty: 'intermediate',
@@ -2793,7 +2808,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'spearman-correlation',
   ],
   optimization: [
-    'gradient-descent', 'optimization', 'optimizers', 'gradient-problems',
+    'gradient-descent', 'optimization', 'second-order-optimization', 'optimizers', 'gradient-problems',
     'llm-training-objectives', 'fine-tuning', 'meta-learning', 'feature-scaling-preprocessing',
   ],
 });

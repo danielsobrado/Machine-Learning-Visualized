@@ -1571,3 +1571,12 @@ energy-based-models:
     seed: 20261231
     aspect: 1.7
     seconds: 6
+second-order-optimization:
+  title: Curvature rescales the valley, and the same map leads straight to a saddle
+  caption: "The lesson model's exact trajectories on its rotated quadratic (eigenvalues 100 and 1 at 30 degrees, optimum known): Newton, gradient descent at its optimal fixed step, exact diagonal preconditioning and real Adam all start at (2.2, 1.8) with the same 60-step budget, ending at f 0, 29.73, 13.64 and 0.061 from 327.7, yet Adam needs 378 steps to reach f < 1e-4 against GD's 376 because its step is capped near the learning rate. Switch to 45 degrees: the diagonal preconditioner becomes a scalar, condition number stays 100, and the diagonal run matches GD. Switch to the saddle f = 5x^2 - 0.5y^2 + 0.25y^4: pure Newton converges to the saddle itself and never escapes, GD escapes at step 22, damped Newton at step 6 and a negative-curvature step at step 8. Motion reveals exact per-step iterates; every number is computed by the lesson model."
+  controls:
+    - { id: view, type: choice, label: Curvature regime, value: valley, options: [{ id: valley, label: 'Rotated valley, 30 degrees' }, { id: blind, label: 'Valley at 45 degrees (diagonal blind)' }, { id: saddle, label: 'Saddle: Newton seeks it' }] }
+  sim:
+    seed: 20261231
+    aspect: 1.7
+    seconds: 6

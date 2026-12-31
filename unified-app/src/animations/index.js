@@ -121,6 +121,7 @@ const animationRegistry = {
   'linear-regression': lazy(() => import('./linear-regression')),
   'gradient-descent': lazy(() => import('./gradient-descent')),
   'optimization': lazy(() => import('./optimization')),
+  'second-order-optimization': lazy(() => import('./second-order-optimization')),
   'gradient-problems': lazy(() => import('./gradient-problems')),
 
   // Core ML

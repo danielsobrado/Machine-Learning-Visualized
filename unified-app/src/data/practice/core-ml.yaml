@@ -2690,3 +2690,111 @@ anomaly-detection:
           ];
         hint: "Compare the budget with how many anomalies exist per 10000 events."
         learned: "These caps are arithmetic, not modelling: no scorer, however ranked, can beat them."
+second-order-optimization:
+  recall:
+    - ["What is a preconditioner?", "A matrix P whose inverse rescales the gradient step, x' = x - P^-1 g, changing coordinates so the valley looks rounder. Newton uses P = H and makes the preconditioned condition number 1; diagonal methods use only diag(H) or an estimate of it; gradient descent is P = (1/lr) I."]
+    - ["How does kappa price the gradient-descent iteration count here?", "One step size must respect the stiffest direction while the flattest crawls, so iterations grow with kappa = lambda_max/lambda_min: 32 steps at kappa 10, 376 at 100, 4327 at 1000 here, while Newton needed 1 at every kappa."]
+    - ["Why do diagonal preconditioners fail on rotated valleys?", "They rescale axes only, so off-diagonal curvature coupling coordinates is invisible. The exact diagonal cut kappa from 100 to 75.5 at 30 degrees rotation and not at all at 45 degrees, where both diagonal entries are equal and the preconditioner is a scalar."]
+    - ["Adam was best after 60 steps here. Why did it not converge fastest?", "Its per-coordinate step is capped near the learning rate, so it descends fast then orbits at a radius set by lr: f = 0.061 at step 60, yet 378 steps to f < 1e-4 against GD at 376."]
+    - ["Why does pure Newton converge to saddles?", "The Newton step solves H d = g, the stationary point of the local quadratic model, whatever its type. With a negative Hessian eigenvalue that stationary point is a saddle, and here pure Newton converged to it (f = 0.000, never escaping) while GD escaped at step 22."]
+    - ["Name three saddle repairs and how they differ.", "Damping past |lambda_min| makes H + lambda I positive definite (escaped at step 6 here); flipping negative eigenvalues to |H| keeps curvature magnitudes (step 5); stepping explicitly along the negative-curvature eigenvector supplies the escape direction itself (step 8), and is the only one that escapes from exactly on the stable manifold."]
+    - ["How do Gauss-Newton and Fisher differ from the Hessian?", "The Hessian is J^T J/n plus a residual-weighted second-derivative term. Gauss-Newton drops that term, staying PSD; Fisher is J^T J/(n sigma^2), the expected Hessian. Here Fisher 69.6/3.9 was GN 0.696/0.039 over sigma^2, and the dropped term flipped a Hessian eigenvalue to -1.217 at a wrong-sign theta."]
+    - ["What is Levenberg damping doing geometrically?", "Solving (J^T J + lambda I) d = g interpolates between the Gauss-Newton step (lambda 0) and a short gradient step (lambda large), with step norm falling monotonically in lambda: a trust region in one parameter. Here lambda 0.1 reached loss 0.013 from 0.201, beating full GN (0.140) and the Newton step (0.087)."]
+    - ["KFAC vs Shampoo vs diagonal: what structure, what price?", "KFAC approximates a Fisher block as a Kronecker product of input and output-gradient covariances; Shampoo uses gradient outer products with fourth roots. On the 12x12 bench: Kronecker 8.7% error, 83.1% of Newton reduction, 25 numbers; diagonal 41.8%, 59.9%, 12 numbers; full 144."]
+  path:
+    - ask: A valley has Hessian eigenvalues 100 and 1, rotated 45 degrees to the coordinate axes. You apply exact diagonal (Jacobi) preconditioning. What happens to the condition number?
+      pick: It stays 100, because both diagonal entries are equal there so the preconditioner is a scalar
+      not:
+        - ['It falls to about 10, the square root of 100, as with momentum', 'The square-root improvement belongs to momentum, not diagonal rescaling. At 45 degrees diag(H) is a multiple of the identity, so preconditioning changes only the overall step size and the run matched GD exactly here.']
+        - ['It falls to 1, because the exact diagonal of H is known', 'Exactness of the diagonal is not the issue; the missing part is off-diagonal. At 0 degrees rotation the diagonal is the whole Hessian and kappa does fall to 1, but rotation moves curvature off the diagonal where no diagonal method can see it.']
+      why: 'Diagonal preconditioning rescales axes; a valley at 45 degrees couples the axes symmetrically, both diagonal entries equal 50.5 here, and the preconditioned condition number stayed 100 against 75.5 at 30 degrees and 1 at 0 degrees.'
+    - ask: Why did pure Newton converge to the saddle in this lesson while gradient descent escaped it?
+      pick: Newton solves for the stationary point of the local quadratic, and the negative eigenvalue makes that point the saddle
+      not:
+        - ['Newton steps are too large near saddles, so it overshoots the minima and settles between them', 'Step size is not the mechanism: damped Newton with a smaller, positive-definite system escaped at step 6. Pure Newton uses the negative curvature to climb back toward the stationary point, however small the steps.']
+        - ['Gradient descent has noise that kicks it off the saddle, while Newton is deterministic', 'Both runs here were deterministic from the same start (0.6, 0.08). GD escaped by slow exponential growth along the negative-curvature direction; from exactly (0.6, 0) deterministic GD also sat at the saddle forever.']
+      why: 'Newton seeks stationary points of any sign: H d = g with eigenvalues 10 and -1 targets the pass. GD only follows the gradient, whose y component grows away from the saddle, escaping at step 22; damping, eigenvalue flipping and negative-curvature steps escaped at steps 6, 5 and 8.'
+    - ask: 'A one-dimensional damped Newton step starts at x = {x} with gradient {g}, Hessian {h} and damping {lam}. Where does it land?'
+      with: { x: [1, 2], g: [2, -3], h: [-1, 4], lam: [2, 1] }
+      answer: x - g / (h + lam)
+      digits: 3
+      traps: { 'x - g / h': 'That is the undamped Newton step, which at a negative Hessian climbs toward the stationary point; damping past |h| is what flips the step into a descent.', 'x - (g + lam) / h': 'Damping adds to the curvature in the denominator, not to the gradient; adding it to g shifts the target instead of rescaling the step.' }
+      steps: ['Damping adds lambda to the Hessian before inverting, giving an effective curvature of {= h + lam}.', 'The step divides the gradient by that damped curvature.', 'Starting from {x}, the next point is {= x - g / (h + lam)}.']
+      why: 'With h = -1 and lambda = 2 the damped curvature is +1, so the step descends where pure Newton would climb to the saddle; as lambda grows the step shrinks toward a short gradient step, the trust-region reading.'
+    - ask: Training plateaus with tiny gradients. Adam reached a low loss quickly then stopped improving, and a colleague proposes pure Newton steps to escape the saddle. What is the diagnosis?
+      pick: Adam is orbiting at its learning-rate radius and pure Newton would converge to the saddle; use damped or negative-curvature steps
+      not:
+        - ['The plateau is a local minimum and Newton will jump out of it because second-order steps are larger', 'Tiny gradients with a negative Hessian eigenvalue are a saddle, not a minimum, and Newton step size is not the issue: here pure Newton converged to the saddle itself while GD escaped at step 22.']
+        - ['Adam has converged and the remaining loss is irreducible noise in the objective', 'Here Adam was best at step 60 (f = 0.061) yet needed 378 steps to f < 1e-4, orbiting at a radius set by lr. A plateau after fast descent is the cap, not convergence; decaying lr or curvature-aware steps are the fix.']
+      why: 'Both symptoms are in the lesson numbers: Adam fast-then-orbiting (0.061 at step 60, 378 steps to tolerance) and Newton saddle-seeking (never escaping, against damped Newton at step 6). The repair keeps curvature information but fixes its sign: damping past |lambda_min|, eigenvalue flipping, or an explicit negative-curvature step.'
+    - ask: You must precondition one large weight matrix. Full curvature is unaffordable and the valley is rotated across coordinates. Which design fits?
+      pick: Kronecker factors (KFAC or Shampoo) with damping, priced against diagonal by step quality per stored number
+      not:
+        - ['Exact diagonal preconditioning, since knowing diag(H) exactly removes the estimation error Adam suffers from', 'Estimation error is not the binding constraint: the exact diagonal still left condition number 75.5 at 30 degrees and 100 at 45 degrees here. Rotation lives off the diagonal, where no diagonal method can reach it.']
+        - ['Full Newton with the Hessian stored in fp32, since one exact step beats many approximate ones', 'At a million parameters the Hessian is 1e12 entries, 4 TB in fp32, with about 3.3e17 Cholesky flops, and the exact step still seeks saddles unrepaired. The Kronecker bench captured 83.1% of the Newton reduction at 25 numbers against the full 144.']
+      why: 'Kronecker structure is the affordable middle: it models rotation between coordinates at about 2d stored numbers for a square layer, with measured approximation error (8.7% here against diagonal 41.8%), and damping supplies the trust region and saddle repair that pure curvature lacks.'
+  build:
+    title: Damped preconditioned step in two dimensions
+    task: 'x is the current point as a two-element array, grad is the gradient there, matrix is a symmetric 2x2 curvature matrix as nested arrays, and lambda is a non-negative damping value. Return the next point after one damped preconditioned step. If the damped system is singular, return null rather than inventing a step.'
+    fn: preconditionedStep(x, grad, matrix, lambda)
+    example: [[[1, 2], [3, 1], [[4, 1], [1, 3]], 1], [0.421053, 1.894737]]
+    more: [[[0, 0], [1, 1], [[2, 0], [0, 0]], 0], [[2, 1], [4, 2], [[5, 1], [1, 2]], 0]]
+    hints: ['Damping belongs on the diagonal of the system you solve, before any inversion happens.', 'A singular damped system is a real outcome here, not an error to paper over with a large step.']
+    solution: |
+      const a = matrix[0][0] + lambda;
+      const b = matrix[0][1];
+      const c = matrix[1][1] + lambda;
+      const det = a * c - b * b;
+      if (Math.abs(det) < 1e-12) return null;
+      const d0 = (c * grad[0] - b * grad[1]) / det;
+      const d1 = (a * grad[1] - b * grad[0]) / det;
+      return [x[0] - d0, x[1] - d1];
+  drills:
+    warmups:
+      so-newton-step-1d:
+        task: "Return the next point after one Newton step in one dimension, given the current point, the gradient there, and the Hessian there."
+        hint: "Curvature divides the gradient; multiplying by it steps further where the valley is steeper, the opposite of rescaling."
+      so-damped-step-1d:
+        task: "Return the size of a damped Newton step in one dimension (the amount subtracted from the point), given the gradient, the Hessian, and the damping value."
+        hint: "Damping joins the curvature before the division, not after it."
+      so-condition-number:
+        task: "Return the condition number of a symmetric matrix, given its eigenvalues as an array. Assume none is zero."
+        hint: "It is a ratio of extremes, and a negative eigenvalue still has a magnitude that prices the geometry."
+      so-saddle-check:
+        task: "Return whether a stationary point is a saddle, given the Hessian eigenvalues there as an array."
+        hint: "A saddle needs curvature of both signs; all-negative is a maximum, which is a different failure."
+    steps:
+      - title: "Newton step in two dimensions"
+        task: "x and y are the current point, gx and gy the gradient there, and the Hessian is [[a, b], [b, c]]. Return the next point after one Newton step as a two-element array. Assume the Hessian is invertible."
+        fn: "newtonStep2d(x, y, gx, gy, a, b, c)"
+        example: [[2, 1, 4, 2, 5, 1, 2], [1.333333, 0.333333]]
+        more: [[0, 0, 1, 1, 2, 0, 1], [1, 1, 0, 0, 3, 1, 3]]
+        solution: |
+          const det = a * c - b * b;
+          const d0 = (c * gx - b * gy) / det;
+          const d1 = (a * gy - b * gx) / det;
+          return [x - d0, y - d1];
+        hint: "Solve the 2x2 system for the step first; the off-diagonal entry is what couples the coordinates."
+        learned: "This solve is the whole Newton step: on the lesson quadratic it lands on the optimum in one iteration, where GD needs 376 steps to reach f < 1e-4."
+      - title: "The broken damped step"
+        task: "dampedNewton1d should return the next point after one damped Newton step from x, given gradient grad, Hessian hess, and damping lambda. It currently makes saddles worse instead of repairing them. Find and fix the bug."
+        fn: "dampedNewton1d(x, grad, hess, lambda)"
+        example: [[1, 2, -1, 2], -1]
+        more: [[0, 1, 4, 1], [2, -1, 1, 3]]
+        broken: |
+          return x - grad / (hess - lambda);
+        solution: |
+          return x - grad / (hess + lambda);
+        hint: "Ask what sign the effective curvature has at a saddle, where the Hessian is negative and lambda must overcome it."
+        learned: "Subtracting lambda deepens negative curvature; adding it past |lambda_min| made the lesson saddle system positive definite and escaped at step 6, where pure Newton never escaped."
+      - title: "Diagnose the stationary point"
+        task: "eigenvalues holds the Hessian eigenvalues at a stationary point. Return an object with saddle (whether curvature has both signs), minEigen (the smallest eigenvalue), and dampingThreshold (the value lambda must exceed for the damped system to be positive definite, or 0 if it already is)."
+        fn: "saddleDiagnosis(eigenvalues)"
+        example: [[[10, -1]], { saddle: true, minEigen: -1, dampingThreshold: 1 }]
+        more: [[[5, 2]], [[-3, -1]]]
+        solution: |
+          const minEigen = Math.min(...eigenvalues);
+          const saddle = eigenvalues.some((v) => v < 0) && eigenvalues.some((v) => v > 0);
+          return { saddle, minEigen, dampingThreshold: minEigen < 0 ? -minEigen : 0 };
+        hint: "Positive definiteness after damping is decided by the smallest eigenvalue alone."
+        learned: "The lesson saddle has eigenvalues 10 and -1, so any lambda above 1 repairs it; lambda = 2 escaped at step 6, while exactly on the stable manifold only a negative-curvature step escaped at all."
