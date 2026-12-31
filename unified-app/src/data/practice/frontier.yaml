@@ -25,7 +25,7 @@ qwen-hybrid-qsa:
       answer: 25 + 400 * k / n
       unit: '%'
       traps: { 400 * k / n: 'That counts only the open blocks. The summaries are read too.', 25: 'That counts only the summaries, one per block of 4.' }
-      steps: ['Summaries: {n} ÷ 4 = {= n/4}, a quarter of the text.', 'Open blocks: {k} × 4 = {= 4*k} tokens, {= 400*k/n}%.', 'Together {= 25+400*k/n}%. Choosing is never free, however few blocks open.']
+      steps: ['Summaries: {n} ÷ 4 = {= n/4}, a quarter as many entries as tokens.', 'Open blocks: {k} × 4 = {= 4*k} tokens, {= 400*k/n}%.', 'Together {= 25+400*k/n}% in entry count. A summary entry is a compressed indexer key, far smaller than a token KV entry, so this counts entries, not bytes: choosing is never free, however few blocks open.']
     - ask: The model reads only 5% of the tokens, but answers come just 1.3 times faster. What is the likely reason?
       pick: Choosing the blocks and other layers also take time
       not:
@@ -268,7 +268,7 @@ qwen-ngram-embedding:
         learned: "Phrases that collide must share one vector. More rows are the simplest cure."
 qwen-multimodal-moe:
   recall:
-    - ["What does a multimodal mixture of experts combine?", "One sequence of text, picture and sound, and layers in which each token uses a few experts."]
+    - ["What does a multimodal mixture of experts combine?", "Text and picture inputs in one sequence, and layers in which each token uses a few experts."]
     - ["What do total and active weights tell you?", "Total decides the memory, active decides the computation."]
     - ["What can go wrong with many images?", "Some experts get far more tokens than others and slow everything down."]
     - ["How is a picture billed?", "By its tokens, so by its resolution."]
@@ -288,11 +288,11 @@ qwen-multimodal-moe:
       answer: 2 * (n + t)
       traps: { 2 * n: 'The table needs storing too.', n + t: 'Each weight takes 2 bytes.' }
       steps: ['Weights: {n} + {t} = {= n+t} billion.', '2 bytes each.', '{= 2*(n+t)} GB.']
-    - ask: A video of {s} seconds is read with 2 frames per second. Each frame has {w} × {w} pixels and is cut into patches of 28 × 28. How many visual tokens is that?
+    - ask: In this toy, a video of {s} seconds is read with 2 frames per second. Each frame has {w} × {w} pixels and is cut into patches of 28 × 28, one token per patch. How many visual tokens is that?
       with: { s: [10, 30], w: [280, 560] }
       answer: 2 * s * (w / 28) ^ 2
       traps: { (w / 28) ^ 2: 'That is a single frame.', s * (w / 28) ^ 2: 'There are 2 frames in each second.' }
-      steps: ['One frame: {= w/28}² = {= (w/28)^2}.', 'Frames: 2 × {s} = {= 2*s}.', '{= 2*s*(w/28)^2}. Real models merge neighbouring frames to save some of this.']
+      steps: ['One frame: {= w/28}² = {= (w/28)^2}.', 'Frames: 2 × {s} = {= 2*s}.', '{= 2*s*(w/28)^2}. Real vision encoders may merge patches or frames, so treat the patch size here as a stated toy assumption, not a disclosed Qwen number.']
     - ask: On 8 GPUs, one holds the experts that most image tokens want. What do users notice?
       pick: Every request waits for that GPU
       not:
@@ -363,12 +363,12 @@ qwen-training-recipe:
     - ["What do you watch in a large run?", "Loss, gradient size, speed and the health of the machines."]
     - ["What is worth more than a new optimizer?", "Often better data."]
   path:
-    - ask: A recipe raises the batch size during training. What changes with each update?
-      pick: It averages over more tokens and becomes less noisy
+    - ask: Qwen splits its optimizer by weight type. Which weights does Muon update in the reported recipe?
+      pick: The two-dimensional linear maps in attention and experts
       not:
-        - ['It changes more of the weights than it did with small batches', 'All weights are updated either way.']
-        - ['It uses a different loss function', 'The loss stays the same.']
-      why: Early on, noisy steps are fine. Later, cleaner ones help.
+        - ['The embeddings and the expert router', 'Those stay on AdamW, with the low-rank gate parameters.']
+        - ['Every weight, since one optimizer must own the whole model', 'The recipe deliberately assigns different categories to Muon and AdamW.']
+      why: Muon orthogonalizes a matrix update, so it fits weights that act as linear maps; embeddings, the router and low-rank parameters stay on AdamW.
     - ask: Training uses {t} billion tokens. The first half runs with {b} thousand tokens per update, then the batch doubles for the second half. How many updates is that in total?
       with: { t: [10, 100], b: [500, 2000] }
       answer: 750000 * t / b
@@ -451,7 +451,7 @@ qwen-reasoning-control:
     - ["What do users notice besides quality?", "The waiting time."]
     - ["How do you set a budget?", "Measure accuracy at several budgets and stop where the curve gets flat."]
   path:
-    - ask: A model offers low, medium and high reasoning effort. What does higher effort usually buy?
+    - ask: A model offers low, medium and xhigh reasoning effort. What does higher effort usually buy?
       pick: More thinking tokens before the answer
       not:
         - ['A larger model behind the scenes', 'The weights are the same.']
@@ -462,12 +462,12 @@ qwen-reasoning-control:
       answer: (t + s) / p
       traps: { t / p: 'The overhead is paid on every attempt, failed ones included.', t / p + s: 'The overhead is paid per attempt, not once per success.' }
       steps: ['Average number of attempts: 1 ÷ {p} = {= 1/p}.', 'Each attempt costs {t} + {s} = {= t+s} s, checking included.', '{= (t+s)/p} s per success. Cheap attempts with dear checking are not cheap.']
-    - ask: Low effort takes {a} tokens and works 50% of the time. High effort takes {b} tokens and works 90% of the time. You retry until it works. How many times as many tokens does a success cost with high effort?
+    - ask: Low effort takes {a} tokens and works 50% of the time. Xhigh effort takes {b} tokens and works 90% of the time. You retry until it works. How many times as many tokens does a success cost with xhigh effort?
       with: { a: [500, 400], b: [1800, 3600] }
       answer: b / 0.9 / (a / 0.5)
       digits: 2
       traps: { b / a: 'Low effort needs more attempts for each success.' }
-      steps: ['Low: {a} ÷ 0.5 = {= a/0.5} tokens per success.', 'High: {b} ÷ 0.9 = {= b/0.9}.', '{= b/0.9} ÷ {= a/0.5} = {= b/0.9/(a/0.5)}.']
+      steps: ['Low: {a} ÷ 0.5 = {= a/0.5} tokens per success.', 'Xhigh: {b} ÷ 0.9 = {= b/0.9}.', '{= b/0.9} ÷ {= a/0.5} = {= b/0.9/(a/0.5)}.']
     - ask: You assumed retries are independent, but the same questions fail again and again. What does that change?
       pick: Retrying costs much more than you calculated
       not:
