@@ -4761,4 +4761,112 @@ return results;`,
     hints: ['Convert density to opacity first, then scale by the surviving light.'],
     explanation: 'The blue slab behind the front slab keeps only weight 0.099 because transmittance fell to 0.301 in front of it.',
   },
+  {
+    id: 'ebm-density-ratio',
+    stepLabel: '88.1',
+    group: 'Energy-based step',
+    title: 'Density ratio from energies',
+    description: 'energyA and energyB are the model energies of two points. Return how many times denser point A is than point B.',
+    concept: 'Only energy differences are meaningful: the partition function cancels in a ratio, and shifting every energy by a constant changes nothing.',
+    objective: 'Convert an energy difference into a density ratio.',
+    difficulty: 'warmup',
+    starterCode: `function densityRatio(energyA, energyB) {
+  // TODO: a difference in energy is not itself a ratio of densities.
+  return energyB - energyA;
+}`,
+    solution: `function densityRatio(energyA, energyB) {
+  return Math.exp(energyB - energyA);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('mode centre vs saddle', densityRatio(1.039, 6.81), 320.858);
+check('equal energies', densityRatio(2, 2), 1);
+check('higher energy is rarer', densityRatio(3, 2), 0.368);
+return results;`,
+    hints: ['Equal energies must give a ratio of exactly 1.'],
+    explanation: 'The 5.77-nat barrier between modes is a 321x density valley, which is why Langevin chains so rarely cross it.',
+  },
+  {
+    id: 'ebm-langevin-step',
+    stepLabel: '88.2',
+    group: 'Energy-based step',
+    title: 'One Langevin step',
+    description: 'x is the current point, grad is the energy gradient there, eps is the step size and z is a standard normal draw. Return the next point of a Langevin chain at temperature 1.',
+    concept: 'Drift descends the energy with half the step size; noise explores with the square root of the step size. Their ratio is the temperature.',
+    objective: 'Apply one correctly scaled Langevin step.',
+    difficulty: 'warmup',
+    starterCode: `function langevinStep(x, grad, eps, z) {
+  // TODO: drift and noise do not scale with eps the same way.
+  return x - eps * grad + eps * z;
+}`,
+    solution: `function langevinStep(x, grad, eps, z) {
+  return x - (eps / 2) * grad + Math.sqrt(eps) * z;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-6 });
+}
+check('drift and noise', langevinStep(1, 2, 0.1, 0.5), 1.0581138830084189);
+check('no noise is half-step descent', langevinStep(1, 2, 0.1, 0), 0.9);
+check('flat energy is a random walk', langevinStep(0, 0, 0.04, -1), -0.2);
+return results;`,
+    hints: ['With zero noise this must reduce to gradient descent with step eps/2, not eps.'],
+    explanation: 'At the shipped eps 0.05, 200 correct steps still leave 93% of chains in mode 0; wrong scalings target a colder distribution entirely.',
+  },
+  {
+    id: 'ebm-negative-phase',
+    stepLabel: '88.3',
+    group: 'Energy-based step',
+    title: 'Positive minus negative phase',
+    description: 'positive is the data expectation and negative is the model-sample expectation of the negative energy gradient for one parameter. Return the log-likelihood gradient component.',
+    concept: 'Training lowers energy on data and raises it on model samples; when chains are trapped, the negative phase reports only visited modes.',
+    objective: 'Combine the two phases with the right signs.',
+    difficulty: 'core',
+    starterCode: `function phaseGradient(positive, negative) {
+  // TODO: the phases oppose each other; adding them trains nothing.
+  return positive + negative;
+}`,
+    solution: `function phaseGradient(positive, negative) {
+  return positive - negative;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('at the truth', phaseGradient(0.45, 0.45), 0);
+check('trapped chains suppress visited mode', phaseGradient(0.446, 0.995), -0.549);
+check('unvisited mode inflated', phaseGradient(0.192, 0.004), 0.188);
+return results;`,
+    hints: ['At the true parameters with an exact negative phase, the gradient must be zero.'],
+    explanation: 'Trapped chains reported a negative phase of 0.995/0.001/0.004 against the exact 0.450/0.350/0.200, manufacturing the collapse to 0.804/0.128/0.068.',
+  },
+  {
+    id: 'ebm-mode-coverage',
+    stepLabel: '88.4',
+    group: 'Energy-based step',
+    title: 'Worst-mode coverage gap',
+    description: 'fractions holds sampled mode fractions and truth holds true mode masses, as equal-length arrays. Return the largest absolute gap between them.',
+    concept: 'Coverage is a worst-mode statement: an average gap can look fine while one mode is missing entirely.',
+    objective: 'Measure mode coverage against ground truth.',
+    difficulty: 'core',
+    starterCode: `function coverageGap(fractions, truth) {
+  // TODO: averaging hides the missing mode this is meant to catch.
+  return fractions.reduce((sum, f, k) => sum + Math.abs(f - truth[k]), 0) / fractions.length;
+}`,
+    solution: `function coverageGap(fractions, truth) {
+  return Math.max(...fractions.map((f, k) => Math.abs(f - truth[k])));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('trapped sampler', coverageGap([0.93, 0.04, 0.03], [0.45, 0.35, 0.2]), 0.48);
+check('perfect coverage', coverageGap([0.45, 0.35, 0.2], [0.45, 0.35, 0.2]), 0);
+check('missing small mode', coverageGap([0.5, 0.5, 0], [0.45, 0.35, 0.2]), 0.2);
+return results;`,
+    hints: ['A missing mode with true mass 0.2 must report a gap of 0.2, however well the other modes match.'],
+    explanation: 'Grid truth gives masses 0.450/0.350/0.200 here; the eps 0.05 sampler fractions 0.93/0.04/0.03 are a coverage gap of 0.48.',
+  },
 ];

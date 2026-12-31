@@ -70,6 +70,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['conditional-random-fields'],
   ['learning-to-rank'],
   ['meta-learning'],
+  ['energy-based-models'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

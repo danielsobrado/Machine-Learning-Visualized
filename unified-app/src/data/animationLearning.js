@@ -119,6 +119,7 @@ const EQUATION_OVERRIDES = {
   rag: 'p(y\\mid q,\\operatorname{top\\text{-}}k(q))\\quad \\text{accuracy}\\le\\text{recall@}k,\\quad \\text{filter before search}',
   'rag-failure-modes': '\\text{answer} \\le \\text{context} \\le \\text{pool} \\le \\text{chunk} \\le \\text{corpus ceilings}',
   gans: '\\min_G\\max_D\\;\\mathbb{E}[\\log D(x)]+\\mathbb{E}[\\log(1-D(G(z)))],\\quad D^*=\\frac{p_{data}}{p_{data}+p_g},\\quad V^*=-\\log 4+2\\,\\mathrm{JS}',
+  'energy-based-models': 'p_\\theta(x)=\\frac{e^{-E_\\theta(x)}}{Z(\\theta)},\\quad \\nabla_x\\log p=-\\nabla_x E,\\quad x\\prime=x-\\tfrac{\\epsilon}{2T}\\nabla E+\\sqrt{\\epsilon}\\,z,\\quad \\nabla_\\theta\\log p=\\mathbb{E}_{data}[-\\nabla_\\theta E]-\\mathbb{E}_{model}[-\\nabla_\\theta E]',
   'diffusion-basics': 'x_t=\\sqrt{\\bar{\\alpha}_t}\\,x_0+\\sqrt{1-\\bar{\\alpha}_t}\\,\\epsilon,\\quad \\hat{x}_0=(x_t-\\sqrt{1-\\bar{\\alpha}_t}\\,\\hat{\\epsilon}_\\theta)/\\sqrt{\\bar{\\alpha}_t}',
   'diffusion-sampling': 'x_s=\\sqrt{\\bar{\\alpha}_s}\\,\\hat{x}_0+\\sqrt{1-\\bar{\\alpha}_s-\\sigma_t^2}\\,\\hat{\\epsilon}+\\sigma_t z,\\quad \\sigma_t=\\eta\\sqrt{\\tfrac{1-\\bar{\\alpha}_s}{1-\\bar{\\alpha}_t}}\\sqrt{1-\\tfrac{\\bar{\\alpha}_t}{\\bar{\\alpha}_s}}',
   'consistency-models': 'f(x,\\sigma)=c_{skip}(\\sigma)x+c_{out}(\\sigma)F(c_{in}(\\sigma)x,\\log\\sigma),\\quad f(x,\\epsilon)=x,\\quad \\mathcal{L}=\\|f_\\theta(x_{n+1},\\sigma_{n+1})-f_{target}(\\hat{x}_n,\\sigma_n)\\|^2',
@@ -1272,6 +1273,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Switch regimes and seeds, watching per-mode shares against the true 12.5% each, precision against coverage, and FID against both.',
     'Mistake to avoid: certifying a generator by sample sharpness or FID. Here collapse covers 4/8 modes at 86% precision with FID 0.0118, ahead of full-coverage WGAN-GP at 0.0183.',
     'Check understanding by predicting coverage and precision when discriminator steps go from 1 to 5, before switching the regime.',
+  ),
+  'energy-based-models': cardSet(
+    'An energy-based model defines p(x) = exp(-E(x))/Z with Z the integral of exp(-E): the energy is cheap, the normaliser is intractable in general, and training is a positive-minus-negative phase difference of expectations.',
+    'Think of a landscape with three gold basins and a 5.77-nat ridge between them: Langevin particles roll downhill with calibrated noise, and the ridge, not the basins, decides whether mode weights can ever be learned.',
+    'Seeded three-mode mixture, grid truth: Z 1.000 and masses 0.450/0.350/0.200 recovered exactly; E+2 moves Z to 0.135 with identical probabilities; 200 Langevin steps at eps 0.05 leave 93% of chains in mode 0; exact training weights 0.410/0.357/0.232, CD-1 0.294/0.375/0.331, trapped persistent chains 0.804/0.128/0.068.',
+    'Move eps and temperature on the bench and watch particles cross or fail to cross the barrier, then switch the negative phase and compare learned weights against grid truth.',
+    'Mistake to avoid: ranking checkpoints by mean data energy (no absolute zero without Z) and trusting sharp samples from chains that never visited a mode.',
+    'Check understanding by predicting the negative phase trapped chains will report, and which mode training will inflate as a result.',
   ),
   'diffusion-basics': cardSet(
     'Diffusion basics solve the beginner gap between latent-variable models and advanced SD3 components.',

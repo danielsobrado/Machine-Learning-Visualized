@@ -1275,6 +1275,105 @@ gans:
           return best;
         hint: "Precision is the trap column; coverage decides first and FID only breaks ties."
         learned: "In the lesson the collapsed run wins on precision and FID and loses on coverage; the shipping rule has to encode which failure is costly."
+energy-based-models:
+  recall:
+    - ["What is an energy-based model?", "A model that scores every x with an energy E(x), low for plausible and high for implausible, defining p(x) = exp(-E(x))/Z where Z integrates exp(-E) over the whole space. The energy is cheap to evaluate; Z is the intractable part for a general energy."]
+    - ["Why is energy only defined up to an additive constant?", "Shifting E by c scales Z by exp(-c) and leaves every probability unchanged. Here E+2 moved grid Z from 1.000 to 0.135 at identical mode masses 0.450/0.350/0.200, so raw energies cannot be compared across models or checkpoints without their Z values."]
+    - ["What is the score, and why does it matter?", "The score is grad log p(x) = -grad E(x); Z drops out of the derivative. That makes Langevin sampling and score-matching training possible without ever computing the partition function."]
+    - ["Write one Langevin step and name each part.", "x' = x - (eps/2T) grad E(x) + sqrt(eps) z with z standard normal. The drift descends the energy, the noise explores, their ratio sets temperature T, and eps is the discretisation step whose size biases the stationary distribution when too large."]
+    - ["Why did chains stay in mode 0 here?", "The saddle between modes sits 5.77 nats above the mode centre, a 321x density valley. In 200 steps at eps 0.05 and T=1, 93% of chains started in mode 0 were still there against a true mass of 0.450; crossing time grows exponentially in barrier height over temperature."]
+    - ["What are the positive and negative phases?", "The log-likelihood gradient lowers energy on data (positive phase) and raises energy on model samples (negative phase): E_data[-grad E] - E_model[-grad E]. The model expectation is intractable, so CD and persistent chains estimate it from samples, biased exactly when chains fail to mix."]
+    - ["How do CD and persistent chains differ, and which won here?", "CD restarts short chains at data points each update; persistent chains carry across updates. Here CD-20 (KL 0.036) beat broad-init persistent chains (KL 0.100), whose chains lagged the moving energy, and chains initialised in one mode collapsed training to 0.804/0.128/0.068."]
+    - ["What bias does CD-1 have here?", "Short chains restarted at data cover modes in data proportions, not model proportions, under-pricing the small mode in the negative phase. Training therefore inflates it: CD-1 ended at weights 0.294/0.375/0.331 against truth 0.450/0.350/0.200, while exact training reached 0.410/0.357/0.232."]
+    - ["How does denoising score matching avoid Z, and where does it lead?", "It trains s(x + sigma z) to predict -z/sigma, which equals learning grad log p_sigma for the noise-smoothed distribution, with no partition function and no sampling in training. At many noise levels with annealed sampling, that is a diffusion model."]
+  path:
+    - ask: A model assigns E(x) = 1.04 to a typical data point and E(x) = 6.81 to a point between two modes. What can you conclude?
+      pick: The data point is about e^5.77, roughly 321 times, denser than the between-mode point
+      not:
+        - ['The data point has probability exp(-1.04), about 0.35, under the model', 'That ignores Z: probability is exp(-E)/Z, and here Z happens to be 1 only at the true logits. Shifting every energy by +2 changes exp(-E) fourfold-plus with identical probabilities.']
+        - ['The between-mode point is effectively impossible and will never be sampled by the model in practice, however long the chains run or however hot they get', 'It is 321 times less dense, not impossible; at temperature 4 the same chains crossed often enough to reach mode fractions 0.565/0.223/0.212 in 200 steps.']
+      why: 'Only energy differences are meaningful: p(x1)/p(x2) = exp(-(E(x1)-E(x2))) with Z cancelling. The 5.77-nat gap is exactly the barrier that trapped the Langevin chains.'
+    - ask: Why does Langevin sampling not need the partition function, while likelihood evaluation does?
+      pick: Sampling uses grad log p, where Z is a constant that differentiates away, unlike the density itself
+      not:
+        - ['Sampling approximates Z by counting how often chains visit each region of space', 'Visit frequencies estimate probabilities after the fact, but the dynamics never evaluate Z; the drift is -grad E and the noise is calibrated against it.']
+        - ['Likelihood also avoids Z whenever the energy is a neural network with smooth, well-behaved outputs, because smoothness makes the integral over exp(-E) collapse to a closed form', 'Smoothness does not help: p(x) = exp(-E(x))/Z needs the integral whatever parameterises E, which is why EBM likelihoods are estimated by annealed importance sampling.']
+      why: 'grad_x log p(x) = -grad_x E(x) because Z does not depend on x. The same cancellation powers score matching; nothing cancels Z in p(x) itself.'
+    - ask: 'A chain sits where the energy gradient is {g}. With step size {e} at temperature 1 and noise draw {z}, where does one Langevin step land, starting from {x}?'
+      with: { x: [1, -0.5], g: [2, -4], e: [0.1, 0.04], z: [0.5, -1] }
+      answer: x - e / 2 * g + sqrt(e) * z
+      digits: 3
+      traps: { 'x - e * g + sqrt(e) * z': 'Dropping the half doubles the drift relative to the noise, which samples exp(-2E), a colder distribution than intended.', 'x - e / 2 * g + e * z': 'Noise must scale with sqrt(eps), not eps; linear scaling starves exploration as eps shrinks and chains freeze at minima.' }
+      steps: ['The drift term moves against the energy gradient, scaled by half the step size.', 'The noise term scales with the square root of the step size, times the draw {z}.', 'Starting from {x}, the next point is {= x - e / 2 * g + sqrt(e) * z}.']
+      why: 'The drift/noise ratio is the temperature: get the half or the square root wrong and the stationary distribution is a different exp(-E/T) than the one you named.'
+    - ask: Samples look sharp, mean data energy keeps falling, but one data mode never appears in samples and annealed importance sampling says held-out likelihood is worsening. What is the diagnosis?
+      pick: Negative-phase chains stopped visiting that mode, so training no longer prices its mass, and data energy cannot rank checkpoints anyway
+      not:
+        - ['The energy network is underfitting the sharp mode and needs more capacity or training steps', 'Sharp samples say the visited modes are modelled well; here trapped chains collapsed weights to 0.804/0.128/0.068 while samples stayed sharp. Capacity does not fix an unvisited negative phase.']
+        - ['The Langevin step size is too large, so discretisation bias is inflating the missing mode away', 'Large eps inflates spread (0.405 to 1.312 at eps 0.6 here) but mixes more, not less; a mode vanishing from samples points at chains that never go there.']
+      why: 'Trapped chains reported a negative phase of 0.995/0.001/0.004 against the exact 0.450/0.350/0.200, instructing training to inflate unvisited modes unchecked. And E has no absolute zero, so falling data energy is not evidence of improving likelihood.'
+    - ask: You must train an EBM on multimodal data and prove coverage before shipping. Which design fits?
+      pick: Dispersed persistent chains with temperature annealing, mode-coverage diagnostics, and a Z-aware or score-based held-out metric
+      not:
+        - ['CD-1 from data restarts, validated by sample sharpness and mean data energy on held-out points', 'CD-1 inflated the small mode to 0.331 against truth 0.200 here, sharpness is blind to missing modes, and data energy has no absolute zero to compare.']
+        - ['One long persistent chain seeded in each mode found so far, validated by held-out likelihood computed with the partition function Z set to 1 for convenience', 'Chains seeded only in known modes cannot discover a missing one, and Z = 1 is a fiction outside this toy; the estimate would certify whatever the chains already believed.']
+      why: 'Coverage has to be measured where it can fail: chains dispersed enough to visit every mode, annealing to cross barriers like the 5.77-nat one here, and a metric that sees Z or the score rather than raw energy.'
+  build:
+    title: Annealed Langevin step for a vector state
+    task: 'x is the current point as an array, grad is the energy gradient there, eps is the step size, temperature is the target temperature, and noise is an array of standard normal draws, one per coordinate. Return the next point after one Langevin step targeting the tempered distribution. The drift and noise scalings must both be exact: a step that targets the wrong temperature is not acceptable.'
+    fn: annealedStep(x, grad, eps, temperature, noise)
+    example: [[[1, 2], [0.5, -1], 0.1, 2, [0.3, -0.4]], [1.0823683298050513, 1.8985088935932648]]
+    more: [[[0, 0], [1, 1], 0.04, 1, [0, 0]], [[-1, 0.5], [2, 0], 0.25, 0.5, [1, -1]]]
+    hints: ['Temperature divides the drift, not the noise; check which term carries it.', 'At temperature 1 with zero noise the step must be a plain half-step gradient descent on the energy.']
+    solution: |
+      return x.map((v, i) => v - (eps / (2 * temperature)) * grad[i] + Math.sqrt(eps) * noise[i]);
+  drills:
+    warmups:
+      ebm-density-ratio:
+        task: "Return how many times denser point A is than point B, given their energies."
+        hint: "Only the energy difference survives; the partition function cancels in a ratio."
+      ebm-langevin-step:
+        task: "Return the next point of a one-dimensional Langevin chain at temperature 1, given the current point, the energy gradient there, the step size, and a standard normal noise draw."
+        hint: "Drift and noise scale differently with the step size; one of them takes a square root."
+      ebm-negative-phase:
+        task: "Return the training gradient component for one parameter, given its positive-phase expectation over data and its negative-phase expectation over model samples, both expressed as expectations of the negative energy gradient."
+        hint: "Training lowers energy on data and raises it on model samples; the sign of each phase is the whole content."
+      ebm-mode-coverage:
+        task: "Return the largest absolute gap between sampled mode fractions and true mode masses, given both as arrays."
+        hint: "Coverage is a worst-mode statement; an average gap can hide a missing mode."
+    steps:
+      - title: "Energy from component log densities"
+        task: "logComponents holds a_k + log N(x; c_k, sigma^2 I) for each mixture component at one point x. Return the model energy at x. The computation must stay finite even when every component log density is very negative."
+        fn: "mixtureEnergy(logComponents)"
+        example: [[[-1, -2]], 0.686738]
+        more: [[[-800, -801]], [[0, 0, 0]]]
+        solution: |
+          const m = Math.max(...logComponents);
+          return -(m + Math.log(logComponents.reduce((s, v) => s + Math.exp(v - m), 0)));
+        hint: "Factor out the largest component before exponentiating; the energy is the negative log of the sum, not of any single component."
+        learned: "This log-sum-exp is the energy of the lesson's mixture; at the mode centres it gives 1.039/1.291/1.850 and 6.810 at the saddle between modes."
+      - title: "The broken Langevin step"
+        task: "langevinStep1d should return one Langevin step at temperature 1 from x, given the energy gradient there, step size eps, and a standard normal draw z. It currently targets the wrong distribution. Find and fix the bug."
+        fn: "langevinStep1d(x, grad, eps, z)"
+        example: [[1, 2, 0.1, 0.5], 1.058114]
+        more: [[0, 0, 0.04, -1], [2, -1, 0.25, 0]]
+        broken: |
+          return x - eps * grad + eps * z;
+        solution: |
+          return x - (eps / 2) * grad + Math.sqrt(eps) * z;
+        hint: "Ask what stationary distribution the drift/noise ratio implies; both scalings in the broken version are wrong in different ways."
+        learned: "With the half dropped and noise scaled by eps instead of sqrt(eps), chains freeze toward minima of a colder distribution; the shipped eps 0.05 already traps 93% of chains in one mode for 200 steps even when correct."
+      - title: "Diagnose mixing from mode fractions"
+        task: "fractions holds sampled mode fractions and truth holds true mode masses. Return an object with maxGap, the largest absolute difference, and trapped, whether any mode with true mass above 0.1 received under a quarter of its true share of samples."
+        fn: "mixingDiagnosis(fractions, truth)"
+        example: [[[0.93, 0.04, 0.03], [0.45, 0.35, 0.2]], { maxGap: 0.48, trapped: true }]
+        more: [[[0.46, 0.34, 0.2], [0.45, 0.35, 0.2]], [[0.5, 0.5, 0], [0.45, 0.35, 0.2]]]
+        solution: |
+          const maxGap = Math.max(...fractions.map((f, k) => Math.abs(f - truth[k])));
+          const trapped = truth.some((mass, k) => mass > 0.1 && fractions[k] < mass / 4);
+          return { maxGap, trapped };
+        hint: "Compare each mode against its own true mass, not against the average; a small mode can be missing while totals look fine."
+        learned: "At eps 0.05 the fractions 0.93/0.04/0.03 against truth 0.450/0.350/0.200 are a trapped sampler, however sharp the samples inside mode 0 look."
 consistency-models:
   recall:
     - ["What does a consistency function f(x, sigma) return?", "The endpoint x0 of the probability-flow trajectory passing through x at noise level sigma, the same answer for every point on that trajectory. Generation is then one evaluation at sigmaMax instead of an ODE integration."]

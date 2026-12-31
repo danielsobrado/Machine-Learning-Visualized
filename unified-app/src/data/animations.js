@@ -298,6 +298,7 @@ export const categories = [
     items: [
       { id: 'vae', name: 'Variational Autoencoder', icon: Shuffle, description: 'ELBO identity, β rate–distortion, posterior collapse and prior holes, computed exactly' },
       { id: 'gans', name: 'GANs: Precision Is Not Coverage', icon: Scale, description: 'Real small generator and discriminator trained on eight planted modes: minimax value and Jensen-Shannon, saturating vs non-saturating loss measured, mode collapse to 4/8 modes at higher precision, WGAN-GP recovery at the same budget, and FID ranking the collapsed generator first' },
+      { id: 'energy-based-models', name: 'Energy-Based Models: The Missing Normaliser', icon: Scale, description: 'Exact seeded three-mode mixture with grid ground truth: partition function and energy-shift invariance, 5.77-nat mode barrier trapping Langevin chains, step-size discretisation bias, contrastive divergence vs persistent chains collapsing when trapped, denoising score matching as the Z-free exit to diffusion' },
       { id: 'rag', name: 'RAG', icon: Database, description: 'Retrieval-augmented generation' },
       { id: 'rag-chunking-context', name: 'RAG Chunking & Context Packing', icon: Scissors, description: 'Chunk size, overlap, top-k, and token budget tradeoffs' },
       { id: 'rag-vector-indexing', name: 'Vector Indexing: Recall Is Bought, Filters Starve', icon: Database, description: 'Exact scan cost, IVF and HNSW recall, quantization memory, filter starvation and index freshness' },
@@ -676,6 +677,7 @@ export const curriculumTracks = [
     animationIds: [
       'vae',
       'gans',
+      'energy-based-models',
       'diffusion-basics',
       'diffusion-sampling',
       'classifier-free-guidance',
@@ -1680,6 +1682,19 @@ const CURRICULUM_OVERRIDES = {
       'Diagnose negative transfer under task-distribution shift and design an episode protocol that would catch it',
     ],
     commonMisconception: 'MAML finds a magic initialisation pooled training cannot: here pooled, MAML, FOMAML and Reptile all land within 0.003 true MSE after 5 steps (0.660-0.663), while meta-learned per-coordinate inner rates reach 0.022 and leaked 1-shot prototypes counterfeit the learned metric (0.928 vs honest 0.519).',
+  },
+  'energy-based-models': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['mcmc', 'em-gaussian-mixtures', 'diffusion-basics'],
+    learningObjectives: [
+      'Define p(x) = exp(-E(x))/Z and explain why Z is intractable for a general energy and why E is only defined up to a constant',
+      'Run unadjusted Langevin dynamics and price step size and temperature against mode mixing and stationary bias',
+      'Derive the positive-minus-negative phase training gradient and estimate its bias for CD and persistent chains against grid truth',
+      'Diagnose mode collapse from trapped negative-phase chains and design dispersed or annealed chains that would catch it',
+      'Connect denoising score matching to diffusion models as the partition-free training objective',
+    ],
+    commonMisconception: 'Sharp samples and falling mean data energy mean the model is improving: here trapped persistent chains collapsed the weights to 0.804/0.128/0.068 (KL 0.306) while visited-mode samples stayed sharp, and shifting every energy by +2 changed grid Z from 1.000 to 0.135 at identical probabilities, so raw energies cannot rank checkpoints.',
   },
   'frontier-llm-architecture-overview': {
     difficulty: 'advanced',
@@ -2761,7 +2776,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   diffusion: [
     'diffusion-language-models', 'diffusion-basics', 'diffusion-sampling',
     'classifier-free-guidance', 'unet-vs-dit', 'sd3-overview', 'flow-matching',
-    'consistency-models', 'dit', 'gans',
+    'consistency-models', 'dit', 'gans', 'energy-based-models',
   ],
   ranking: [
     'recommender-systems-ranking-track', 'recommender-training', 'learning-to-rank', 'pagerank',

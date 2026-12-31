@@ -37586,6 +37586,91 @@ CONCEPT_MAPS['meta-learning'] = makeTargetedConceptMap('meta-learning', {
   ],
 });
 
+CONCEPT_MAPS['energy-based-models'] = makeTargetedConceptMap('energy-based-models', {
+  short: 'Seeded three-mode mixture with grid ground truth: partition function, Langevin trapping, CD vs persistent chains, score matching.',
+  intuition: 'An energy is a density with the normaliser missing; the barrier between modes decides what sampling and training can ever see.',
+  formula: 'p(x) = exp(-E(x))/Z, score = -grad E, Langevin x\' = x - (eps/2T) grad E + sqrt(eps) z',
+  why: 'Energies unify Boltzmann machines, score-based and diffusion models, and physics-style priors; Z is the reason each family trains differently.',
+  trap: 'Trapped persistent chains collapsed weights to 0.804/0.128/0.068 (KL 0.306) while samples stayed sharp; sharp is not coverage.',
+  practice: 'Predict the negative phase trapped chains report, and which mode training inflates next.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('energy-based-models', 'mcmc-prereq', 'Chains, mixing and diagnostics', 'mcmc', {
+      short: 'MCMC supplies the sampler machinery and the trapping diagnostics (ESS, R-hat, dispersed starts) that energy-based training silently depends on.',
+      intuition: 'Same chains, new job: estimating a training gradient instead of a posterior mean.',
+      trap: 'Trusting one chain inside one mode because its samples look stable.',
+      practice: 'Name the diagnostic that would catch chains all initialised in one mode.',
+    }),
+    linkedSimpleNode('energy-based-models', 'em-prereq', 'The same mixture without a partition problem', 'em-gaussian-mixtures', {
+      short: 'EM fits this mixture by responsibilities with a tractable likelihood; the energy view trades that tractability for a far more flexible E.',
+      intuition: 'Responsibilities here are d(-E)/da, the positive phase in disguise.',
+      trap: 'Assuming the mixture special case, with analytic Z, says anything about neural energies.',
+      practice: 'Write the EM M-step and the EBM gradient side by side for the mode weights.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('energy-based-models', 'partition-mechanism', 'Z is the integral nobody can do', {
+      short: 'Grid integration recovers Z = 1.000 and masses 0.450/0.350/0.200 here; shifting E by +2 moves Z to 0.135 with identical probabilities, so energy has no absolute zero.',
+      intuition: 'Only energy differences are probabilities; the constant is missing by construction.',
+      formula: 'p(x) = exp(-E(x)) / integral exp(-E)',
+      trap: 'Ranking checkpoints by mean data energy without their partition functions.',
+      practice: 'Compute Z on a grid for a 1D double-well energy and check the mode masses.',
+    }),
+    simpleNode('energy-based-models', 'langevin-mechanism', 'Drift plus calibrated noise, priced by eps and T', {
+      short: 'The saddle between modes sits 5.77 nats up (321x density valley): 200 Langevin steps at eps 0.05, T=1 leave 93% of chains in mode 0, T=4 melts to 0.565 but samples exp(-E/4), and eps 0.6 inflates stationary spread from 0.405 to 1.312.',
+      intuition: 'Small eps is accurate and trapped; large eps mixes by lying about the stationary distribution.',
+      formula: 'x\' = x - (eps/2T) grad E(x) + sqrt(eps) z',
+      trap: 'Raising eps until samples mix and calling the biased stationary distribution convergence.',
+      practice: 'Predict mode fractions at T=0.5 and eps 0.01 before opening the bench.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('energy-based-models', 'negative-phase-intuition', 'Training listens to wherever the chains have been', {
+      short: 'At the truth the exact negative phase is 0.450/0.350/0.200 and CD-20 estimates 0.451/0.340/0.209, but chains trapped in mode 0 report 0.995/0.001/0.004, instructing training to suppress the visited mode and inflate unvisited ones.',
+      intuition: 'The negative phase is a census of chain visits, not of the model distribution, whenever mixing fails.',
+      trap: 'Assuming persistent chains are automatically better than CD restarts; here broad-init PCD (KL 0.100) lost to CD-20 (KL 0.036).',
+      practice: 'Explain the feedback loop from trapped chains to collapsed weights in three steps.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('energy-based-models', 'score-code', 'The score deletes Z', {
+      short: 'grad log p = -grad E has no partition function, and denoising score matching learns the smoothed score by predicting added noise: excess loss over the true score 0.016 at sigma 0.1, 0.030 at sigma 1.0 here.',
+      intuition: 'Learn the slope of log density at many noise levels and anneal down them to sample.',
+      code: 'loss = || s(x + sigma*z) + z/sigma ||^2',
+      trap: 'Expecting the denoising loss to reach zero; the target -z/sigma is random, the floor is not zero.',
+      practice: 'Derive why the minimiser of the denoising loss is grad log p_sigma.',
+    }),
+  ],
+  traps: [
+    simpleNode('energy-based-models', 'cd-trap', 'CD bias is small, systematic and self-reinforcing', {
+      short: 'CD-1 training ends at weights 0.294/0.375/0.331 against truth 0.450/0.350/0.200 (KL 0.067 vs exact 0.004): short chains restarted at data under-price the small mode in the negative phase, so training inflates it.',
+      intuition: 'Restarting at data covers modes in data proportions, not model proportions, and k steps is not enough to forget the difference.',
+      trap: 'Reading CD as an unbiased gradient with extra variance; the bias has a sign and a preferred mode.',
+      practice: 'Predict which mode CD-1 inflates given the negative-phase estimates at the truth.',
+    }),
+    simpleNode('energy-based-models', 'sharp-trap', 'Sharp samples, missing mode, improving loss', {
+      short: 'Trapped persistent training collapsed to 0.804/0.128/0.068 while visited-mode samples stayed sharp, and mean data energy cannot rank checkpoints because E is defined up to a constant.',
+      intuition: 'Every cheap EBM metric is blind to exactly the failure that matters: unvisited mass.',
+      trap: 'Certifying an EBM by sample quality or data energy without a mode-coverage or Z-aware measurement.',
+      practice: 'Design a validation that would notice a missing mode before shipping.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('energy-based-models', 'diffusion-link', 'Diffusion is annealed score matching', 'diffusion-basics', {
+      short: 'Diffusion models learn the score of noise-smoothed data at many levels and sample by walking the noise down, sidestepping both Z and training-time chains.',
+      intuition: 'Same energy landscape, barriers smoothed away by noise, restored gradually.',
+      trap: 'Treating diffusion and EBMs as unrelated families rather than two training answers to one partition problem.',
+      practice: 'Map temperature annealing in Langevin sampling to the diffusion noise schedule.',
+    }),
+    linkedSimpleNode('energy-based-models', 'gan-link', 'Avoiding Z by never writing a density', 'gans', {
+      short: 'GANs skip the partition function by training a generator against a discriminator, at the price of mode collapse with no likelihood to notice it: 4/8 modes at 86% precision there, trapped-chain collapse here.',
+      intuition: 'Every generative family pays for Z somewhere: integral, chains, adversary, or bound.',
+      trap: 'Assuming implicit models escape the coverage problem that explicit energies struggle with.',
+      practice: 'State what measurement notices a missing mode in each family.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

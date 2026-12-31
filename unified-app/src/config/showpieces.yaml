@@ -1562,3 +1562,12 @@ meta-learning:
     seed: 20261231
     aspect: 1.7
     seconds: 6
+energy-based-models:
+  title: The energy is easy, the normaliser is the problem, and the barrier is the price
+  caption: "The lesson model's real energy field and real seeded Langevin particles on its exact three-mode mixture (centres and sigma known, only mode logits learned, so the partition function is closed form here and grid-checked; a general neural energy has no such Z, disclosed): 240 chains started inside mode 0 run 200 steps at eps 0.05, T=1 and 93% are still there against a true mode mass of 0.450, because the saddle between modes sits 5.77 nats up, a 321x density valley. Switch to heated: T=4 melts the barrier (mode 0 fraction 0.565) but samples exp(-E/4), not the model. Switch to large step: eps 0.4 mixes by discretisation error, inflating stationary spread from 0.405 to 1.312. Training readouts: exact weights 0.410/0.357/0.232, CD-1 0.294/0.375/0.331, trapped persistent chains collapse to 0.804/0.128/0.068. Motion interpolates exact Langevin snapshots; every number is computed by the lesson model."
+  controls:
+    - { id: view, type: choice, label: Langevin regime, value: trapped, options: [{ id: trapped, label: 'eps 0.05, T=1 (trapped)' }, { id: heated, label: 'T=4 (barrier melts)' }, { id: largeStep, label: 'eps 0.4 (mixes by bias)' }] }
+  sim:
+    seed: 20261231
+    aspect: 1.7
+    seconds: 6

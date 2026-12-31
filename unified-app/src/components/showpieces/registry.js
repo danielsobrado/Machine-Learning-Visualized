@@ -93,4 +93,5 @@ export const SHOWPIECE_SIMS = {
   'conditional-random-fields': () => import('./sims/crfLattice.js'),
   'learning-to-rank': () => import('./sims/ltrLists.js'),
   'meta-learning': () => import('./sims/metaAdapt.js'),
+  'energy-based-models': () => import('./sims/energyField.js'),
 };

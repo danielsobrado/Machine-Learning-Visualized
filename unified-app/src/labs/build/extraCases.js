@@ -224,4 +224,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[10, 11], [12, 13, 14]], 0],
     [[[10, 11, 12], [12, 10]], 2],
   ],
+  'energy-based-models--ebm-density-ratio': [
+    [[0, 1], 2.718282],
+    [[2, 0], 0.135335],
+  ],
+  'energy-based-models--ebm-langevin-step': [
+    [[0, 0, 0.04, 1], 0.2],
+    [[2, -1, 0.25, 0], 2.125],
+  ],
+  'energy-based-models--ebm-negative-phase': [
+    [[0.35, 0.2], 0.15],
+    [[0.1, 0.4], -0.3],
+  ],
+  'energy-based-models--ebm-mode-coverage': [
+    [[[0.6, 0.4], [0.5, 0.5]], 0.1],
+    [[[1, 0, 0], [0.45, 0.35, 0.2]], 0.55],
+  ],
 });

@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'density-without-normaliser',
+    lessonIds: ['energy-based-models', 'gans', 'diffusion-basics'],
+    title: 'Generative models and the missing normaliser: estimate it, avoid it, or delete it',
+    left: 'Energy-based models write an unnormalised density exp(-E(x)) and face the partition integral Z: sampling by Langevin dynamics needs only grad E, but likelihood and the training negative phase need model expectations estimated from chains',
+    right: 'GANs avoid Z by never writing a density, training a generator against a discriminator; diffusion models delete Z by learning the score grad log p_sigma at many noise levels with denoising score matching',
+    leftSummary: 'On the seeded three-mode mixture the 5.77-nat barrier traps 93% of Langevin chains in mode 0 for 200 steps, CD-1 training inflates the small mode to 0.331 against truth 0.200, and trapped persistent chains collapse weights to 0.804/0.128/0.068.',
+    rightSummary: 'GAN collapse here covers 4/8 modes at 86% precision with no likelihood to notice; denoising score matching excess loss over the true score is 0.016 at sigma 0.1 and 0.030 at sigma 1.0, with no chains in the training loop at all.',
+    commonMistake: 'Treating sharp samples as coverage in any of the three families, or comparing raw energies across checkpoints when E is defined only up to a constant.',
+    diagnostic: 'Ask what plays the role of Z, which modes the training signal actually visits, and what measurement would notice a missing mode.',
+    glossaryTerms: [],
+  },
+  {
     id: 'meta-init-vs-update-rule',
     lessonIds: ['meta-learning', 'in-context-learning', 'fine-tuning'],
     title: 'Where adaptation is stored: init, update rule, or prompt',
