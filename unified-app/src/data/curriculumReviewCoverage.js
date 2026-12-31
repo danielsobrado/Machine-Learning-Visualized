@@ -62,6 +62,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['causal-discovery'],
   ['survival-analysis'],
   ['recommender-training'],
+  ['speech-audio-models'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

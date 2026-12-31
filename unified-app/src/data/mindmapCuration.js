@@ -218,6 +218,7 @@ export const MINDMAP_CURATIONS = {
     'Which failure is active: retrieval miss, lost-in-middle, compression loss, distractor confusion, or multi-hop failure?',
     'Long context is a strategy space, not just a bigger prompt.',
   ],
+  'speech-audio-models': ['50 tokens a second, then words', 'Trace one 30 ms burst through window, hop and downsampling and count the frames that see it.', 'What evidence did the front end step over?', 'Frame rate is an accuracy decision; WER can exceed 100%.'],
   'omni-multimodal-architectures': [
     'How does each modality become tokens, and how does reasoning turn back into text or speech?',
     'Trace text, image patches, video frames, and audio codec tokens through early fusion, late fusion, and Thinker-Talker paths.',

@@ -1657,3 +1657,115 @@ jev-decision-models:
           return (confidences.length / total) * Math.abs(meanConfidence - accuracy);
         hint: "Compare what the bin claimed with what it delivered, then weight by how much of the data it holds."
         learned: "ECE is the sum of these weighted gaps; a bin can be accurate on winners and still miscalibrated."
+speech-audio-models:
+  recall:
+    - ["Why can a transformer not read raw 16 kHz audio directly?", "One second is 16,000 samples and 30 seconds is 480,000; attention over that length is infeasible, so a front end compresses to frames and encoder tokens first, 50 per second for Whisper."]
+    - ["What do window length and hop each control?", "Window length sets frequency resolution (about 1000/window_ms Hz) at the cost of time smear; hop sets frame rate and how often the front end looks, so a hop wider than a phoneme can step over it."]
+    - ["What happened to the planted 30 ms burst as hop grew?", "At 10 ms hop three frame centres landed inside it; at 40 ms one smeared frame remained and peak log-energy fell from 2.99 to 2.09, about a decade of power."]
+    - ["Why does a CTC repeat label need a blank between occurrences?", "Collapse merges consecutive repeats before deleting blanks, so l l becomes one l; only l blank l survives as ll, which is why greedy decoding drops double letters."]
+    - ["Greedy CTC dropped the double letter here. What did beam search find?", "Exact P(ll) was 0.383 against P(l) 0.098 even though every frame preferred l at 0.60; prefix beam search summing path mass per transcript recovered ll."]
+    - ["How can WER exceed 100%?", "Insertions are unbounded while the denominator is reference length: four hallucinated words after a two-word reference give WER 200%, whereas deleting everything caps at 100%."]
+    - ["What is Whisper's published front end?", "16 kHz audio, 25 ms windows, 10 ms hop, 80 mel bins (128 in large-v3), fixed 30 s windows, and a stride-2 stem halving 3,000 mel frames to 1,500 encoder positions."]
+    - ["How did noise affect measured vowel recognition here?", "Nearest-template matching on planted frames was 100% clean and at 10 dB SNR, 90% at 0 dB and 73% at -5 dB, measured against planted labels."]
+    - ["How many minutes of audio fit a 128k context at 50 tokens/s?", "128000/50 = 2560 seconds, about 42.7 minutes, before any text or image tokens share the context."]
+  path:
+    - ask: A speech front end uses a 40 ms hop to save compute, and short consonants start disappearing from transcripts. What is the mechanism?
+      pick: Frame centres step over short segments, so their evidence is sampled once or never
+      not:
+        - ['The encoder attention span shrinks below the consonant duration in samples', 'Attention span is in tokens; the loss happens earlier, when no frame centre lands inside the segment at all.']
+        - ['Mel bands merge at large hops, so consonant formants blur into vowel bands', 'Hop changes time sampling, not frequency spacing; band merging is the window-length trade-off.']
+      why: 'On this page a 30 ms burst held 3 frame centres at 10 ms hop and 1 at 40 ms, with peak log-energy down from 2.99 to 2.09. Evidence never sampled cannot be recovered by depth.'
+    - ask: Why does greedy CTC decoding systematically drop double letters even when per-frame posteriors are confident?
+      pick: A repeat needs a blank between occurrences, and argmax never emits one
+      not:
+        - ['The blank probability is subtracted from every label before collapse runs', 'Nothing is subtracted; collapse merges consecutive repeats, so a run of confident labels becomes one letter.']
+        - ['Beam search raises label confidence until the second letter passes a threshold', 'Beam search sums path probability per transcript; here P(ll) 0.383 already beat P(l) 0.098 with no threshold involved.']
+      why: 'Collapse merges repeats then deletes blanks. With l at 0.60 every frame, greedy returns one l while exact transcript mass favours ll nearly four to one.'
+    - ask: 'Audio is framed every {hop} ms and the encoder downsamples by {down}. How many encoder tokens does one minute of audio cost?'
+      with: { hop: [10, 20], down: [2, 4] }
+      answer: 60 * 1000 / hop / down
+      digits: 0
+      traps: { '60 * 1000 / hop * down': 'Downsampling divides the frame rate; multiplying prices the stem as if it upsampled time instead of compressing it.', '60 * hop / down': 'That treats the hop as frames per second; frame rate is the reciprocal of hop in seconds, not the hop itself.' }
+      steps: ['Frames per second is 1000 divided by the hop in milliseconds.', 'Divide by the downsampling factor to get encoder tokens per second.', 'Multiply by 60 seconds: the minute costs {= 60 * 1000 / hop / down} tokens.']
+      why: Whisper settings give 50 tokens/s and 3000 tokens a minute; this rate, not the 16 kHz sample rate, is what speech spends in a context window.
+    - ask: A system reports WER 200% on short voice commands but 8% on long dictation, with the same decoder. What is the first diagnosis to check?
+      pick: Insertions on short references inflate the ratio; split S, D and I by length
+      not:
+        - ['The decoder vocabulary is too small for command words, doubling substitutions', 'Substitutions cap at reference length; only insertions can push WER past 100%, so the numerator shape is the clue.']
+        - ['Short clips are padded to 30 s, so silence frames count as reference words', 'Padding adds encoder positions, not reference words; the denominator stays the short transcript.']
+      why: 'Four inserted words on a two-word reference read 200% here. WER comparisons need matched reference lengths and separate S, D, I counts before any model conclusion.'
+    - ask: You must halve speech token cost for an omni model. Which plan protects short phonemes best?
+      pick: Keep the 10 ms hop, raise encoder downsampling, and measure burst errors
+      not:
+        - ['Double the hop to 20 ms, since frames are the only place tokens are spent', 'Doubling hop is exactly what steps over 30 ms segments; downsampling after framing keeps the evidence sampled.']
+        - ['Halve the mel bands, since frequency detail is cheaper than time detail', 'Mel bands price values per frame, not sequence length; token count is set by hop and downsampling.']
+      why: 'Token rate is frames/s divided by downsampling. Raising downsampling preserves front-end sampling of short events while spending context more slowly; verify with short-segment error slices.'
+  build:
+    title: CTC collapse of a frame path
+    task: 'path holds one symbol index per frame, where 0 is blank and other indices refer to alphabet entries offset by one. Return the collapsed transcript string.'
+    fn: collapseTranscript(path, alphabet)
+    example: [[[1, 1, 0, 1, 2], ['l', 'o']], 'llo']
+    more: [[[0, 0, 1], ['a']], [[2, 2, 2], ['a', 'b']]]
+    hints: ['Track the previous symbol; a label is emitted only when it differs from it.', 'Blank emits nothing but still resets what counts as a repeat.']
+    solution: |
+      let out = '';
+      let previous = null;
+      for (const symbol of path) {
+        if (symbol !== 0 && symbol !== previous) out += alphabet[symbol - 1];
+        previous = symbol;
+      }
+      return out;
+  drills:
+    warmups:
+      speech-frames-per-second:
+        task: "Return the frame rate for a front end with the given hop in milliseconds."
+        hint: "A shorter hop looks more often; the rate is a reciprocal, not the hop itself."
+      speech-tokens-per-minute:
+        task: "Return encoder tokens per minute of audio for the given hop in milliseconds and downsampling factor."
+        hint: "Price frames first, then let the encoder stem compress them, then scale to a minute."
+      speech-frequency-resolution:
+        task: "Return the approximate frequency resolution in hertz for the given analysis window in milliseconds."
+        hint: "Longer windows separate closer tones; resolution falls as the window grows."
+      speech-wer-from-counts:
+        task: "Return word error rate from substitution, deletion and insertion counts and the reference word count."
+        hint: "All three error kinds count once each, and the denominator is reference length alone."
+    steps:
+      - title: "Minutes of audio in a context"
+        task: "contextTokens is a token budget and tokensPerSecond is the speech token rate. Return how many minutes of audio fit."
+        fn: "audioMinutes(contextTokens, tokensPerSecond)"
+        example: [[128000, 50], 42.6667]
+        more: [[3000, 50], [6000, 25]]
+        solution: |
+          return contextTokens / tokensPerSecond / 60;
+        hint: "Convert the budget to seconds of audio before converting to minutes."
+        learned: "At Whisper's 50 tokens/s a 128k context holds about 42.7 minutes of audio; token rate is the exchange rate between context and time."
+      - title: "The broken repeat collapse"
+        task: "collapseLabels should merge consecutive duplicate labels in a frame label sequence, where the empty string is blank and blanks are removed but separate repeats. It currently deletes every repeat of a label anywhere. Find and fix the bug."
+        fn: "collapseLabels(labels)"
+        example: [[["l", "l", "", "l"]], "ll"]
+        more: [[["a", "b", "b"]], [["", "", "a"]]]
+        broken: |
+          return [...new Set(labels.filter((label) => label !== ''))].join('');
+        solution: |
+          let out = '';
+          let previous = null;
+          for (const label of labels) {
+            if (label !== '' && label !== previous) out += label;
+            previous = label;
+          }
+          return out;
+        hint: "Only consecutive duplicates merge; a blank between two identical labels keeps both."
+        learned: "This bug is greedy CTC dropping double letters in miniature: repeats separated by blank are two letters, not one."
+      - title: "Frame centres inside a segment"
+        task: "hopMs is the frame hop, windowMs the analysis window, and startMs and endMs bound a planted segment. Frame centres start at half the window and step by the hop. Return how many centres fall inside the segment."
+        fn: "framesInside(hopMs, windowMs, startMs, endMs)"
+        example: [[10, 25, 440, 470], 3]
+        more: [[40, 25, 440, 470], [20, 25, 0, 100]]
+        solution: |
+          let count = 0;
+          for (let centre = windowMs / 2; centre < endMs; centre += hopMs) {
+            if (centre >= startMs) count += 1;
+          }
+          return count;
+        hint: "Step centre by centre from the first frame; count only those within the bounds."
+        learned: "This count is the burst-capture measurement: 3 centres at 10 ms hop, 1 at 40 ms, for the same 30 ms segment."

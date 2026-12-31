@@ -2038,5 +2038,113 @@ return results;`,
   return { index, probability, act, expectedCost: act ? actCost : escalateCost };
 }`,
     explanation: 'The threshold is not magic: it is where expected error cost crosses escalation cost, made explicit.',
-  }
+  },
+  {
+    id: 'speech-frames-per-second',
+    stepLabel: '32.1',
+    group: 'Speech front-end step',
+    title: 'Frame rate from hop',
+    description: 'hopMs is the front-end hop in milliseconds. Return frames per second.',
+    concept: 'Frame rate is the reciprocal of hop: 10 ms gives the 100 frames/s every Whisper-style front end starts from.',
+    objective: 'Convert hop milliseconds to frames per second.',
+    difficulty: 'warmup',
+    starterCode: `function framesPerSecond(hopMs) {
+  // TODO: a shorter hop looks more often; the rate is not the hop.
+  return hopMs;
+}`,
+    solution: `function framesPerSecond(hopMs) {
+  return 1000 / hopMs;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('whisper hop', framesPerSecond(10), 100);
+check('double hop', framesPerSecond(20), 50);
+check('coarse hop', framesPerSecond(40), 25);
+return results;`,
+    hints: ['One second holds 1000 milliseconds; count how many hops fit.'],
+    explanation: 'Doubling the hop halves frames and tokens, and steps over 30 ms phonemes: the trade measured on the lesson page.',
+  },
+  {
+    id: 'speech-tokens-per-minute',
+    stepLabel: '32.2',
+    group: 'Speech front-end step',
+    title: 'Encoder tokens per minute',
+    description: 'hopMs is the hop in milliseconds and downsample is the encoder stem factor. Return tokens per minute of audio.',
+    concept: 'Token rate is frame rate divided by downsampling; Whisper lands at 50/s, 3000 tokens a minute.',
+    objective: 'Price a minute of audio in encoder tokens.',
+    difficulty: 'warmup',
+    starterCode: `function tokensPerMinute(hopMs, downsample) {
+  // TODO: downsampling compresses time; it does not multiply it.
+  return (1000 / hopMs) * downsample * 60;
+}`,
+    solution: `function tokensPerMinute(hopMs, downsample) {
+  return (1000 / hopMs / downsample) * 60;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('whisper', tokensPerMinute(10, 2), 3000);
+check('no stem', tokensPerMinute(10, 1), 6000);
+check('aggressive', tokensPerMinute(40, 4), 375);
+return results;`,
+    hints: ['Frames per second first, then divide by the stem factor, then scale to a minute.'],
+    explanation: 'This is the exchange rate between context windows and minutes of audio in omni models.',
+  },
+  {
+    id: 'speech-frequency-resolution',
+    stepLabel: '32.3',
+    group: 'Speech front-end step',
+    title: 'Frequency resolution from window',
+    description: 'windowMs is the analysis window in milliseconds. Return approximate frequency resolution in hertz.',
+    concept: 'Longer windows separate closer tones: 25 ms resolves about 40 Hz, 5 ms only 200 Hz and merges close formants.',
+    objective: 'Convert window length to frequency resolution.',
+    difficulty: 'warmup',
+    starterCode: `function frequencyResolution(windowMs) {
+  // TODO: longer windows resolve finer detail, not coarser.
+  return windowMs * 10;
+}`,
+    solution: `function frequencyResolution(windowMs) {
+  return 1000 / windowMs;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('standard window', frequencyResolution(25), 40);
+check('short window', frequencyResolution(5), 200);
+check('long window', frequencyResolution(50), 20);
+return results;`,
+    hints: ['Resolution is one cycle over the window duration, in hertz.'],
+    explanation: 'The 5 ms window merged planted 300/420 Hz tones on the page; 25 ms resolved them at valley ratio 0.19.',
+  },
+  {
+    id: 'speech-wer-from-counts',
+    stepLabel: '32.4',
+    group: 'Speech front-end step',
+    title: 'WER from error counts',
+    description: 'substitutions, deletions, insertions and referenceWords are counts. Return word error rate.',
+    concept: 'WER is total edits over reference length; insertions are unbounded, so it can exceed 1.',
+    objective: 'Combine S, D and I over the reference denominator.',
+    difficulty: 'core',
+    starterCode: `function wer(substitutions, deletions, insertions, referenceWords) {
+  // TODO: insertions count too, and the denominator is reference length.
+  return (substitutions + deletions) / referenceWords;
+}`,
+    solution: `function wer(substitutions, deletions, insertions, referenceWords) {
+  return (substitutions + deletions + insertions) / referenceWords;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('one sub in ten', wer(1, 0, 0, 10), 0.1);
+check('hallucinated tail', wer(0, 0, 4, 2), 2);
+check('empty hypothesis', wer(0, 3, 0, 3), 1);
+return results;`,
+    hints: ['A result above 1 is possible and meaningful; do not clamp it.'],
+    explanation: 'Four inserted words on a two-word reference read 200% WER on the lesson page.',
+  },
 ];

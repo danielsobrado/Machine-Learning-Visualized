@@ -36949,6 +36949,85 @@ CONCEPT_MAPS['recommender-training'] = makeTargetedConceptMap('recommender-train
   ],
 });
 
+CONCEPT_MAPS['speech-audio-models'] = makeTargetedConceptMap('speech-audio-models', {
+  short: 'Seeded formant waveform with real STFT and mel filterbank: token-budget accounting, window/hop resolution, exact CTC alignment, greedy vs beam decoding, WER past 100% and measured noise degradation.',
+  intuition: 'A waveform is 16,000 numbers a second; speech models read about 50 tokens a second, and the front end decides what evidence survives the compression.',
+  formula: 'frames/s = 1000/hop_ms; tokens/s = frames/s / downsample; WER = (S + D + I) / reference words',
+  why: 'Frame rate prices speech in every omni context window and decides whether short phonemes exist for the model at all.',
+  trap: 'Greedy CTC returned one l at 0.60 per-frame confidence while exact P(ll) was 0.383 against P(l) 0.098; a hallucinated tail scored 200% WER.',
+  practice: 'Price 10 minutes of audio in tokens at 50/s and predict the fate of a 30 ms consonant at a 40 ms hop.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('speech-audio-models', 'omni-prereq', 'Speech among the token streams', 'omni-multimodal-architectures', {
+      short: 'Omni models price audio beside image and text tokens in one context; the audio rate set here is that price.',
+      intuition: 'Every modality is a token rate plus an encoder; speech is the rate you can compute exactly.',
+      trap: 'Budgeting context in seconds of audio without converting through hop and downsampling.',
+      practice: 'Convert a 128k context into minutes of audio at 50 tokens/s.',
+    }),
+    linkedSimpleNode('speech-audio-models', 'tokenizer-prereq', 'Text tokens the decoder writes', 'tokenizer-bpe', {
+      short: 'A Whisper-style decoder emits BPE tokens, so output cost and spelling behaviour inherit tokenizer fertility.',
+      intuition: 'Input is priced in frames per second, output in subwords per word.',
+      trap: 'Comparing speech systems on latency without the decoder token count per transcript.',
+      practice: 'Estimate decoder steps for a 150-word transcript at fertility 1.3.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('speech-audio-models', 'frontend-mechanism', 'Window, hop and mel bands', {
+      short: 'A 5 ms window merged planted 300/420 Hz tones (valley ratio 1.00); 25 ms resolved them (0.19) but smears a 30 ms burst. Hop 10 ms put 3 frame centres in the burst, 40 ms put 1, with peak log-energy down a decade.',
+      intuition: 'Resolution is a budget spent on one axis or the other; the hop decides whether you look at all.',
+      formula: 'frequency resolution ~ 1000/window_ms Hz; frames/s = 1000/hop_ms',
+      trap: 'Raising the hop for latency and blaming the encoder for missing short consonants.',
+      practice: 'Choose window and hop for separating 100 Hz-apart formants in 20 ms events, and state the compromise.',
+    }),
+    simpleNode('speech-audio-models', 'ctc-mechanism', 'CTC collapse and forward DP', {
+      short: 'Repeats merge unless a blank separates them; transcript probability sums over all collapsing paths by exact DP, verified against brute-force enumeration.',
+      intuition: 'Blank is not silence only: it is the separator that makes double letters representable.',
+      formula: 'P(target) = sum over paths collapsing to target of prod_t p(path_t | frame_t)',
+      trap: 'Per-frame argmax as decoding: it can never emit the blank a repeat requires.',
+      practice: 'Collapse l l blank l o o by hand and state the transcript.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('speech-audio-models', 'budget-intuition', 'Speech is a token rate', {
+      short: 'Whisper front end: 480,000 samples -> 3,000 mel frames -> 1,500 encoder positions per 30 s, 50/s; removing downsampling quadruples attention entries from 2.25M to 9M.',
+      intuition: 'Context windows hold minutes of audio, and the exchange rate is the frame rate.',
+      trap: 'Quoting audio context in hours without the token rate that defines it.',
+      practice: 'Price one hour of audio at 50 and at 6.25 tokens/s.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('speech-audio-models', 'wer-code', 'WER as edit distance', {
+      short: 'Substitutions, deletions and insertions from one optimal alignment; insertions unbounded, so 4 inserted words on a 2-word reference read WER 200%.',
+      intuition: 'The denominator is reference length, so short clips inflate every error.',
+      code: 'wer = (S + D + I) / len(reference)',
+      trap: 'Averaging WER over clips of wildly different lengths and calling it system quality.',
+      practice: 'Compute WER for one substitution and two insertions over eight reference words.',
+    }),
+  ],
+  traps: [
+    simpleNode('speech-audio-models', 'noise-trap', 'Noise degradation is measured, not asserted', {
+      short: 'Nearest-template vowel matching on planted frames: 100% clean and at 10 dB SNR, 90% at 0 dB, 73% at -5 dB.',
+      intuition: 'Features degrade gracefully, then quickly, where formants are closest.',
+      trap: 'Reporting clean-condition accuracy as field performance.',
+      practice: 'State which SNR regime your deployment actually records in.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('speech-audio-models', 'transformer-link', 'Encoder-decoder alignment', 'transformer', {
+      short: 'Whisper-style models replace CTC path summation with cross-attention alignment and autoregressive text decoding.',
+      intuition: 'CTC aligns by construction; attention aligns by learning, and brings a language prior with it.',
+      trap: 'Expecting exact alignment probabilities from an attention decoder.',
+      practice: 'Name one failure each alignment style makes that the other does not.',
+    }),
+    linkedSimpleNode('speech-audio-models', 'omni-link', 'Real-time speech in omni systems', 'omni-multimodal-architectures', {
+      short: 'Streaming speech spends the same token budget under a latency deadline, which pushes hop and chunk size against short-phoneme evidence.',
+      intuition: 'Latency, token rate and consonant survival are one three-way trade.',
+      trap: 'Tuning chunk size for latency without re-measuring short-segment errors.',
+      practice: 'Design a streaming front end and state its tokens/s and worst-case phoneme loss.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

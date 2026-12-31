@@ -96,4 +96,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[[2, 4], [4, 8]]], [3, 6]],
     [[[[1, 1, 1]]], [1, 1, 1]],
   ],
+  'speech-audio-models--speech-frames-per-second': [
+    [[5], 200],
+    [[25], 40],
+  ],
+  'speech-audio-models--speech-tokens-per-minute': [
+    [[20, 2], 1500],
+    [[10, 4], 1500],
+  ],
+  'speech-audio-models--speech-frequency-resolution': [
+    [[10], 100],
+    [[40], 25],
+  ],
+  'speech-audio-models--speech-wer-from-counts': [
+    [[1, 1, 1, 6], 0.5],
+    [[0, 0, 0, 5], 0],
+  ],
 });

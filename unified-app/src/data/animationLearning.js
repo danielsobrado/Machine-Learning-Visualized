@@ -168,6 +168,7 @@ const EQUATION_OVERRIDES = {
   'time-series-forecasting-track': '\\hat{y}_{t+h}=f(y_t,y_{t-1},season(t),x_t),\\quad train[0:t]\\rightarrow test[t+1:t+h]',
   'recommender-systems-ranking-track': 'score(u,i)=p_u^Tq_i,\\quad DCG=\\sum_{r=1}^{K}\\frac{2^{rel_r}-1}{\\log_2(r+1)}',
   'recommender-training': 'P(\\text{click})=P(\\text{exposed}\\mid z_i)\\,\\sigma(p_u^Tq_i),\\quad \\text{logQ: } s_{ui}-\\log q_i',
+  'speech-audio-models': '\\text{frames/s}=1000/\\text{hop}_{ms},\\quad \\text{tokens/s}=\\text{frames/s}/\\text{downsample},\\quad \\text{WER}=(S+D+I)/N_{ref}',
   'ml-security-robustness-track': 'x\\prime=x+\\varepsilon\\,\\mathrm{sign}(\\nabla_x\\mathcal{L}),\\quad R_{\\mathrm{cert}}=\\sigma\\Phi^{-1}(p_A)',
   'efficient-inference-compression-track': 'T_{decode}\\ge\\frac{W+B\\cdot C\\cdot kv/token}{BW},\\quad \\mathrm{RMS}_{quant}=\\frac{1}{2^{bits}-1}',
   'data-engineering-for-ml-track': '\\text{event\\_time}\\in(t-24h,t],\\ \\text{available\\_at}\\le t',
@@ -432,6 +433,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move the exposure-bias slider and watch the naive trainer concentrate on popular items while the exposed-only trainer stays honest.',
     'Mistake to avoid: expecting logQ correction to debias exposure; it recovers the logged distribution, bias included, and offline NDCG on logged clicks will applaud it.',
     'Check understanding by predicting which negative definition leaves a score slope on popularity, and which way logQ moves popular share here.',
+  ),
+  'speech-audio-models': cardSet(
+    'Speech models never read the waveform: a front end turns 16,000 samples a second into frames, mel bands and finally about 50 encoder tokens a second, and every later stage lives inside that budget.',
+    'Think of the front end as a sampling decision about evidence: window sets frequency resolution, hop sets how often you look, downsampling sets the token price.',
+    'At a 10 ms hop three frame centres landed in the planted 30 ms burst; at 40 ms one smeared frame remained and peak burst log-energy fell from 2.99 to 2.09, while greedy CTC dropped a double letter beam search kept at probability 0.383.',
+    'Drag the hop slider and watch the burst thin out, then price the same clip in context minutes at each frame rate.',
+    'Mistake to avoid: treating WER as a bounded percentage or greedy per-frame argmax as decoding; insertions push WER past 100% and repeats need a blank greedy never emits.',
+    'Check understanding by pricing 10 minutes of audio in tokens at 50/s, and predicting what a 40 ms hop does to a 30 ms consonant.',
   ),
   'ml-security-robustness-track': cardSet(
     'ML security keeps a model reliable when an attacker chooses inputs, training data, or queries on purpose.',

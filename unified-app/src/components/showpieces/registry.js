@@ -85,4 +85,5 @@ export const SHOWPIECE_SIMS = {
   'causal-discovery': () => import('./sims/equivalenceClass.js'),
   'survival-analysis': () => import('./sims/censoredSteps.js'),
   'recommender-training': () => import('./sims/exposureEmbeddings.js'),
+  'speech-audio-models': () => import('./sims/melFrames.js'),
 };

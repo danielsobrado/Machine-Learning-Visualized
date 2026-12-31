@@ -38,6 +38,7 @@ import {
   RotateCcw,
   GitMerge,
   ShieldCheck,
+  AudioLines,
   ScatterChart,
   Search,
   Scale,
@@ -214,6 +215,12 @@ export const categories = [
         name: 'Multimodal and Omni Models',
         icon: Image,
         description: 'How frontier systems turn text, images, video, and audio into shared reasoning and real-time speech',
+      },
+      {
+        id: 'speech-audio-models',
+        name: 'Speech and Audio: 16,000 Samples In, 50 Tokens a Second Out',
+        icon: AudioLines,
+        description: 'Seeded formant waveform with real STFT and mel filterbank: frame-rate and token-budget accounting, window/hop resolution trade-offs, exact CTC alignment with greedy dropping a repeat beam search keeps, WER past 100%, and measured noise degradation',
       },
       {
         id: 'diffusion-language-models',
@@ -643,6 +650,7 @@ export const curriculumTracks = [
       'test-time-compute-thinking-budgets',
       'long-context-frontier-models',
       'omni-multimodal-architectures',
+      'speech-audio-models',
       'diffusion-language-models',
       'efficient-llm-serving',
       'tool-using-reasoning-models',
@@ -1863,6 +1871,19 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'Multimodal models are not just LLMs with images; omni systems are multi-stream token pipelines with modality encoders, fusion strategies, grounding mechanisms, speech decoders, and latency constraints.',
   },
+  'speech-audio-models': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['omni-multimodal-architectures', 'tokenizer-bpe', 'transformer'],
+    learningObjectives: [
+      'Price speech in tokens: sample rate to frames to encoder positions to context minutes',
+      'State the window/hop resolution trade-off and measure a short phoneme being stepped over',
+      'Compute CTC collapse and forward probability exactly, including why repeats need blanks',
+      'Explain greedy versus beam decoding on planted emissions where greedy drops a double letter',
+      'Decompose WER into substitutions, deletions and insertions and say why it can exceed 100%',
+    ],
+    commonMisconception: 'WER is a bounded error percentage and confident per-frame posteriors decode themselves: here a hallucinated tail on a two-word reference scored 200% WER, and greedy CTC returned one l at 0.60 per-frame confidence while exact P(ll) was 0.383 against P(l) 0.098.',
+  },
   'diffusion-language-models': {
     difficulty: 'advanced',
     estimatedMinutes: 60,
@@ -2606,7 +2627,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   'neural-network': [
     'relu', 'leaky-relu', 'neural-network', 'computation-graph-backprop',
     'conv2d', 'max-pooling', 'conv-relu', 'dropout-batchnorm', 'graph-neural-networks', 'contrastive-learning',
-    'multimodal-llm', 'omni-multimodal-architectures',
+    'multimodal-llm', 'omni-multimodal-architectures', 'speech-audio-models',
   ],
   attention: [
     'attention-mechanism', 'self-attention', 'attention-masks', 'transformer',

@@ -359,6 +359,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'test-time-compute-thinking-budgets': { source: 'frontier', groups: ['Budget split'] },
   'long-context-frontier-models': { source: 'frontier', groups: ['Linear seq scaling'] },
   'omni-multimodal-architectures': { source: 'frontier', groups: ['Weighted fuse'] },
+  'speech-audio-models': { source: 'frontier', groups: ['Speech front-end step'] },
   'diffusion-language-models': { source: 'frontier', groups: ['Mask ratio'] },
   'efficient-llm-serving': { source: 'frontier', groups: ['Continuous batching'] },
   'frontier-evaluation-safety': { source: 'eval', groups: ['Pass@k'] },

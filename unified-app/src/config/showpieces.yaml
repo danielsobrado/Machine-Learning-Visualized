@@ -1484,3 +1484,13 @@ recommender-training:
     seed: 11
     aspect: 1.7
     seconds: 6
+speech-audio-models:
+  title: 16,000 samples in, 50 tokens a second out
+  caption: "The lesson model's real log-mel spectrogram of a seeded synthetic waveform (formant vowels a-i-u-a-e, one planted 30 ms burst, 16 kHz, 25 ms Hann window, 24-band toy mel filterbank; Whisper uses 80 bands). At the shipped 10 ms hop and 20 dB SNR, three frame centres land inside the burst, the encoder budget after x2 downsampling is 50 tokens a second, and vowel template matching reads 100%. Raise the hop to 40 ms and one smeared frame centre remains in the burst with peak log-energy down from 2.99 to 2.09, while tokens fall to 12.5 a second: frame rate is an accuracy decision disguised as a compute decision. Columns reveal left to right; the reveal is playback, not a model process, and this is not a trained recogniser."
+  controls:
+    - { id: hopMs, type: choice, label: Hop, value: 10, options: [{ id: 10, label: '10 ms' }, { id: 20, label: '20 ms' }, { id: 40, label: '40 ms' }] }
+    - { id: snrDb, type: choice, label: Noise SNR, value: 20, options: [{ id: 20, label: '20 dB' }, { id: 0, label: '0 dB' }, { id: -5, label: '-5 dB' }] }
+  sim:
+    seed: 17
+    aspect: 1.7
+    seconds: 6

@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'ctc-alignment-vs-attention-decoding',
+    lessonIds: ['speech-audio-models', 'omni-multimodal-architectures', 'tokenizer-bpe', 'transformer'],
+    title: 'CTC alignment vs attention encoder-decoder speech recognition',
+    left: 'CTC: per-frame label-or-blank emissions, transcript probability summed over all collapsing paths, monotonic alignment built into the loss',
+    right: 'Whisper-style encoder-decoder: cross-attention learns alignment while a text decoder writes BPE tokens autoregressively with language-model context',
+    leftSummary: 'On planted emissions every frame preferred l at 0.60, yet exact P(ll) was 0.383 against P(l) 0.098 and greedy decoding dropped the repeat; prefix beam search tracking blank-ending mass recovered it. CTC is streaming-friendly and alignment-exact, but conditionally independent per frame, so it leans on an external language model.',
+    rightSummary: 'The decoder brings text priors, punctuation, language identification and translation in one model, priced at 50 encoder tokens a second for Whisper. The cost is autoregressive latency, hallucinated tails that push WER past 100% on short references, and alignment you cannot read off exactly.',
+    commonMistake: 'Comparing the two on WER alone without S/D/I splits, reference-length matching, latency, or the frame-rate budget: a lower WER bought with insertions on short clips or a 4x token rate is a different system, not a better one.',
+    diagnostic: 'Ask the token rate, the hop relative to the shortest phoneme, whether decoding sums path mass or votes per frame, and which of substitutions, deletions and insertions moved.',
+    glossaryTerms: [],
+  },
+  {
     id: 'negative-definition-vs-architecture',
     lessonIds: ['recommender-training', 'recommender-systems-ranking-track', 'embeddings', 'contrastive-learning'],
     title: 'Negative definition vs model architecture in recommender training',

@@ -72,6 +72,7 @@ const animationRegistry = {
   'test-time-compute-thinking-budgets': lazy(() => import('./test-time-compute-thinking-budgets')),
   'long-context-frontier-models': lazy(() => import('./long-context-frontier-models')),
   'omni-multimodal-architectures': lazy(() => import('./omni-multimodal-architectures')),
+  'speech-audio-models': lazy(() => import('./speech-audio-models')),
   'diffusion-language-models': lazy(() => import('./diffusion-language-models')),
   'efficient-llm-serving': lazy(() => import('./efficient-llm-serving')),
   'frontier-evaluation-safety': lazy(() => import('./frontier-evaluation-safety')),
