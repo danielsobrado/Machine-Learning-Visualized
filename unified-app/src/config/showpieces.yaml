@@ -1419,3 +1419,13 @@ hyperparameter-search:
     seed: 13
     aspect: 1.7
     seconds: 6
+spectral-clustering:
+  title: Cut the graph, not the space
+  caption: "Planted moons or rings coloured by ground truth (mint and rose) morph into their spectral embedding, the first two graph-Laplacian eigenvectors with Ng-Jordan-Weiss row normalisation, computed exactly on the lesson toy (80 points per group, seed 7, no trained model). At the shipped sigma 0.15 the communities separate into arcs and spectral ARI against planted truth is 1.00, where k-means on the raw points gets 0.37 on moons and 0.01 on rings. Drag sigma up toward 1 and the affinity graph merges into one community: the embedding collapses back toward the raw shape and ARI falls toward chance, gold rings marking mislabelled points. The right strip shows the smallest Laplacian eigenvalues; near-zero pile-up means fragmentation, not many clusters."
+  controls:
+    - { id: sigma, type: range, label: RBF bandwidth sigma, min: 0.04, max: 1, step: 0.01, value: 0.15, digits: 2 }
+    - { id: dataset, type: choice, label: Dataset, value: moons, options: [{ id: moons, label: Moons }, { id: rings, label: Rings }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

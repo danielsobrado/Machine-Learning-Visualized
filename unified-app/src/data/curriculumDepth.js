@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'graph-cut-vs-centres-density',
+    lessonIds: ['spectral-clustering', 'k-means', 'dbscan'],
+    title: 'Communities in a graph vs centres and density',
+    left: 'Spectral clustering: embed by Laplacian eigenvectors, then let k-means split the embedding',
+    right: 'K-means assumes equal spheres; DBSCAN assumes one density scale separates cluster from noise',
+    leftSummary: 'At sigma 0.15 spectral scores ARI 1.00 on planted moons and rings, and the relative eigengap names the planted k on all three toys, because connectivity, not shape, defines the groups.',
+    rightSummary: 'K-means gets 0.37 on moons and 0.01 on rings at any centre placement; DBSCAN solves the moons but fragments the sparse outer ring to 0.72, while on plain blobs all three sit near 0.98.',
+    commonMistake: 'Treating spectral as parameter-free: sigma 0.04 fragments rings into 12 components and sigma 0.3 collapses them to ARI 0.03, so the graph prior replaces the shape prior rather than removing priors.',
+    diagnostic: 'Ask what sigma or neighbour count defines connected, how many components and near-zero eigenvalues the graph has, and whether the eigengap survives a sigma sweep.',
+    glossaryTerms: [],
+  },
+  {
     id: 'search-vs-selection',
     lessonIds: ['hyperparameter-search', 'cross-validation', 'overfitting'],
     title: 'Finding a good config vs believing its score',

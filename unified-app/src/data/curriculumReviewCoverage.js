@@ -55,6 +55,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['offline-rl'],
   ['federated-learning'],
   ['hyperparameter-search'],
+  ['spectral-clustering'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

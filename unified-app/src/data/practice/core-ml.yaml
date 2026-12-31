@@ -2472,3 +2472,108 @@ hyperparameter-search:
           return Math.max(0, reported - heldOut);
         hint: "Fresh data prices the winner; the gap to the reported maximum is the bias estimate."
         learned: "Held-out re-evaluation removes inflation in expectation, but not the regret of having picked a lucky config."
+spectral-clustering:
+  recall:
+    - ["What does spectral clustering embed points with?", "The smallest eigenvectors of a graph Laplacian built from pairwise affinities; rows of that eigenvector matrix are the new coordinates, clustered by ordinary k-means."]
+    - ["Why the smallest Laplacian eigenvectors?", "They are the smoothest functions on the graph, near-constant inside a community and jumping across weak cuts, so communities become separated blobs in the embedding."]
+    - ["What does the multiplicity of eigenvalue zero count?", "The number of connected components of the graph, exactly; a pile of near-zero eigenvalues means the graph fragmented, not that it found many clusters."]
+    - ["What is sigma in spectral clustering?", "The RBF bandwidth defining what counts as connected, in the units of the features; too small fragments the graph, too large merges it into one community."]
+    - ["How does a kNN graph differ from a full RBF graph?", "Only nearest-neighbour edges survive, adapting to varying density and scaling to large n, but neighbour count becomes the fragment-versus-merge dial instead of sigma."]
+    - ["What does Ng-Jordan-Weiss row normalisation do?", "It projects each embedding row onto the unit sphere so k-means compares direction rather than magnitude, rescuing low-degree points that shrink toward the origin."]
+    - ["When does the unnormalized Laplacian fail?", "When degrees vary wildly, as at tiny sigma here, where high-degree points dominate its eigenvectors and ARI collapses near zero while the normalized version stays perfect."]
+    - ["What is the relative eigengap heuristic?", "Suggested k maximises the ratio of successive Laplacian eigenvalues from k of 2 up; it picks planted k at sane sigma and misleads once the graph fragments or merges."]
+    - ["Why can spectral clustering beat k-means and DBSCAN on rings?", "Connectivity defines the groups: k-means centres cannot represent a ring (ARI 0.01 here) and one density scale fragments the sparse outer ring (0.72), while the graph embedding separates both rings perfectly."]
+  path:
+    - ask: Two interleaved moons defeat k-means at every centre placement, yet spectral clustering separates them perfectly. What changed?
+      pick: The coordinates changed to Laplacian eigenvector space, where each moon is a near-constant community and k-means can split blobs
+      not:
+        - ['The distance metric changed to one where crescents become spherical in the original feature space', 'No metric on raw coordinates does that here; the embedding is built from graph connectivity, not a reweighted distance.']
+        - ['More restarts of Lloyd iterations escaped the local optimum that trapped ordinary k-means on the moons', 'K-means on moons is not trapped; its best inertia solution genuinely cuts across both moons, scoring ARI 0.37.']
+      why: Spectral clustering is a change of coordinates, not a better optimiser. Affinity edges make each moon a community, the smallest Laplacian eigenvectors are near-constant per community, and ordinary k-means then finishes in embedding space at ARI 1.00.
+    - ask: Why do the smallest Laplacian eigenvectors, rather than the largest, carry the cluster structure?
+      pick: Small eigenvalue means the function varies little across heavy edges, so it is near-constant inside communities and jumps only across weak cuts
+      not:
+        - ['Large eigenvalues correspond to high-variance directions, and cluster structure is always the highest-variance signal present', 'That is PCA reasoning; Laplacian eigenvalue measures roughness on the graph, and the roughest modes are local noise, not communities.']
+        - ['The smallest eigenvectors are the ones k-means initialisation can reach from the raw data without extra restarts', 'K-means runs after embedding with its own restarts; eigenvector order is about graph smoothness, not optimiser reach.']
+      why: Eigenvalue zero is the constant function on a connected graph. The next modes are the smoothest non-constant functions, which is exactly a soft community indicator; multiplicity of zero counts connected components.
+    - ask: 'Two points are distance {d} apart and the RBF bandwidth is {s}. What affinity weight joins them?'
+      with: { d: [0.3, 0.45, 0.2], s: [0.15, 0.3] }
+      answer: exp(-(d ^ 2) / (2 * s ^ 2))
+      digits: 4
+      traps: { 'exp(-d / s)': 'That decays with distance, not squared distance; the Gaussian kernel squares the scaled distance.', 'exp(-(d ^ 2) / (s ^ 2))': 'Missing the factor of two in the denominator, which over-shrinks every weight.' }
+      steps: ['Scale the distance by the bandwidth: {= d / s} bandwidths apart.', 'Square it and halve: the exponent is {= (d ^ 2) / (2 * s ^ 2)}.', 'The weight is exp of minus that: {= exp(-(d ^ 2) / (2 * s ^ 2))}.']
+    - ask: On rings, sigma 0.04 gives 12 graph components and ARI 0.37, sigma 0.15 gives ARI 1.00, sigma 1 gives ARI near 0. What is the sound diagnosis?
+      pick: Small sigma fragmented the graph into components and large sigma merged it into one community; the working band is where connectivity matches the planted groups
+      not:
+        - ['The eigensolver failed to converge at extreme sigma, so the embeddings at both ends are numerical artefacts', 'The Jacobi solver residuals are pinned by tests; near-zero eigenvalue pile-up at small sigma is the exact signature of fragmentation.']
+        - ['Rings need a larger k at extreme sigma, and the eigengap suggestion of 6 at sigma 0.04 is the true cluster count', 'The eigengap misleads exactly when the graph is fragmented; 12 components is a broken graph, not twelve clusters.']
+      why: Sigma is a connectivity prior. Too small and each ring shatters into components whose zero eigenvalues pile up; too large and cross-ring edges let angular modes beat ring separation. Components and spectrum diagnose which end you fell off.
+    - ask: You must cluster curved manifolds of varying density at large n, choose k, and defend the result. What is the sound plan?
+      pick: Scale features, use a kNN graph, sweep neighbour count and sigma checking components and eigengap stability, then cluster the normalized embedding
+      not:
+        - ['Use the full RBF graph with a default sigma, read k off one eigengap, and report the labels without a stability check', 'Full graphs are quadratic in n, default sigma does not survive rescaling, and one eigengap can name the right k while clusters are wrong.']
+        - ['Run k-means with many restarts and pick the lowest inertia, since curved shape only creates local optima', 'On rings the global k-means optimum itself scores ARI 0.01; restarts optimise the wrong objective more reliably.']
+      why: 'Each choice prices a measured failure: scaling sets sigma units, kNN adapts to density and scale, component counts expose fragmentation, eigengap stability across the sweep separates signal from heuristic luck, and NJW normalisation handles degree variation.'
+  build:
+    title: Diagnose a spectral run
+    task: 'values holds Laplacian eigenvalues in ascending order and components the graph component count. If components is at least four, the graph is fragmented: return zero and the word fragmented as a two-element array. Otherwise find the candidate cluster count, at least two and at most six, whose relative eigengap, the ratio of the eigenvalue just after the cut to the one just before it, is largest, first one on ties, and return that count with the word ok.'
+    fn: diagnoseSpectral(values, components)
+    example: [[[0, 0.0005, 0.0153, 0.0157, 0.0367, 0.0613, 0.09], 1], [2, 'ok']]
+    more: [[[0, 0.001, 0.002, 0.06, 0.07, 0.09, 0.12], 1], [[0, 0, 0, 0, 0.01, 0.02, 0.03], 12]]
+    hints: ['Check fragmentation before trusting any eigengap.', 'Compare ratios of neighbouring eigenvalues, starting from the second candidate count.']
+    solution: |
+      if (components >= 4) return [0, 'fragmented'];
+      let bestK = 2;
+      let bestRatio = -1;
+      for (let k = 2; k <= 6 && k < values.length; k += 1) {
+        const ratio = values[k] / Math.max(values[k - 1], 1e-12);
+        if (ratio > bestRatio) { bestRatio = ratio; bestK = k; }
+      }
+      return [bestK, 'ok'];
+  drills:
+    warmups:
+      spectral-affinity:
+        task: "Return the affinity weight for a pair at the given distance and bandwidth."
+        hint: "Decay with squared distance, scaled by the bandwidth."
+      spectral-degree:
+        task: "Return the degree of a point from its affinity row."
+        hint: "Total edge mass, including the zero self-weight."
+      spectral-row-norm:
+        task: "Return an embedding row scaled to unit length, zero row unchanged."
+        hint: "Direction on the sphere, not magnitude."
+      spectral-eigengap:
+        task: "Return the relative eigengap at candidate count k from ascending eigenvalues."
+        hint: "A ratio of neighbouring eigenvalues, not a difference."
+    steps:
+      - title: "Affinity from coordinates"
+        task: "a and b are two-dimensional points and sigma the bandwidth. Return their affinity weight."
+        fn: "affinityBetween(a, b, sigma)"
+        example: [[[0, 0], [0.3, 0.4], 0.25], 0.1353]
+        more: [[[1, 1], [1, 1], 0.15], [[0, 0], [0, 0.15], 0.15]]
+        solution: |
+          const d2 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+          return Math.exp(-d2 / (2 * sigma * sigma));
+        hint: "Squared distance first, then the Gaussian decay."
+        learned: "Sigma lives in feature units: rescale the data without rescaling sigma and every weight changes."
+      - title: "The broken Laplacian: degree sign flipped"
+        task: "laplacianEntry should return one entry of the unnormalized graph Laplacian from the affinity matrix W and indices i and j. Clusters are coming out as the roughest modes instead of communities. Find and fix the bug."
+        fn: "laplacianEntry(W, i, j)"
+        example: [[[[0, 0.5, 0.25], [0.5, 0, 1], [0.25, 1, 0]], 0, 0], 0.75]
+        more: [[[[0, 0.5, 0.25], [0.5, 0, 1], [0.25, 1, 0]], 0, 1], [[[0, 2], [2, 0]], 1, 1]]
+        broken: |
+          if (i === j) return -W[i].reduce((s, v) => s + v, 0);
+          return W[i][j];
+        solution: |
+          if (i === j) return W[i].reduce((s, v) => s + v, 0);
+          return -W[i][j];
+        hint: "Rows of a Laplacian sum to zero; check which sign each part needs."
+        learned: "Flipping both signs negates the spectrum, so smallest eigenvectors become the roughest modes and communities vanish."
+      - title: "Count components from the spectrum"
+        task: "values holds Laplacian eigenvalues in ascending order. Return how many are effectively zero, within a tolerance of one millionth."
+        fn: "zeroMultiplicity(values)"
+        example: [[[0, 0, 0.4, 1.2]], 2]
+        more: [[[0, 0.001, 0.02]], [[0, 0, 0, 0, 0.5]]]
+        solution: |
+          return values.filter((v) => Math.abs(v) < 1e-6).length;
+        hint: "That count is a graph property, not a cluster count to celebrate."
+        learned: "Zero-eigenvalue multiplicity equals connected components; a pile-up diagnoses a fragmented graph."

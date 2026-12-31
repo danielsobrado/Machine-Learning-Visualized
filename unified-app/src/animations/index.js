@@ -123,6 +123,7 @@ const animationRegistry = {
   'overfitting': lazy(() => import('./overfitting')),
   'k-means': lazy(() => import('./k-means')),
   dbscan: lazy(() => import('./dbscan')),
+  'spectral-clustering': lazy(() => import('./spectral-clustering')),
   'gaussian-processes': lazy(() => import('./gaussian-processes')),
   'em-gaussian-mixtures': lazy(() => import('./em-gaussian-mixtures')),
   'graph-neural-networks': lazy(() => import('./graph-neural-networks')),

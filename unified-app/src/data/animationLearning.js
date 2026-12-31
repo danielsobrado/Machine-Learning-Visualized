@@ -135,6 +135,7 @@ const EQUATION_OVERRIDES = {
   'cosine-similarity': '\\cos(\\theta)=\\frac{u\\cdot v}{\\lVert u\\rVert\\lVert v\\rVert}',
   pca: 'X_c^TX_c v_i=\\lambda_i v_i',
   dbscan: '\\text{core}(p)\\iff |N_{\\varepsilon}(p)|\\ge\\text{minPts},\\quad \\text{noise}=-1',
+  'spectral-clustering': 'W_{ij}=e^{-\\|x_i-x_j\\|^2/2\\sigma^2},\\quad L_{sym}=I-D^{-1/2}WD^{-1/2},\\quad \\text{embed}=\\text{rows of }k\\text{ smallest eigenvectors}',
   'contrastive-learning': '\\mathcal{L}=-\\log\\frac{e^{\\operatorname{sim}(z,z^+)/\\tau}}{\\sum_j e^{\\operatorname{sim}(z,z_j)/\\tau}},\\quad I\\ge\\log K-\\mathcal{L}',
   'state-space-models': 'h_t=\\bar A h_{t-1}+\\bar B x_t,\\quad \\bar A=e^{\\Delta A},\\quad \\bar B=A^{-1}(\\bar A-I)B,\\quad K_j=C\\bar A^j\\bar B',
   'graph-neural-networks': 'H^{(l+1)}=\\sigma(\\tilde D^{-1/2}\\tilde A\\tilde D^{-1/2}H^{(l)}W^{(l)}),\\quad E(H)=\\frac{1}{|E|}\\sum_{(i,j)\\in E}\\|h_i-h_j\\|^2',
@@ -713,6 +714,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Manipulate correlation, noise, and component count to see how projection changes reconstruction.',
     'Mistake to avoid: PCA does not use labels, so high variance is not automatically predictive signal.',
     'Check understanding by explaining why the blue PC1 axis changes when the cloud rotates.',
+  ),
+  'spectral-clustering': cardSet(
+    'Spectral clustering embeds points by the smallest eigenvectors of a graph Laplacian, turning communities into blobs that k-means can split.',
+    'Think of cutting a net: clusters are regions joined by many strong threads and separated by few weak ones, whatever shape they make in space.',
+    'Affinity decays with squared distance over 2 sigma squared; the normalized Laplacian is I minus D^-1/2 W D^-1/2; NJW row-normalises the eigenvector embedding onto the unit sphere.',
+    'Move sigma, k and the kNN count on moons, rings and blobs, watching ARI against k-means and DBSCAN, the spectrum, components and the eigengap suggestion.',
+    'Mistake to avoid: trusting a default sigma across scales, or reading many near-zero eigenvalues as many clusters instead of a fragmented graph.',
+    'Check understanding by predicting components and ARI on rings at sigma 0.04 versus 0.15 versus 1 before moving the slider.',
   ),
   dbscan: cardSet(
     'DBSCAN groups points by density: core points seed clusters, chains of core points grow them, and sparse points are noise.',

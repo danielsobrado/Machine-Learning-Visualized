@@ -30323,6 +30323,79 @@ CONCEPT_MAPS['hyperparameter-search'] = makeTargetedConceptMap('hyperparameter-s
   ],
 });
 
+CONCEPT_MAPS['spectral-clustering'] = makeTargetedConceptMap('spectral-clustering', {
+  short: 'Embed by the smallest Laplacian eigenvectors of an affinity graph so communities become blobs, then cluster the embedding; sigma and graph choice are the priors.',
+  intuition: 'Cutting a net where threads are weakest: shape stops mattering, connectivity decides.',
+  formula: 'W_ij = exp(-||x_i-x_j||^2 / 2 sigma^2); L_sym = I - D^-1/2 W D^-1/2; embed with k smallest eigenvectors',
+  why: 'Moons, rings and manifolds defeat centroids and single density scales; graph communities are the more general notion of cluster.',
+  trap: 'Many near-zero eigenvalues mean many clusters: they count connected components of a fragmented graph.',
+  practice: 'Predict components and ARI on rings at sigma 0.04, 0.15 and 1.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('spectral-clustering', 'kmeans-prereq', 'K-means finishes the job', 'k-means', {
+      short: 'Spectral clustering ends with ordinary k-means, but in eigenvector coordinates where communities are blobs.',
+      intuition: 'Change the coordinates until the simple algorithm is right.',
+      trap: 'Calling spectral an alternative to k-means rather than a preprocessing of geometry.',
+      practice: 'Say why k-means ARI 0.01 on rings becomes 1.00 after embedding.',
+    }),
+    linkedSimpleNode('spectral-clustering', 'dbscan-prereq', 'Density versus connectivity', 'dbscan', {
+      short: 'DBSCAN chains through dense regions and fragments the sparse outer ring here; the graph embedding uses relative connectivity instead.',
+      intuition: 'One eps is a density prior; one sigma is a connectivity prior.',
+      trap: 'Assuming either method discovers cluster count for free.',
+      practice: 'Compare DBSCAN 0.72 on rings with spectral 1.00 at shipped settings.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('spectral-clustering', 'laplacian-embedding', 'Smoothest functions on the graph', {
+      short: 'Smallest Laplacian eigenvectors are near-constant inside a community and jump across weak cuts, so embedding rows cluster by community.',
+      intuition: 'Eigenvalue measures roughness: how much the function varies across heavy edges.',
+      formula: 'minimise f^T L f subject to ||f|| = 1 gives the Fiedler vector',
+      trap: 'Using the largest eigenvectors, which encode the roughest, most local variation.',
+      practice: 'Explain why eigenvalue 0 has the constant eigenvector on a connected graph.',
+    }),
+    simpleNode('spectral-clustering', 'njw-normalisation', 'Normalized Laplacian and the unit sphere', {
+      short: 'NJW row-normalisation rescues fragmented graphs: at sigma 0.03 normalized ARI is 1.00 on moons and rings where unnormalized collapses near 0.',
+      intuition: 'Relative connectivity matters, not raw edge mass; direction on the sphere, not magnitude.',
+      formula: 'L_sym = I - D^-1/2 W D^-1/2, then divide each embedding row by its norm',
+      trap: 'Skipping row normalisation and letting low-degree points shrink to the origin.',
+      practice: 'Predict which Laplacian wins when degrees vary by orders of magnitude.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('spectral-clustering', 'eigengap-intuition', 'Relative eigengap suggests k', {
+      short: 'Successive eigenvalue ratios pick planted k at shipped settings: 31x moons, 3.4x rings, about 620x blobs.',
+      intuition: 'A jump in roughness means the next mode cuts inside communities instead of between them.',
+      trap: 'Absolute gaps grow along this spectrum, and the heuristic names k = 6 on fragmented rings.',
+      practice: 'Check whether the suggested k survives a sigma sweep before believing it.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('spectral-clustering', 'affinity-code', 'Affinity from distance and sigma', {
+      short: 'RBF weights decay with squared distance; doubling feature scale at fixed sigma is halving sigma in effect.',
+      intuition: 'Sigma is the length scale of connected, in the units of the features.',
+      code: 'w = exp(-dist2 / (2 * sigma * sigma))',
+      trap: 'Reusing sigma after rescaling features.',
+      practice: 'Compute the weight at distance sigma and at 2 sigma.',
+    }),
+  ],
+  traps: [
+    simpleNode('spectral-clustering', 'sigma-trap', 'Fragment or merge', {
+      short: 'Rings fragment into 12 components at sigma 0.04 (ARI 0.37) and merge by sigma 0.3 (ARI 0.03); the working band is 0.08 to 0.2.',
+      intuition: 'Too local a graph falls apart; too global a graph is one community with angular modes.',
+      trap: 'Reading the pile of near-zero eigenvalues as discovered clusters.',
+      practice: 'Sweep sigma and watch components before ARI.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('spectral-clustering', 'tsne-link', 'Graph embeddings for visualisation', 'tsne-umap', {
+      short: 'Neighbour-graph embeddings share the connectivity prior; t-SNE and UMAP optimise layout where spectral clustering cuts communities.',
+      intuition: 'Same graph, different question: where to draw versus where to cut.',
+      trap: 'Reading cluster gaps in a layout as graph cut strength.',
+      practice: 'Say which neighbour count each method hides.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

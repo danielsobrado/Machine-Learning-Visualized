@@ -78,4 +78,5 @@ export const SHOWPIECE_SIMS = {
   'offline-rl': () => import('./sims/qInflation.js'),
   'federated-learning': () => import('./sims/clientDrift.js'),
   'hyperparameter-search': () => import('./sims/trialBudget.js'),
+  'spectral-clustering': () => import('./sims/graphCut.js'),
 };

@@ -2766,4 +2766,114 @@ return results;`,
     hints: ['Strictly greater keeps the first of a tie.'],
     explanation: 'Picking this index maximises signal plus luck; the winner score then needs held-out pricing before it can be believed.',
   },
+  {
+    id: 'spectral-affinity',
+    stepLabel: '53.1',
+    group: 'Spectral clustering step',
+    title: 'RBF affinity weight',
+    description: 'dist is the distance between two points and sigma the bandwidth. Return their affinity weight.',
+    concept: 'Affinity decays with squared distance; sigma sets the length scale of connected.',
+    objective: 'Apply the Gaussian kernel to the scaled squared distance.',
+    difficulty: 'warmup',
+    starterCode: `function affinityWeight(dist, sigma) {
+  // TODO: decay with squared distance, not distance.
+  return Math.exp(-dist / sigma);
+}`,
+    solution: `function affinityWeight(dist, sigma) {
+  return Math.exp(-(dist * dist) / (2 * sigma * sigma));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('same point', affinityWeight(0, 0.15), 1);
+check('one sigma', affinityWeight(0.15, 0.15), Math.exp(-0.5));
+check('two sigma', affinityWeight(0.3, 0.15), Math.exp(-2));
+return results;`,
+    hints: ['At distance sigma the weight is exp(-1/2), whatever sigma is.'],
+    explanation: 'Doubling feature scale at fixed sigma quarters these weights in the exponent: sigma lives in the units of the data, which is why scaling comes first.',
+  },
+  {
+    id: 'spectral-degree',
+    stepLabel: '53.2',
+    group: 'Spectral clustering step',
+    title: 'Graph degree of a point',
+    description: 'row holds one point affinity weights to every point, including a zero self-weight. Return its degree.',
+    concept: 'Degree is total edge mass; wild degree variation is what normalisation tames.',
+    objective: 'Sum the affinity row.',
+    difficulty: 'warmup',
+    starterCode: `function degree(row) {
+  // TODO: total edge mass, not the strongest edge.
+  return Math.max(...row);
+}`,
+    solution: `function degree(row) {
+  return row.reduce((s, v) => s + v, 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('mixed row', degree([0, 0.5, 0.25, 1]), 1.75);
+check('isolated', degree([0, 0, 0]), 0);
+check('single edge', degree([0, 0.3]), 0.3);
+return results;`,
+    hints: ['An isolated point has degree zero and still contributes a zero eigenvalue.'],
+    explanation: 'At tiny sigma degrees vary by orders of magnitude; the unnormalized Laplacian lets high-degree points dominate its eigenvectors.',
+  },
+  {
+    id: 'spectral-row-norm',
+    stepLabel: '53.3',
+    group: 'Spectral clustering step',
+    title: 'NJW row normalisation',
+    description: 'row is one point embedding row. Return it scaled to unit length; a zero row stays zero.',
+    concept: 'Row normalisation puts points on the unit sphere so k-means compares direction.',
+    objective: 'Divide by the Euclidean norm, guarding zero.',
+    difficulty: 'warmup',
+    starterCode: `function rowNormalize(row) {
+  // TODO: unit length, not unit sum.
+  const s = row.reduce((a, v) => a + v, 0);
+  return row.map((v) => v / s);
+}`,
+    solution: `function rowNormalize(row) {
+  const norm = Math.hypot(...row);
+  return norm > 0 ? row.map((v) => v / norm) : row.slice();
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9) });
+}
+check('3-4-5', rowNormalize([3, 4]), [0.6, 0.8]);
+check('zero row', rowNormalize([0, 0]), [0, 0]);
+check('negative', rowNormalize([-1, 0]), [-1, 0]);
+return results;`,
+    hints: ['The norm is the square root of summed squares.'],
+    explanation: 'Without this step low-degree fragments shrink toward the origin and k-means clusters by magnitude instead of community.',
+  },
+  {
+    id: 'spectral-eigengap',
+    stepLabel: '53.4',
+    group: 'Spectral clustering step',
+    title: 'Relative eigengap at k',
+    description: 'values holds Laplacian eigenvalues in ascending order and k a candidate cluster count of at least 2. Return the relative eigengap at k.',
+    concept: 'A jump in eigenvalue after the k-th mode suggests k communities.',
+    objective: 'Ratio of the eigenvalue after the cut to the one before it.',
+    difficulty: 'core',
+    starterCode: `function relativeEigengap(values, k) {
+  // TODO: a ratio, not a difference.
+  return values[k] - values[k - 1];
+}`,
+    solution: `function relativeEigengap(values, k) {
+  return values[k] / Math.max(values[k - 1], 1e-12);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-6 });
+}
+check('moons-like', relativeEigengap([0, 0.0005, 0.0153, 0.0157], 2), 30.6);
+check('flat spectrum', relativeEigengap([0, 0.1, 0.12, 0.13], 2), 1.2);
+check('k of 3', relativeEigengap([0, 0.001, 0.002, 0.06], 3), 30);
+return results;`,
+    hints: ['Absolute gaps grow along this spectrum; the ratio is the comparable quantity.'],
+    explanation: 'The ratio picks planted k on all three lesson toys at shipped sigma, and misleads once the graph fragments or merges.',
+  },
 ];

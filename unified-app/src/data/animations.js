@@ -342,6 +342,7 @@ export const categories = [
       { id: 'time-series-forecasting-track', name: 'Forecasting: Baselines First, Intervals Honest', icon: LineChart, description: 'Seasonal-naive trend bias, MAPE and MASE traps, random-walk interval widths, coverage resolution and decomposition identifiability priced exactly' },
       { id: 'data-engineering-for-ml-track', name: 'Data Engineering for ML', icon: Database, description: 'Point-in-time joins, watermarks, idempotent backfills, schema contracts, freshness, and train/serve skew measured on a seeded event stream' },
       { id: 'dbscan', name: 'DBSCAN: Density, Not Centres', icon: CircleDot, description: 'Core, border and noise points, density-reachability and chaining, varying-density failure and k-distance eps choice scored against known labels' },
+      { id: 'spectral-clustering', name: 'Spectral Clustering: Cut the Graph, Not the Space', icon: CircleDot, description: 'RBF and kNN affinity graphs, Laplacian eigenvectors and NJW row normalisation on planted moons, rings and blobs: sigma fragmentation and merging, relative eigengap, zero-eigenvalue components, ARI against k-means and DBSCAN' },
       { id: 'em-gaussian-mixtures', name: 'EM + Gaussian Mixtures: Soft Assignment, Priced', icon: CircleDot, description: 'Exact EM responsibilities and M-steps, covariance shape priors, identical-init symmetry trap, singular-component likelihood explosion and BIC versus AIC component counts against planted truth' },
       { id: 'tsne-umap', name: 't-SNE / UMAP: Neighbours, Not Distances', icon: ScatterChart, description: 'Exact perplexity-calibrated t-SNE and UMAP-style fuzzy graph on planted clusters, moons and pure noise: gap and area distortion, fragmentation, merging and seed variance priced by trustworthiness' },
       { id: 'active-learning', name: 'Active Learning: Uncertainty Spends Labels, Bias Included', icon: Target, description: 'Exact planted pool: margin and entropy reach 95% with a third of random labels, bootstrap BALD chases far outliers, batch top-uncertain clusters, and queried-set accuracy understates test accuracy' },
@@ -894,6 +895,18 @@ const CURRICULUM_OVERRIDES = {
       'Predict why varying density defeats a single eps and choose eps from a k-distance curve',
     ],
     commonMisconception: 'DBSCAN does not discover the true number of clusters for free: eps is a density prior with units, one bridge of core points merges separate groups, and clusters of different densities cannot both be right at any single eps.',
+  },
+  'spectral-clustering': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['k-means', 'dbscan', 'eigenvalue'],
+    learningObjectives: [
+      'Build RBF and kNN affinity graphs and read sigma and neighbour count as connectivity priors',
+      'Compute Laplacian eigenvectors and explain why the smallest ones embed communities as blobs',
+      'Compare normalized NJW with the unnormalized Laplacian when degrees vary',
+      'Use components, zero-eigenvalue multiplicity and the relative eigengap to choose k and diagnose fragmentation or merging',
+    ],
+    commonMisconception: 'Spectral clustering is not parameter-free shape magic: at sigma 0.3 the rings collapse to ARI 0.03, at sigma 0.04 they fragment into 12 components, and the eigengap can name the right k while the clusters are already wrong.',
   },
   'contrastive-learning': {
     difficulty: 'intermediate',
@@ -2489,7 +2502,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',
     'frontier-evaluation-safety', 'rag-retrieval-evaluation',
   ],
-  clustering: ['k-means', 'dbscan', 'em-gaussian-mixtures'],
+  clustering: ['k-means', 'dbscan', 'em-gaussian-mixtures', 'spectral-clustering'],
   matrix: [
     'matrix-multiplication', 'matrix-decompositions', 'fundamental-subspaces',
     'least-squares-projection', 'pseudoinverse', 'change-of-basis',

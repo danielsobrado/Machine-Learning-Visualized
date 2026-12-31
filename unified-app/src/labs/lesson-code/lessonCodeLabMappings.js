@@ -132,6 +132,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'feature-scaling-preprocessing': { source: 'core', groups: ['Feature scaling pipeline'] },
   'k-means': { source: 'core', groups: ['K-means iteration'] },
   dbscan: { source: 'core', groups: ['Density clustering'] },
+  'spectral-clustering': { source: 'core', groups: ['Spectral clustering step'] },
   'em-gaussian-mixtures': { source: 'core', groups: ['Mixture EM step'] },
   'tsne-umap': { source: 'core', groups: ['Neighbour embedding step'] },
   'active-learning': { source: 'core', groups: ['Active learning step'] },
