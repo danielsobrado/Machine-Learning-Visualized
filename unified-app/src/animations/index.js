@@ -171,6 +171,7 @@ const animationRegistry = {
   'propensity-scores': lazy(() => import('./propensity-scores')),
   'difference-in-differences': lazy(() => import('./difference-in-differences')),
   'maximum-likelihood-estimation': lazy(() => import('./maximum-likelihood-estimation')),
+  'survival-analysis': lazy(() => import('./survival-analysis')),
   'loss-functions-likelihoods': lazy(() => import('./loss-functions-likelihoods')),
   'entropy': lazy(() => import('./entropy')),
   'cross-entropy': lazy(() => import('./cross-entropy')),

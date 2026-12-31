@@ -1465,3 +1465,12 @@ causal-discovery:
     seed: 7
     aspect: 1.7
     seconds: 6
+survival-analysis:
+  title: Censored is not missing, and not alive
+  caption: "Kaplan-Meier steps run live from the lesson model on planted exponential hazards (control 0.10/month, treated 0.06/month, hazard ratio exactly 0.6, 400 per arm, seed 7, administrative censoring at month 12 plus seeded independent censoring at the chosen rate). Dashed curves are the exact planted survival. At the shipped censoring rate 0.05, treated KM reads 0.486 at month 12 against truth 0.487 while dropping censored subjects reads 0.386 and counting them alive reads 0.603; raise censoring to 0.15 and the naive markers walk further away while KM stays on truth, because censored subjects contribute to risk sets exactly while observed. Independent censoring is the assumption being spent."
+  controls:
+    - { id: censorRate, type: choice, label: Censoring rate, value: 0.05, options: [{ id: 0, label: 'none' }, { id: 0.05, label: '0.05/mo' }, { id: 0.15, label: '0.15/mo' }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

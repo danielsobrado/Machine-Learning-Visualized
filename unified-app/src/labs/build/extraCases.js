@@ -64,4 +64,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[[0, 1], [0, 2]], [[0, 1], [1, 2]]], [0.5, 0.5]],
     [[[[2, 1]], [[1, 2], [0, 1]]], [1, 0.5]],
   ],
+  'survival-analysis--survival-km-step': [
+    [[0.8, 10, 50], 0.64],
+    [[0.5, 5, 5], 0],
+  ],
+  'survival-analysis--survival-risk-set': [
+    [[[[2, 1], [3, 0], [3, 1]], 3], 2],
+    [[[[0.5, 1], [9, 0]], 1], 1],
+  ],
+  'survival-analysis--survival-cif-increment': [
+    [[0.8, 2, 20], 0.08],
+    [[0.25, 1, 5], 0.05],
+  ],
+  'survival-analysis--survival-hazard-ratio': [
+    [[-0.5108], 0.6000],
+    [[0.6931], 1.9999],
+  ],
 });

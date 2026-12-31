@@ -36791,6 +36791,85 @@ CONCEPT_MAPS['causal-discovery'] = makeTargetedConceptMap('causal-discovery', {
   ],
 });
 
+CONCEPT_MAPS['survival-analysis'] = makeTargetedConceptMap('survival-analysis', {
+  short: 'Planted exponential hazards (0.10 vs 0.06/month, HR exactly 0.6) with seeded independent censoring: Kaplan-Meier against both naive estimators, real Cox partial-likelihood fit, crossing hazards, competing-risks cumulative incidence, immortal time and its landmark fix.',
+  intuition: 'A censored subject is a partial observation: alive while watched, silent after. Risk sets spend exactly that much information, no more.',
+  formula: 'S(t) = prod (1 - d_i/n_i) over event times; h(t|x) = h0(t) exp(beta x); CIF_1(t) = integral S(u-) h_1(u) du',
+  why: 'Churn, failure, relapse and conversion data are censored by construction; the naive label choices bias the answer before any model is trained.',
+  trap: 'Dropping censored subjects understates survival and counting them alive overstates it; at heavy censoring here they read 0.233 and 0.738 against truth 0.487.',
+  practice: 'Predict the direction of both naive biases before raising the censoring slider, then say which assumption KM is spending.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('survival-analysis', 'distributions-prereq', 'Exponential hazard from distributions', 'probability-distributions', {
+      short: 'Constant hazard 0.10/month means exponential event times with S(t) = exp(-0.10 t); rate versus scale conventions decide which number is which.',
+      intuition: 'Hazard is the instantaneous rate among survivors, not a probability of ever failing.',
+      trap: 'Reading a hazard ratio of 0.6 as 40% lower cumulative risk at every horizon: S(12) here is 0.487 vs 0.301, a risk ratio of 0.71 for the event.',
+      practice: 'Convert hazards 0.10 and 0.06 to S(12) and to event risks by month 12.',
+    }),
+    linkedSimpleNode('survival-analysis', 'mle-prereq', 'Likelihood thinking for Cox', 'maximum-likelihood-estimation', {
+      short: 'Cox maximises a partial likelihood over risk sets; the baseline hazard cancels, so only the ratio is estimated.',
+      intuition: 'At each death ask: given someone in this risk set died now, how likely was it this subject?',
+      trap: 'Expecting Cox to output absolute survival without a baseline-hazard estimate such as Breslow.',
+      practice: 'Write the partial-likelihood factor for one death in a risk set of three.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('survival-analysis', 'km-mechanism', 'Kaplan-Meier risk sets', {
+      short: 'At each event time survival multiplies by (1 - deaths/at risk); censored subjects are at risk while observed and leave after, which kept KM at 0.486-0.491 against truth 0.487 across censoring rates.',
+      intuition: 'Every subject votes in exactly the risk sets they were watched through.',
+      formula: 'S(t) = prod_{t_i <= t} (1 - d_i/n_i); Greenwood Var = S^2 sum d_i/(n_i(n_i-d_i))',
+      trap: 'Complete-case deletion keeps deaths and drops survivors: 0.386 at shipped censoring, 0.233 when two thirds are censored early.',
+      practice: 'Compute KM by hand for deaths at 1, 2, 3 with one censoring at 2.',
+    }),
+    simpleNode('survival-analysis', 'cox-mechanism', 'Cox partial likelihood', {
+      short: 'Newton-Raphson on the partial likelihood recovered HR 0.598 (CI 0.489-0.731) against planted 0.6 from 396 events, without estimating the baseline hazard.',
+      intuition: 'Compare each death with everyone who could have died at that instant.',
+      formula: 'L(beta) = prod over deaths exp(beta x_i) / sum_{risk set} exp(beta x_j)',
+      trap: 'One HR assumes proportionality; crossing hazards here gave period HRs 5.23 and 0.18 hiding inside a single 1.53.',
+      practice: 'Say what a Schoenfeld-residual trend or period split would show under crossing hazards.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('survival-analysis', 'censoring-intuition', 'Censoring is information, priced', {
+      short: 'With no random censoring KM, complete-case and censored-as-alive agree; as censoring grows the naive pair walk apart (0.233 vs 0.738 at rate 0.15) while KM stays on truth.',
+      intuition: 'The disagreement between naive estimators measures how much partial follow-up you are mishandling.',
+      trap: 'KM unbiasedness spends independent censoring; if sicker patients drop out, KM inherits the bias.',
+      practice: 'Explain why complete-case bias survives infinite sample size.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('survival-analysis', 'km-code', 'KM and hazard increments in code', {
+      short: 'Sort event times, count deaths and risk set at each, multiply survival by the conditional survival fraction; cumulative hazard sums d_i/n_i.',
+      intuition: 'Conditional survival per event time compounds into marginal survival.',
+      code: 'survival *= 1 - deaths / atRisk; cumHazard += deaths / atRisk',
+      trap: 'Removing subjects censored at t from the risk set at t: events at t are counted first by convention.',
+      practice: 'Implement survivalAt over KM steps for a horizon between event times.',
+    }),
+  ],
+  traps: [
+    simpleNode('survival-analysis', 'competing-immortal-traps', 'Competing risks and immortal time', {
+      short: '1-KM read 0.639 against true cumulative incidence 0.364 when a competing cause removed subjects; ever-treated classification gave HR 0.57 for a null treatment starting at month 3, landmark CI covered 1.',
+      intuition: 'Both traps are bookkeeping: who can still have the event, and from when the clock runs.',
+      trap: 'Treating competing events as censoring answers a hypothetical abolished-cause question, not real incidence.',
+      practice: 'State the estimand: cause-specific hazard, cumulative incidence, or hypothetical net survival.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('survival-analysis', 'treatment-link', 'Treatment effects and time zero', 'treatment-effects', {
+      short: 'Immortal time is an identification failure before it is an estimation one: eligibility, assignment and follow-up must share a time zero.',
+      intuition: 'Align the clocks first; then argue about confounding.',
+      trap: 'Adjusting for covariates cannot remove gifted immortal months.',
+      practice: 'Redesign an ever-treated cohort study as a landmark or clone-censor-weight analysis.',
+    }),
+    linkedSimpleNode('survival-analysis', 'testing-link', 'Intervals for hazard ratios', 'sampling-confidence-intervals', {
+      short: 'The Cox interval comes from observed information in the partial likelihood; coverage claims inherit proportionality and independent censoring.',
+      intuition: 'A narrow interval around a misaligned estimand is precise bias.',
+      trap: 'Reading CI excluding 1 as proof when the naive immortal-time HR 0.57 also excluded 1.',
+      practice: 'Say which assumptions the shipped Cox CI 0.489-0.731 depends on.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

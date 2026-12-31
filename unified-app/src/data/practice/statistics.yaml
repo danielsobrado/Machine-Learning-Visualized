@@ -1586,3 +1586,124 @@ difference-in-differences:
           return estimate - slopeGap * distance - 1.96 * se;
         hint: "The trend penalty compounds over the distance; the uncertainty margin is the usual two-sided one."
         learned: "Sensitivity bounds replace the pretest verdict: state how large a slope gap the conclusion survives."
+survival-analysis:
+  recall:
+    - ["What is right-censoring?", "The event is known not to have happened before the censoring time and is unobserved after it, so the subject contributes risk-set time exactly while watched."]
+    - ["How does Kaplan-Meier use censored subjects?", "They stay in the risk set while observed and leave afterwards; at each event time survival multiplies by one minus deaths over at risk."]
+    - ["Which way does dropping censored subjects bias survival?", "Downward: complete-case keeps every observed death but deletes survivors from the denominator, reading 0.233 against truth 0.487 at heavy censoring here."]
+    - ["Which way does counting censored subjects as event-free bias survival?", "Upward: deaths after censoring are never seen, so censored-as-alive read 0.738 against the same truth 0.487 at heavy censoring."]
+    - ["What does a Cox hazard ratio compare?", "Instantaneous event rates among survivors, as a ratio assumed constant over time; HR 0.6 is not a 40 percent lower cumulative risk at every horizon."]
+    - ["Why does Cox not estimate the baseline hazard?", "The partial likelihood conditions on each death occurring in its risk set, so the shared baseline cancels and only covariate effects remain."]
+    - ["What breaks when hazards cross?", "Proportionality: period hazard ratios here were 5.23 early and 0.18 late, while one Cox HR reported 1.53, describing neither period."]
+    - ["Why is 1 minus KM wrong under competing risks?", "It estimates incidence in a hypothetical world with the competing cause abolished: 0.639 here against true cumulative incidence 0.364; Aalen-Johansen weights by overall survival."]
+    - ["What is immortal time bias?", "Classifying by treatment received later gifts the treated arm a period where death is impossible by construction, giving HR 0.57 for a null treatment here; landmark analysis removes the gifted time."]
+  path:
+    - ask: A user is still active when the data are extracted at month 8. How should a Kaplan-Meier analysis treat them?
+      pick: At risk through month 8, then removed from later risk sets
+      not:
+        - ['Removed from the dataset, since their churn time is unknown', 'That is complete-case deletion: it keeps every observed churn and deletes survivors, understating survival more as censoring grows.']
+        - ['Counted as never churning, since no churn was observed', 'That is censored-as-alive: churns after extraction are invisible, so survival is overstated in the opposite direction.']
+      why: Censoring is partial information, not missingness and not immortality. The subject was watched event-free for eight months and votes in exactly those risk sets.
+    - ask: At an event time, some subjects are censored at exactly that time. Why do they stay in that risk set?
+      pick: They were under observation and event-free up to that instant
+      not:
+        - ['They are assumed to have the event at that same instant too', 'Censored means event-free at least to that time; counting them as events would invent deaths and drop survival too fast.']
+        - ['They balance the deaths so the step size stays unbiased overall', 'Nothing is balanced: the convention follows from being observed at risk just before the event time, and ties need a stated rule.']
+      why: The risk set is everyone observed and event-free just before the event time. Removing same-time censorings first would shrink the denominator and exaggerate the step.
+    - ask: 'Survival just before an event time is {s}, with {d} deaths among {n} at risk. What is survival just after?'
+      with: { s: [0.8, 0.6], d: [10, 5], n: [50, 40] }
+      answer: s * (1 - d / n)
+      digits: 3
+      traps: { 's - d / n': 'That subtracts the conditional death fraction from survival instead of compounding conditional survival multiplicatively.', 's * (1 - d / (n - d))': 'That removes the deaths from the risk set before computing the fraction; they were at risk when they died.' }
+      steps: ['Conditional survival at this event time is 1 - {d}/{n} = {= 1 - d / n}.', 'Compound it with survival so far: {s} times {= 1 - d / n}.', 'Survival just after is {= s * (1 - d / n)}.']
+      why: Kaplan-Meier is a product of conditional survival fractions, one per event time, each computed on the risk set observed at that moment.
+    - ask: A treatment shows period hazard ratios of about 5 early and 0.2 late, but the report headlines one Cox HR of 1.5. What is the diagnosis?
+      pick: Hazards cross, so one ratio averages opposite period effects
+      not:
+        - ['The sample is too small, so the period estimates are just noise', 'The period effects are large, opposite, and precisely estimated; more data sharpens the crossing instead of removing it.']
+        - ['Censoring is heavy, so the early period dominates the estimate', 'Early deaths do weight the average, but the root problem is non-proportionality: no single ratio describes both periods.']
+      why: Proportional hazards is an assumption, not a fact. Crossing curves need period-specific or time-varying effects, or a summary like restricted mean survival.
+    - ask: Treatment starts at month 3 for survivors who choose it, and you must estimate its effect from observational data. Which design avoids immortal time?
+      pick: Landmark at month 3 among survivors, follow-up from month 3
+      not:
+        - ['Classify everyone by ever-treated and follow from month 0', 'That gifts the treated arm three months where death is impossible by construction, manufacturing a spurious benefit.']
+        - ['Drop everyone who dies before month 3 from both arms entirely', 'Dropping early deaths from the control arm too still misaligns eligibility and assignment; the landmark defines the cohort and clock together.']
+      why: Eligibility, treatment assignment and follow-up start must share a time zero. The landmark analysis here moved a null treatment from HR 0.57 to an interval covering 1.
+  build:
+    title: Kaplan-Meier survival at a horizon
+    task: 'subjects holds [time, event] pairs where event is 1 for an observed event and 0 for censoring. Return the Kaplan-Meier survival estimate at horizon tau, counting subjects censored at an event time as still at risk at that time.'
+    fn: kmSurvivalAt(subjects, tau)
+    example: [[[[1, 1], [2, 0], [2, 1], [3, 1]], 2], 0.5]
+    more: [[[[1, 1], [1, 1], [4, 0], [4, 0]], 4], [[[5, 0], [6, 0]], 6], [[[2, 1], [3, 1], [10, 0]], 2.5]]
+    hints: ['Work through distinct event times up to the horizon in increasing order.', 'At each event time the risk set is everyone whose time is at least that event time.']
+    solution: |
+      const eventTimes = [...new Set(subjects.filter(([t, e]) => e === 1 && t <= tau).map(([t]) => t))].sort((a, b) => a - b);
+      let survival = 1;
+      for (const t of eventTimes) {
+        const atRisk = subjects.filter(([time]) => time >= t).length;
+        const deaths = subjects.filter(([time, e]) => time === t && e === 1).length;
+        survival *= 1 - deaths / atRisk;
+      }
+      return survival;
+  drills:
+    warmups:
+      survival-km-step:
+        task: "Return survival just after an event time, given survival just before, deaths, and number at risk."
+        hint: "Conditional survival at this instant compounds with survival so far."
+      survival-risk-set:
+        task: "Return how many subjects are at risk at time t, given [time, event] pairs."
+        hint: "At risk means still observed at t, whatever happens at or after t."
+      survival-cif-increment:
+        task: "Return the cumulative-incidence increment for one cause at an event time, given overall survival just before, cause deaths, and number at risk."
+        hint: "Only subjects who survived everything so far can newly fail from this cause."
+      survival-hazard-ratio:
+        task: "Return the hazard ratio for a Cox coefficient beta."
+        hint: "Coefficients live on the log-hazard scale."
+    steps:
+      - title: "Survival at a horizon from KM steps"
+        task: "steps holds [time, survival] pairs in increasing time order, starting at time 0. Return the survival estimate at horizon tau, where the estimate only changes at event times."
+        fn: "survivalAtTau(steps, tau)"
+        example: [[[[0, 1], [1, 0.75], [2, 0.5], [3, 0]], 2.5], 0.5]
+        more: [[[[0, 1], [4, 0.6]], 3], [[[0, 1], [4, 0.6]], 9]]
+        solution: |
+          let value = 1;
+          for (const [t, s] of steps) {
+            if (t > tau) break;
+            value = s;
+          }
+          return value;
+        hint: "A step function holds its last value until the next event time."
+        learned: "Reading S(tau) off the steps is how KM answers horizon questions without pretending censoring before tau was observed."
+      - title: "The broken complete-case estimator"
+        task: "completeCaseSurvival should return the fraction of complete subjects (event observed, or followed to tau) who survive to tau, given [time, event] pairs. It currently returns the censored-as-alive estimate instead. Find and fix the bug."
+        fn: "completeCaseSurvival(subjects, tau)"
+        example: [[[[1, 1], [2, 0], [12, 0], [12, 0]], 12], 0.6667]
+        more: [[[[1, 1], [2, 1], [12, 0]], 12], [[[3, 0], [12, 0]], 12]]
+        broken: |
+          const deaths = subjects.filter(([t, e]) => e === 1 && t <= tau).length;
+          return 1 - deaths / subjects.length;
+        solution: |
+          const complete = subjects.filter(([t, e]) => e === 1 || t >= tau);
+          const survivors = complete.filter(([, e]) => e === 0).length;
+          return survivors / complete.length;
+        hint: "Complete-case changes the denominator, not just the numerator: censored-before-tau subjects leave both."
+        learned: "Naming which naive estimator code implements matters: the two naive answers bias in opposite directions, and KM is neither."
+      - title: "One Aalen-Johansen increment, accumulated"
+        task: "rows holds [time, cause] pairs where cause is 1 or 2 for an observed cause and 0 for censoring. Return the cumulative incidence of cause 1 at horizon tau, weighting each cause-1 increment by overall survival just before that time."
+        fn: "cifAtTau(rows, tau)"
+        example: [[[[1, 1], [2, 2], [3, 1], [12, 0]], 12], 0.5]
+        more: [[[[1, 2], [2, 2], [12, 0]], 12], [[[2, 1], [2, 1], [12, 0], [12, 0]], 12]]
+        solution: |
+          const times = [...new Set(rows.filter(([t, c]) => c > 0 && t <= tau).map(([t]) => t))].sort((a, b) => a - b);
+          let survival = 1;
+          let cif = 0;
+          for (const t of times) {
+            const atRisk = rows.filter(([time]) => time >= t).length;
+            const d1 = rows.filter(([time, c]) => time === t && c === 1).length;
+            const dAll = rows.filter(([time, c]) => time === t && c > 0).length;
+            cif += survival * (d1 / atRisk);
+            survival *= 1 - dAll / atRisk;
+          }
+          return cif;
+        hint: "Track overall survival alongside the incidence; competing deaths shrink survival without adding to cause 1."
+        learned: "This weighting is exactly what 1-KM omits, which is why 1-KM overstates incidence when a competing cause removes subjects."

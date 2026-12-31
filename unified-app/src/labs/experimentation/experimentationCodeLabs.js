@@ -1586,4 +1586,112 @@ return results;`,
     hints: ['Normalise each pair before comparing, so the same edge written backwards still matches.'],
     explanation: 'These are the replicate-study numbers on the page: large alpha keeps spurious edges and precision falls, small n deletes true edges and recall falls.',
   },
+  {
+    id: 'survival-km-step',
+    stepLabel: '79.1',
+    group: 'Survival step',
+    title: 'One Kaplan-Meier step',
+    description: 'survival is the estimate just before an event time, deaths happened then among atRisk subjects. Return survival just after.',
+    concept: 'KM compounds conditional survival fractions, one per event time, each on the risk set observed at that moment.',
+    objective: 'Multiply survival so far by the conditional survival fraction.',
+    difficulty: 'warmup',
+    starterCode: `function kmStep(survival, deaths, atRisk) {
+  // TODO: conditional survival compounds, it does not subtract.
+  return survival - deaths / atRisk;
+}`,
+    solution: `function kmStep(survival, deaths, atRisk) {
+  return survival * (1 - deaths / atRisk);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('first step', kmStep(1, 1, 4), 0.75);
+check('compounded', kmStep(0.75, 1, 3), 0.5);
+check('no deaths', kmStep(0.6, 0, 40), 0.6);
+return results;`,
+    hints: ['Ask what fraction of those at risk survived this instant, then compound.'],
+    explanation: 'Repeated over event times this is the whole KM estimator: censored subjects shape atRisk while observed and leave afterwards.',
+  },
+  {
+    id: 'survival-risk-set',
+    stepLabel: '79.2',
+    group: 'Survival step',
+    title: 'Count the risk set',
+    description: 'subjects holds [time, event] pairs. Return how many are at risk at time t, counting subjects censored or failing exactly at t as at risk.',
+    concept: 'The risk set is everyone observed and event-free just before t; same-time censorings are still in it by convention.',
+    objective: 'Count subjects whose observed time reaches t.',
+    difficulty: 'warmup',
+    starterCode: `function riskSetSize(subjects, t) {
+  // TODO: subjects observed exactly at t were at risk at t.
+  return subjects.filter(([time]) => time > t).length;
+}`,
+    solution: `function riskSetSize(subjects, t) {
+  return subjects.filter(([time]) => time >= t).length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('ties included', riskSetSize([[1, 1], [2, 0], [2, 1], [3, 1]], 2), 3);
+check('at start', riskSetSize([[1, 1], [2, 0]], 0), 2);
+check('after end', riskSetSize([[1, 1], [2, 0]], 5), 0);
+return results;`,
+    hints: ['At risk at t means the observed time is at least t, event or censored.'],
+    explanation: 'Getting ties wrong shrinks denominators and exaggerates every KM step at tied times.',
+  },
+  {
+    id: 'survival-cif-increment',
+    stepLabel: '79.3',
+    group: 'Survival step',
+    title: 'Cumulative-incidence increment',
+    description: 'overallSurvival is survival from all causes just before an event time, causeDeaths died of the cause of interest among atRisk subjects. Return the Aalen-Johansen increment to that cause cumulative incidence.',
+    concept: 'Only subjects who survived every cause so far can newly fail from this one, which is the weighting 1-KM omits.',
+    objective: 'Weight the cause-specific fraction by overall survival just before.',
+    difficulty: 'core',
+    starterCode: `function cifIncrement(overallSurvival, causeDeaths, atRisk) {
+  // TODO: the increment is not the raw cause fraction.
+  return causeDeaths / atRisk;
+}`,
+    solution: `function cifIncrement(overallSurvival, causeDeaths, atRisk) {
+  return overallSurvival * (causeDeaths / atRisk);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('start', cifIncrement(1, 1, 4), 0.25);
+check('after competing deaths', cifIncrement(0.5, 1, 2), 0.25);
+check('late', cifIncrement(0.2, 3, 10), 0.06);
+return results;`,
+    hints: ['Imagine the whole original cohort: what share newly fails from this cause now?'],
+    explanation: 'Summed over event times these increments give cumulative incidence 0.372 here, against 0.639 for 1-KM that skips the survival weighting.',
+  },
+  {
+    id: 'survival-hazard-ratio',
+    stepLabel: '79.4',
+    group: 'Survival step',
+    title: 'Hazard ratio from a Cox coefficient',
+    description: 'beta is a fitted Cox coefficient on the log-hazard scale. Return the hazard ratio.',
+    concept: 'Cox coefficients add on the log-hazard scale, so effects multiply hazards; HR 0.6 was planted and 0.598 fitted here.',
+    objective: 'Convert the log hazard ratio back to a ratio.',
+    difficulty: 'warmup',
+    starterCode: `function hazardRatio(beta) {
+  // TODO: beta is not itself the ratio.
+  return 1 + beta;
+}`,
+    solution: `function hazardRatio(beta) {
+  return Math.exp(beta);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('planted', hazardRatio(Math.log(0.6)), 0.6);
+check('null', hazardRatio(0), 1);
+check('harm', hazardRatio(Math.log(2)), 2);
+return results;`,
+    hints: ['Log-scale coefficients exponentiate back to multiplicative effects.'],
+    explanation: 'Reading beta as a percentage or adding it to one misstates every Cox result; the interval exponentiates the same way.',
+  },
 ];

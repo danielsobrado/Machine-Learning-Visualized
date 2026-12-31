@@ -83,4 +83,5 @@ export const SHOWPIECE_SIMS = {
   'reward-modelling': () => import('./sims/proxyClimb.js'),
   'gans': () => import('./sims/modeCollapse.js'),
   'causal-discovery': () => import('./sims/equivalenceClass.js'),
+  'survival-analysis': () => import('./sims/censoredSteps.js'),
 };

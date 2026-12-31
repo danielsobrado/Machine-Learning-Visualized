@@ -60,6 +60,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['reward-modelling'],
   ['gans'],
   ['causal-discovery'],
+  ['survival-analysis'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

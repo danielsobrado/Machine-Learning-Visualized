@@ -175,6 +175,7 @@ const EQUATION_OVERRIDES = {
   'model-interpretability': '\\phi_i=\\sum_S \\frac{|S|!(n-|S|-1)!}{n!}[v(S\\cup i)-v(S)],\\quad v=\\text{interventional or conditional}',
   'spearman-correlation': '\\rho_s=\\operatorname{corr}(\\operatorname{rank}X,\\operatorname{rank}Y)',
   'maximum-likelihood-estimation': '\\hat{\\theta}=\\arg\\max_\\theta P(D\\mid\\theta)',
+  'survival-analysis': '\\hat S(t)=\\prod_{t_i\\le t}(1-d_i/n_i),\\quad h(t\\mid x)=h_0(t)e^{\\beta x},\\quad \\mathrm{HR}=e^\\beta=0.6\\ \\text{planted}',
   'loss-functions-likelihoods': '\\mathcal{L}(\\theta)=-\\log P(y\\mid x,\\theta)',
   'expected-value-variance': '\\operatorname{Var}(X)=\\mathbb{E}[(X-\\mu)^2]',
   'rl-foundations': 'G_t=R_{t+1}+\\gamma R_{t+2}+\\gamma^2R_{t+3}+\\cdots',
@@ -486,6 +487,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Manipulate successes, trials, and candidate probability to see the likelihood peak around the observed rate.',
     'Mistake to avoid: invariance is not unbiasedness, separable data has no finite MLE, and a misspecified family converges to its KL-closest member, not the truth.',
     'Check understanding by explaining why more trials punish a wrong candidate probability more sharply.',
+  ),
+  'survival-analysis': cardSet(
+    'Survival analysis estimates time-to-event when some subjects are censored: known event-free to a point, unknown after.',
+    'Think of the risk set as everyone still under observation: censored subjects vote while watched, then leave quietly.',
+    'Kaplan-Meier multiplies (1 - deaths/at risk) over event times; Cox compares each death against its risk set to estimate a hazard ratio without modelling the baseline.',
+    'Raise the censoring rate and watch KM stay on planted truth while complete-case and censored-as-alive walk away in opposite directions.',
+    'Mistake to avoid: dropping censored subjects or counting them alive, reading 1-KM as incidence under competing risks, and ever-treated clocks that gift immortal time.',
+    'Check understanding by predicting which naive estimator overstates survival and which understates it, before moving the slider.',
   ),
   'loss-functions-likelihoods': cardSet(
     'Loss-as-likelihood explains why common ML losses have their shapes — and which constants were dropped to get them.',

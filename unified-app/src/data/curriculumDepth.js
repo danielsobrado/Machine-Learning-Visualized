@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'censoring-vs-classification',
+    lessonIds: ['survival-analysis', 'logistic-regression', 'classification-metrics', 'treatment-effects'],
+    title: 'Time-to-event with censoring vs binary outcome at a horizon',
+    left: 'Survival analysis: KM, Cox and cumulative incidence use partial follow-up through risk sets and price censoring, competing risks and time-zero alignment',
+    right: 'Binary classification at a fixed horizon: label event-by-tau, which forces censored subjects to be dropped, labelled negative, or modelled away',
+    leftSummary: 'On planted hazards HR 0.6, KM S(12) read 0.486 against truth 0.487 at shipped censoring and 0.491 at heavy censoring; Cox recovered HR 0.598; Aalen-Johansen CIF 0.372 against 1-KM 0.639 under competing risks.',
+    rightSummary: 'Complete-case labelling read 0.386 at shipped censoring and 0.233 when two thirds were censored before month 12; counting censored as event-free read 0.603 and 0.738. The label definition, not the classifier, creates that bias.',
+    commonMistake: 'Training a churn classifier on users with full follow-up only, or labelling still-active users negative, then reading predicted probabilities as survival: both bake censoring bias into the target before modelling starts.',
+    diagnostic: 'Ask what fraction is censored before the horizon, whether censoring could be informative, whether a competing event removes subjects, and whether eligibility, treatment and follow-up share a time zero.',
+    glossaryTerms: [],
+  },
+  {
     id: 'discovery-vs-adjustment',
     lessonIds: ['causal-discovery', 'causal-graphs-dags', 'treatment-effects', 'propensity-scores'],
     title: 'Discovering the graph vs assuming it',
