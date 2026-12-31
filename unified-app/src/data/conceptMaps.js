@@ -36870,6 +36870,85 @@ CONCEPT_MAPS['survival-analysis'] = makeTargetedConceptMap('survival-analysis', 
   ],
 });
 
+CONCEPT_MAPS['recommender-training'] = makeTargetedConceptMap('recommender-training', {
+  short: 'Planted latent factors (120 users, 60 items, dim 3) with popularity driving exposure only: negative definition, popularity sampling, in-batch logQ, ALS vs SGD and cold start, all priced against planted preference.',
+  intuition: 'A click is exposure times preference, and a non-click is usually just absence of exposure wearing a negative label.',
+  formula: 'P(click) = P(exposed | popularity) * sigmoid(p_u . q_i); in-batch optimum score = log P_pos - log q without correction',
+  why: 'Every recommender trains on logs its predecessor created; the negative distribution is where exposure bias enters or is refused.',
+  trap: 'Unobserved-as-negative read NDCG 0.558 with 64% popular top-10 slots against exposed-only 0.656 and 21%, same model and budget.',
+  practice: 'Predict the popularity slope each negative definition leaves before moving the exposure slider.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('recommender-training', 'embeddings-prereq', 'Embeddings being trained', 'embeddings', {
+      short: 'User and item factors are embedding-table rows; training shapes them by which pairs are pulled together and which are pushed apart.',
+      intuition: 'The negative sampler chooses who gets pushed apart, so it co-authors the geometry.',
+      trap: 'Reading embedding neighbours as taste neighbours when exposure decided which pairs ever met.',
+      practice: 'Say what a popularity-sampled negative does to a popular item embedding over many updates.',
+    }),
+    linkedSimpleNode('recommender-training', 'ranking-prereq', 'Retrieval and ranking downstream', 'recommender-systems-ranking-track', {
+      short: 'Training produces the scores that retrieval caps and ranking metrics judge; biased scores poison both stages.',
+      intuition: 'NDCG on logged clicks measures agreement with the logging policy as much as preference.',
+      trap: 'Offline NDCG improving while served concentration grows, because the metric is computed on biased logs.',
+      practice: 'Design an evaluation slice from randomised exposure and say what it estimates.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('recommender-training', 'negative-mechanism', 'Negative definition is the label', {
+      short: 'Exposed-only negatives are real rejections and left popularity slope -0.06; unobserved-as-negative labelled never-seen pairs as dislike and left slope 1.32 with NDCG 0.10 lower.',
+      intuition: 'The model cannot distinguish dislike from invisibility if the labels do not.',
+      formula: 'score = p_u . q_i + b_i; b_i absorbs whatever the negatives fail to challenge',
+      trap: 'More data at the same exposure bias sharpens the wrong labels instead of fixing them.',
+      practice: 'Compute what share of unobserved negatives were ever exposed in the shipped world.',
+    }),
+    simpleNode('recommender-training', 'logq-mechanism', 'In-batch negatives and logQ', {
+      short: 'Corrected item bias tracked log q with slope 0.83, recovering the logged positive distribution; because logs are exposure-biased, true-preference NDCG fell 0.611 to 0.579 and popular share rose 33% to 63%.',
+      intuition: 'Correction makes the estimator faithful to the data-generating logs, whatever they measure.',
+      formula: 'uncorrected optimum s = log P_pos(i|u) - log q_i; subtract log q from logits to recover log P_pos',
+      trap: 'Calling logQ a debiasing term for exposure: it corrects negative sampling, not biased positives.',
+      practice: 'Derive the uncorrected optimum when q is proportional to exposure.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('recommender-training', 'exposure-intuition', 'Exposure bias is a dose', {
+      short: 'Paired worlds at alpha 0, 0.7, 1.4, 2.1: naive NDCG 0.627, 0.588, 0.561, 0.536 and popular share 24%, 52%, 63%, 74%.',
+      intuition: 'The feedback loop is this sweep run repeatedly by the serving system itself.',
+      trap: 'At alpha 0 the naive trainer looks fine, which is why uniform-exposure tests hide the failure.',
+      practice: 'Explain why exploration traffic is an identification device, not just a bandit nicety.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('recommender-training', 'als-code', 'ALS fold-in and implicit objective', {
+      short: 'ALS minimises confidence-weighted squared error exactly per factor and ended at objective 1242 vs SGD 1268 at paired passes; the same ridge solve folds in a cold user.',
+      intuition: 'Alternating exact solves trade streaming flexibility for monotone, tuning-light convergence.',
+      code: 'p_u = (Q^T C Q + reg I)^-1 Q^T C pref_u',
+      trap: 'Optimising the implicit objective better does not fix it treating unobserved as preference 0.',
+      practice: 'Write the fold-in solve for a new user with three clicked items.',
+    }),
+  ],
+  traps: [
+    simpleNode('recommender-training', 'cold-trap', 'Cold start and the popularity baseline', {
+      short: 'No-history ranking read NDCG 0.571 from item bias alone; mean-pooling clicked embeddings reached 0.642 at five clicks, fold-in 0.587.',
+      intuition: 'Cold-start claims must beat the bias-only ranking, which is already popularity in disguise.',
+      trap: 'More history is not monotone: later clicks are popular items everyone clicks, carrying less taste signal.',
+      practice: 'State what a history tower can do for a cold user that it cannot do for a cold item without features.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('recommender-training', 'contrastive-link', 'Sampled softmax elsewhere', 'contrastive-learning', {
+      short: 'In-batch negatives and logQ are the same machinery as contrastive representation learning, with the same sampling-distribution caveats.',
+      intuition: 'Whoever chooses the negatives chooses what the representation must distinguish.',
+      trap: 'Importing contrastive defaults without asking what the positive distribution measures.',
+      practice: 'Compare false negatives in contrastive batches with popular-item negatives here.',
+    }),
+    linkedSimpleNode('recommender-training', 'embeddings-link', 'Embedding geometry after training', 'embeddings', {
+      short: 'Within-user score correlation with planted preference ranged 0.08 (unobserved) to 0.25 (exposed-only): geometry quality is a training-signal property.',
+      intuition: 'Neighbours in the learned space inherit the exposure process that created the pairs.',
+      trap: 'Auditing embeddings for bias without auditing the logs that trained them.',
+      practice: 'Propose a popularity-slope audit for a production embedding table.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

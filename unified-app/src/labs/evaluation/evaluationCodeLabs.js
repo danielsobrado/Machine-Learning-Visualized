@@ -2136,4 +2136,116 @@ return results;`,
 }`,
     explanation: 'No-op handling makes the API predictable in ablation settings.',
   },
+  {
+    id: 'rec-dot-score',
+    stepLabel: '80.1',
+    group: 'Recommender training step',
+    title: 'Dot-product score with item bias',
+    description: 'userFactor and itemFactor are equal-length arrays and itemBias is a number. Return the recommender score.',
+    concept: 'Matrix factorization and two-tower models both score by embedding alignment plus an item term; the bias is where popularity hides.',
+    objective: 'Combine factor alignment with the shared item term.',
+    difficulty: 'warmup',
+    starterCode: `function recScore(userFactor, itemFactor, itemBias) {
+  // TODO: alignment plus the item term, not either alone.
+  return itemBias;
+}`,
+    solution: `function recScore(userFactor, itemFactor, itemBias) {
+  let score = itemBias;
+  for (let d = 0; d < userFactor.length; d += 1) score += userFactor[d] * itemFactor[d];
+  return score;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('aligned', recScore([1, 2], [3, 4], 0.5), 11.5);
+check('orthogonal', recScore([1, 0], [0, 5], -1), -1);
+check('cold user', recScore([0, 0], [3, 4], 0.25), 0.25);
+return results;`,
+    hints: ['A zero user factor should leave exactly the item bias: the cold-start ranking.'],
+    explanation: 'With no user history the score collapses to item bias, which is why cold-start ranking is popularity ranking until history arrives.',
+  },
+  {
+    id: 'rec-popularity-weight',
+    stepLabel: '80.2',
+    group: 'Recommender training step',
+    title: 'Popularity negative-sampling weight',
+    description: 'clickCount is how often an item was clicked in the logs. Return its unnormalised weight in the popularity negative distribution from the lesson.',
+    concept: 'Sampling negatives proportional to (count + 1)^0.75 challenges popular items often but sublinearly, and keeps unseen items reachable.',
+    objective: 'Apply the smoothed sublinear popularity weight.',
+    difficulty: 'warmup',
+    starterCode: `function popularityWeight(clickCount) {
+  // TODO: linear in count over-challenges the head of the catalogue.
+  return clickCount;
+}`,
+    solution: `function popularityWeight(clickCount) {
+  return (clickCount + 1) ** 0.75;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('unseen', popularityWeight(0), 1);
+check('fifteen clicks', popularityWeight(15), 8);
+check('eighty clicks', popularityWeight(80), 27);
+return results;`,
+    hints: ['The smoothing keeps zero-click items in the sampler; the exponent keeps the head from swallowing it.'],
+    explanation: 'This distribution moved NDCG from 0.558 to 0.612 on the lesson page without any exposure logs.',
+  },
+  {
+    id: 'rec-logq-logit',
+    stepLabel: '80.3',
+    group: 'Recommender training step',
+    title: 'LogQ-corrected candidate logit',
+    description: 'score is a raw candidate logit and logQ is the log sampling probability of that item as an in-batch negative. Return the corrected logit.',
+    concept: 'Sampled softmax recovers the logged positive distribution when each logit is adjusted by its sampling term.',
+    objective: 'Adjust the logit by the sampling term with the right sign.',
+    difficulty: 'core',
+    starterCode: `function correctedLogit(score, logQ) {
+  // TODO: check the sign against a rarely-sampled item.
+  return score + logQ;
+}`,
+    solution: `function correctedLogit(score, logQ) {
+  return score - logQ;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('frequent item', correctedLogit(1, Math.log(0.8)), 1 - Math.log(0.8));
+check('rare item', correctedLogit(1, Math.log(0.2)), 1 - Math.log(0.2));
+check('uniform', correctedLogit(0.5, Math.log(0.25)), 0.5 - Math.log(0.25));
+return results;`,
+    hints: ['Rarely-sampled items receive the larger adjustment; frequent items must not win by sampling alone.'],
+    explanation: 'The correction is faithful to the logged distribution, exposure bias included: here it lowered true-preference NDCG from 0.611 to 0.579.',
+  },
+  {
+    id: 'rec-cold-mean-pool',
+    stepLabel: '80.4',
+    group: 'Recommender training step',
+    title: 'History mean-pooling for a cold user',
+    description: 'clickedEmbeddings holds one item embedding per clicked item. Return their component-wise mean.',
+    concept: 'A history tower mean-pools clicked item embeddings, so a new user gets a vector from their first clicks with no trained user row.',
+    objective: 'Average the clicked embeddings component by component.',
+    difficulty: 'warmup',
+    starterCode: `function meanPool(clickedEmbeddings) {
+  // TODO: a sum grows with history length; a mean does not.
+  return clickedEmbeddings[0].map((_, d) => clickedEmbeddings.reduce((sum, e) => sum + e[d], 0));
+}`,
+    solution: `function meanPool(clickedEmbeddings) {
+  return clickedEmbeddings[0].map((_, d) => (
+    clickedEmbeddings.reduce((sum, e) => sum + e[d], 0) / clickedEmbeddings.length
+  ));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual.length === expected.length && actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9) });
+}
+check('one click', meanPool([[1, 3]]), [1, 3]);
+check('two clicks', meanPool([[0, 2], [4, 6]]), [2, 4]);
+check('three clicks', meanPool([[3, 0], [0, 3], [3, 3]]), [2, 2]);
+return results;`,
+    hints: ['One click should return that item embedding unchanged.'],
+    explanation: 'Mean-pooling reached NDCG 0.642 at five clicks on the lesson page, against 0.571 for bias-only cold ranking.',
+  },
 ];

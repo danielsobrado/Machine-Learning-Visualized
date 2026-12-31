@@ -61,6 +61,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['gans'],
   ['causal-discovery'],
   ['survival-analysis'],
+  ['recommender-training'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

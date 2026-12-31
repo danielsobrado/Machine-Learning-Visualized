@@ -1474,3 +1474,13 @@ survival-analysis:
     seed: 7
     aspect: 1.7
     seconds: 6
+recommender-training:
+  title: A click is exposure times preference
+  caption: "Trained item embeddings run live from the lesson model on the planted world (120 users, 60 items, 3-dimensional factors, popularity planted independent of preference and driving exposure only, seed 11). Gold points are the most popular quarter of items and point size is the trained item bias; faint points are user factors. At the shipped settings, unobserved-as-negative training reads NDCG 0.556 against planted preference with 61% of top-10 slots held by popular items and a score slope of 1.22 on popularity; switch negatives to exposed non-clicks and the same model, seed and budget reads 0.613, 20% and -0.15, because real rejections stop exposure masquerading as dislike. Points reveal from the centre to their trained positions; the straight-line reveal is not the SGD path."
+  controls:
+    - { id: negatives, type: choice, label: Negatives, value: unobserved, options: [{ id: unobserved, label: 'unobserved' }, { id: popularity, label: 'popularity' }, { id: exposed, label: 'exposed only' }] }
+    - { id: exposureAlpha, type: choice, label: Exposure bias, value: 1.4, options: [{ id: 0, label: 'none' }, { id: 1.4, label: 'alpha 1.4' }, { id: 2.1, label: 'alpha 2.1' }] }
+  sim:
+    seed: 11
+    aspect: 1.7
+    seconds: 6

@@ -100,6 +100,7 @@ export const categories = [
         description: 'Low-bit KV-cache compression that preserves attention dot products',
       },
       { id: 'recommender-systems-ranking-track', name: 'Recommenders: Retrieval Caps, Clicks Mislead', icon: Target, description: 'Retrieval recall ceilings, NDCG vs MAP, position bias, implicit negatives, cold start and feedback loops, priced exactly' },
+      { id: 'recommender-training', name: 'Recommender Training: A Click Is Exposure Times Preference', icon: Target, description: 'Planted latent factors with popularity-driven exposure: unobserved-as-negative vs exposed-only vs popularity negatives, in-batch logQ correction recovering the biased logs, ALS vs SGD on one implicit objective, and cold start by fold-in vs history pooling' },
       { id: 'efficient-inference-compression-track', name: 'Compression: Bits Are Not Speed', icon: Cpu, description: 'Quantization error and outliers, KV-vs-weights crossover, roofline ridge batch, pruning storage, distillation break-even' },
       { id: 'residual-stream', name: 'Residual Stream: A Sum With Interference', icon: GitMerge, description: 'Superposition capacity, frozen-norm logit attribution, outlier dimensions, ablation collateral' },
       { id: 'bert', name: 'BERT', icon: BookOpen, description: 'Bidirectional encoder: 15% selected, 12% masked, NSP shortcut, exact 110M/340M counts' },
@@ -631,6 +632,7 @@ export const curriculumTracks = [
       'spec-sparse-attention',
       'turboquant',
       'recommender-systems-ranking-track',
+      'recommender-training',
       'efficient-inference-compression-track',
       'fine-tuning',
       'moe',
@@ -1392,6 +1394,19 @@ const CURRICULUM_OVERRIDES = {
       'Price position-bias correction, implicit negatives, cold-start shrinkage and offline support',
     ],
     commonMisconception: 'NDCG@10 = 1 inside the candidate set is not a perfect system: retrieval may have dropped a third of the relevant items before ranking began.',
+  },
+  'recommender-training': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['embeddings', 'recommender-systems-ranking-track', 'contrastive-learning'],
+    learningObjectives: [
+      'State why unobserved is not negative and price the popularity leak it creates against planted preference',
+      'Compare uniform, popularity-sampled and exposed-only negatives at paired seeds and budgets',
+      'Derive the in-batch sampled-softmax optimum and state what logQ correction does and does not fix',
+      'Compare ALS and SGD on the same implicit objective and explain why neither fixes label bias',
+      'Design cold-start handling by history pooling or fold-in and name the popularity baseline it must beat',
+    ],
+    commonMisconception: 'LogQ correction debiases recommender training: here it recovered the exposure-biased logged distribution faithfully (bias slope on log q 0.83), so NDCG against planted preference fell from 0.611 to 0.579 and popular share rose from 33% to 63%.',
   },
   'ml-security-robustness-track': {
     difficulty: 'advanced',
@@ -2621,7 +2636,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'dit', 'gans',
   ],
   ranking: [
-    'recommender-systems-ranking-track', 'pagerank',
+    'recommender-systems-ranking-track', 'recommender-training', 'pagerank',
     'efficient-inference-compression-track', 'test-time-compute-thinking-budgets',
   ],
   retrieval: [

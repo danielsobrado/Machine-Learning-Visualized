@@ -401,7 +401,7 @@ sampling-strategies:
       not:
         - ['Top-p itself got weaker at temperature 1', 'The mass threshold never changed. The distribution it was applied to did.']
         - ['More tokens entered the vocabulary', 'The vocabulary is fixed. Entropy rose, so more tokens are needed to reach 90% of the mass.']
-      why: 'Order matters: temperature reshapes, then top-p counts mass. Nucleus size tracks entropy, not a fixed candidate count.'
+      why: '''Order matters: temperature reshapes, then top-p counts mass. Nucleus size tracks entropy, not a fixed candidate count.'''
     - ask: A repetition penalty divides every logit of seen tokens by 1.5, and repeats get worse for tokens whose logit was negative. What is the bug?
       pick: Dividing a negative logit moves it toward zero
       not:
@@ -413,7 +413,7 @@ sampling-strategies:
       not:
         - ['Warm sampling for both, for richer answers', 'There is one right total. Variety there only adds mistakes, while stories benefit from it.']
         - ['Beam search for both, since it finds the best text', 'Beam maximises sequence probability and tends toward generic, repetitive text. It is search, not a diversity tool.']
-      why: 'Match the sampler to the cost of being wrong: deterministic where one answer is right, controlled randomness where variety is the point.'
+      why: '''Match the sampler to the cost of being wrong: deterministic where one answer is right, controlled randomness where variety is the point.'''
   build:
     title: Stack temperature, top-p and min-p
     task: 'Return the sampling probabilities after the full stack, in original order: temperature first, then keep the smallest ranked set reaching topP, then drop kept tokens below minP times the best kept probability, set the rest to 0 and renormalise.'
@@ -1588,13 +1588,13 @@ distributed-training:
       not:
         - ['Assume peak FLOPs per GPU was understated', 'Peak is a ceiling, not an estimate; decay against a correct communication accounting points at synchrony and idle time, not at the ceiling.']
         - ['Add tensor parallelism across the node boundary', 'Tensor parallel all-reduces every layer; crossing nodes with it multiplies the tax that already matches accounting.']
-      why: 'Synchrony taxes scale twice: the step ends at the slowest GPU (about 28% at 1,024 GPUs with 10% spread in the lesson) and pipeline stages idle in the bubble. Both hide outside collective timings.'
+      why: '''Synchrony taxes scale twice: the step ends at the slowest GPU (about 28% at 1,024 GPUs with 10% spread in the lesson) and pipeline stages idle in the bubble. Both hide outside collective timings.'''
     - ask: You must train 70B across 8-GPU nodes with fast in-node links and slower inter-node links. What is the sound layout?
       pick: Tensor in-node, pipeline and ZeRO across nodes
       not:
         - ['Tensor parallel across all GPUs in the cluster', 'Per-layer all-reduces at inter-node bandwidth cost several times compute; tensor degree is capped by the node.']
         - ['Pure data parallel with ZeRO-1 everywhere', 'ZeRO-1 floors at 280 GB per GPU at 70B and never fits 80 GB, whatever the layout of collectives.']
-      why: 'Compose axes by bandwidth domain and memory floor: chatty tensor collectives stay on NVLink, pipeline boundaries and once-per-step gradient synchronisation cross nodes, and ZeRO-3 or splitting satisfies the memory floor.'
+      why: '''Compose axes by bandwidth domain and memory floor: chatty tensor collectives stay on NVLink, pipeline boundaries and once-per-step gradient synchronisation cross nodes, and ZeRO-3 or splitting satisfies the memory floor.'''
   build:
     title: Choose the parallelism that fits
     task: 'paramsB is model size in billions, gpus the group size and gpuGB memory per GPU. Return the least invasive strategy whose model state fits: data if replicated state fits, else zero1 if sharding optimizer state fits, else zero3 if sharding everything fits, else tensor-pipeline. Adam state is 16 bytes per parameter split as weights 2, gradients 2, master 4 and moments 8; activations are excluded.'
@@ -1883,3 +1883,103 @@ federated-learning:
           return update.map((x) => (x * clip) / norm);
         hint: "Direction is preserved; only length changes, and only above the cap."
         learned: "Clipping bounds one client influence, which is what makes DP noise and robust aggregation possible at all."
+recommender-training:
+  recall:
+    - ["Why is an unclicked item not automatically a negative?", "It may never have been exposed: a non-click mixes seen-and-rejected with never-seen, and labelling both as dislike teaches the model that rarely-shown items are unpopular with users rather than with the exposure policy."]
+    - ["What did exposed-only negatives change on this page?", "Same model, seed and budget: NDCG against planted preference rose from 0.558 to 0.656 and popular share of top-10 slots fell from 64% to 21%, because real rejections stopped exposure masquerading as preference."]
+    - ["Why sample negatives by popularity?", "Popular items are the ones a model can rank highly for free through exposure; challenging them often, proportional to frequency^0.75 here, forces it to distinguish popular-and-liked from merely popular."]
+    - ["What does logQ correction actually recover?", "The logged positive distribution: subtracting log q from sampled-softmax logits removes the negative-sampling bias, bias slope on log q 0.83 here, but if the logs are exposure-biased the recovered distribution is biased too."]
+    - ["Why can offline NDCG improve while serving gets worse?", "Offline NDCG on logged clicks rewards matching the logging policy; a model that recovers exposure-biased logs scores better offline while concentrating served slots on already-popular items."]
+    - ["ALS or SGD for implicit feedback?", "Both optimise the same confidence-weighted objective here; ALS minimises exactly per factor and ended lower (1242 vs 1268) at paired passes, SGD streams and scales. Neither fixes treating unobserved as preference zero."]
+    - ["What ranks items for a user with no history?", "Only the item bias, which is popularity in disguise: NDCG 0.571 here with zero personalisation, the baseline every cold-start method must beat."]
+    - ["How does a history tower help cold users?", "Mean-pooling clicked item embeddings needs no trained user row, so it personalises from the first clicks, reaching 0.642 at five clicks here against 0.571 bias-only."]
+    - ["What can a two-tower model do that this toy cannot show?", "Encode item content features so a brand-new item gets an embedding before any interaction, encode user context, and serve by approximate nearest neighbours; in a featureless toy it collapses to matrix factorization."]
+  path:
+    - ask: A user never clicked an item that was never shown to them. What label does that pair carry in implicit-feedback training, and what should it carry?
+      pick: Usually labelled negative, but it is really unobserved, not rejected
+      not:
+        - ['Labelled positive, since no rejection was ever recorded for it', 'Absence of a click is never positive evidence; the error is treating it as negative evidence when exposure never happened.']
+        - ['Labelled negative correctly, since not clicking reveals low preference', 'Preference can only be revealed under exposure; unobserved pairs mostly encode the previous policy, not taste.']
+      why: 'Unobserved-as-negative is the default that leaks popularity into scores: here it left a popularity slope of 1.32 and 64% of top-10 slots popular, against slope -0.06 for exposed-only negatives.'
+    - ask: Why do popularity-sampled negatives improve true-preference ranking even without exposure logs?
+      pick: They challenge popular items often, so exposure alone stops passing as liking
+      not:
+        - ['They add more positive examples for rare items, balancing the click counts', 'Negatives add no positives; they change which items get pushed down and how often, not the positive set.']
+        - ['They remove popular items from training, so the model cannot rank them highly', 'Popular items still appear as positives and negatives; the sampler changes frequencies, it does not exclude items.']
+      why: Uniform negatives rarely test the items the model most wants to rank first. Sampling negatives proportional to frequency^0.75 moved NDCG from 0.558 to 0.612 and popular share from 64% to 40% here.
+    - ask: 'An item is exposed with probability {e} and clicked if exposed with probability {c}. What is the logged click probability?'
+      with: { e: [0.8, 0.5], c: [0.25, 0.4] }
+      answer: e * c
+      digits: 3
+      traps: { 'e + c - e * c': 'That is the probability of exposure or click, but a click cannot happen without exposure, so the events are nested, not independent alternatives.', 'c / e': 'That divides by exposure instead of conditioning on it; click probability given exposure must be scaled down by how often exposure happens.' }
+      steps: ['A logged click needs both events: exposure first, then a click given exposure.', 'Multiply the exposure probability {e} by the conditional click probability {c}.', 'The logged click probability is {= e * c}.']
+      why: Popularity enters logged positives multiplicatively through exposure, which is why click counts confound how much an item was shown with how much it was liked.
+    - ask: After adding logQ correction, offline NDCG on logged clicks rises but served top-10 concentration on popular items grows. What is the diagnosis?
+      pick: Correction recovered the exposure-biased logs faithfully; the metric rewards that
+      not:
+        - ['The correction sign is flipped, so popular items are being boosted by mistake', 'A flipped sign would show in the bias slope on log q; here it read 0.83, near the theoretical value for a correct implementation.']
+        - ['The batch is too small, so in-batch negatives are too noisy to correct', 'Batch size changes variance, not the optimum: corrected scores estimate the logged distribution at any batch size.']
+      why: LogQ corrects negative sampling, not biased positives. Here corrected NDCG against planted preference fell from 0.611 to 0.579 while popular share rose from 33% to 63%.
+    - ask: You must retrain a recommender whose logs come from a popularity-heavy policy, with no exposure logging yet. Which plan attacks the bias first?
+      pick: Popularity-sampled negatives now, exposure logging and randomised exploration next
+      not:
+        - ['A deeper two-tower encoder now, since capacity will learn around the bias', 'Capacity fits the labels it is given; trained on unobserved-as-negative, a deeper model learns exposure more precisely.']
+        - ['LogQ correction now, since it is the standard debiasing term for in-batch training', 'LogQ recovers the logged distribution; with exposure-biased positives that faithfulness is the problem, not the cure.']
+      why: 'Negative definition is first-order and architecture second-order: popularity negatives recovered most of the gap here, and only exposure logs or exploration traffic identify preference separately from exposure.'
+  build:
+    title: LogQ-corrected in-batch softmax loss
+    task: 'scores holds one candidate logit per item in a batch, positiveIndex marks the clicked item, and logQ holds the log sampling probability of each candidate. Return the sampled-softmax loss for this example with the logQ correction applied to every candidate logit.'
+    fn: logqLoss(scores, positiveIndex, logQ)
+    example: [[[1, 0], 0, [-0.6931, -0.6931]], 0.3133]
+    more: [[[0, 0, 0], 1, [-1.0986, -1.0986, -1.0986]], [[2, 0], 0, [-0.2231, -1.6094]]]
+    hints: ['Adjust each candidate logit by its sampling term before the softmax.', 'The loss is the negative log probability the adjusted softmax assigns to the positive.']
+    solution: |
+      const adjusted = scores.map((s, i) => s - logQ[i]);
+      const max = Math.max(...adjusted);
+      const denom = adjusted.reduce((sum, s) => sum + Math.exp(s - max), 0);
+      return -(adjusted[positiveIndex] - max - Math.log(denom));
+  drills:
+    warmups:
+      rec-dot-score:
+        task: "Return the recommender score for a user factor, an item factor and an item bias."
+        hint: "Preference is alignment of the two factors, plus the item term every user shares."
+      rec-popularity-weight:
+        task: "Return the unnormalised negative-sampling weight for an item with the given click count, using the popularity distribution from the lesson."
+        hint: "Frequent items are challenged more, but sublinearly, and unseen items keep a small chance."
+      rec-logq-logit:
+        task: "Return the corrected candidate logit given a raw score and the log sampling probability of that item."
+        hint: "The adjustment is larger for rarely-sampled items, which is what stops frequent items winning by sampling alone."
+      rec-cold-mean-pool:
+        task: "Return the history-tower user vector: the mean of the clicked item embeddings."
+        hint: "Average component by component; one click should return that item embedding unchanged."
+    steps:
+      - title: "Popular share of a top-10 list"
+        task: "rankedTop10 holds item ids in served order and popularSet is an array of the most popular item ids. Return the share of the top-10 slots held by popular items."
+        fn: "popularShare(rankedTop10, popularSet)"
+        example: [[["a", "b", "c", "d"], ["a", "c"]], 0.5]
+        more: [[["x", "y"], ["z"]], [["a", "b", "c"], ["a", "b", "c"]]]
+        solution: |
+          const popular = new Set(popularSet);
+          return rankedTop10.filter((id) => popular.has(id)).length / rankedTop10.length;
+        hint: "Count served slots, not distinct popular items in the catalogue."
+        learned: "Popular share is the concentration audit that exposed the bias here: 64% under unobserved-as-negative against a 25% popularity-blind baseline."
+      - title: "The broken logQ correction"
+        task: "correctedLogit should apply the logQ correction to a candidate score given the item log sampling probability. It currently boosts frequently-sampled items instead of adjusting them down. Find and fix the bug."
+        fn: "correctedLogit(score, logQ)"
+        example: [[1, -0.2231], 1.2231]
+        more: [[0, -1.6094], [2, -0.6931]]
+        broken: |
+          return score + logQ;
+        solution: |
+          return score - logQ;
+        hint: "Log sampling probabilities are negative; ask which direction the adjustment must move a frequently-sampled item."
+        learned: "Sign errors here are silent and plausible: the loss still trains, it just recovers the wrong distribution, which is why the bias slope on log q is worth auditing."
+      - title: "Exposure-adjusted click rate"
+        task: "clicks and exposures are per-item counts from the logs. Return each item click rate among exposures, with items never exposed reported as null rather than zero."
+        fn: "clickRates(clicks, exposures)"
+        example: [[[10, 0, 5], [100, 0, 25]], [0.1, null, 0.2]]
+        more: [[[0, 3], [50, 10]], [[7], [7]]]
+        solution: |
+          return clicks.map((c, i) => (exposures[i] === 0 ? null : c / exposures[i]));
+        hint: "Zero exposures is missing information, not a zero rate; keep it visibly undefined."
+        learned: "Dividing by exposure is the simplest preference estimate, and returning null for unexposed items refuses the unobserved-as-negative move in miniature."

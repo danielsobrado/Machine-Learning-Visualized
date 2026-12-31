@@ -167,6 +167,7 @@ const EQUATION_OVERRIDES = {
   'difference-in-differences': '\\text{DiD}=(\\bar Y_{T,post}-\\bar Y_{T,pre})-(\\bar Y_{C,post}-\\bar Y_{C,pre}),\\quad \\beta_{TWFE}=\\sum_{g,t}w_{g,t}\\tau_{g,t}',
   'time-series-forecasting-track': '\\hat{y}_{t+h}=f(y_t,y_{t-1},season(t),x_t),\\quad train[0:t]\\rightarrow test[t+1:t+h]',
   'recommender-systems-ranking-track': 'score(u,i)=p_u^Tq_i,\\quad DCG=\\sum_{r=1}^{K}\\frac{2^{rel_r}-1}{\\log_2(r+1)}',
+  'recommender-training': 'P(\\text{click})=P(\\text{exposed}\\mid z_i)\\,\\sigma(p_u^Tq_i),\\quad \\text{logQ: } s_{ui}-\\log q_i',
   'ml-security-robustness-track': 'x\\prime=x+\\varepsilon\\,\\mathrm{sign}(\\nabla_x\\mathcal{L}),\\quad R_{\\mathrm{cert}}=\\sigma\\Phi^{-1}(p_A)',
   'efficient-inference-compression-track': 'T_{decode}\\ge\\frac{W+B\\cdot C\\cdot kv/token}{BW},\\quad \\mathrm{RMS}_{quant}=\\frac{1}{2^{bits}-1}',
   'data-engineering-for-ml-track': '\\text{event\\_time}\\in(t-24h,t],\\ \\text{available\\_at}\\le t',
@@ -423,6 +424,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move retrieved-relevant count, history and exploration, and watch ceilings, concentration and corrected winners move.',
     'Mistake to avoid: treating unclicked impressions as negatives, or offline NDCG on logged clicks as evidence about items never shown.',
     'Check understanding by explaining why NDCG@10 = 1 can still cap recall at 60%, and pricing the relevant share hiding in unclicked impressions.',
+  ),
+  'recommender-training': cardSet(
+    'Recommender training learns from logs the previous system created: clicks mix exposure with preference, and the negative definition decides which one the model absorbs.',
+    'Think of every non-click as two different events wearing one label: seen-and-rejected, or never seen.',
+    'Unobserved-as-negative gave NDCG 0.558 against planted preference with 64% of top-10 slots popular; exposed-only negatives gave 0.656 and 21%, same model, seed and budget.',
+    'Move the exposure-bias slider and watch the naive trainer concentrate on popular items while the exposed-only trainer stays honest.',
+    'Mistake to avoid: expecting logQ correction to debias exposure; it recovers the logged distribution, bias included, and offline NDCG on logged clicks will applaud it.',
+    'Check understanding by predicting which negative definition leaves a score slope on popularity, and which way logQ moves popular share here.',
   ),
   'ml-security-robustness-track': cardSet(
     'ML security keeps a model reliable when an attacker chooses inputs, training data, or queries on purpose.',

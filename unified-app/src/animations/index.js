@@ -34,6 +34,7 @@ const animationRegistry = {
   'dapo-reasoning-rl': lazy(() => import('./dapo-reasoning-rl')),
   'coconut-latent-reasoning': lazy(() => import('./coconut-latent-reasoning')),
   'recommender-systems-ranking-track': lazy(() => import('./recommender-systems-ranking-track')),
+  'recommender-training': lazy(() => import('./recommender-training')),
   'efficient-inference-compression-track': lazy(() => import('./efficient-inference-compression-track')),
   'transformer': lazy(() => import('./transformer')),
   'transformer-architecture-families': lazy(() => import('./transformer-architecture-families')),

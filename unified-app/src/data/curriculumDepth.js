@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'negative-definition-vs-architecture',
+    lessonIds: ['recommender-training', 'recommender-systems-ranking-track', 'embeddings', 'contrastive-learning'],
+    title: 'Negative definition vs model architecture in recommender training',
+    left: 'Training-signal design: what counts as a negative, how negatives are sampled, and what the logged positives actually measure',
+    right: 'Architecture and serving: two-tower encoders, embedding dimension, retrieval indexes and ranking stacks',
+    leftSummary: 'On planted factors with popularity-driven exposure, changing only the negative definition moved NDCG against true preference from 0.558 (unobserved-as-negative, 64% popular top-10) to 0.656 (exposed-only, 21%); popularity negatives reached 0.612. LogQ correction faithfully recovered the biased logs and made true-preference NDCG worse, 0.611 to 0.579.',
+    rightSummary: 'Two towers earn their keep on feature generalisation, cold items with content, and ANN retrieval at scale; in a featureless toy they collapse to matrix factorization. No architecture trained on unobserved-as-negative escapes the exposure leak, because the labels, not the capacity, are wrong.',
+    commonMistake: 'Upgrading the encoder or adding logQ correction while training on unclicked-as-negative and evaluating on logged clicks: offline metrics improve as the model matches the biased logs more faithfully and served concentration on popular items grows.',
+    diagnostic: 'Ask what fraction of negatives were ever exposed, what distribution negatives are sampled from, whether positives are exposure-biased, and whether evaluation data came from randomised exposure or the serving policy itself.',
+    glossaryTerms: [],
+  },
+  {
     id: 'censoring-vs-classification',
     lessonIds: ['survival-analysis', 'logistic-regression', 'classification-metrics', 'treatment-effects'],
     title: 'Time-to-event with censoring vs binary outcome at a horizon',

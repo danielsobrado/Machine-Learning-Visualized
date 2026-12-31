@@ -84,4 +84,5 @@ export const SHOWPIECE_SIMS = {
   'gans': () => import('./sims/modeCollapse.js'),
   'causal-discovery': () => import('./sims/equivalenceClass.js'),
   'survival-analysis': () => import('./sims/censoredSteps.js'),
+  'recommender-training': () => import('./sims/exposureEmbeddings.js'),
 };

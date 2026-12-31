@@ -234,6 +234,7 @@ export const LESSON_GROUP_MAPPINGS = {
     groups: ['Block grid', 'Top-k blocks', 'Mask scatter', 'Effective attention region'],
   },
   'recommender-systems-ranking-track': { source: 'eval', groups: ['Ranking training step'] },
+  'recommender-training': { source: 'eval', groups: ['Recommender training step'] },
   'llm-training-objectives': {
     source: 'lm',
     groups: [

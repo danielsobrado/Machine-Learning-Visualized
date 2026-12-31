@@ -80,4 +80,20 @@ export const EXTRA_CASES = Object.freeze({
     [[-0.5108], 0.6000],
     [[0.6931], 1.9999],
   ],
+  'recommender-training--rec-dot-score': [
+    [[[2, -1], [3, 4], 0.5], 2.5],
+    [[[0.5, 0.5], [2, 2], -2], 0],
+  ],
+  'recommender-training--rec-popularity-weight': [
+    [[3], 2.8284],
+    [[255], 64],
+  ],
+  'recommender-training--rec-logq-logit': [
+    [[0, -0.6931], 0.6931],
+    [[1.5, -2.3026], 3.8026],
+  ],
+  'recommender-training--rec-cold-mean-pool': [
+    [[[[2, 4], [4, 8]]], [3, 6]],
+    [[[[1, 1, 1]]], [1, 1, 1]],
+  ],
 });
