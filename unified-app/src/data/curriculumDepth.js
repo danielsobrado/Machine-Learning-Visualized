@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'ablation-vs-patching-circuit-evidence',
+    lessonIds: ['mech-interp-circuits', 'residual-stream', 'self-attention', 'transformer'],
+    title: 'Ablation vs activation patching as circuit evidence',
+    left: 'Ablation: zero a component and measure the drop; fast, but the network reroutes around the damage',
+    right: 'Activation patching: transplant one activation between clean and corrupted runs; slower, but separates necessity from sufficiency site by site',
+    leftSummary: 'On the constructed induction circuit, ablating the primary head left copying accuracy at 100% and dropped logit difference by only 1.02 against a direct contribution of 2.69, because the backup head sharpened from 44% to 93% attention on the source. Joint ablation collapsed accuracy to 0%. Single-component ablation measures importance minus compensation.',
+    rightSummary: 'Patching the previous-token output at the source position recovered 107% of the clean-corrupted span into the corrupted run and destroyed past the span in reverse (recovery -0.27), while a control site moved exactly nothing. Recovery outside [0, 1] exposes interacting paths that a single ablation number hides.',
+    commonMistake: 'Ranking components by ablation drop and declaring the survivors uninvolved, or reporting patching recovery without a control site and without stating which direction was patched.',
+    diagnostic: 'Ask for the logit difference not just accuracy, the backup behaviour during ablation, joint-ablation results, and patching in both directions with a control.',
+    glossaryTerms: [],
+  },
+  {
     id: 'ctc-alignment-vs-attention-decoding',
     lessonIds: ['speech-audio-models', 'omni-multimodal-architectures', 'tokenizer-bpe', 'transformer'],
     title: 'CTC alignment vs attention encoder-decoder speech recognition',

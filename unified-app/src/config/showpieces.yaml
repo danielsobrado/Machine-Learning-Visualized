@@ -1494,3 +1494,12 @@ speech-audio-models:
     seed: 17
     aspect: 1.7
     seconds: 6
+mech-interp-circuits:
+  title: Ablate the head and the backup takes over
+  caption: "The lesson model's real attention from the final A of D A B E A in a constructed, hand-wired 3-head transformer (not trained, not a frontier model): gold arcs are the primary induction head putting 93% on the B source position, violet arcs the backup head at 44%, suppressed because the primary's write inflates the residual norm and shrinks its query. Ablate the primary and the backup sharpens to 93%, its logit contribution rises from 0.30 to 1.97, and copying accuracy over 224 seeded prompts stays 100%; ablate both and it collapses to 0%. Arc reveal is playback, not a model process."
+  controls:
+    - { id: mode, type: choice, label: Intervention, value: intact, options: [{ id: intact, label: 'Intact' }, { id: no-primary, label: 'Ablate primary' }, { id: no-both, label: 'Ablate both' }, { id: corrupted, label: 'Corrupted prompt' }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

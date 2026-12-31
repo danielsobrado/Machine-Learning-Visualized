@@ -86,4 +86,5 @@ export const SHOWPIECE_SIMS = {
   'survival-analysis': () => import('./sims/censoredSteps.js'),
   'recommender-training': () => import('./sims/exposureEmbeddings.js'),
   'speech-audio-models': () => import('./sims/melFrames.js'),
+  'mech-interp-circuits': () => import('./sims/inductionCircuit.js'),
 };

@@ -1983,3 +1983,112 @@ recommender-training:
           return clicks.map((c, i) => (exposures[i] === 0 ? null : c / exposures[i]));
         hint: "Zero exposures is missing information, not a zero rate; keep it visibly undefined."
         learned: "Dividing by exposure is the simplest preference estimate, and returning null for unexposed items refuses the unobserved-as-negative move in miniature."
+mech-interp-circuits:
+  recall:
+    - ["What two heads compose into an induction circuit?", "A previous-token head writes token(i-1) identity into each position's residual stream, then an induction head queries with the current token, matches keys from that previous-token slot, and copies the matched position's token."]
+    - ["On D A B E A, where does the primary induction head attend from the final A, and how strongly here?", "To the B position, whose predecessor was A, with 93% attention; the value path then copies B, giving logit(B) - logit(A) of 1.99."]
+    - ["What does patching clean into corrupted test, and the reverse?", "Clean into corrupted tests sufficiency, whether that site alone can restore the behaviour; corrupted into clean tests necessity, whether destroying that site destroys the behaviour. They can disagree."]
+    - ["Why can patching recovery exceed 100% or go below 0?", "Other sites still differ between the runs and interact with the patched one; here sufficiency recovery was 1.07 and necessity recovery -0.27 because diffuse attention copies a different token in each run."]
+    - ["What is the hydra effect?", "Ablating a component recruits backup components that were previously suppressed, so the measured drop understates the ablated component's contribution; here backup attention sharpened from 44% to 93% when the primary was ablated."]
+    - ["Ablating the primary head left copying at 100%. What was its direct contribution?", "2.69 of logit difference, while the ablation drop was only 1.02; the difference is backup compensation, and joint ablation collapsed accuracy to 0%."]
+    - ["Why is the previous-token head invisible to the logit lens here?", "It writes an index into dims the unembedding does not read, so the lens top token stays A after layer 0 even though ablating that head destroys copying entirely."]
+    - ["What must a control patching site show?", "Exactly no effect if it is identical in clean and corrupted runs; here the control gave sufficiency recovery 0 and necessity recovery 1, validating the experiment itself."]
+    - ["Is this lesson's transformer trained?", "No. Its weights are constructed by hand so claims are provable, and backup compensation is planted through RMSNorm; real circuits are learned, spread over many heads and MLPs, and must be measured in the trained model."]
+  path:
+    - ask: A model sees A B early in context, meets A again, and predicts B. Which mechanism is doing the copying?
+      pick: An induction head matching current token against previous-token information
+      not:
+        - ['A previous-token head copying the token before the current position', 'That head writes the index each position carries; alone it predicts the previous token, not the token that followed A earlier.']
+        - ['The unembedding memorising that B is the most frequent token overall', 'Frequency would predict B after every token, not specifically after a repeated A with an earlier A B pair.']
+      why: 'Copying is a composition: layer 0 writes previous-token identity into the residual, layer 1 queries with the current token against that slot and copies the matched token, here with 93% attention on the B position.'
+    - ask: Why does ablating the layer-0 previous-token head destroy copying even though both induction heads are intact?
+      pick: Their keys read the slot layer 0 writes, so no position matches the query
+      not:
+        - ['Their values copy from the slot layer 0 writes, so they copy blank tokens', 'Values read token identity, which is still present; it is the key match that disappears, leaving diffuse attention.']
+        - ['Layer 0 output feeds the unembedding, so logits lose the copied token', 'The unembedding ignores the previous-token slot entirely, which is why the logit lens cannot see layer 0 at all.']
+      why: 'Induction QK composition needs the index. Without it both induction heads attend diffusely, copying accuracy falls to 0%, and mean logit difference goes to -1.74.'
+    - ask: 'Clean logit difference is {clean}, corrupted is {corr}, and patching one site into the corrupted run gives {patched}. What is the normalised recovery?'
+      with: { clean: [2, 3], corr: [-1, -2], patched: [1.1, 0.5] }
+      answer: (patched - corr) / (clean - corr)
+      digits: 2
+      traps: { 'patched / clean': 'That ignores where the corrupted run started; recovery measures the fraction of the clean-corrupted span regained, not the fraction of the clean value.', '(clean - patched) / (clean - corr)': 'That is the fraction of the span still missing, the complement of recovery; it reads high exactly when patching did little.' }
+      steps: ['The span to recover is clean minus corrupted.', 'The amount recovered is patched minus corrupted.', 'Divide recovered by span: {= (patched - corr) / (clean - corr)}.']
+      why: 'Recovery 1 means fully clean-like and 0 means fully corrupted-like. On this page the previous-token site scored 1.07, above 1 because other differing paths interact with the patch.'
+    - ask: You ablate the strongest induction head in a trained model and copying accuracy does not move, though logit difference drops by a third of the head's direct write. What is the first diagnosis to check?
+      pick: A backup head was recruited and now covers most of the behaviour
+      not:
+        - ['The head was never part of the circuit and its write was pure noise', 'A direct write that large, with a real logit drop on ablation, is involvement; accuracy alone cannot clear it.']
+        - ['The evaluation prompts stopped containing repeated patterns entirely', 'The same prompts still copy and the logit difference moved, so the behaviour and its measurement are both alive.']
+      why: 'Here ablating the primary left accuracy at 100% with a drop of 1.02 against a 2.69 direct contribution, because backup attention sharpened from 44% to 93%. Watch candidate backups during ablation, then ablate jointly.'
+    - ask: You must test whether a candidate head is the mechanism behind copying in a trained model. Which experiment design earns that claim?
+      pick: Patch both directions with a control site, and ablate jointly with backups
+      not:
+        - ['Ablate the head alone and rank it against every other single ablation', 'Single ablation measures importance minus compensation; a fully backed-up head ranks as useless by that test.']
+        - ['Read the logit lens per layer and credit the layer where the answer appears', 'The lens only sees unembedding-aligned writes; the essential previous-token head here never appears in it.']
+      why: 'Necessity and sufficiency are separate claims, a control validates the setup, and joint ablation exposes compensation. No single one of these measurements carries a circuit claim alone.'
+  build:
+    title: Circuit evidence report from intervention measurements
+    task: 'clean, corrupted, sufficiencyPatched, necessityPatched, ablatePrimary and ablateBoth are logit differences from one circuit experiment. Return an object with recovery (normalised sufficiency), necessityLoss (fraction of the span destroyed by the necessity patch), and hydra (true when ablating the primary alone keeps at least half the clean logit difference while joint ablation falls below the corrupted level).'
+    fn: circuitReport(clean, corrupted, sufficiencyPatched, necessityPatched, ablatePrimary, ablateBoth)
+    example: [[2, -1, 2.2, -1.8, 1, -2], { recovery: 1.0667, necessityLoss: 1.2667, hydra: true }]
+    more: [[3, 0, 1.5, 3, 0.5, 0.2], [2, -1, -1, 2, 1.9, 1.8]]
+    hints: ['Normalise every patch measurement by the same clean-minus-corrupted span.', 'Necessity loss is one minus the necessity recovery, and hydra needs both ablation conditions at once.']
+    solution: |
+      const span = clean - corrupted;
+      const recovery = (sufficiencyPatched - corrupted) / span;
+      const necessityLoss = 1 - (necessityPatched - corrupted) / span;
+      const hydra = ablatePrimary >= clean / 2 && ablateBoth < corrupted;
+      return { recovery, necessityLoss, hydra };
+  drills:
+    warmups:
+      circuit-logit-difference:
+        task: "Return the logit difference between the target and baseline entries of a logits array."
+        hint: "The metric is a difference of two named entries, not a probability or a rank."
+      circuit-patch-recovery:
+        task: "Return normalised patching recovery from patched, corrupted and clean logit differences."
+        hint: "Measure the fraction of the clean-to-corrupted span that the patch regained."
+      circuit-backup-gain:
+        task: "Return how many times larger a backup head contribution became after ablating the primary, from its intact and ablated contributions."
+        hint: "A ratio of the same quantity in two conditions; values above one mean recruitment."
+      circuit-compensation-share:
+        task: "Return the share of a head direct contribution hidden by compensation, from its direct contribution and the observed ablation drop."
+        hint: "Compare what the head writes with what ablation actually cost; the gap is the covered part."
+    steps:
+      - title: "Recovery from three logit differences"
+        task: "patched, corrupted and clean are logit differences from a patching experiment. Return normalised recovery, keeping values outside the unit interval as they are."
+        fn: "patchRecovery(patched, corrupted, clean)"
+        example: [[2.216, -1.042, 1.993], 1.0734]
+        more: [[-1.042, -1.042, 1.993], [1.993, -1.042, 1.993]]
+        solution: |
+          return (patched - corrupted) / (clean - corrupted);
+        hint: "Do not clamp: recovery above one is evidence about interacting paths, not an error to hide."
+        learned: "The previous-token site on this page recovers 1.07 of the span; clamping would delete exactly the signal that other paths differ."
+      - title: "The broken backup diagnosis"
+        task: "diagnoseHead should return 'backup-masked' when ablating a head alone keeps accuracy at or above 0.9 but ablating it jointly with its backup drops accuracy below 0.5, 'essential' when ablating it alone drops accuracy below 0.5, and 'minor' otherwise. It currently calls every head whose solo ablation keeps accuracy minor. Find and fix the bug."
+        fn: "diagnoseHead(soloAccuracy, jointAccuracy)"
+        example: [[1, 0], "backup-masked"]
+        more: [[0.2, 0.1], [0.95, 0.8]]
+        broken: |
+          if (soloAccuracy < 0.5) return 'essential';
+          return 'minor';
+        solution: |
+          if (soloAccuracy >= 0.9 && jointAccuracy < 0.5) return 'backup-masked';
+          if (soloAccuracy < 0.5) return 'essential';
+          return 'minor';
+        hint: "Solo accuracy alone cannot separate minor from masked; the joint condition must be checked before the minor verdict."
+        learned: "This is the hydra trap as code: the primary head here is backup-masked, and any diagnosis reading only solo ablation mislabels it."
+      - title: "Design the patching verdict"
+        task: "sufficiencyRecovery and necessityRecovery are normalised recoveries from patching one site in both directions, and controlRecovery is the sufficiency recovery of a control site identical in both runs. Return 'invalid-control' if the control moved by more than 0.05, otherwise 'necessary-and-sufficient' when sufficiency is at least 0.8 and necessity recovery is at most 0.2, 'sufficient-only' when only the sufficiency condition holds, 'necessary-only' when only the necessity condition holds, and 'weak' otherwise."
+        fn: "patchVerdict(sufficiencyRecovery, necessityRecovery, controlRecovery)"
+        example: [[1.07, -0.27, 0], "necessary-and-sufficient"]
+        more: [[0.93, 0.9, 0.01], [0.1, 0.05, 0.4]]
+        solution: |
+          if (Math.abs(controlRecovery) > 0.05) return 'invalid-control';
+          const sufficient = sufficiencyRecovery >= 0.8;
+          const necessary = necessityRecovery <= 0.2;
+          if (sufficient && necessary) return 'necessary-and-sufficient';
+          if (sufficient) return 'sufficient-only';
+          if (necessary) return 'necessary-only';
+          return 'weak';
+        hint: "Validate the experiment before interpreting it: the control check comes first, then combine the two direction verdicts."
+        learned: "Experiment design is ordering: a moved control invalidates both directions, however clean the headline recoveries look."

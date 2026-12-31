@@ -192,6 +192,7 @@ export const LESSON_GROUP_MAPPINGS = {
     ],
   },
   'residual-stream': { source: 'transformer', groups: ['Residual stream mechanics', 'Tiny transformer block'] },
+  'mech-interp-circuits': { source: 'transformer', groups: ['Circuit patching step'] },
   'rope': { source: 'transformer', groups: ['RoPE pair rotation'] },
   'transformer-architecture-families': { source: 'transformer', groups: ['Block parameter estimate'] },
   'coconut-latent-reasoning': { source: 'transformer', groups: ['Latent thought step'] },

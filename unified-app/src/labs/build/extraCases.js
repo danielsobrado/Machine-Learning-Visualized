@@ -112,4 +112,20 @@ export const EXTRA_CASES = Object.freeze({
     [[1, 1, 1, 6], 0.5],
     [[0, 0, 0, 5], 0],
   ],
+  'mech-interp-circuits--circuit-logit-difference': [
+    [[[0.5, 2.5, 1], 1, 2], 1.5],
+    [[[3, 1], 0, 1], 2],
+  ],
+  'mech-interp-circuits--circuit-patch-recovery': [
+    [[0, -1, 3], 0.25],
+    [[5, 1, 3], 2],
+  ],
+  'mech-interp-circuits--circuit-backup-gain': [
+    [[0.25, 1], 4],
+    [[2, 1], 0.5],
+  ],
+  'mech-interp-circuits--circuit-compensation-share': [
+    [[4, 1], 0.75],
+    [[1, 0.5], 0.5],
+  ],
 });

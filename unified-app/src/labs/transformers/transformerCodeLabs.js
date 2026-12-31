@@ -6300,5 +6300,112 @@ return results;`,
     hints: ['Work in log space per task, then normalise across tasks.', 'Input position and label fit are separate likelihood terms; include both.'],
     explanation: 'Random labels still update this posterior through the input channel, which is why they keep a small gain over zero-shot in the lesson toy.',
   },
+  {
+    id: 'circuit-logit-difference',
+    stepLabel: '49.1',
+    group: 'Circuit patching step',
+    title: 'Logit difference between target and baseline',
+    description: 'logits is an array; target and baseline are indices. Return the logit difference.',
+    concept: 'Logit difference is the circuit metric: logit(B) - logit(A) moves even when argmax accuracy does not.',
+    objective: 'Compute the target-minus-baseline logit difference.',
+    difficulty: 'warmup',
+    starterCode: `function logitDifference(logits, target, baseline) {
+  // TODO: a difference of two entries, not a probability.
+  return logits[target];
+}`,
+    solution: `function logitDifference(logits, target, baseline) {
+  return logits[target] - logits[baseline];
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('clean prompt', logitDifference([1.413, 3.406], 1, 0), 1.993);
+check('tied', logitDifference([2, 2], 1, 0), 0);
+check('baseline wins', logitDifference([1, 0], 1, 0), -1);
+return results;`,
+    hints: ['Subtract the baseline entry from the target entry; sign carries the verdict.'],
+    explanation: 'Accuracy hid the primary head ablation entirely; the logit difference dropped by 1.02 and exposed it.',
+  },
+  {
+    id: 'circuit-patch-recovery',
+    stepLabel: '49.2',
+    group: 'Circuit patching step',
+    title: 'Normalised patching recovery',
+    description: 'patched, corrupted and clean are logit differences. Return normalised recovery without clamping.',
+    concept: 'Recovery is the fraction of the clean-corrupted span regained; values outside [0, 1] signal interacting paths.',
+    objective: 'Normalise a patch measurement by the clean-corrupted span.',
+    difficulty: 'warmup',
+    starterCode: `function patchRecovery(patched, corrupted, clean) {
+  // TODO: normalise by the span, and do not clamp the result.
+  return patched / clean;
+}`,
+    solution: `function patchRecovery(patched, corrupted, clean) {
+  return (patched - corrupted) / (clean - corrupted);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('prev site sufficiency', patchRecovery(2.216, -1.042, 1.993), 1.073);
+check('no effect', patchRecovery(-1.042, -1.042, 1.993), 0);
+check('full recovery', patchRecovery(1.993, -1.042, 1.993), 1);
+return results;`,
+    hints: ['Both numerator and denominator are measured from the corrupted run.'],
+    explanation: 'The previous-token site recovers 1.07 of the span on the lesson page; clamping would hide the interacting paths.',
+  },
+  {
+    id: 'circuit-backup-gain',
+    stepLabel: '49.3',
+    group: 'Circuit patching step',
+    title: 'Backup head recruitment gain',
+    description: 'intact and ablated are a backup head logit contribution before and after ablating the primary. Return the gain ratio.',
+    concept: 'A gain well above one is the hydra signature: the backup was suppressed, not absent.',
+    objective: 'Compute the recruitment ratio of a backup contribution.',
+    difficulty: 'warmup',
+    starterCode: `function backupGain(intact, ablated) {
+  // TODO: a ratio of the same quantity across conditions.
+  return ablated - intact;
+}`,
+    solution: `function backupGain(intact, ablated) {
+  return ablated / intact;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('lesson backup', backupGain(0.301, 1.974), 6.558);
+check('no recruitment', backupGain(0.5, 0.5), 1);
+check('suppressed further', backupGain(1, 0.25), 0.25);
+return results;`,
+    hints: ['Divide the ablated contribution by the intact one; one means nothing changed.'],
+    explanation: 'The backup contribution rises about 6.6x when the primary is ablated, while its attention sharpens from 44% to 93%.',
+  },
+  {
+    id: 'circuit-compensation-share',
+    stepLabel: '49.4',
+    group: 'Circuit patching step',
+    title: 'Share of importance hidden by compensation',
+    description: 'directContribution is what a head writes; ablationDrop is the observed logit-difference drop when it is ablated. Return the hidden share.',
+    concept: 'Ablation drop equals direct contribution minus compensation, so the gap over the contribution is the masked share.',
+    objective: 'Compute the fraction of a contribution hidden by backup compensation.',
+    difficulty: 'core',
+    starterCode: `function compensationShare(directContribution, ablationDrop) {
+  // TODO: the gap between writing and costing, as a share of the writing.
+  return ablationDrop / directContribution;
+}`,
+    solution: `function compensationShare(directContribution, ablationDrop) {
+  return (directContribution - ablationDrop) / directContribution;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('lesson primary', compensationShare(2.692, 1.019), 0.621);
+check('no backup', compensationShare(2, 2), 0);
+check('fully masked', compensationShare(2, 0), 1);
+return results;`,
+    hints: ['Start from the part ablation failed to reveal, then scale by the full contribution.'],
+    explanation: 'About 62% of the primary head contribution is hidden by backup compensation in single-head ablation.',
+  },
 ];
-

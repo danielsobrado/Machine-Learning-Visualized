@@ -168,6 +168,7 @@ const EQUATION_OVERRIDES = {
   'time-series-forecasting-track': '\\hat{y}_{t+h}=f(y_t,y_{t-1},season(t),x_t),\\quad train[0:t]\\rightarrow test[t+1:t+h]',
   'recommender-systems-ranking-track': 'score(u,i)=p_u^Tq_i,\\quad DCG=\\sum_{r=1}^{K}\\frac{2^{rel_r}-1}{\\log_2(r+1)}',
   'recommender-training': 'P(\\text{click})=P(\\text{exposed}\\mid z_i)\\,\\sigma(p_u^Tq_i),\\quad \\text{logQ: } s_{ui}-\\log q_i',
+  'mech-interp-circuits': '\\text{recovery}=\\frac{\\text{patched}-\\text{corrupted}}{\\text{clean}-\\text{corrupted}},\\quad \\Delta\\text{logit}=\\text{logit}(B)-\\text{logit}(A)',
   'speech-audio-models': '\\text{frames/s}=1000/\\text{hop}_{ms},\\quad \\text{tokens/s}=\\text{frames/s}/\\text{downsample},\\quad \\text{WER}=(S+D+I)/N_{ref}',
   'ml-security-robustness-track': 'x\\prime=x+\\varepsilon\\,\\mathrm{sign}(\\nabla_x\\mathcal{L}),\\quad R_{\\mathrm{cert}}=\\sigma\\Phi^{-1}(p_A)',
   'efficient-inference-compression-track': 'T_{decode}\\ge\\frac{W+B\\cdot C\\cdot kv/token}{BW},\\quad \\mathrm{RMS}_{quant}=\\frac{1}{2^{bits}-1}',
@@ -433,6 +434,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move the exposure-bias slider and watch the naive trainer concentrate on popular items while the exposed-only trainer stays honest.',
     'Mistake to avoid: expecting logQ correction to debias exposure; it recovers the logged distribution, bias included, and offline NDCG on logged clicks will applaud it.',
     'Check understanding by predicting which negative definition leaves a score slope on popularity, and which way logQ moves popular share here.',
+  ),
+  'mech-interp-circuits': cardSet(
+    'A circuit is a composition across layers: a previous-token head writes an index into the residual stream, an induction head reads it to copy, and a backup head waits to cover for the primary.',
+    'Think of each head as reading and writing named slots of a shared bus; patching swaps one slot between runs, ablation zeroes a writer.',
+    'Ablating the primary left copying at 100% while its direct write was 2.69 of logit difference, because backup attention to the source sharpened from 44% to 93%; joint ablation collapsed accuracy to 0%.',
+    'Switch the intervention to ablate-primary and watch the violet backup arcs thicken, then ablate both.',
+    'Mistake to avoid: ranking head importance by single-head ablation drop, or reading a flat logit lens as an idle layer; the essential previous-token head is invisible to the lens here.',
+    'Check understanding by predicting patching recovery direction for necessity versus sufficiency, and what a control site must show.',
   ),
   'speech-audio-models': cardSet(
     'Speech models never read the waveform: a front end turns 16,000 samples a second into frames, mel bands and finally about 50 encoder tokens a second, and every later stage lives inside that budget.',

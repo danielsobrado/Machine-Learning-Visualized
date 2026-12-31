@@ -46,6 +46,7 @@ const animationRegistry = {
   'positional-encoding': lazy(() => import('./positional-encoding')),
   'rope': lazy(() => import('./rope')),
   'residual-stream': lazy(() => import('./residual-stream')),
+  'mech-interp-circuits': lazy(() => import('./mech-interp-circuits')),
 
   // Neural Network Components
   'relu': lazy(() => import('./relu')),

@@ -37028,6 +37028,85 @@ CONCEPT_MAPS['speech-audio-models'] = makeTargetedConceptMap('speech-audio-model
   ],
 });
 
+CONCEPT_MAPS['mech-interp-circuits'] = makeTargetedConceptMap('mech-interp-circuits', {
+  short: 'Constructed 3-head transformer with exact induction circuit: previous-token plus induction composition, patching necessity vs sufficiency, hydra-effect backups, logit lens limits.',
+  intuition: 'Heads read and write slots of a shared residual bus; a circuit is a writer whose output a later reader depends on.',
+  formula: 'recovery = (patched - corrupted) / (clean - corrupted); logit diff = logit(B) - logit(A)',
+  why: 'Patching and joint ablation are how circuit claims in trained models earn causal, not correlational, status.',
+  trap: 'Ablating the primary left copying at 100% while its direct write was 2.69 of logit difference; the backup covered for it.',
+  practice: 'Predict necessity and sufficiency recovery for the previous-token site before looking, then explain recovery above 100%.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('mech-interp-circuits', 'residual-prereq', 'The residual bus heads share', 'residual-stream', {
+      short: 'Every head reads the normalised residual and adds its write; superposition means one patch moves many features at once.',
+      intuition: 'The stream is a sum of writes, so localisation by position is not yet a mechanism.',
+      trap: 'Treating a strong residual patch as proof of a specific head or feature.',
+      practice: 'Name two things a residual patch at the B position moves besides previous-token identity in a trained model.',
+    }),
+    linkedSimpleNode('mech-interp-circuits', 'attention-prereq', 'QK matches, OV copies', 'self-attention', {
+      short: 'Induction is QK composition: query from current token, key from previous-token slot; OV copies the matched token identity.',
+      intuition: 'Attention pattern says where information flows; OV says what arrives.',
+      trap: 'Naming a head by its attention pattern alone without checking what its value path writes.',
+      practice: 'State which matrix pair decides the source position and which decides the copied content.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('mech-interp-circuits', 'induction-mechanism', 'Previous-token index, induction read', {
+      short: 'L0 writes token(i-1) into dims 8-15; L1 queries with the current token against those dims and copies the matched token: 93% attention on the B source, copying 100% over 224 seeded prompts.',
+      intuition: 'The first head builds the index, the second performs the lookup.',
+      formula: 'score(i,j) = (W_Q x_i) . (W_K x_j), W_Q reads token dims, W_K reads previous-token dims',
+      trap: 'Crediting the induction head alone; ablating L0 collapses copying to 0%.',
+      practice: 'Trace D A B E A by hand: what does each position carry after L0?',
+    }),
+    simpleNode('mech-interp-circuits', 'patching-mechanism', 'Patch both directions, plus a control', {
+      short: 'Prev-head output at the source: sufficiency recovery 1.07, necessity recovery -0.27; control site exactly 0 and 1. Recovery outside [0, 1] exposes interacting paths.',
+      intuition: 'Sufficiency asks can this site restore it; necessity asks does destroying it destroy it.',
+      formula: 'recovery = (patched - corrupted) / (clean - corrupted)',
+      trap: 'Reporting one patching direction, or no control, and calling the site the mechanism.',
+      practice: 'Design the corrupted prompt so only the site under test differs in the relevant slot.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('mech-interp-circuits', 'hydra-intuition', 'Importance minus compensation', {
+      short: 'Primary direct contribution 2.69, ablation drop only 1.02, accuracy unmoved: backup attention sharpened 44% to 93% and its contribution rose 0.30 to 1.97.',
+      intuition: 'Ablation measures the system after rerouting, not the component before it.',
+      trap: 'Ranking heads by single-ablation drop and pruning the apparently useless backup.',
+      practice: 'Predict joint-ablation accuracy from the two single ablations, then check.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('mech-interp-circuits', 'lens-code', 'Logit lens and its blind spot', {
+      short: 'Lens top token A, A, B, B across stages with logit diff -1, -1, 1.69, 1.99: the essential previous-token write is invisible because the unembedding ignores its slot.',
+      intuition: 'The lens reads predictions, not indexes or intermediate computations.',
+      code: 'lensLogits = unembed(residualAfterLayer)',
+      trap: 'Reading a flat lens trace as an idle layer, especially with norm and basis mismatch in trained models.',
+      practice: 'Name a computation a layer could do that no unembedding-aligned lens would show.',
+    }),
+  ],
+  traps: [
+    simpleNode('mech-interp-circuits', 'toy-trap', 'Constructed is not trained', {
+      short: 'Weights are hand-wired, backup compensation planted via RMSNorm, one template with a unique match; nothing here measures a frontier model.',
+      intuition: 'The toy proves the method and its traps exactly; magnitudes in trained models must be measured there.',
+      trap: 'Quoting toy recoveries as properties of real induction heads.',
+      practice: 'State which claims transfer to trained models and which are artefacts of construction.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('mech-interp-circuits', 'transformer-link', 'Circuits in the full architecture', 'transformer', {
+      short: 'Trained transformers add MLPs, many heads and superposition; circuit discovery narrows residual patches to head and MLP paths.',
+      intuition: 'Same bus, more writers, messier slots.',
+      trap: 'Expecting one head per behaviour at frontier scale.',
+      practice: 'Sketch how an MLP could join an induction-style circuit.',
+    }),
+    linkedSimpleNode('mech-interp-circuits', 'residual-link', 'Superposition complicates patching', 'residual-stream', {
+      short: 'Features share dims in superposition, so patching a residual moves interfering features together; attribution must price the collateral.',
+      intuition: 'Clean slots are the toy luxury; interference is the trained reality.',
+      trap: 'Assuming patched dimensions carry one feature each.',
+      practice: 'Explain why recovery above 100% is unsurprising under superposition.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }
