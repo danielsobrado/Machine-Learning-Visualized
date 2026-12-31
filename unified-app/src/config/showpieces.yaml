@@ -1447,3 +1447,12 @@ reward-modelling:
     seed: 7
     aspect: 1.7
     seconds: 6
+gans:
+  title: Precision is not coverage
+  caption: "The generator cloud morphs through training snapshots of the lesson toy (eight planted Gaussian modes on a ring, real small generator and discriminator networks trained by Adam, seed 7, fixed evaluation latents) against the dashed planted modes, mint on a mode and rose off it, with final per-mode shares at right. At the shipped discriminator-heavy regime the cloud sharpens onto four alternating modes: 86% of samples land on a mode while coverage halves to 4/8 and dropped modes hold under 2% each against a true 12.5%. Switch to WGAN-GP at the same seed and budget and all eight modes survive at 63% precision: coverage kept, samples blurrier."
+  controls:
+    - { id: regime, type: choice, label: Regime, value: collapsed, options: [{ id: balanced, label: Balanced }, { id: collapsed, label: Discriminator-heavy }, { id: wgan-gp, label: WGAN-GP }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

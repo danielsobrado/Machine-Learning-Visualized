@@ -284,6 +284,7 @@ export const categories = [
     color: 'from-orange-500 to-red-500',
     items: [
       { id: 'vae', name: 'Variational Autoencoder', icon: Shuffle, description: 'ELBO identity, β rate–distortion, posterior collapse and prior holes, computed exactly' },
+      { id: 'gans', name: 'GANs: Precision Is Not Coverage', icon: Scale, description: 'Real small generator and discriminator trained on eight planted modes: minimax value and Jensen-Shannon, saturating vs non-saturating loss measured, mode collapse to 4/8 modes at higher precision, WGAN-GP recovery at the same budget, and FID ranking the collapsed generator first' },
       { id: 'rag', name: 'RAG', icon: Database, description: 'Retrieval-augmented generation' },
       { id: 'rag-chunking-context', name: 'RAG Chunking & Context Packing', icon: Scissors, description: 'Chunk size, overlap, top-k, and token budget tradeoffs' },
       { id: 'rag-vector-indexing', name: 'Vector Indexing: Recall Is Bought, Filters Starve', icon: Database, description: 'Exact scan cost, IVF and HNSW recall, quantization memory, filter starvation and index freshness' },
@@ -649,6 +650,7 @@ export const curriculumTracks = [
     description: 'Latent-variable models, diffusion-era conditioning, multimodal attention, and RAG.',
     animationIds: [
       'vae',
+      'gans',
       'diffusion-basics',
       'diffusion-sampling',
       'classifier-free-guidance',
@@ -2172,6 +2174,19 @@ const CURRICULUM_OVERRIDES = {
     estimatedMinutes: 24,
     prerequisites: ['probability-distributions', 'neural-network'],
   },
+  gans: {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['vae', 'neural-network', 'cross-entropy'],
+    learningObjectives: [
+      'Derive the optimal discriminator and the minimax value -log 4 + 2 JS, and state where the equilibrium argument stops helping',
+      'Measure saturating vs non-saturating generator gradients when the discriminator is confident',
+      'Diagnose mode collapse from per-mode coverage against ground truth, separately from sample precision',
+      'Compare WGAN-GP against discriminator-heavy training at the same seed and budget, including the precision trade',
+      'State FID limits from feature choice and sample size, with measured values',
+    ],
+    commonMisconception: 'Sharper samples and better FID mean a better generator: here discriminator-heavy training covers 4/8 modes at 86% precision with FID 0.0118, beating the full-coverage WGAN-GP run at 63% precision and FID 0.0183, while half the distribution is missing.',
+  },
   'diffusion-vae': {
     difficulty: 'advanced',
     estimatedMinutes: 20,
@@ -2573,7 +2588,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   diffusion: [
     'diffusion-language-models', 'diffusion-basics', 'diffusion-sampling',
     'classifier-free-guidance', 'unet-vs-dit', 'sd3-overview', 'flow-matching',
-    'dit',
+    'dit', 'gans',
   ],
   ranking: [
     'recommender-systems-ranking-track', 'pagerank',

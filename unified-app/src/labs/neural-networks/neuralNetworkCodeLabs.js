@@ -4536,4 +4536,121 @@ return results;`,
 }`,
     explanation: 'The probe, not the training loss, is the honest verdict on embedding quality.',
   },
+  {
+    id: 'gan-discriminator-loss',
+    stepLabel: '86.1',
+    group: 'GAN step',
+    title: 'Discriminator loss over real and fake batches',
+    description: 'dReal and dFake hold discriminator probabilities for real and generated samples. Return the discriminator loss.',
+    concept: 'The discriminator is logistic regression where one class is manufactured by the generator.',
+    objective: 'Reward high probability on real samples and low probability on generated ones, in log space.',
+    difficulty: 'warmup',
+    starterCode: `function discriminatorLoss(dReal, dFake) {
+  // TODO: log space, and the fake term flips the probability.
+  const real = dReal.reduce((sum, d) => sum + d, 0) / dReal.length;
+  const fake = dFake.reduce((sum, d) => sum + d, 0) / dFake.length;
+  return -(real + fake);
+}`,
+    solution: `function discriminatorLoss(dReal, dFake) {
+  const real = dReal.reduce((sum, d) => sum + Math.log(d), 0) / dReal.length;
+  const fake = dFake.reduce((sum, d) => sum + Math.log(1 - d), 0) / dFake.length;
+  return -(real + fake);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('all uncertain', discriminatorLoss([0.5], [0.5]), 2 * Math.LN2);
+check('perfect-ish', discriminatorLoss([0.9], [0.1]), -2 * Math.log(0.9));
+check('fooled', discriminatorLoss([0.5, 0.5], [0.9]), Math.LN2 - Math.log(0.1));
+return results;`,
+    hints: ['Each term is a mean log probability, and the fake label is the complement.'],
+    explanation: 'At the GAN optimum D is 1/2 everywhere and this loss is 2 log 2; lower means the discriminator is winning, which is not the same as the generator covering the data.',
+  },
+  {
+    id: 'gan-generator-loss',
+    stepLabel: '86.2',
+    group: 'GAN step',
+    title: 'Generator loss, saturating or not',
+    description: 'dFake holds discriminator probabilities for generated samples and saturating says which generator loss to use. Return the generator loss.',
+    concept: 'The non-saturating loss flips the fake label instead of minimising the discriminator success term.',
+    objective: 'Choose the term whose gradient survives a confident discriminator when saturating is false.',
+    difficulty: 'warmup',
+    starterCode: `function generatorLoss(dFake, saturating) {
+  // TODO: the two losses differ in which probability enters the log.
+  return dFake.reduce((sum, d) => sum + Math.log(1 - d), 0) / dFake.length;
+}`,
+    solution: `function generatorLoss(dFake, saturating) {
+  if (saturating) {
+    return dFake.reduce((sum, d) => sum + Math.log(1 - d), 0) / dFake.length;
+  }
+  return -dFake.reduce((sum, d) => sum + Math.log(d), 0) / dFake.length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('saturating uncertain', generatorLoss([0.5], true), -Math.LN2);
+check('non-saturating uncertain', generatorLoss([0.5], false), Math.LN2);
+check('non-saturating caught', generatorLoss([0.1], false), -Math.log(0.1));
+check('saturating caught', generatorLoss([0.1], true), Math.log(0.9));
+return results;`,
+    hints: ['When the discriminator is confident the sample is fake, one loss is near zero and the other is large.'],
+    explanation: 'That asymmetry is the point: the non-saturating loss is large exactly when the generator is failing, so its gradient stays usable.',
+  },
+  {
+    id: 'gan-coverage',
+    stepLabel: '86.3',
+    group: 'GAN step',
+    title: 'Count covered modes from shares',
+    description: 'shares holds the fraction of generated samples landing on each mode and threshold the minimum share that counts as covered. Return how many modes are covered.',
+    concept: 'Coverage is counted per mode against ground truth, separately from how clean samples look.',
+    objective: 'Count shares at or above the threshold.',
+    difficulty: 'warmup',
+    starterCode: `function coveredModes(shares, threshold) {
+  // TODO: a mode is covered by its own share, not the total.
+  return shares.reduce((sum, share) => sum + share, 0) >= threshold ? shares.length : 0;
+}`,
+    solution: `function coveredModes(shares, threshold) {
+  return shares.filter((share) => share >= threshold).length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('collapsed lesson run', coveredModes([0.009, 0.226, 0.011, 0.168, 0.007, 0.222, 0.002, 0.216], 0.02), 4);
+check('uniform', coveredModes([0.125, 0.125, 0.125, 0.125], 0.02), 4);
+check('boundary counts', coveredModes([0.02, 0.019], 0.02), 1);
+return results;`,
+    hints: ['The collapsed run still sums to most of the samples; the count is per mode.'],
+    explanation: 'This is the measurement sample grids and FID cannot make: four modes near 20% each and four near zero is collapse, however sharp the samples.',
+  },
+  {
+    id: 'gan-gradient-scale',
+    stepLabel: '86.4',
+    group: 'GAN step',
+    title: 'Generator gradient scale at a confident discriminator',
+    description: 'dFake is the discriminator probability for one generated sample and saturating says which generator loss is in use. Return the magnitude of the loss gradient with respect to the discriminator logit.',
+    concept: 'Saturating gradient vanishes in proportion to D(fake); non-saturating stays near one.',
+    objective: 'Return the scale for the chosen loss.',
+    difficulty: 'core',
+    starterCode: `function gradientScale(dFake, saturating) {
+  // TODO: one scale is the probability, the other its complement.
+  return dFake;
+}`,
+    solution: `function gradientScale(dFake, saturating) {
+  return saturating ? dFake : 1 - dFake;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('confident saturating', gradientScale(0.01, true), 0.01);
+check('confident non-saturating', gradientScale(0.01, false), 0.99);
+check('uncertain both', gradientScale(0.5, true), 0.5);
+check('fooled non-saturating', gradientScale(0.9, false), 0.1);
+return results;`,
+    hints: ['Ask which loss is large when D(fake) is near zero; its gradient scale is the large one.'],
+    explanation: 'Measured on the lesson networks at D(fake) 0.12, the non-saturating generator gradient norm was six times the saturating one.',
+  },
 ];

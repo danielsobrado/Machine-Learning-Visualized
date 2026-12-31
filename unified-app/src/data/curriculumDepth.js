@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'game-vs-field',
+    lessonIds: ['gans', 'vae', 'diffusion-basics', 'flow-matching'],
+    title: 'Adversarial game vs likelihood bound vs learned field',
+    left: 'GANs: a discriminator supplies the only training signal, so the generator optimises fooling, not covering',
+    right: 'VAE, diffusion and flow matching: an explicit objective (ELBO, denoising score, velocity regression) ties every data mode into the loss',
+    leftSummary: 'On eight planted modes, discriminator-heavy GAN training covers 4/8 at 86% precision with FID 0.0118; WGAN-GP at the same budget recovers 8/8 at 63% precision. The minimax value -log 4 + 2 JS describes the equilibrium, not the alternating dynamics that collapse.',
+    rightSummary: 'Likelihood-style objectives pay for missing modes directly in the loss, which is why diffusion and flow models cover diverse data more reliably, at the cost of many sampling steps or a bound gap; their failure is blur and prior holes, not silent mode dropping.',
+    commonMistake: 'Ranking generators by FID or sample sharpness across families: here FID prefers the collapsed GAN (0.0118) to the full-coverage one (0.0183), and real-against-real FID at n=50 (0.080) exceeds both.',
+    diagnostic: 'Ask for coverage measured against data modes or classes, precision and recall separately, FID sample size and features, and the training balance (discriminator steps, loss form, critic penalty) before believing a sample grid.',
+    glossaryTerms: [],
+  },
+  {
     id: 'proxy-vs-prize',
     lessonIds: ['reward-modelling', 'fine-tuning', 'frontier-evaluation-safety'],
     title: 'Optimising a proxy vs evaluating the prize',

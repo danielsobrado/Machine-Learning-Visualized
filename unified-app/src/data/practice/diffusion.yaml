@@ -1162,3 +1162,116 @@ dit:
           }));
         hint: "For each pixel: which patch, and which place inside it?"
         learned: "Cutting and joining must be exact opposites. A test with the numbers 1 to 16 shows mistakes at once."
+gans:
+  recall:
+    - ["What is the GAN equilibrium and what does the discriminator output there?", "p_g equals p_data and D is 1/2 everywhere, because D* = p_data/(p_data + p_g); the game value is -log 4. Finite alternating training need not reach it."]
+    - ["Why does the saturating generator loss fail early in training?", "Its gradient magnitude equals D(fake), so when the discriminator confidently rejects fakes the gradient vanishes exactly when the generator most needs to learn; measured norms differed sixfold here."]
+    - ["What is mode collapse, measured how?", "The generator covers only part of the distribution: here 4 of 8 planted modes hold at least 2% of samples each while precision rose to 86%, so coverage and precision must be reported separately."]
+    - ["What does the minimax value equal in terms of Jensen-Shannon divergence?", "-log 4 + 2 JS(p_data || p_g) in nats, once the optimal discriminator is plugged in; disjoint supports give JS log 2 and value 0, with no signal about distance."]
+    - ["How does WGAN-GP stabilise training?", "A critic score gap estimates earth-mover distance and a gradient penalty keeps the critic roughly 1-Lipschitz, so signal survives disjoint supports; here it recovered 8/8 modes at the collapsed run budget, at lower precision."]
+    - ["Why can FID prefer a collapsed generator?", "FID matches Gaussian moments of chosen features, rewarding precision over coverage: here collapsed FID 0.0118 beat full-coverage WGAN-GP 0.0183, and radius-only features cannot see missing ring modes at all."]
+    - ["Why are FIDs at different sample sizes not comparable?", "The estimator is biased at small n: real against real FID here was 0.080 at n=50 and 0.0033 at n=5000, larger than the gaps between regimes, so n must be stated and matched."]
+    - ["What training imbalance caused collapse in the lesson toy?", "Five discriminator steps per generator step let the discriminator outrun the generator, which retreated to four alternating modes; rebalancing steps or learning rates (TTUR) is the first fix to try."]
+    - ["How do GANs differ from diffusion and flow matching on coverage?", "Diffusion and flow objectives pay for missing modes directly in a regression or bound loss, while the GAN generator only pays for fooling the discriminator, so dropping modes can be locally optimal."]
+  path:
+    - ask: Samples look sharper than last week, FID improved, and per-class shares show two of eight classes near zero. What is happening?
+      pick: Mode collapse with rising precision, which FID rewards
+      not:
+        - ['The discriminator has reached equilibrium and outputs one half on real and generated samples alike', 'At equilibrium shares would match the data; two classes near zero with sharper samples is coverage loss, not equilibrium.']
+        - ['The generator loss has saturated, so samples stopped changing between checkpoints', 'Saturation stalls learning early; here samples sharpened while classes vanished, the signature of collapse under a strong discriminator.']
+      why: In the lesson toy collapse covered 4/8 modes at 86% precision with FID 0.0118, ahead of the full-coverage run. Coverage per mode is the measurement that sees it.
+    - ask: Early in training D(fake) is near 0.01 and the generator barely improves under the original loss. Why?
+      pick: The saturating gradient scales with D(fake), so confidence starves it
+      not:
+        - ['The discriminator gradient vanishes because its loss is already near its minimum', 'The discriminator is winning, but the stalled side is the generator; its loss term log(1 - D) is near zero with near-zero gradient.']
+        - ['The latent dimension is too small to represent the modes the discriminator rejects', 'Capacity is not the binding constraint here; switching the loss form at the same architecture restored learning in the lesson.']
+      why: 'Non-saturating -log D has gradient magnitude 1 - D(fake), near 1 when caught. Measured on frozen networks at D(fake) 0.12 the gradient norm was six times larger, and full training ended at 77% on a mode against 51% saturating.'
+    - ask: 'A discriminator outputs {a} on a real sample and {b} on a generated sample. What loss does this pair contribute to the discriminator?'
+      with: { a: [0.8, 0.6], b: [0.3, 0.25] }
+      answer: -(ln(a) + ln(1 - b))
+      digits: 4
+      traps: { '-(ln(a) + ln(b))': 'That rewards the discriminator for calling the generated sample real; the fake term uses the complement probability.', 'ln(a) + ln(1 - b)': 'That is the objective the discriminator maximises; the loss is its negative.' }
+      steps: ['The real term rewards probability on the real sample: {= ln(a)}.', 'The fake term rewards the complement probability on the generated sample: {= ln(1 - b)}.', 'The pair loss is the negative sum: {= -(ln(a) + ln(1 - b))}.']
+    - ask: Training with five discriminator steps per generator step gives clean samples, FID down, and four of eight modes under 2% share. What is the sound diagnosis and first move?
+      pick: Discriminator-heavy collapse; rebalance steps and track coverage
+      not:
+        - ['The critic penalty weight is too small, so raise lambda until the gradient norm is exactly one', 'There is no critic or penalty in vanilla GAN training; the imbalance is update ratio, and coverage is the metric to watch.']
+        - ['The generator needs more capacity, since four modes exceed what its latent space can express', 'The same generator covered 8/8 when balanced and under WGAN-GP; capacity was never the binding constraint.']
+      why: 'At the same seed and budget, balanced training covered 8/8 and WGAN-GP with five critic steps also covered 8/8. The five-step discriminator, not capacity, drove the retreat to four modes.'
+    - ask: You must ship a generator where missing a data mode is costly and one-step sampling is not required. What is the sound plan?
+      pick: Prefer a likelihood-style objective, or WGAN-GP with coverage tracked
+      not:
+        - ['Train a vanilla GAN longer and select the checkpoint with the best FID and sharpest samples', 'Longer discriminator-heavy training deepened collapse here, and FID ranked the collapsed run first; selection would pick the failure.']
+        - ['Raise discriminator steps so the generator receives a stronger and cleaner training signal from it', 'That is the intervention that caused collapse in the toy; a stronger discriminator can reduce the generator incentive to cover.']
+      why: Diffusion, flow matching and VAE objectives pay for missing modes in the loss. If a GAN is used, WGAN-GP recovered 8/8 here, but only coverage measurement, not FID, certifies it.
+  build:
+    title: Diagnose collapse from per-mode shares
+    task: 'shares holds the fraction of generated samples on each of n modes whose true share is uniform, and threshold the minimum covered share. Return a two-element array: how many modes are covered, and the total missing mass, meaning the sum over modes of how far each share falls below the uniform share, counting only shortfalls.'
+    fn: diagnoseCoverage(shares, threshold)
+    example: [[[0.226, 0.009, 0.222, 0.002], 0.02], [2, 0.541]]
+    more: [[[0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125], 0.02], [[0.5, 0.5], 0.02]]
+    hints: ['Uniform truth means each mode should hold an equal slice of the total.', 'Surplus on one mode does not cancel a shortfall on another; count only deficits.']
+    solution: |
+      const uniform = 1 / shares.length;
+      let covered = 0;
+      let missing = 0;
+      for (const share of shares) {
+        if (share >= threshold) covered += 1;
+        if (share < uniform) missing += uniform - share;
+      }
+      return [covered, missing];
+  drills:
+    warmups:
+      gan-discriminator-loss:
+        task: "Return the discriminator loss from arrays of probabilities on real and generated samples."
+        hint: "Log space, and the generated term uses the complement probability."
+      gan-generator-loss:
+        task: "Return the generator loss from discriminator probabilities on generated samples, saturating or not as flagged."
+        hint: "One form is near zero when the generator is caught; the other is large."
+      gan-coverage:
+        task: "Return how many modes are covered, from per-mode sample shares and a minimum covered share."
+        hint: "Judge each mode by its own share, not by the total."
+      gan-gradient-scale:
+        task: "Return the generator gradient magnitude with respect to the logit, from D(fake) and which loss is in use."
+        hint: "Ask which loss is large when D(fake) is near zero; its scale is the large one."
+    steps:
+      - title: "Jensen-Shannon divergence over mode shares"
+        task: "p and q hold probability distributions over the same modes. Return their Jensen-Shannon divergence in nats."
+        fn: "jsDivergence(p, q)"
+        example: [[[0.5, 0.5], [1, 0]], 0.2158]
+        more: [[[0.25, 0.25, 0.25, 0.25], [0.25, 0.25, 0.25, 0.25]], [[1, 0], [0, 1]]]
+        solution: |
+          let js = 0;
+          for (let k = 0; k < p.length; k += 1) {
+            const m = 0.5 * (p[k] + q[k]);
+            if (p[k] > 0) js += 0.5 * p[k] * Math.log(p[k] / m);
+            if (q[k] > 0) js += 0.5 * q[k] * Math.log(q[k] / m);
+          }
+          return js;
+        hint: "Compare each distribution with their midpoint mixture, half weight each, skipping zero terms."
+        learned: "JS saturates at log 2 for disjoint supports, which is why the minimax value stops signalling distance and Wasserstein critics help."
+      - title: "The broken critic loss: sign flipped"
+        task: "criticLoss should return the WGAN critic loss from mean critic scores on real and generated samples plus a gradient penalty term already weighted. Training currently pushes the critic to score generated samples higher. Find and fix the bug."
+        fn: "criticLoss(realMean, fakeMean, penalty)"
+        example: [[2, 0.5, 0.1], -1.4]
+        more: [[0, 0, 0], [1, 3, 0.5]]
+        broken: |
+          return realMean - fakeMean + penalty;
+        solution: |
+          return fakeMean - realMean + penalty;
+        hint: "The critic minimises its loss by widening the gap in favour of real samples; check which direction each term rewards."
+        learned: "Sign errors in adversarial losses train the opponent: here the critic would learn to prefer fakes and the generator gradient would point away from the data."
+      - title: "Choose the stabilisation from measured coverage"
+        task: "rows holds [coveredModes, precision, fid] triples for candidate runs in order. Return the index of the run to ship when missing modes is the costly failure: most covered modes wins, ties broken by lower FID, first run wins a further tie."
+        fn: "chooseRun(rows)"
+        example: [[[[4, 0.86, 0.0118], [8, 0.63, 0.0183], [8, 0.77, 0.0036]]], 2]
+        more: [[[[8, 0.6, 0.02], [8, 0.9, 0.01]]], [[[4, 0.9, 0.001], [6, 0.5, 0.05]]]]
+        solution: |
+          let best = 0;
+          rows.forEach((row, index) => {
+            if (row[0] > rows[best][0]
+              || (row[0] === rows[best][0] && row[2] < rows[best][2])) best = index;
+          });
+          return best;
+        hint: "Precision is the trap column; coverage decides first and FID only breaks ties."
+        learned: "In the lesson the collapsed run wins on precision and FID and loses on coverage; the shipping rule has to encode which failure is costly."

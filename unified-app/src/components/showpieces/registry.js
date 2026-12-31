@@ -81,4 +81,5 @@ export const SHOWPIECE_SIMS = {
   'spectral-clustering': () => import('./sims/graphCut.js'),
   'anomaly-detection': () => import('./sims/alertStream.js'),
   'reward-modelling': () => import('./sims/proxyClimb.js'),
+  'gans': () => import('./sims/modeCollapse.js'),
 };

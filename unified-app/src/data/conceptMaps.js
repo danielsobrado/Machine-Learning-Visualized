@@ -36632,6 +36632,85 @@ CONCEPT_MAPS['reward-modelling'] = makeTargetedConceptMap('reward-modelling', {
   ],
 });
 
+CONCEPT_MAPS['gans'] = makeTargetedConceptMap('gans', {
+  short: 'Train real small generator and discriminator networks on eight planted modes: minimax and Jensen-Shannon, saturating gradients, mode collapse counted against ground truth, WGAN-GP recovery, FID limits.',
+  intuition: 'The forger only needs the inspector fooled, so mastering half the styles perfectly can beat attempting all of them.',
+  formula: 'min_G max_D E[log D(x)] + E[log(1 - D(G(z)))]; D* = p_data/(p_data + p_g); V* = -log 4 + 2 JS',
+  why: 'GANs taught generative modelling its sharpness and its failure modes; coverage versus precision is the lens for every generator since.',
+  trap: 'Collapse here covers 4/8 modes at 86% precision with FID 0.0118, ahead of full-coverage WGAN-GP at 0.0183.',
+  practice: 'Predict coverage and precision when discriminator steps go from 1 to 5, then switch the regime.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('gans', 'vae-prereq', 'VAE: bound instead of game', 'vae', {
+      short: 'The VAE maximises a likelihood bound with an explicit latent posterior; missing modes cost loss directly, unlike the GAN game.',
+      intuition: 'Pay for every mode in the objective, or risk the generator skipping it.',
+      trap: 'Expecting GAN sharpness and VAE coverage from the same training signal.',
+      practice: 'Say which term in the ELBO punishes a dropped mode.',
+    }),
+    linkedSimpleNode('gans', 'diffusion-prereq', 'Diffusion: denoising field', 'diffusion-basics', {
+      short: 'Diffusion learns to reverse gradual corruption; every data point contributes denoising targets at every noise level.',
+      intuition: 'A field over noisy space, not an inspector to fool.',
+      trap: 'Comparing one-step GAN sampling with many-step diffusion on sharpness alone.',
+      practice: 'State what signal a dropped mode still sends in diffusion training.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('gans', 'minimax-mechanism', 'Optimal discriminator and JS', {
+      short: 'D* = p_data/(p_data + p_g) and the value is -log 4 + 2 JS; half the modes at double weight gives JS 0.2158 and D* 1/3 on covered, 1 on dropped modes.',
+      intuition: 'A perfect inspector points straight at the missing modes; a trained one saturates.',
+      formula: 'V* = -log 4 + 2 JS(p_data || p_g)',
+      trap: 'Reading the equilibrium theorem as a training guarantee.',
+      practice: 'Compute JS and the value for disjoint supports.',
+    }),
+    simpleNode('gans', 'saturating-mechanism', 'Saturating gradient', {
+      short: 'Saturating generator gradient scales with D(fake), non-saturating with 1 - D(fake); measured gradient norms differ 6x at D(fake) 0.12, and full training ends at 51% vs 77% on a mode.',
+      intuition: 'The original loss whispers exactly when the generator most needs to learn.',
+      formula: '|d log(1-D)/d logit| = D; |d -log D/d logit| = 1 - D',
+      trap: 'Keeping the minimax loss form for purity while gradients vanish.',
+      practice: 'Compute both gradient scales at D(fake) 0.01.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('gans', 'collapse-intuition', 'Precision is not coverage', {
+      short: 'Discriminator-heavy training covers 4/8 modes at 86% precision; balanced covers 8/8 at 77%. Sample grids and FID both prefer the collapsed run.',
+      intuition: 'Clean samples from half the distribution still look like success.',
+      trap: 'Certifying a generator without a coverage measurement.',
+      practice: 'Read the per-mode shares and name the dropped modes.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('gans', 'loss-code', 'Discriminator and generator losses in code', {
+      short: 'Discriminator loss is negative log-likelihood of real and fake labels; generator loss flips the fake term, saturating or not.',
+      intuition: 'Logistic regression where one class is manufactured by the opponent.',
+      code: 'dLoss = -mean(log D(real)) - mean(log(1 - D(fake))); gLoss = -mean(log D(fake))',
+      trap: 'Averaging probabilities before the log, which changes the objective.',
+      practice: 'Compute both losses when every D output is 0.5.',
+    }),
+  ],
+  traps: [
+    simpleNode('gans', 'fid-trap', 'FID blindness', {
+      short: 'Gaussian FID ranks collapsed (0.0118) ahead of WGAN-GP (0.0183); radius-only features cannot see missing ring modes; real-against-real FID falls from 0.080 at n=50 to 0.0033 at n=5000.',
+      intuition: 'Moment matching on chosen features is not distribution matching.',
+      trap: 'Comparing FIDs across sample sizes, features or families.',
+      practice: 'State n and features before quoting any FID gap.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('gans', 'flow-link', 'Flow matching: velocity field', 'flow-matching', {
+      short: 'Flow matching regresses a velocity field transporting noise to data; coverage comes from the regression targets, not a game.',
+      intuition: 'Learn the route, not the inspector.',
+      trap: 'Assuming one-step sampling implies adversarial training.',
+      practice: 'Contrast what a dropped mode does to each objective.',
+    }),
+    linkedSimpleNode('gans', 'diffusion-link', 'Diffusion sampling trade', 'diffusion-basics', {
+      short: 'Diffusion trades many denoising steps for coverage and stability; GANs trade coverage risk for one-step sharp samples.',
+      intuition: 'Steps buy the coverage the game can lose.',
+      trap: 'Judging the trade on FID without a coverage measure.',
+      practice: 'Name one metric pair that separates precision from recall.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

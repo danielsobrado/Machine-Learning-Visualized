@@ -304,6 +304,7 @@ export const LESSON_GROUP_MAPPINGS = {
     source: 'nn',
     groups: ['Reparameterize z', 'Reconstruction MSE', 'KL closed form', 'Combined ELBO', 'Latent edge cases'],
   },
+  'gans': { source: 'nn', groups: ['GAN step'] },
   'multimodal-llm': { source: 'nn', groups: ['Multimodal projection'] },
 
   // Experimentation & causal ML

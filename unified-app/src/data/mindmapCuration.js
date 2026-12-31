@@ -43,6 +43,7 @@ export const MINDMAP_CURATIONS = {
   'training-loop-dynamics': ['Watch learning over time', 'Connect batches, optimizer steps, loss, and validation curves.', 'Which curve signals overfitting?', 'Training loss alone can lie.'],
   'dropout-batchnorm': ['Regularize and stabilize', 'Drop units or normalize batches to improve training behavior.', 'Which method changes train versus eval mode?', 'Using modes incorrectly changes predictions.'],
   'gradient-problems': ['Signal can vanish or explode', 'Trace how repeated derivatives scale gradients.', 'Which layer gets too little signal?', 'More layers can make credit assignment fragile.'],
+  gans: ['How many modes survive, and at what precision?', 'Trace one fake sample: generator, discriminator logit, gradient scale under each loss.', 'What breaks first: saturating gradients, discriminator-heavy collapse, or FID blindness?', 'Precision is not coverage; collapse here is 4/8 modes at 86% precision.'],
   vae: ['Encode a distribution', 'Map data into a latent distribution and decode samples.', 'What does KL regularization encourage?', 'Sharper reconstructions can fight smooth latent structure.'],
   rag: ['Retrieve before answering', 'Ground generation in external chunks selected for the query.', 'Which chunk should be cited?', 'Bad retrieval produces confident bad answers.'],
   'rag-chunking-context': ['Pack useful evidence', 'Choose chunk size, overlap, top-k, and context budget.', 'Which chunk boundary preserves the answer?', 'Too much context can bury the signal.'],

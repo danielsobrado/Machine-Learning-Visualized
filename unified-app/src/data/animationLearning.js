@@ -118,6 +118,7 @@ const EQUATION_OVERRIDES = {
   'multimodal-llm': 'N=(R/P)^2\\ \\text{per tile},\\quad \\text{signal}\\le(\\text{size}/P)^2,\\quad \\text{details carried}\\le Q,\\quad \\text{answer}\\sim\\sigma(\\text{evidence}-\\text{prior})',
   rag: 'p(y\\mid q,\\operatorname{top\\text{-}}k(q))\\quad \\text{accuracy}\\le\\text{recall@}k,\\quad \\text{filter before search}',
   'rag-failure-modes': '\\text{answer} \\le \\text{context} \\le \\text{pool} \\le \\text{chunk} \\le \\text{corpus ceilings}',
+  gans: '\\min_G\\max_D\\;\\mathbb{E}[\\log D(x)]+\\mathbb{E}[\\log(1-D(G(z)))],\\quad D^*=\\frac{p_{data}}{p_{data}+p_g},\\quad V^*=-\\log 4+2\\,\\mathrm{JS}',
   'diffusion-basics': 'x_t=\\sqrt{\\bar{\\alpha}_t}\\,x_0+\\sqrt{1-\\bar{\\alpha}_t}\\,\\epsilon,\\quad \\hat{x}_0=(x_t-\\sqrt{1-\\bar{\\alpha}_t}\\,\\hat{\\epsilon}_\\theta)/\\sqrt{\\bar{\\alpha}_t}',
   'diffusion-sampling': 'x_s=\\sqrt{\\bar{\\alpha}_s}\\,\\hat{x}_0+\\sqrt{1-\\bar{\\alpha}_s-\\sigma_t^2}\\,\\hat{\\epsilon}+\\sigma_t z,\\quad \\sigma_t=\\eta\\sqrt{\\tfrac{1-\\bar{\\alpha}_s}{1-\\bar{\\alpha}_t}}\\sqrt{1-\\tfrac{\\bar{\\alpha}_t}{\\bar{\\alpha}_s}}',
   'classifier-free-guidance': '\\hat{\\epsilon}=\\epsilon_{uncond}+s(\\epsilon_{cond}-\\epsilon_{uncond})',
@@ -1172,6 +1173,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Inject each fault, read the ceilings top to bottom, then check which probe repairs the answer and which probes do nothing or make it worse.',
     'Mistake to avoid: increasing k or model size before localizing — neither repairs a missing document, and larger k admits more injected or diluting text.',
     'Check understanding by explaining why stale evidence and missing evidence share an answer rate but differ in wrong answers, and why freshness filtering alone converts wrong answers to abstentions.',
+  ),
+  gans: cardSet(
+    'A GAN trains a generator against a discriminator; the equilibrium is p_g = p_data with D = 1/2, but finite alternating training collapses onto part of the distribution while samples stay sharp.',
+    'Think of a forger and an inspector: the forger only needs the inspector fooled, so mastering four of eight painting styles perfectly beats attempting all eight badly.',
+    'Optimal D is p_data/(p_data + p_g) and the value is -log 4 + 2 JS; saturating generator gradient scales with D(fake), non-saturating with 1 - D(fake); WGAN-GP penalises critic gradient norms away from 1.',
+    'Switch regimes and seeds, watching per-mode shares against the true 12.5% each, precision against coverage, and FID against both.',
+    'Mistake to avoid: certifying a generator by sample sharpness or FID. Here collapse covers 4/8 modes at 86% precision with FID 0.0118, ahead of full-coverage WGAN-GP at 0.0183.',
+    'Check understanding by predicting coverage and precision when discriminator steps go from 1 to 5, before switching the regime.',
   ),
   'diffusion-basics': cardSet(
     'Diffusion basics solve the beginner gap between latent-variable models and advanced SD3 components.',
