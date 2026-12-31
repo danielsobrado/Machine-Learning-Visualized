@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'federated-vs-distributed',
+    lessonIds: ['federated-learning', 'distributed-training', 'gradient-descent'],
+    title: 'Sharding one dataset vs averaging many owners',
+    left: 'Federated learning: data stays with clients, updates are averaged, drift is the tax',
+    right: 'Distributed training: one dataset sharded across GPUs, gradients all-reduced exactly',
+    leftSummary: 'FedAvg on planted non-IID clients settles about 0.047 from the exact optimum at 5 local epochs and 0.10 at 20, because local training pulls toward local optima; partial participation and DP noise add floors no rounds remove.',
+    rightSummary: 'Data-parallel all-reduce is exact gradient descent on the pooled objective; its taxes are memory floors, bandwidth saturation and stragglers, not statistical bias.',
+    commonMistake: 'Treating federated averaging as distributed training with worse bandwidth: the hard part is heterogeneous objectives and untrusted, intermittently available clients, not communication volume.',
+    diagnostic: 'Ask who owns the data, whether client objectives agree, what aggregation estimator is used, and what one malicious client can do to it.',
+    glossaryTerms: [],
+  },
+  {
     id: 'offline-vs-online-rl',
     lessonIds: ['offline-rl', 'q-learning', 'rl-exploration'],
     title: 'Learning from a dataset vs learning by acting',

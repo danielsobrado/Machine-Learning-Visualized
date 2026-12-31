@@ -90,6 +90,7 @@ const EQUATION_OVERRIDES = {
   'llm-training-objectives': '\\mathcal{L}=-\\log p_\\theta(target\\mid context)',
   'scaling-laws': 'L(N,D)=E+\\frac{A}{N^{\\alpha}}+\\frac{B}{D^{\\beta}},\\quad C\\approx 6ND,\\quad \\alpha\\frac{A}{N^{\\alpha}}=\\beta\\frac{B}{D^{\\beta}}',
   'distributed-training': '\\text{state}\\approx16\\,\\text{B/param},\\quad \\text{all-reduce}=\\frac{2(N-1)}{N}\\times\\text{message},\\quad \\text{bubble}=\\frac{p-1}{m+p-1}',
+  'federated-learning': 'w\leftarrow\sum_i\frac{n_i}{N}w_i^{(E)},\quad \text{drift}=\frac{1}{m}\sum_i\|w_i-w\|',
   'sampling-strategies': 'x_{t+1}\\sim \\operatorname{Sample}(\\operatorname{TopP}(\\operatorname{TopK}(\\operatorname{softmax}(z/\\tau))))',
   'fine-tuning': 'W^{\\prime}=W+BA\\quad or\\quad \\max_\\theta\\log p_\\theta(y_{chosen})-\\log p_\\theta(y_{rejected})',
   'frontier-llm-architecture-overview': '\\text{total}=\\text{embed}+\\text{attn}+\\text{all experts},\\quad \\text{active}=\\text{total}-\\text{inactive experts},\\quad \\text{KV/token}=L\\cdot2H_{kv}d_h',
@@ -871,6 +872,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag model size, GPU count and bandwidth and watch ZeRO floors, all-reduce saturation and the bubble trade against compute.',
     'Mistake to avoid: assuming ZeRO-1 fits eventually, strong scaling keeps helping, or tensor parallelism can cross nodes; floors, saturation and per-layer collectives forbid all three.',
     'Check understanding by predicting efficiency when GPUs octuple at fixed batch versus octupled batch, before moving the slider.',
+  ),
+  'federated-learning': cardSet(
+    'Federated learning trains on data that never leaves the clients: the server broadcasts a model, clients train locally, and only updates are averaged.',
+    'Think of twenty clinics each refining a shared protocol on their own patients; the average protocol fits no clinic exactly, and the longer each clinic refines alone, the more the average is pulled by whoever shouts loudest.',
+    'FedAvg averages sample-weighted local models after E local steps; drift is mean distance from broadcast to local model, and DP variants clip updates and add Gaussian noise before averaging.',
+    'Sweep heterogeneity and local epochs, watching drift spokes and distance to the exact optimum, then switch on clipping, partial participation and a Byzantine client.',
+    'Mistake to avoid: raising local epochs or rounds to fix a plateau that is fixed-point bias; under non-IID data E=20 settles further from the optimum than E=5.',
+    'Check understanding by predicting final distance at E=1, 5 and 20 under heterogeneity 1 and under IID data.',
   ),
   'llm-training-objectives': cardSet(
     'LLM training objectives solve the problem of turning raw text, demonstrations, and preferences into different learning signals.',

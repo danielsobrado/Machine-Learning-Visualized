@@ -129,6 +129,7 @@ const animationRegistry = {
   'contrastive-learning': lazy(() => import('./contrastive-learning')),
   'state-space-models': lazy(() => import('./state-space-models')),
   'distributed-training': lazy(() => import('./distributed-training')),
+  'federated-learning': lazy(() => import('./federated-learning')),
   'mcmc': lazy(() => import('./mcmc')),
   'kalman-filter': lazy(() => import('./kalman-filter')),
   'hidden-markov-models': lazy(() => import('./hidden-markov-models')),

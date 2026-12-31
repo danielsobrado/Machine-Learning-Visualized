@@ -30177,6 +30177,79 @@ CONCEPT_MAPS['offline-rl'] = makeTargetedConceptMap('offline-rl', {
   ],
 });
 
+CONCEPT_MAPS['federated-learning'] = makeTargetedConceptMap('federated-learning', {
+  short: 'Train where data lives and average updates: client drift, participation and privacy floors, Byzantine-robust aggregation, all priced against an exact optimum.',
+  intuition: 'Twenty clinics refining one shared protocol on their own patients; the average fits no clinic exactly.',
+  formula: 'w <- sum_i (n_i/N) w_i after E local steps each; drift = mean ||w_i - w||',
+  why: 'Data often cannot move for legal, privacy or bandwidth reasons, so the model travels instead.',
+  trap: 'More local epochs or rounds to fix a plateau that is fixed-point bias under non-IID data.',
+  practice: 'Predict final distance at E=1, 5 and 20, IID versus heterogeneous.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('federated-learning', 'distributed-prereq', 'Sharding versus owning', 'distributed-training', {
+      short: 'Distributed training shards one dataset and all-reduces exact gradients; federated clients own different objectives.',
+      intuition: 'Same averaging shape, different statistics: exactness is what ownership costs.',
+      trap: 'Importing strong-scaling intuitions into a setting where clients disagree about the optimum.',
+      practice: 'Name the tax in each lesson: bandwidth floors there, drift bias here.',
+    }),
+    linkedSimpleNode('federated-learning', 'descent-prereq', 'Local gradient steps', 'gradient-descent', {
+      short: 'Each client runs ordinary gradient descent on its own loss; E=1 FedAvg is exact global gradient descent here.',
+      intuition: 'Drift is what happens between synchronisations when the losses differ.',
+      trap: 'Blaming the optimiser for a fixed point the averaging rule chose.',
+      practice: 'Explain why E=1 lands exactly on the optimum in this toy.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('federated-learning', 'drift-mechanism', 'Drift and the biased fixed point', {
+      short: 'Local steps pull each client toward its own optimum; high-curvature clients finish sooner and pull the average hardest.',
+      intuition: 'Final distance 0 at E=1, about 0.047 at E=5, about 0.10 at E=20, while round 5 favours large E.',
+      formula: 'drift = mean_i ||w_i - w||, growing with E and heterogeneity',
+      trap: 'Reading the plateau as under-training and adding rounds.',
+      practice: 'Trace drift spokes as heterogeneity goes 0 to 1.5.',
+    }),
+    simpleNode('federated-learning', 'aggregation-mechanism', 'Aggregation is an estimator', {
+      short: 'Sample weighting, uniform, median and trimmed mean estimate different quantities with different enemies.',
+      intuition: 'Uniform converges exactly to a different objective, about 0.034 from the sample-weighted optimum here.',
+      formula: 'w = sum_i (n_i/N) w_i, or coordinate median / trimmed mean of updates',
+      trap: 'Choosing robust aggregation for free: median sits about 0.18 away even with no attacker.',
+      practice: 'Compare aggregators with and without the Byzantine client.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('federated-learning', 'floors-intuition', 'Floors, not slowdowns', {
+      short: 'Partial participation and DP noise leave distance floors that more rounds do not remove.',
+      intuition: 'Quarter participation floors near 0.34; DP clip 0.25 with noise near 0.11, against 0.047 clean.',
+      trap: 'Budgeting rounds to buy back privacy or availability losses.',
+      practice: 'Sweep participation and clip norm and find each floor.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('federated-learning', 'clip-code', 'Clip, then noise', {
+      short: 'Bound each update norm before averaging so Gaussian noise can hide one client contribution.',
+      intuition: 'Utility is U-shaped in clip norm: too small strangles honest updates, too large admits noise.',
+      code: 'update = update * min(1, clip / ||update||); aggregate += gaussian(0, z * clip / m)',
+      trap: 'Quoting a single-round epsilon as a whole-training privacy guarantee.',
+      practice: 'Find the clip sweet spot and say what sets epsilon.',
+    }),
+  ],
+  traps: [
+    simpleNode('federated-learning', 'byzantine-trap', 'One client, unbounded damage', {
+      short: 'A sign-flipped scaled update drags the plain mean 1.83 from the optimum at scale 40, further at larger scale.',
+      intuition: 'Median and trimmed mean answer identically at scale 5 and 40: magnitude never survives.',
+      trap: 'Trusting updates because raw data stayed private; privacy and integrity are different properties.',
+      practice: 'Predict mean versus trimmed distance as attack scale grows.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('federated-learning', 'security-link', 'Robustness and leakage', 'ml-security-robustness-track', {
+      short: 'Updates leak data and can be poisoned; clipping, noise, secure aggregation and robust estimators are the defences, each taxing utility.',
+      intuition: 'The server sees functions of private data, not nothing.',
+      trap: 'Treating federated as private by construction.',
+      practice: 'List what one round of updates reveals about one client.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

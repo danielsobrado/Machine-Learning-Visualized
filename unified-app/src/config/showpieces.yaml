@@ -1398,3 +1398,14 @@ offline-rl:
     seed: 7
     aspect: 1.7
     seconds: 6
+federated-learning:
+  title: Average the models, inherit the drift
+  caption: "FedAvg on the lesson model, a disclosed toy of 20 clients with planted quadratic losses in 2-D and an exactly known global optimum (gold ring): each round client copies drift toward their local optima (sky discs, size is sample count) and averaging snaps them back, settling about 0.047 from the optimum at the shipped heterogeneity 1 and 5 local epochs, with mean drift near 1.0. Raise local epochs to 20 and the spokes lengthen while the snap-back point settles about twice as far from the ring; set heterogeneity to 0 and drift vanishes. Switch the Byzantine client on and the plain mean is dragged about 0.46 away by one sign-flipped update."
+  controls:
+    - { id: heterogeneity, type: range, label: Heterogeneity, min: 0, max: 1.5, step: 0.5, value: 1, digits: 1 }
+    - { id: epochs, type: range, label: Local epochs, min: 1, max: 20, step: 1, value: 5, digits: 0 }
+    - { id: byzantine, type: choice, label: Byzantine client, value: off, options: [{ id: off, label: Off }, { id: on, label: On }] }
+  sim:
+    seed: 11
+    aspect: 1.7
+    seconds: 6

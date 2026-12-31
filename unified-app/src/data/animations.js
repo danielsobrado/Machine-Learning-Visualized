@@ -79,6 +79,7 @@ export const categories = [
       { id: 'llm-training-objectives', name: 'LLM Training Objectives', icon: BookOpen, description: 'Pretraining, instruction tuning, and preference optimization signals' },
       { id: 'scaling-laws', name: 'Scaling Laws: Split the Budget', icon: TrendingUp, description: 'Chinchilla loss law and isoFLOP optimum, Kaplan versus Chinchilla allocation, printed-versus-refit coefficients, narrow-range fitting extrapolation, repeated-data saturation and inference-aware overtraining' },
       { id: 'distributed-training', name: 'Distributed Training: Parallelism Moves the Bottleneck', icon: Network, description: 'Exact memory and communication accounting: 16 bytes per parameter of Adam state, ZeRO-1/2 floors that never fit, ring all-reduce saturation, pipeline bubble, tensor-parallel per-layer collectives, strong vs weak scaling, straggler tax and MFU bounds' },
+      { id: 'federated-learning', name: 'Federated Learning: Average the Models, Inherit the Drift', icon: Users, description: 'FedAvg priced against exact optimum on planted quadratic clients: non-IID client drift vs local epochs, sample weighting, partial participation floor, DP clipping and noise tradeoff, Byzantine updates vs median and trimmed mean' },
       { id: 'transformer-token-generation', name: 'Token Generation: One Token, Full Price', icon: MessageSquare, description: 'Prefill vs decode cost, error compounding, EOS and cap truncation, eviction and batching waste' },
       { id: 'sampling-strategies', name: 'Sampling: Truncation Is a Bias', icon: Dice1, description: 'Greedy, temperature, top-k/top-p/min-p/typical and beam decoding: order of operations, renormalisation inflation, penalty conventions, nucleus size vs entropy' },
       { id: 'coconut-latent-reasoning', name: 'Coconut: Chain of Continuous Thought', icon: Brain, description: 'Reasoning in hidden-state space instead of language tokens' },
@@ -1465,6 +1466,18 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'More GPUs at fixed batch keep helping and ZeRO-1 eventually fits any model: all-reduce bytes saturate near twice the gradient size while compute divides, and ZeRO-1 floors at 4 bytes per parameter replicated, 280 GB at 70B however large the group.',
   },
+  'federated-learning': {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['distributed-training', 'gradient-descent', 'ml-security-robustness-track'],
+    learningObjectives: [
+      'Explain client drift and why more local epochs bias the FedAvg fixed point under non-IID data',
+      'Compare sample-weighted, uniform, median and trimmed-mean aggregation as different estimators',
+      'Price partial participation and DP clipping plus noise as distance floors from the exact optimum',
+      'Show how one Byzantine client breaks a mean without bound while robust aggregation bounds it',
+    ],
+    commonMisconception: 'More local epochs and more rounds always help is false under non-IID data: E=20 settles about 0.10 from the exact optimum against 0.047 at E=5 and exact at E=1, because the bias lives in the fixed point, not the optimisation.',
+  },
   'llm-training-objectives': {
     difficulty: 'intermediate',
     estimatedMinutes: 18,
@@ -2488,6 +2501,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'flash-attention', 'spec-sparse-attention', 'multi-head-latent-attention',
     'native-sparse-attention', 'bert', 'gpt2-comprehensive', 'joint-attention',
     'frontier-llm-architecture-overview', 'scaling-laws', 'state-space-models', 'distributed-training',
+    'federated-learning',
   ],
   sequence: [
     'bag-of-words', 'tokenization', 'lstm', 'transformer-token-generation',

@@ -1870,4 +1870,125 @@ return results;`,
 }`,
     explanation: 'Floors decide first; bandwidth domain decides among the layouts that fit.',
   },
+  {
+    id: 'fed-weighted',
+    stepLabel: '92.1',
+    group: 'Federated learning step',
+    title: 'Sample-weighted averaging',
+    description: 'models holds one numeric vector per client and samples each client dataset size. Return the sample-weighted average vector.',
+    concept: 'Weighting chooses which objective FedAvg optimises.',
+    objective: 'Average client vectors in proportion to dataset size.',
+    difficulty: 'warmup',
+    starterCode: `function fedWeightedAverage(models, samples) {
+  // TODO: weight each client by its share of total samples.
+  return models[0];
+}`,
+    solution: `function fedWeightedAverage(models, samples) {
+  const total = samples.reduce((s, n) => s + n, 0);
+  return models[0].map((_, d) => models.reduce(
+    (s, m, i) => s + (samples[i] / total) * m[d], 0,
+  ));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: JSON.stringify(actual) === JSON.stringify(expected) });
+}
+check('weighted', fedWeightedAverage([[0, 2], [4, 6]], [1, 3]), [3, 5]);
+check('equal models', fedWeightedAverage([[2, 2], [2, 2]], [5, 7]), [2, 2]);
+check('one dimensional', fedWeightedAverage([[0], [10]], [3, 1]), [2.5]);
+return results;`,
+    hints: ['A client with three times the data pulls three times as hard.'],
+    explanation: 'Uniform averaging would converge exactly too, but to an equal-client objective instead of the pooled-data one.',
+  },
+  {
+    id: 'fed-local',
+    stepLabel: '92.2',
+    group: 'Federated learning step',
+    title: 'Local steps toward a client optimum',
+    description: 'w is the broadcast model, centre the client optimum, curvature its loss curvature, eta the step size, epochs the local step count. Return the locally trained vector.',
+    concept: 'Each local step is drift toward the client optimum.',
+    objective: 'Run repeated gradient steps on one quadratic client loss.',
+    difficulty: 'warmup',
+    starterCode: `function fedLocalSteps(w, centre, curvature, eta, epochs) {
+  // TODO: repeat the local gradient step epochs times.
+  return w;
+}`,
+    solution: `function fedLocalSteps(w, centre, curvature, eta, epochs) {
+  let current = [...w];
+  for (let e = 0; e < epochs; e += 1) {
+    current = current.map((x, d) => x - eta * curvature * (x - centre[d]));
+  }
+  return current;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: JSON.stringify(actual) === JSON.stringify(expected) });
+}
+check('two steps', fedLocalSteps([0, 0], [1, 2], 1, 0.5, 2), [0.75, 1.5]);
+check('at centre', fedLocalSteps([1, 2], [1, 2], 2, 0.3, 5), [1, 2]);
+check('one step', fedLocalSteps([0], [2], 0.5, 0.4, 1), [0.4]);
+return results;`,
+    hints: ['Starting at the centre never moves, however many epochs run.'],
+    explanation: 'More epochs means more drift: under non-IID data the averaged fixed point moves away from the global optimum.',
+  },
+  {
+    id: 'fed-clip',
+    stepLabel: '92.3',
+    group: 'Federated learning step',
+    title: 'Clip an update to a norm cap',
+    description: 'update is one client update vector and clip the maximum allowed norm. Return the update scaled down to the cap when needed, unchanged otherwise.',
+    concept: 'Clipping bounds one client influence before noise is added.',
+    objective: 'Rescale a vector to a norm cap while preserving direction.',
+    difficulty: 'core',
+    starterCode: `function fedClip(update, clip) {
+  // TODO: scale down only when the norm exceeds the cap.
+  return update;
+}`,
+    solution: `function fedClip(update, clip) {
+  const norm = Math.hypot(...update);
+  if (norm <= clip) return [...update];
+  return update.map((x) => (x * clip) / norm);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: JSON.stringify(actual) === JSON.stringify(expected) });
+}
+check('clipped', fedClip([3, 4], 2.5), [1.5, 2]);
+check('under cap', fedClip([0.3, 0.4], 2.5), [0.3, 0.4]);
+check('negative', fedClip([-6, 8], 5), [-3, 4]);
+return results;`,
+    hints: ['Direction is preserved; only length changes.'],
+    explanation: 'Too small a cap strangles honest updates and biases the fixed point; too large admits more DP noise than needed.',
+  },
+  {
+    id: 'fed-robust',
+    stepLabel: '92.4',
+    group: 'Federated learning step',
+    title: 'Trimmed-mean robust aggregate',
+    description: 'updates holds one numeric vector per client and trim how many extreme values to drop from each end of every coordinate. Return the trimmed-mean vector.',
+    concept: 'Trimming bounds any single client influence on the aggregate.',
+    objective: 'Average updates after dropping coordinate-wise extremes.',
+    difficulty: 'core',
+    starterCode: `function robustAggregate(updates, trim) {
+  // TODO: drop extremes per coordinate, then average survivors.
+  return updates[0];
+}`,
+    solution: `function robustAggregate(updates, trim) {
+  return updates[0].map((_, d) => {
+    const values = updates.map((u) => u[d]).sort((x, y) => x - y);
+    const kept = values.slice(trim, values.length - trim);
+    return kept.reduce((s, v) => s + v, 0) / kept.length;
+  });
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: JSON.stringify(actual) === JSON.stringify(expected) });
+}
+check('byzantine trimmed', robustAggregate([[0, 10], [1, 1], [2, 2], [100, 3], [3, 4]], 1), [2, 3]);
+check('no trim', robustAggregate([[0], [2], [4]], 0), [2]);
+check('huge outlier', robustAggregate([[0], [1], [2], [3], [1000]], 1), [2]);
+return results;`,
+    hints: ['Sort each coordinate independently; extremes differ per coordinate.'],
+    explanation: 'Attack magnitude never enters the surviving coordinates, so damage is bounded where a plain mean breaks without bound.',
+  },
 ];

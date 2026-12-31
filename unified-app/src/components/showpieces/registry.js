@@ -76,4 +76,5 @@ export const SHOWPIECE_SIMS = {
   'active-learning': () => import('./sims/poolQuery.js'),
   'in-context-learning': () => import('./sims/posteriorSharpen.js'),
   'offline-rl': () => import('./sims/qInflation.js'),
+  'federated-learning': () => import('./sims/clientDrift.js'),
 };

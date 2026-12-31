@@ -1774,3 +1774,112 @@ in-context-learning:
           return mean.reduce((s, v, j) => s + v * x[j], 0);
         hint: "Average the weight vectors by posterior mass, then take the dot product with the query."
         learned: "Mixture prediction hedges while the posterior is spread and commits as demonstrations concentrate it."
+federated-learning:
+  recall:
+    - ["What moves in federated learning, and what stays?", "Model updates move to the server for averaging; raw data stays on the clients that own it."]
+    - ["What is client drift?", "The distance local training pulls each client model from the broadcast model, toward its own local optimum."]
+    - ["Why can more local epochs hurt under non-IID data?", "Clients walk further toward disagreeing local optima before averaging, so the FedAvg fixed point itself shifts away from the global optimum."]
+    - ["What does sample weighting decide?", "Which objective is optimised: weighting by dataset size targets the pooled-data loss, uniform weighting targets an equal-client objective."]
+    - ["Why does partial participation leave a floor?", "Each round averages a different random subset of heterogeneous clients, so the model random-walks around the optimum instead of settling."]
+    - ["What do clipping and noise each do in DP-style training?", "Clipping bounds one client influence on the aggregate; Gaussian noise then hides that bounded contribution, at a utility cost."]
+    - ["Why is a single-round epsilon not a training guarantee?", "Privacy loss composes over every round and participation; whole-run accounting is weaker than one round suggests."]
+    - ["How does one Byzantine client break a mean?", "A sign-flipped, scaled update enters the average with weight proportional to its magnitude, so damage grows without bound as scale grows."]
+    - ["What do median and trimmed mean trade for robustness?", "They bound any single client influence, but under heterogeneity they estimate a biased quantity even with no attacker present."]
+  path:
+    - ask: Twenty clinics train a shared model but patient data cannot leave any clinic. What does the server actually receive each round?
+      pick: Locally trained model updates from each clinic, which it averages into the next shared model
+      not:
+        - ['Anonymised patient records pooled centrally, which it trains on directly each round', 'Pooling records is centralised training; federated learning exists precisely because the data cannot move.']
+        - ['Only each clinic final accuracy score, which it uses to pick the single best clinic model', 'Picking a winner discards the other clinics data entirely; FedAvg combines all updates by averaging.']
+      why: Updates travel, data stays. That constraint is the whole design, and everything else in the lesson is its statistical price.
+    - ask: Under strongly non-IID clients, why does raising local epochs per round move the converged model further from the global optimum?
+      pick: Each client walks further toward its own optimum, and fast-finishing clients pull the average hardest
+      not:
+        - ['Local training overfits each client dataset, so the averaged model memorises noise from every client', 'These clients have exact losses with no noise to memorise; the bias appears even with infinite local data.']
+        - ['The server learning rate effectively shrinks as local epochs grow, so optimisation stalls before converging', 'More local work speeds early progress here; the problem is where it converges, not how fast.']
+      why: Final distance was exact at E=1, about 0.047 at E=5 and about 0.10 at E=20, while round 5 favoured large E. Local epochs buy communication rounds with fixed-point bias.
+    - ask: 'Two clients return first coordinates {a} and {b} from datasets of {na} and {nb} samples. What first coordinate does sample-weighted averaging produce?'
+      with: { a: [0, 2], b: [4, 6], na: [100, 50], nb: [300, 150] }
+      answer: (na * a + nb * b) / (na + nb)
+      digits: 3
+      traps: { '(a + b) / 2': 'That is uniform averaging: it optimises an equal-client objective, not the pooled-data objective.', 'na * a + nb * b': 'That forgets to normalise by total samples, so the result scales with dataset size instead of averaging.' }
+      steps: ['Weight each client coordinate by its share of total samples.', 'The larger dataset contributes {= nb / (na + nb)} of the total weight.', 'Sample-weighted coordinate: {= (na * a + nb * b) / (na + nb)}.']
+    - ask: Training was stable for weeks, then the shared model lurches far from every client optimum in a few rounds while most client updates look normal. What is the sound diagnosis?
+      pick: One client is sending a huge sign-flipped update and the plain mean is following it
+      not:
+        - ['Client data became non-IID overnight, so ordinary drift suddenly grew beyond what averaging can handle', 'Drift bias is bounded by how far local optima sit from the average; it does not lurch without bound.']
+        - ['Too few clients participated in those rounds, so sampling noise moved the model far from optimum', 'Partial participation floors near a third of a unit here; a lurch far beyond every optimum needs a large malicious update.']
+      why: At attack scale 40 the mean settled 1.83 from the optimum and larger scale drags it further, while median and trimmed mean answered identically at scale 5 and 40.
+    - ask: You must add privacy protection and clients drop in and out unpredictably. What is the sound plan?
+      pick: Clip updates, add calibrated noise, use robust aggregation, and budget for a permanent distance floor
+      not:
+        - ['Train many more rounds so averaging washes out both the noise and the missing clients', 'Noise and participation floors do not wash out with rounds; privacy loss also composes over those extra rounds.']
+        - ['Raise local epochs sharply so each participating client contributes a nearly converged model', 'More local epochs deepen drift bias under non-IID data and make each update reveal more about its client.']
+      why: DP clipping plus noise floored near 0.11 and quarter participation near 0.34 here, against 0.047 clean. Those floors are budgeted, not trained away.
+  build:
+    title: Robust aggregate by trimmed mean
+    task: 'updates holds one numeric vector per client and trim how many extreme values to drop from each end of every coordinate before averaging what survives. Return the trimmed-mean vector. Assume at least one value survives per coordinate.'
+    fn: robustAggregate(updates, trim)
+    example: [[[[0, 10], [1, 1], [2, 2], [100, 3], [3, 4]], 1], [2, 3]]
+    more: [[[[0], [2], [4]], 0], [[[0], [1], [2], [3], [1000]], 1]]
+    hints: ['Sort each coordinate independently; extremes differ per coordinate.', 'Drop the same count from both ends, then average the survivors.']
+    solution: |
+      return updates[0].map((_, d) => {
+        const values = updates.map((u) => u[d]).sort((x, y) => x - y);
+        const kept = values.slice(trim, values.length - trim);
+        return kept.reduce((s, v) => s + v, 0) / kept.length;
+      });
+  drills:
+    warmups:
+      fed-weighted:
+        task: "Return the sample-weighted average of client model vectors."
+        hint: "Each client counts in proportion to its dataset size."
+      fed-local:
+        task: "Return a client model after several local gradient steps on its quadratic loss."
+        hint: "Each step moves toward the client optimum by a fraction set by curvature."
+      fed-clip:
+        task: "Return an update vector clipped to a maximum norm."
+        hint: "Scale down only when the norm exceeds the cap; direction is preserved."
+      fed-robust:
+        task: "Return the coordinate-wise trimmed mean of client updates."
+        hint: "Extremes are dropped per coordinate before averaging."
+    steps:
+      - title: "Sample-weighted averaging"
+        task: "models holds one numeric vector per client and samples each client dataset size. Return the sample-weighted average vector."
+        fn: "fedWeightedAverage(models, samples)"
+        example: [[[[0, 2], [4, 6]], [1, 3]], [3, 5]]
+        more: [[[[2, 2], [2, 2]], [5, 7]], [[[0], [10]], [3, 1]]]
+        solution: |
+          const total = samples.reduce((s, n) => s + n, 0);
+          return models[0].map((_, d) => models.reduce(
+            (s, m, i) => s + (samples[i] / total) * m[d], 0,
+          ));
+        hint: "A client with three times the data should pull three times as hard."
+        learned: "Weighting chooses the objective: sample weights target the pooled-data loss, uniform weights an equal-client one."
+      - title: "The aggregation bug: weighting ignored"
+        task: "fedAggregate should return the sample-weighted average of client models, but one client with a tiny dataset is pulling as hard as the largest. Find and fix the bug."
+        fn: "fedAggregate(models, samples)"
+        example: [[[[0, 2], [4, 6]], [1, 3]], [3, 5]]
+        more: [[[[0], [10]], [3, 1]], [[[2, 2], [2, 2]], [5, 7]]]
+        broken: |
+          return models[0].map((_, d) => models.reduce(
+            (s, m) => s + m[d], 0,
+          ) / models.length);
+        solution: |
+          const total = samples.reduce((s, n) => s + n, 0);
+          return models[0].map((_, d) => models.reduce(
+            (s, m, i) => s + (samples[i] / total) * m[d], 0,
+          ));
+        hint: "Which quantity should decide how hard each client pulls?"
+        learned: "Uniform averaging converges exactly, but to a different objective than the pooled data defines."
+      - title: "Clip one update before it can dominate"
+        task: "update is one client update vector and clip the maximum allowed norm. Return the update scaled down to the cap when its norm exceeds it, unchanged otherwise."
+        fn: "fedClip(update, clip)"
+        example: [[[3, 4], 2.5], [1.5, 2]]
+        more: [[[[0.3, 0.4], 2.5]], [[[-6, 8], 5]]]
+        solution: |
+          const norm = Math.hypot(...update);
+          if (norm <= clip) return [...update];
+          return update.map((x) => (x * clip) / norm);
+        hint: "Direction is preserved; only length changes, and only above the cap."
+        learned: "Clipping bounds one client influence, which is what makes DP noise and robust aggregation possible at all."
