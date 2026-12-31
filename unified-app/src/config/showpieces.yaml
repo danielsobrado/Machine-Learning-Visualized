@@ -1503,3 +1503,14 @@ mech-interp-circuits:
     seed: 7
     aspect: 1.7
     seconds: 6
+3d-vision-geometry:
+  title: Depth is bought with baseline, taxed quadratically
+  caption: "The lesson model's exact stereo geometry from above (planted seeded scene, exact pinhole arithmetic, not a trained depth model): gold ray from the left camera and violet ray from the right meet at the hero point, the rose ring is depth triangulated from disparity quantized to the chosen step, and the rose segment is the exact interval one step allows -- 0.375 m per pixel at 6 m with the shipped 0.12 m baseline, 6.00 m per pixel at 24 m. Drag baseline to zero and depth becomes undefined, not large. Ray reveal is playback, not a model process."
+  controls:
+    - { id: baseline, type: range, label: Baseline B (m), min: 0, max: 0.5, step: 0.01, value: 0.12, digits: 2 }
+    - { id: depth, type: range, label: Hero depth Z (m), min: 1.5, max: 24, step: 0.5, value: 6, digits: 1 }
+    - { id: quant, type: choice, label: Disparity step, value: 1, options: [{ id: 1, label: '1 px' }, { id: 0.25, label: '0.25 px' }] }
+  sim:
+    seed: 23
+    aspect: 1.7
+    seconds: 6

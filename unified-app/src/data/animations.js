@@ -276,6 +276,7 @@ export const categories = [
       { id: 'conv2d', name: 'Conv2D: Equivariant, Until Stride', icon: Grid3X3, description: 'Cross-correlation, layer geometry and receptive fields, plus where equivariance breaks: stride aliasing, padding borders, dilation gridding and depthwise-separable cost' },
       { id: 'max-pooling', name: 'Max Pooling: Phase, Not Invariance', icon: Maximize, description: 'Argmax routing and discarded detail, plus where shift tolerance ends: window phase, noise bias, gradient sparsity, checkerboard aliasing and global max versus average' },
       { id: 'conv-relu', name: 'Conv + ReLU: The Gate Has a Price', icon: Box, description: 'Signed evidence gated by ReLU: polarity loss, paired filters and their dead zone, bias as threshold, dead channels, and exact batch-norm folding' },
+      { id: '3d-vision-geometry', name: '3D Vision Geometry: One Image, a Ray of Answers', icon: Image, description: 'Exact pinhole projection on a planted scene: monocular scale ambiguity, stereo disparity with quadratic depth error, epipolar constraint, NeRF volume rendering and a disclosed Gaussian-splat stand-in' },
       { id: 'graph-neural-networks', name: 'Graph Neural Networks: Depth Is a Budget', icon: Network, description: 'Exact message passing on planted graphs: GCN/GAT/GraphSAGE aggregation, oversmoothing energy and rank collapse, oversquashing at a bridge, heterophily inversion and the WL expressivity ceiling' },
       { id: 'contrastive-learning', name: 'Contrastive Learning: Negatives Are the Lesson', icon: Target, description: 'Exact InfoNCE on planted clusters: temperature as hardness, batch negatives and false-negative loss floor, augmentation shortcut versus destroyed label, alignment without negatives losing uniformity and rank' },
       { id: 'neural-network', name: 'Neural Network: Symmetry, Width, Depth', icon: Network, description: 'Identical units never split, depth buys linear pieces exponentially, and test error peaks at the interpolation threshold' },
@@ -558,6 +559,7 @@ export const curriculumTracks = [
       'conv2d',
       'conv-relu',
       'max-pooling',
+      '3d-vision-geometry',
       'lstm',
     ],
   },
@@ -1762,6 +1764,20 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'DAPO is not just GRPO with a new name; it is a recipe where batch filtering, asymmetric clipping, token-level loss aggregation, and length reward shaping interact.',
   },
+  '3d-vision-geometry': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['conv2d', 'projection-matrices'],
+    learningObjectives: [
+      'Project planted 3D points with a pinhole camera and state the monocular scale ambiguity exactly',
+      'Triangulate depth from rectified disparity and price its error as Z^2/(fB)',
+      'Use the epipolar constraint to reduce correspondence to a 1D search',
+      'Compute NeRF alpha compositing with the transmittance product on one ray',
+      'Distinguish Gaussian splatting representation from volume rendering while naming the shared compositing',
+      'Design a stereo rig balancing baseline precision against search range and occlusion',
+    ],
+    commonMisconception: 'Depth error grows linearly with distance: here one pixel of disparity error costs 0.375 m at 6 m but 6.00 m at 24 m, sixteen times for four times the depth, because error per pixel is Z^2/(fB).',
+  },
   'mech-interp-circuits': {
     difficulty: 'advanced',
     estimatedMinutes: 24,
@@ -2641,7 +2657,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   'neural-network': [
     'relu', 'leaky-relu', 'neural-network', 'computation-graph-backprop',
-    'conv2d', 'max-pooling', 'conv-relu', 'dropout-batchnorm', 'graph-neural-networks', 'contrastive-learning',
+    'conv2d', 'max-pooling', 'conv-relu', '3d-vision-geometry', 'dropout-batchnorm', 'graph-neural-networks', 'contrastive-learning',
     'multimodal-llm', 'omni-multimodal-architectures', 'speech-audio-models',
   ],
   attention: [

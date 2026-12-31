@@ -37107,6 +37107,86 @@ CONCEPT_MAPS['mech-interp-circuits'] = makeTargetedConceptMap('mech-interp-circu
   ],
 });
 
+
+CONCEPT_MAPS['3d-vision-geometry'] = makeTargetedConceptMap('3d-vision-geometry', {
+  short: 'Exact pinhole projection on a planted scene: monocular scale ambiguity, stereo disparity with quadratic depth error, epipolar constraint, NeRF compositing, splat stand-in.',
+  intuition: 'A pixel is a ray; depth is a position along it that one image cannot choose and a baseline buys at a quadratic price.',
+  formula: 'u = cx + fX/Z; d = fB/Z; Z = fB/d; error per pixel = Z^2/(fB)',
+  why: 'Every depth, NeRF and splat system answers what lies along each pixel ray; this is the geometry they share.',
+  trap: 'One pixel of disparity error costs 0.375 m at 6 m and 6.00 m at 24 m: budgeting linearly with distance understates far error sixteen-fold.',
+  practice: 'Predict the 24 m error from the 6 m figure before looking, then state what zero baseline returns.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('3d-vision-geometry', 'conv-prereq', 'The image geometry flattens', 'conv2d', {
+      short: 'Convolution reads the projected image grid; projection already divided out depth before the first kernel runs.',
+      intuition: 'The network sees rays sampled on a grid, not points in space.',
+      trap: 'Expecting a conv stack to recover metric scale the projection discarded.',
+      practice: 'Name what a larger kernel can and cannot tell about depth.',
+    }),
+    linkedSimpleNode('3d-vision-geometry', 'projection-prereq', 'Projection divides by depth', 'projection-matrices', {
+      short: 'Pinhole projection is homogeneous division: scale the point and the pixel is unchanged, exactly.',
+      intuition: 'Division by Z is where the depth information leaves.',
+      trap: 'Treating the camera matrix as invertible back to 3D from one pixel.',
+      practice: 'Show two points at different depths with one shared pixel.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('3d-vision-geometry', 'stereo-mechanism', 'Disparity buys depth, quadratically taxed', {
+      short: 'Hero at 6 m, B = 0.12 m, f = 800 px: disparity 16 px, error 0.375 m/px; at 24 m disparity 4 px and error 6.00 m/px, interval [21.33, 27.43] m for integer matching.',
+      intuition: 'Disparity is a pixel budget that depth spends as fB/Z.',
+      formula: 'Z = fB/d, |dZ| ~= Z^2/(fB) |dd|',
+      trap: 'Widening baseline for precision until near points leave the 64 px search range: B = 0.5 m cannot see the 6 m hero.',
+      practice: 'Choose B for 12 m depth at 0.5 m/px, then check the nearest searchable depth.',
+    }),
+    simpleNode('3d-vision-geometry', 'epipolar-mechanism', 'Matching along one line', {
+      short: 'Every depth on the left ray projects onto one epipolar line in the right image (residual under 1e-9 px here); a point 0.3 m off the ray misses by about 40 px. Rectification makes the line the row.',
+      intuition: 'Depth chooses position along the line, never off it.',
+      formula: 'rectified: v_right = v_left, search over d only',
+      trap: 'Searching the whole right image and accepting geometrically impossible matches.',
+      practice: 'State where the match goes as depth tends to infinity.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('3d-vision-geometry', 'ray-intuition', 'Scale is prior, not geometry', {
+      short: 'Scaled hero copies at 3, 6, 12 and 24 m share pixel (400, 200) with exactly zero shift; monocular metric depth is learned scene prior wearing geometry clothes.',
+      intuition: 'One image measures direction perfectly and distance not at all.',
+      trap: 'Trusting monocular metric scale on scenes unlike the training distribution.',
+      practice: 'Give a scene where relative depth is right and metric scale is wrong.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('3d-vision-geometry', 'nerf-code', 'Transmittance is occlusion', {
+      short: 'Planted NeRF ray weights 0.699, 0.099, 0.192, final transmittance 0.010, expected depth 3.49 m; an opaque front slab zeroes everything behind, an empty ray has undefined expected depth.',
+      intuition: 'Each sample keeps only the light the samples in front let through.',
+      code: 'alpha = 1 - exp(-sigma * delta); w = T * alpha; T *= 1 - alpha',
+      trap: 'Reading expected depth as a surface, or returning a mean depth for an empty ray.',
+      practice: 'Predict the pixel when the front slab turns opaque.',
+    }),
+  ],
+  traps: [
+    simpleNode('3d-vision-geometry', 'splat-trap', 'Stand-in is not a renderer', {
+      short: 'The splat pixel uses isotropic planted Gaussians and sigma_px = f s / Z with exact front-to-back compositing (weights 0.706, 0.256); real splatting projects anisotropic covariances, uses spherical harmonics and tile rasterisation, and is trained.',
+      intuition: 'Shared compositing, different representation: primitives versus a density field.',
+      trap: 'Quoting stand-in alphas as properties of trained splat scenes.',
+      practice: 'State which parts of the splat calculation are exact and which are approximated.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('3d-vision-geometry', 'clip-link', 'Semantics without rays', 'clip-encoder', {
+      short: 'CLIP embeddings name what is in the image while discarding where along each ray it sits; grounding needs the geometry back.',
+      intuition: 'Recognition and localisation are different quotients of the same pixels.',
+      trap: 'Expecting image-text similarity to carry metric depth or scale.',
+      practice: 'Name a query CLIP answers and one only stereo geometry can.',
+    }),
+    linkedSimpleNode('3d-vision-geometry', 'multimodal-link', 'Vision tokens, geometry left behind', 'multimodal-llm', {
+      short: 'Vision encoders tokenise the projected image for a language model; explicit rays, baselines and epipolar structure are usually absent.',
+      intuition: 'The model inherits the ray ambiguity and must prior its way out.',
+      trap: 'Assuming token position encodes depth because it encodes image position.',
+      practice: 'Sketch what a ray-aware vision token would additionally carry.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

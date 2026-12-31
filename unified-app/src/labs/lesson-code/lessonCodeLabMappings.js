@@ -167,6 +167,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'layer-normalization': { source: 'transformer', groups: ['LayerNorm and RMSNorm'] },
   'lstm': { source: 'nn', groups: ['Forget and input gates', 'Candidate cell', 'Cell state update', 'Output gate & hidden output'] },
   'conv2d': { source: 'nn', groups: ['Conv2D step'] },
+  '3d-vision-geometry': { source: 'nn', groups: ['Vision geometry step'] },
   'max-pooling': { source: 'nn', groups: ['Window max'] },
   'conv-relu': { source: 'nn', groups: ['ReLU clip'] },
   'initialization': { source: 'nn', groups: ['He std'] },

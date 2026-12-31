@@ -4653,4 +4653,112 @@ return results;`,
     hints: ['Ask which loss is large when D(fake) is near zero; its gradient scale is the large one.'],
     explanation: 'Measured on the lesson networks at D(fake) 0.12, the non-saturating generator gradient norm was six times the saturating one.',
   },
+  {
+    id: 'vision-project-u',
+    stepLabel: '87.1',
+    group: 'Vision geometry step',
+    title: 'Project a point to its pixel column',
+    description: 'x and z are camera coordinates in metres, focal in pixels, cx the principal point. Return the horizontal pixel coordinate.',
+    concept: 'Only X/Z reaches the image, which is why scaled points share a pixel.',
+    objective: 'Compute the pinhole pixel column.',
+    difficulty: 'warmup',
+    starterCode: `function projectU(x, z, focal, cx) {
+  // TODO: depth divides the sideways offset before focal scaling.
+  return cx + focal * x;
+}`,
+    solution: `function projectU(x, z, focal, cx) {
+  return cx + (focal * x) / z;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('hero point', projectU(0.6, 6, 800, 320), 400);
+check('scaled copy, same pixel', projectU(1.2, 12, 800, 320), 400);
+check('left of centre', projectU(-1.2, 4, 800, 320), 80);
+return results;`,
+    hints: ['Divide by depth first; the principal point is added last.'],
+    explanation: 'The hero at 6 m and its scaled copy at 12 m both land on column 400: one pixel, one ray, no depth.',
+  },
+  {
+    id: 'vision-disparity',
+    stepLabel: '87.2',
+    group: 'Vision geometry step',
+    title: 'Disparity from baseline and depth',
+    description: 'focal is in pixels, baseline and depth in metres. Return rectified disparity in pixels.',
+    concept: 'Disparity is the pixel budget depth spends as fB/Z.',
+    objective: 'Compute rectified stereo disparity.',
+    difficulty: 'warmup',
+    starterCode: `function disparity(focal, baseline, depth) {
+  // TODO: disparity shrinks as depth grows.
+  return focal * baseline * depth;
+}`,
+    solution: `function disparity(focal, baseline, depth) {
+  return (focal * baseline) / depth;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('hero at 6 m', disparity(800, 0.12, 6), 16);
+check('wide baseline', disparity(800, 0.25, 10), 20);
+check('far wall', disparity(800, 0.12, 40), 2.4);
+return results;`,
+    hints: ['The focal-baseline product is divided by depth, not multiplied.'],
+    explanation: 'At 40 m disparity is only 2.4 px, which is why integer matching reads that wall at 48 m.',
+  },
+  {
+    id: 'vision-depth-error',
+    stepLabel: '87.3',
+    group: 'Vision geometry step',
+    title: 'Depth error per pixel of disparity error',
+    description: 'depth is in metres, focal in pixels, baseline in metres. Return metres of depth error per pixel of disparity error.',
+    concept: 'Error per pixel is Z^2/(fB): quadratic in depth, inverse in baseline.',
+    objective: 'Price one pixel of disparity error in metres.',
+    difficulty: 'core',
+    starterCode: `function depthErrorPerPixel(depth, focal, baseline) {
+  // TODO: depth is taxed twice, not once.
+  return depth / (focal * baseline);
+}`,
+    solution: `function depthErrorPerPixel(depth, focal, baseline) {
+  return (depth * depth) / (focal * baseline);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('hero at 6 m', depthErrorPerPixel(6, 800, 0.12), 0.375);
+check('facade at 24 m', depthErrorPerPixel(24, 800, 0.12), 6);
+check('near at 3 m', depthErrorPerPixel(3, 800, 0.12), 0.09375);
+return results;`,
+    hints: ['Square the depth before dividing by the focal-baseline product.'],
+    explanation: 'Sixteen times the error at four times the depth: linear budgeting is the far-field trap.',
+  },
+  {
+    id: 'vision-alpha-weight',
+    stepLabel: '87.4',
+    group: 'Vision geometry step',
+    title: 'One volume-rendering sample weight',
+    description: 'transmittance is the light surviving everything in front, sigma the sample density, delta its segment length. Return the sample weight.',
+    concept: 'Weight is transmittance times alpha, with alpha from density and segment length.',
+    objective: 'Compute one NeRF compositing weight.',
+    difficulty: 'core',
+    starterCode: `function alphaWeight(transmittance, sigma, delta) {
+  // TODO: density becomes alpha through an exponential, then transmittance scales it.
+  return transmittance * sigma * delta;
+}`,
+    solution: `function alphaWeight(transmittance, sigma, delta) {
+  return transmittance * (1 - Math.exp(-sigma * delta));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-3 });
+}
+check('front slab', alphaWeight(1, 1.2, 1), 0.699);
+check('behind the front slab', alphaWeight(0.301, 0.4, 1), 0.099);
+check('empty sample', alphaWeight(0.5, 0, 1), 0);
+return results;`,
+    hints: ['Convert density to opacity first, then scale by the surviving light.'],
+    explanation: 'The blue slab behind the front slab keeps only weight 0.099 because transmittance fell to 0.301 in front of it.',
+  },
 ];

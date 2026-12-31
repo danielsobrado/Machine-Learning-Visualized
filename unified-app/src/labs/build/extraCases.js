@@ -128,4 +128,20 @@ export const EXTRA_CASES = Object.freeze({
     [[4, 1], 0.75],
     [[1, 0.5], 0.5],
   ],
+  '3d-vision-geometry--vision-project-u': [
+    [[0, 5, 800, 320], 320],
+    [[2.4, 12, 800, 320], 480],
+  ],
+  '3d-vision-geometry--vision-disparity': [
+    [[800, 0.12, 12], 8],
+    [[800, 0.5, 6], 66.6667],
+  ],
+  '3d-vision-geometry--vision-depth-error': [
+    [[12, 800, 0.12], 1.5],
+    [[6, 800, 0.24], 0.1875],
+  ],
+  '3d-vision-geometry--vision-alpha-weight': [
+    [[1, 3, 1], 0.9502],
+    [[0.25, 0, 2], 0],
+  ],
 });

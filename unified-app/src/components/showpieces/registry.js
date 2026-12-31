@@ -87,4 +87,5 @@ export const SHOWPIECE_SIMS = {
   'recommender-training': () => import('./sims/exposureEmbeddings.js'),
   'speech-audio-models': () => import('./sims/melFrames.js'),
   'mech-interp-circuits': () => import('./sims/inductionCircuit.js'),
+  '3d-vision-geometry': () => import('./sims/stereoRays.js'),
 };

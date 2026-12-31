@@ -168,6 +168,7 @@ const EQUATION_OVERRIDES = {
   'time-series-forecasting-track': '\\hat{y}_{t+h}=f(y_t,y_{t-1},season(t),x_t),\\quad train[0:t]\\rightarrow test[t+1:t+h]',
   'recommender-systems-ranking-track': 'score(u,i)=p_u^Tq_i,\\quad DCG=\\sum_{r=1}^{K}\\frac{2^{rel_r}-1}{\\log_2(r+1)}',
   'recommender-training': 'P(\\text{click})=P(\\text{exposed}\\mid z_i)\\,\\sigma(p_u^Tq_i),\\quad \\text{logQ: } s_{ui}-\\log q_i',
+  '3d-vision-geometry': 'u=c_x+fX/Z,\\quad d=fB/Z,\\quad Z=fB/d,\\quad |\\Delta Z|\\approx Z^2|\\Delta d|/(fB)',
   'mech-interp-circuits': '\\text{recovery}=\\frac{\\text{patched}-\\text{corrupted}}{\\text{clean}-\\text{corrupted}},\\quad \\Delta\\text{logit}=\\text{logit}(B)-\\text{logit}(A)',
   'speech-audio-models': '\\text{frames/s}=1000/\\text{hop}_{ms},\\quad \\text{tokens/s}=\\text{frames/s}/\\text{downsample},\\quad \\text{WER}=(S+D+I)/N_{ref}',
   'ml-security-robustness-track': 'x\\prime=x+\\varepsilon\\,\\mathrm{sign}(\\nabla_x\\mathcal{L}),\\quad R_{\\mathrm{cert}}=\\sigma\\Phi^{-1}(p_A)',
@@ -434,6 +435,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move the exposure-bias slider and watch the naive trainer concentrate on popular items while the exposed-only trainer stays honest.',
     'Mistake to avoid: expecting logQ correction to debias exposure; it recovers the logged distribution, bias included, and offline NDCG on logged clicks will applaud it.',
     'Check understanding by predicting which negative definition leaves a score slope on popularity, and which way logQ moves popular share here.',
+  ),
+  '3d-vision-geometry': cardSet(
+    'One image fixes a ray per pixel, never a depth: scaled copies of a point at 3, 6, 12 and 24 m share the identical pixel, and a second camera buys depth through disparity at a price quadratic in distance.',
+    'Think of disparity as a budget of pixels: depth spends it as fB/Z, so far points have almost none left to measure with.',
+    'At baseline 0.12 m and f = 800 px, one pixel of disparity error costs 0.094 m at 3 m, 0.375 m at 6 m, 1.50 m at 12 m and 6.00 m at 24 m; integer disparity at 40 m reads depth as 48 m.',
+    'Drag baseline to zero and watch depth become undefined, then drag depth up and watch the allowed interval stretch.',
+    'Mistake to avoid: budgeting depth error linearly with distance, or widening baseline without checking that near points still fit the disparity search range.',
+    'Check understanding by predicting the error at 24 m from the 6 m figure, and what an opaque front slab does to a NeRF ray.',
   ),
   'mech-interp-circuits': cardSet(
     'A circuit is a composition across layers: a previous-token head writes an index into the residual stream, an induction head reads it to copy, and a backup head waits to cover for the primary.',

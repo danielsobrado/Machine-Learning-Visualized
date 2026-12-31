@@ -1776,3 +1776,102 @@ contrastive-learning:
           return Math.log(1 + falseNegatives);
         hint: "Cap the positive probability first, then take minus log."
         learned: "A plateaued loss can be label collision arithmetic, not a bad model."
+3d-vision-geometry:
+  recall:
+    - ["What does one pixel of a pinhole image determine about a 3D point?", "Only its ray: direction X/Z and Y/Z exactly, depth not at all. Scaled copies of the hero point at 3, 6, 12 and 24 m all project to pixel (400, 200) with zero shift."]
+    - ["Why can monocular depth not recover metric scale from geometry alone?", "Scaling the whole scene and its depths leaves the image identical, so metric scale must come from learned priors about object and scene sizes, which fail off-distribution."]
+    - ["How is depth recovered from a rectified stereo pair?", "Corresponding points share an image row and differ by disparity d = fB/Z, so depth is Z = fB/d with focal length f in pixels and baseline B in metres."]
+    - ["How does depth error per pixel of disparity error scale?", "As Z^2/(fB): quadratic in depth, inverse in baseline and focal length. Here 0.375 m/px at 6 m becomes 6.00 m/px at 24 m."]
+    - ["What does zero baseline or zero disparity mean for triangulated depth?", "Depth is undefined, not very large: identical cameras see zero disparity at every depth, and a point at infinity also has zero disparity."]
+    - ["What is the epipolar constraint?", "Every depth along the left ray projects onto one line in the right image, so correspondence is a 1D search along that line; rectification makes the line the image row."]
+    - ["Why is the depth interval from quantized disparity asymmetric?", "Depth is reciprocal in disparity, so the far side stretches: integer disparity at 24 m allows [21.33, 27.43] m, and at 200 m disparity rounds to zero and depth is unbounded."]
+    - ["How does NeRF volume rendering composite one ray?", "Each sample gets alpha = 1 - exp(-sigma delta), weight w = T alpha with transmittance T the product of (1 - alpha) in front, and the pixel is the weighted colour sum plus final transmittance times background."]
+    - ["How does Gaussian splatting differ from a NeRF, and what is shared?", "The scene is explicit 3D Gaussian primitives projected and rasterised instead of a density field queried along rays; front-to-back alpha compositing with the transmittance product is identical."]
+  path:
+    - ask: A point at (0.6, -0.3, 6) m and its scaled copy at (1.2, -0.6, 12) m are photographed by the same pinhole camera. What differs in the image?
+      pick: Nothing at all; both land on exactly the same pixel
+      not:
+        - ['The farther copy lands closer to the principal point', 'That holds when X and Y stay fixed while Z grows; here X and Y doubled too, so X/Z and Y/Z are unchanged.']
+        - ['The farther copy lands on the same row but a different column', 'Column depends on X/Z, which is identical for both points, so the column cannot move either.']
+      why: 'Projection sees only X/Z and Y/Z. Both points give pixel (400, 200) here, which is the monocular scale ambiguity: one image fixes the ray, never the position along it.'
+    - ask: Why does the same one-pixel disparity mistake cost so much more depth error for far points than near ones?
+      pick: Disparity itself shrinks with depth, so one pixel is a larger share of it
+      not:
+        - ['Far points are imaged with a shorter effective focal length', 'Focal length is a camera property, identical for every depth; what changes is how much disparity a metre of depth produces.']
+        - ['Matching noise grows in pixels as points get farther away', 'The pixel noise can stay fixed; the damage grows because depth is reciprocal in a disparity that is already small.']
+      why: 'Disparity falls as fB/Z, so differentiating Z = fB/d gives error per pixel Z^2/(fB). Doubling depth quarters the disparity and quadruples the metres each pixel represents.'
+    - ask: 'A rectified rig has focal length {f} px and baseline {B} m. At depth {Z} m, how many metres of depth error does a disparity error of {dd} px cause, to first order?'
+      with: { Z: [12, 24], f: [800, 800], B: [0.12, 0.24], dd: [1, 0.5] }
+      answer: Z * Z * dd / (f * B)
+      digits: 2
+      traps: { 'Z * dd / (f * B)': 'That scales the error linearly with depth; disparity shrinks with depth as well, contributing the second factor of Z.', 'f * B * dd / (Z * Z)': 'That is the reciprocal sensitivity, metres inverted; it shrinks with depth where the real error grows.' }
+      steps: ['Disparity at this depth is the focal-baseline product over depth.', 'Depth is reciprocal in disparity, so its sensitivity picks up depth over disparity once more.', 'Combine both factors: {= Z * Z * dd / (f * B)} metres.']
+      why: 'Error per pixel is Z^2/(fB): 1.50 m/px at 12 m with the shipped rig, and 6.00 m/px at 24 m. Linear budgeting with distance is the standard far-field mistake.'
+    - ask: 'Integer-disparity stereo reports a wall at 48 m. A tape measure says 40 m, and nearer objects in the same rig measure accurately. What is the first diagnosis to check?'
+      pick: Disparity there is only about 2 px, so rounding it dominates the depth
+      not:
+        - ['The baseline must have physically shrunk since calibration', 'A shrunk baseline would bias near depths proportionally too, but near objects measure accurately in the same rig.']
+        - ['The wall is behind the camera plane and its image is mirrored', 'A mirrored point would not match consistently at all; this wall matches, just with too few disparity pixels to quantize finely.']
+      why: 'At 40 m with fB = 96 px m, disparity is 2.4 px and rounds to 2 px, reading depth as 48 m. Quantization error is quadratic in depth, so it appears far away first while near depths stay clean.'
+    - ask: You must survey a facade at 24 m to 0.5 m/px while still seeing a doorway at 2 m, with a 64 px disparity search range. Which design process earns that spec?
+      pick: Size the baseline from the far error, then check the near search limit
+      not:
+        - ['Widen the baseline until the far error fits, and ship that rig', 'The required baseline near 1.44 m pushes the nearest searchable depth to about 18 m, so the doorway falls out of the search range entirely.']
+        - ['Keep a narrow baseline and average more frames at the facade', 'Averaging cuts random noise, not the quantization interval or the Z^2/(fB) sensitivity that sets the per-pixel price.']
+      why: 'Baseline buys far precision linearly and charges for it in near-field search range and occlusion. Both ends of the depth range must be checked against the same baseline before the design is feasible.'
+  build:
+    title: Stereo baseline design with both ends checked
+    task: 'focal is in pixels, depth and nearDepth in metres, maxErrorPerPixel in metres per pixel, and maxDisparity in pixels. Return an object with baseline (the smallest baseline meeting the far-depth error budget), minDepth (the nearest depth the disparity search can return at that baseline), and feasible (true when minDepth does not exceed nearDepth).'
+    fn: designBaseline(focal, depth, maxErrorPerPixel, maxDisparity, nearDepth)
+    example: [[800, 24, 0.5, 64, 2], { baseline: 1.44, minDepth: 18, feasible: false }]
+    more: [[800, 6, 0.375, 64, 1.5], [600, 12, 0.5, 48, 3]]
+    hints: ['The far-depth error budget fixes the baseline first; the near limit is a consequence to check, not a second choice.', 'Feasibility compares the nearest searchable depth against the nearest depth the rig must see.']
+    solution: |
+      const baseline = (depth * depth) / (focal * maxErrorPerPixel);
+      const minDepth = (focal * baseline) / maxDisparity;
+      return { baseline, minDepth, feasible: minDepth <= nearDepth };
+  drills:
+    warmups:
+      vision-project-u:
+        task: "Return the horizontal pixel coordinate of a point from its X and Z coordinates, focal length and principal point."
+        hint: "Only the ratio of sideways offset to depth reaches the image."
+      vision-disparity:
+        task: "Return the rectified disparity in pixels from focal length, baseline and depth."
+        hint: "Disparity is a pixel budget that depth spends down."
+      vision-depth-error:
+        task: "Return depth error in metres per pixel of disparity error, from depth, focal length and baseline."
+        hint: "Depth is taxed twice: once in the disparity, once in inverting it."
+      vision-alpha-weight:
+        task: "Return one volume-rendering sample weight from the transmittance in front of it, its density and its segment length."
+        hint: "The sample keeps only the light earlier samples let through."
+    steps:
+      - title: "Depth from measured disparity"
+        task: "disparity is in pixels, baseline in metres and focal in pixels. Return triangulated depth in metres, or null when the measurement carries no depth information."
+        fn: "depthFromDisparity(disparity, baseline, focal)"
+        example: [[2, 0.12, 800], 48]
+        more: [[16, 0.12, 800], [0, 0.12, 800]]
+        solution: |
+          if (!(baseline > 0) || !(disparity > 0)) return null;
+          return (focal * baseline) / disparity;
+        hint: "Zero baseline and zero disparity are missing information, not a very large depth to cap."
+        learned: "At 40 m the true disparity 2.4 px rounds to 2 px and this function honestly returns 48 m; the error is quantization, priced by the next drill."
+      - title: "The broken linear error budget"
+        task: "depthErrorPerPixel should return metres of depth error per pixel of disparity error at the given depth, focal length and baseline. It currently budgets the error as growing only linearly with depth. Find and fix the bug."
+        fn: "depthErrorPerPixel(depth, focal, baseline)"
+        example: [[24, 800, 0.12], 6]
+        more: [[6, 800, 0.12], [12, 800, 0.12]]
+        broken: |
+          return depth / (focal * baseline);
+        solution: |
+          return (depth * depth) / (focal * baseline);
+        hint: "Check the ratio between the 24 m and 6 m answers: the measured one is sixteen, not four."
+        learned: "Linear budgeting is the facade-spec mistake from the lesson: 0.375 m/px at 6 m is 6.00 m/px at 24 m, not 1.50."
+      - title: "Size the baseline, check the near field"
+        task: "focal is in pixels, depth in metres and maxErrorPerPixel in metres per pixel. Return the smallest baseline in metres that meets the error budget at that depth."
+        fn: "requiredBaseline(focal, depth, maxErrorPerPixel)"
+        example: [[800, 12, 0.5], 0.36]
+        more: [[800, 6, 0.375], [800, 24, 0.5]]
+        solution: |
+          return (depth * depth) / (focal * maxErrorPerPixel);
+        hint: "Invert the error relationship: the budget and focal length divide the squared depth."
+        learned: "This is the first half of the build; the second half checks whether that baseline still lets the rig see near objects."

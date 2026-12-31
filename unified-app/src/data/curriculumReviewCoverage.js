@@ -64,6 +64,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['recommender-training'],
   ['speech-audio-models'],
   ['mech-interp-circuits'],
+  ['3d-vision-geometry'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

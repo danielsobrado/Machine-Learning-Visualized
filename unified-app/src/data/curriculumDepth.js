@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'nerf-field-vs-gaussian-splat-primitives',
+    lessonIds: ['3d-vision-geometry', 'conv2d', 'clip-encoder', 'multimodal-llm'],
+    title: 'NeRF density field vs Gaussian splat primitives',
+    left: 'NeRF: a learned function maps position (and view direction) to density and colour; rendering queries it along every pixel ray and composites samples front-to-back',
+    right: 'Gaussian splatting: explicit anisotropic 3D Gaussian primitives are projected, sorted by depth and rasterised, compositing front-to-back per pixel',
+    leftSummary: 'On the exact planted ray here, weights 0.699, 0.099 and 0.192 with final transmittance 0.010 show occlusion as the transmittance product: an opaque front slab zeroes everything behind it. The field is compact, but every pixel pays for many queries along its ray.',
+    rightSummary: 'The disclosed stand-in pixel composites two planted Gaussians with weights 0.706 and 0.256 and final transmittance 0.038 -- the identical compositing equation, with the scene stored as primitives instead of a function. Rasterising primitives is fast; editing, compressing and regularising a bag of splats is the price.',
+    commonMistake: 'Treating the two as different rendering equations, or comparing render speed without naming where the scene lives and what each representation costs to edit, store and train.',
+    diagnostic: 'Ask what is queried or rasterised per pixel, how occlusion enters (transmittance product in both), and what breaks when the front element is opaque.',
+    glossaryTerms: [],
+  },
+  {
     id: 'ablation-vs-patching-circuit-evidence',
     lessonIds: ['mech-interp-circuits', 'residual-stream', 'self-attention', 'transformer'],
     title: 'Ablation vs activation patching as circuit evidence',

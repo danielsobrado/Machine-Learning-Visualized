@@ -54,6 +54,7 @@ const animationRegistry = {
   'conv2d': lazy(() => import('./conv2d')),
   'max-pooling': lazy(() => import('./max-pooling')),
   'conv-relu': lazy(() => import('./conv-relu')),
+  '3d-vision-geometry': lazy(() => import('./3d-vision-geometry')),
   'neural-network': lazy(() => import('./neural-network/EnhancedNeuralNetwork')),
   'lstm': lazy(() => import('./lstm')),
   'layer-normalization': lazy(() => import('./layer-normalization')),
