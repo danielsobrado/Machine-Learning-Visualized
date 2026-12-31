@@ -36553,6 +36553,85 @@ CONCEPT_MAPS['t5-encoder'] = makeTargetedConceptMap('t5-encoder', {
   ],
 });
 
+CONCEPT_MAPS['reward-modelling'] = makeTargetedConceptMap('reward-modelling', {
+  short: 'Fit a Bradley-Terry score to preference pairs, then price best-of-n and KL-regularised optimisation against planted truth: the proxy climbs while true reward peaks and falls.',
+  intuition: 'Chase a biased judge loudest signal far enough and you optimise the bias, not the quality.',
+  formula: 'P(chosen beats rejected) = sigmoid(r_chosen - r_rejected); pi ~ pi_ref exp(r/beta)',
+  why: 'RLHF, reranking and DPO all spend preference data through a proxy; knowing where the proxy breaks sets the KL budget.',
+  trap: 'Preference accuracy 0.75 and proxy +4.32 look like success while true reward is -1.91, below the reference.',
+  practice: 'Predict the KL where true reward peaks and the mean length drift past it before moving pressure.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('reward-modelling', 'dpo-prereq', 'DPO lives in fine-tuning', 'fine-tuning', {
+      short: 'DPO fits the same Bradley-Terry loss on implicit rewards beta log(pi/pi_ref), removing the explicit reward model but not the preference bias.',
+      intuition: 'The policy becomes its own reward model.',
+      trap: 'Assuming no explicit reward model means no proxy to overoptimise.',
+      practice: 'Compute the DPO loss for log-ratios +0.5 and -0.3 at beta 0.1.',
+    }),
+    linkedSimpleNode('reward-modelling', 'ppo-prereq', 'PPO spends the proxy', 'ppo-clipped-policy-gradient', {
+      short: 'PPO and GRPO move the policy toward high proxy reward; clipping and KL terms are the brakes on that spend.',
+      intuition: 'The optimiser is faithful; the target is the question.',
+      trap: 'Tuning PPO stability while the reward itself points at length.',
+      practice: 'Say which PPO diagnostic would show KL 13 being spent.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('reward-modelling', 'bt-mechanism', 'Bradley-Terry margins', {
+      short: 'Only score differences enter the loss, so the zero point is unidentifiable and scale trades against the KL price beta.',
+      intuition: 'Pairs teach ordering and gaps, never an absolute grade.',
+      formula: 'loss = -mean log sigmoid(r_chosen - r_rejected)',
+      trap: 'Comparing raw reward values across models or runs as if units were shared.',
+      practice: 'Show the loss is unchanged when every score shifts by 5.',
+    }),
+    simpleNode('reward-modelling', 'goodhart-mechanism', 'Overoptimization curve', {
+      short: 'True reward along the proxy direction is quadratic: peak +0.24 near KL 2, reference -0.68, then -1.91 at KL 13 while proxy reaches +4.32.',
+      intuition: 'Search finds the proxy errors first because they are the highest ground.',
+      formula: 'mu = pressure * w, KL = ||mu||^2/2',
+      trap: 'Reading a rising proxy curve as rising quality past the peak.',
+      practice: 'State true and proxy reward at KL 1, 2, 4 and 8 from the budget readout.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('reward-modelling', 'budget-intuition', 'KL is a budget', {
+      short: 'Stopping near KL 2 keeps the gain; ensemble pessimism mostly spends less KL and gains only about 0.12 at fixed KL because members share the bias.',
+      intuition: 'Brakes work even when the steering is biased.',
+      trap: 'Expecting an ensemble to vote away a bias every member learned.',
+      practice: 'Explain why pessimism rescues at fixed pressure but not at fixed KL.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('reward-modelling', 'bt-code', 'Bradley-Terry loss in code', {
+      short: 'Margins are chosen minus rejected scores; the loss is the negative log sigmoid of each margin, averaged.',
+      intuition: 'Logistic regression where the feature is the score gap.',
+      code: 'loss = -mean(log(sigmoid(chosen - rejected)))',
+      trap: 'Feeding absolute scores instead of margins, which breaks shift invariance.',
+      practice: 'Compute the loss for margins 0 and 2 by hand.',
+    }),
+  ],
+  traps: [
+    simpleNode('reward-modelling', 'length-trap', 'Length bias and confound', {
+      short: 'Annotator length bonus gamma 0.6 lifts the fitted length weight to 0.52; even unbiased annotators give 0.36 when length correlates with substance read noisily.',
+      intuition: 'Length is easy to see and easy to reward, so it collects credit.',
+      trap: 'Fixing length bias by collecting more of the same pairs: 16000 pairs change almost nothing.',
+      practice: 'Name two checks that separate length inflation from quality gain.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('reward-modelling', 'grpo-link', 'GRPO spends group rewards', 'grpo-reasoning', {
+      short: 'GRPO advantages are group-relative rewards; a biased reward model or verifier shapes every group the same wrong way.',
+      intuition: 'Relative advantages do not cancel a shared target bias.',
+      trap: 'Assuming verifiable rewards are bias-free when the verifier has exploitable edges.',
+      practice: 'Say what a length-biased reward does to group advantages.',
+    }),
+    linkedSimpleNode('reward-modelling', 'eval-link', 'Evaluation is not the proxy', 'frontier-evaluation-safety', {
+      short: 'Held-out human judgement and length-controlled win rates check what preference accuracy and proxy reward cannot.',
+      intuition: 'The exam must not be the homework answer key.',
+      trap: 'Selecting checkpoints by the same reward model used for training.',
+      practice: 'Design a ship criterion that shares no labels with training.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

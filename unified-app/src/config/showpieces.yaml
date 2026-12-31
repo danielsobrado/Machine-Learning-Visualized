@@ -1438,3 +1438,12 @@ anomaly-detection:
     seed: 7
     aspect: 1.7
     seconds: 6
+reward-modelling:
+  title: The proxy is not the prize
+  caption: "Candidate responses from the lesson toy (substance, length and flattery features, planted quadratic true reward, linear Bradley-Terry reward model fitted to biased annotator pairs, seed 101/7, no trained network) drift along the reward model direction as optimisation pressure rises, coloured by planted true reward against the reference mean. The right strip is exact: expected proxy (gold) against expected true reward (mint) as KL is spent. At the shipped hard pressure the proxy reaches +4.32 at KL about 13 nats while true reward has fallen to -1.91, below the -0.68 reference, because the policy mean length ran to +3.15 sigma. Ease pressure to the peak and true reward stops at +0.24 near KL 2: the proxy never stopped climbing, the prize did."
+  controls:
+    - { id: pressure, type: choice, label: Optimisation pressure, value: hard, options: [{ id: gentle, label: Gentle }, { id: peak, label: Near peak }, { id: hard, label: Hard }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6

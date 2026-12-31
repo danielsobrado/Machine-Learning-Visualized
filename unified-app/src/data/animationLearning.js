@@ -187,6 +187,7 @@ const EQUATION_OVERRIDES = {
   'actor-critic': '\\delta_t=r_t+\\gamma V_\\phi(s\\prime)-V_\\phi(s_t)\\quad actor:\\nabla\\log\\pi_\\theta(a_t\\mid s_t)\\delta_t',
   'ppo-clipped-policy-gradient': 'L^{clip}=\\mathbb{E}[\\min(r_tA_t,\\operatorname{clip}(r_t,1-\\epsilon,1+\\epsilon)A_t)]',
   'reward-shaping': "r'=r+\\gamma\\Phi(s')-\\Phi(s)",
+  'reward-modelling': 'P(y_w\\succ y_l)=\\sigma(r(y_w)-r(y_l)),\\quad \\max_\\pi\\mathbb{E}[\\hat r]-\\beta\\,\\mathrm{KL}(\\pi\\|\\pi_{\\mathrm{ref}}),\\quad r_{\\mathrm{DPO}}=\\beta\\log\\frac{\\pi}{\\pi_{\\mathrm{ref}}}',
   'bloom-filter': 'p\\approx(1-e^{-kn/m})^k',
   pagerank: '\\pi=\\pi G,\\quad G=d(P+a v^{\\top})+(1-d)\\mathbf{1}v^{\\top}',
 };
@@ -1291,6 +1292,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Reuse a stale batch for several epochs on a shared parameter: clipped ratios still pass 1+epsilon, dragged by unclipped samples; compare exact return and KL for unclipped, clipped and KL-penalty variants.',
     'Mistake to avoid: clipping does not bound KL or the policy change; it only zeroes gradient in the helpful-overshoot region. Monitor k3 KL, entropy and clip fraction separately.',
     'Check understanding by predicting which side clips when the advantage sign changes, and why a logged approx KL can be negative (k1 estimator).',
+  ),
+  'reward-modelling': cardSet(
+    'Reward modelling turns preference pairs into a score with Bradley-Terry regression; optimising that score hard finds its errors, so true reward peaks at finite KL while the proxy keeps climbing.',
+    'Think of a metal detector tuned by biased judges: chase its loudest reading far enough and you are digging where the judges liked shiny length, not where the treasure is.',
+    'Preference probability is sigmoid of the score margin; the KL-regularised optimum is pi proportional to pi_ref exp(r/beta), which is also why DPO implicit reward is beta times the log-ratio.',
+    'Move pressure, annotator length bias, label noise and pair count, watching proxy and planted true reward separate; then spend ensemble pessimism and a KL budget.',
+    'Mistake to avoid: trusting held-out preference accuracy or proxy reward as quality. Here accuracy 0.75 grades against biased annotators and proxy +4.32 at KL 13 comes with true reward -1.91, below the reference.',
+    'Check understanding by predicting where true reward peaks in KL and what mean length does past it, before moving the pressure slider.',
   ),
   'reward-shaping': cardSet(
     'Reward shaping solves sparse feedback by adding a denser hint without changing what counts as success.',

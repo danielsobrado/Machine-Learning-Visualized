@@ -80,4 +80,5 @@ export const SHOWPIECE_SIMS = {
   'hyperparameter-search': () => import('./sims/trialBudget.js'),
   'spectral-clustering': () => import('./sims/graphCut.js'),
   'anomaly-detection': () => import('./sims/alertStream.js'),
+  'reward-modelling': () => import('./sims/proxyClimb.js'),
 };

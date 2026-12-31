@@ -374,6 +374,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'policy-gradients': { source: 'rl', groups: ['Policy gradient step'] },
   'actor-critic': { source: 'rl', groups: ['Actor-critic step'] },
   'reward-shaping': { source: 'rl', groups: ['Shaped reward step'] },
+  'reward-modelling': { source: 'rl', groups: ['Reward modelling step'] },
   'grpo-reasoning': { source: 'rl', groups: ['Relative advantage'] },
   'dapo-reasoning-rl': { source: 'rl', groups: ['DAPO advantage'] },
   'markov-chains': { source: 'rl', groups: ['Markov chain step'] },

@@ -421,6 +421,7 @@ export const categories = [
       { id: 'policy-gradients', name: 'Policy Gradients', icon: TrendingUp, description: 'Improve action probabilities using returns and log-probability gradients' },
       { id: 'actor-critic', name: 'Actor-Critic', icon: Users, description: 'Pair a policy actor with a value critic for lower-variance updates' },
       { id: 'ppo-clipped-policy-gradient', name: 'PPO: Clipped Policy Gradient', icon: ShieldCheck, description: 'Stabilize policy-gradient updates with probability ratios, clipping, KL checks, and minibatch diagnostics' },
+      { id: 'reward-modelling', name: 'Reward Modelling: The Proxy Is Not the Prize', icon: Scale, description: 'Bradley-Terry preference pairs with annotator length and flattery bias on planted truth: best-of-n and RL-style overoptimization, proxy climbing while true reward peaks at KL 2 and falls below reference, KL budgets, ensemble pessimism, length confounds and the DPO implicit reward' },
       { id: 'reward-shaping', name: 'Reward Shaping', icon: Target, description: 'Densify sparse rewards without changing the intended task' },
       { id: 'grpo-reasoning', name: 'GRPO: The Estimator, Exactly', icon: Brain, description: 'Exact bias and variance of group-relative gradient estimators, Dr. GRPO biases and KL estimator choice' },
       { id: 'dapo-reasoning-rl', name: 'DAPO: Fixing GRPO at Scale', icon: Brain, description: 'Practical fixes for long-CoT group-relative RL: useful batches, Clip-Higher, token credit, and length shaping' },
@@ -2404,6 +2405,19 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'PPO clipping is not a guarantee of monotonic improvement; it is a practical constraint that limits excessive policy-ratio gains while diagnostics still matter.',
   },
+  'reward-modelling': {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['fine-tuning', 'ppo-clipped-policy-gradient', 'logistic-regression'],
+    learningObjectives: [
+      'Fit a Bradley-Terry reward model to preference pairs and state what is and is not identified',
+      'Price best-of-n and KL-regularised policy optimisation against planted truth and find the true-reward peak in KL',
+      'Diagnose annotator length bias, label-noise rescaling and length confounds from fitted weights',
+      'Choose a KL budget and ensemble pessimism level, and explain why neither fixes shared bias',
+      'Derive the DPO implicit reward from the KL-regularised optimum',
+    ],
+    commonMisconception: 'A reward model with good held-out preference accuracy is safe to optimise hard: here accuracy 0.75 is graded against biased annotators, proxy reward reaches +4.32 at KL 13 while true reward falls to -1.91 below the reference, and 16000 pairs of the same labels overoptimise the same way.',
+  },
   'reward-shaping': {
     difficulty: 'intermediate',
     estimatedMinutes: 18,
@@ -2553,7 +2567,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   'rl-loop': [
     'rl-foundations', 'mdp-formalism', 'value-iteration', 'policy-iteration',
     'q-learning', 'rl-exploration', 'model-based-rl-mcts', 'offline-rl', 'policy-gradients', 'actor-critic',
-    'ppo-clipped-policy-gradient', 'reward-shaping', 'grpo-reasoning',
+    'ppo-clipped-policy-gradient', 'reward-modelling', 'reward-shaping', 'grpo-reasoning',
     'dapo-reasoning-rl', 'reasoning-rlvr-grpo',
   ],
   diffusion: [

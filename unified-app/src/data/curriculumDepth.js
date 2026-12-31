@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'proxy-vs-prize',
+    lessonIds: ['reward-modelling', 'fine-tuning', 'frontier-evaluation-safety'],
+    title: 'Optimising a proxy vs evaluating the prize',
+    left: 'Reward modelling and DPO: fit Bradley-Terry scores to preference pairs, then spend KL chasing them',
+    right: 'Frontier evaluation: measure capability and safety with instruments that are not the training proxy',
+    leftSummary: 'On planted truth the fitted model loads length 0.52 and flattery 0.25 from annotator bias; true reward peaks at +0.24 near KL 2 while proxy climbs to +4.32 at KL 13 with true reward -1.91, and DPO fits the same loss on implicit rewards beta log(pi/pi_ref).',
+    rightSummary: 'Evaluation owns the check the proxy cannot perform on itself: held-out human judgement, length-controlled comparisons and capability tests that stay fixed while the policy moves, so a proxy gain that is really length inflation shows up as no gain.',
+    commonMistake: 'Reporting preference accuracy or proxy reward as quality: accuracy 0.75 here grades against the biased annotators, and more pairs of the same labels (250 to 16000) leave the length weight near 0.5 and the overoptimization unchanged.',
+    diagnostic: 'Ask for KL spent from the reference, output drift such as mean length, the annotator instructions and bias checks, and an evaluation that shares no labels or model with the reward being optimised.',
+    glossaryTerms: [],
+  },
+  {
     id: 'ranking-vs-alert-stream',
     lessonIds: ['anomaly-detection', 'classification-metrics', 'model-monitoring'],
     title: 'Ranking anomalies vs running an alert stream',

@@ -57,6 +57,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['hyperparameter-search'],
   ['spectral-clustering'],
   ['anomaly-detection'],
+  ['reward-modelling'],
 ]);
 
 export const CURRICULUM_REVIEWED_LESSON_IDS = Object.freeze([

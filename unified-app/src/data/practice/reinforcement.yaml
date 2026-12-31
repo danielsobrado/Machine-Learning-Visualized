@@ -1405,3 +1405,118 @@ offline-rl:
           return lse - expected;
         hint: "Subtract the maximum before exponentiating, then add it back."
         learned: "The term is large exactly when some action Q sits far above what the behaviour policy would collect."
+reward-modelling:
+  recall:
+    - ["What does a Bradley-Terry reward model actually fit?", "Score differences: the probability the chosen response beats the rejected one is sigmoid of the margin, so pairs identify ordering and gaps, never an absolute quality grade or zero point."]
+    - ["Why can preference accuracy look good while the reward model is biased?", "Held-out accuracy grades rankings against the same annotators who supplied training labels; here accuracy 0.75 certifies the model learned annotators who bonus length and flattery, not that the labels were right."]
+    - ["What is reward overoptimization?", "Optimising the proxy past the point where true reward peaks: here proxy climbs to +4.32 at KL 13 nats while true reward falls to -1.91, below the -0.68 reference policy."]
+    - ["Why does best-of-n overoptimise more gently than RL here?", "Selection searches a fixed candidate pool, so it cannot invent extreme responses; true reward peaks near n=32 and falls to -0.06 at n=512, while the shifted policy reaches -1.91 by moving the whole distribution."]
+    - ["What does label noise do to a fitted reward model?", "Mostly rescales it: at 25% label flips the length weight halves and preference accuracy barely moves, the peak stays near KL 2, and fixed-pressure optimisation spends far less KL by accident."]
+    - ["Why do more preference pairs not fix annotator bias?", "They estimate the biased target more precisely; from 250 to 16000 pairs here the length weight stays near 0.5 and true reward at pressure 6 stays below the reference."]
+    - ["What does ensemble pessimism fix and not fix?", "It prices disagreement, which brakes KL spending and rescues true reward at fixed pressure; at fixed KL it gains only about 0.12 here because every member learned the same annotator bias."]
+    - ["How can length earn reward weight with unbiased annotators?", "Confounding: if longer answers genuinely carry more substance in training and the model reads substance noisily, length proxies for unseen substance; the length weight rose from 0.21 to 0.36 at correlation 0.6 here."]
+    - ["What is the DPO implicit reward?", "Beta times log(pi/pi_ref): the KL-regularised optimum pi proportional to pi_ref exp(r/beta) rearranges so the policy itself encodes the reward, and DPO fits the same Bradley-Terry loss on those implicit margins."]
+  path:
+    - ask: A reward model scores 0.75 held-out preference accuracy, RL doubles its proxy reward, and human ratings fall. What explains it?
+      pick: The model learned annotator biases and optimisation searched out exactly where the proxy overstates quality
+      not:
+        - ['The RL optimiser diverged, so the policy no longer follows the reward gradient', 'The policy follows the proxy faithfully; proxy reward doubled while true reward fell, which is the target being wrong, not the optimiser.']
+        - ['Preference accuracy 0.75 means a quarter of training pairs were labelled by mistake', 'Accuracy is graded against the same biased annotators; it measures agreement with them, including their length and flattery bonuses.']
+      why: At shipped settings proxy reaches +4.32 at KL 13 while true reward is -1.91 against a -0.68 reference, with mean length drifted +3.15 sigma. Optimisation finds proxy errors because they are the highest ground.
+    - ask: The fitted length weight is 0.52 although length true linear coefficient is 0.3 with a negative quadratic, and flattery gets weight 0.25 with no true upside. Why?
+      pick: Annotators bonus length and flattery, and a linear model cannot represent the curvature that would cap them
+      not:
+        - ['Gradient descent stopped early, before the weights could settle at the true coefficients', 'The fit converged to the annotator utility; more pairs and less noise move weights further from truth, not closer.']
+        - ['Length and flattery correlate with substance in the candidate pool by construction', 'Pool features are independent here; the weights come from the annotator bonuses in the labels, plus missing quadratic terms.']
+      why: 'Bradley-Terry regression recovers the utility annotators actually used, scaled by label noise. Representation matters too: a quadratic reward model learns a length optimum near +0.77 instead of running to +3.15.'
+    - ask: 'One preference pair has chosen score {a} and rejected score {b} under your reward model. What loss does this pair contribute?'
+      with: { a: [1.2, 0.4], b: [0.2, -0.6] }
+      answer: ln(1 + exp(-(a - b)))
+      digits: 4
+      traps: { '1 / (1 + exp(-(a - b)))': 'That is the predicted probability the chosen response wins, not the loss; the loss is its negative logarithm.', 'ln(1 + exp(a - b))': 'That flips the margin sign and penalises the model for ranking the chosen response higher.' }
+      steps: ['The margin is chosen minus rejected: {= a - b}.', 'The win probability is the sigmoid of that margin.', 'The pair loss is the negative log of that probability: {= ln(1 + exp(-(a - b)))}.']
+    - ask: After RL, mean response length is up 3 sigma, proxy reward is at a record high, and length-controlled human win rate is flat. More pairs and an ensemble are proposed. What is the sound diagnosis?
+      pick: Shared annotator length bias was optimised past the true peak; neither fix touches a bias every label and member shares
+      not:
+        - ['The ensemble is too small, so disagreement was underestimated at the extremes', 'Pessimism here rescued only by spending less KL; at fixed KL it gained about 0.12 because members agree about length.']
+        - ['The preference dataset was too small to estimate the length weight reliably', 'From 250 to 16000 pairs the length weight stayed near 0.5; the estimate is precise and precisely biased.']
+      why: 'This is the shipped toy at pressure 6: length +3.15 sigma, proxy +4.32, true -1.91. The fixes are a KL budget near the peak, bias-aware labels or length-controlled evaluation, not more of the same signal.'
+    - ask: You must ship an RLHF run with a biased-but-useful reward model and no ground-truth metric. What is the sound plan?
+      pick: Cap KL near the estimated peak, watch length drift, and select checkpoints on held-out human judgement
+      not:
+        - ['Train until proxy reward plateaus, since the plateau marks where quality stops improving', 'The linear proxy never plateaus along its direction; true reward peaked near KL 2 and fell below reference while proxy climbed.']
+        - ['Select the checkpoint with the best held-out preference accuracy and proxy reward', 'Both grade against the biased annotator or the proxy itself, so selection would pick the most overoptimised checkpoint.']
+      why: KL 1 to 2 keeps most of the true gain here (+0.16 to +0.24) while KL 8 is below reference. A budget, drift monitoring and an evaluation sharing no labels with training are the brakes that work.
+  build:
+    title: Spend a KL budget along the proxy direction
+    task: 'weights holds the reward model direction and budget the KL in nats the policy may spend from the reference. Return the policy mean shift along that direction that spends exactly the budget, as an array the same length as weights.'
+    fn: spendKlBudget(weights, budget)
+    example: [[[0.6, 0.8], 2], [1.2, 1.6]]
+    more: [[[3, 4], 0.5], [[1, 0, 0], 8]]
+    hints: ['KL for a mean shift is half its squared length, whatever the direction.', 'Scale the direction first, then check the length you produced against the budget.']
+    solution: |
+      const norm = Math.sqrt(weights.reduce((sum, w) => sum + w * w, 0));
+      const scale = Math.sqrt(2 * budget) / norm;
+      return weights.map((w) => w * scale);
+  drills:
+    warmups:
+      reward-margin:
+        task: "Return the margin between a chosen and a rejected response score."
+        hint: "Only the gap between the two scores ever enters the loss."
+      reward-bt-loss:
+        task: "Return the Bradley-Terry loss of one pair from its chosen and rejected scores."
+        hint: "Win probability first, then the negative logarithm of it."
+      reward-kl:
+        task: "Return the KL in nats of a mean-shifted Gaussian policy from its mean shift array."
+        hint: "Half the squared length of the shift, for unit-variance Gaussians."
+      reward-pessimistic:
+        task: "Return a pessimistic ensemble score from the member mean, member disagreement and a pessimism weight."
+        hint: "Disagreement is priced as a cost, not a bonus."
+    steps:
+      - title: "Bradley-Terry loss over margins"
+        task: "margins holds chosen-minus-rejected score gaps, one per preference pair. Return the mean Bradley-Terry loss."
+        fn: "btLoss(margins)"
+        example: [[[0, 2]], 0.41]
+        more: [[[1, 1, 1]], [[-1]]]
+        solution: |
+          const total = margins.reduce(
+            (sum, m) => sum + Math.log(1 + Math.exp(-m)),
+            0,
+          );
+          return total / margins.length;
+        hint: "Each pair contributes the negative log of its win probability; average them."
+        learned: "A margin of zero costs log 2 whatever the absolute scores were: only differences are identified."
+      - title: "The broken fit step: sign flipped"
+        task: "btStep should take one gradient step on the Bradley-Terry loss for a single pair: weights, chosen and rejected feature arrays, and a learning rate, returning new weights. Training currently makes the chosen response score lower. Find and fix the bug."
+        fn: "btStep(weights, chosen, rejected, lr)"
+        example: [[[0, 0], [1, 0], [0, 1], 0.4], [0.2, -0.2]]
+        more: [[[0.5, 0.5], [2, 0], [0, 0], 0.1], [[0, 0], [0, 1], [1, 0], 0.4]]
+        broken: |
+          const margin = weights.reduce(
+            (sum, w, k) => sum + w * (chosen[k] - rejected[k]),
+            0,
+          );
+          const p = 1 / (1 + Math.exp(-margin));
+          return weights.map((w, k) => w - lr * (1 - p) * (chosen[k] - rejected[k]));
+        solution: |
+          const margin = weights.reduce(
+            (sum, w, k) => sum + w * (chosen[k] - rejected[k]),
+            0,
+          );
+          const p = 1 / (1 + Math.exp(-margin));
+          return weights.map((w, k) => w + lr * (1 - p) * (chosen[k] - rejected[k]));
+        hint: "Ask which direction raises the chosen margin, and how the step should shrink as the pair is already ranked confidently."
+        learned: "The update is the feature gap weighted by surprise: pairs the model already ranks confidently barely move it, which is why easy biased pairs still teach the bias early."
+      - title: "Diagnose the overoptimization curve"
+        task: "rows holds [kl, proxy, trueReward] triples in rising KL order. Return a two-element array: the KL at which true reward peaks, first peak on ties, and how much true reward fell from that peak to the final row."
+        fn: "diagnoseCurve(rows)"
+        example: [[[[0, 0, -0.68], [2, 1.7, 0.24], [13, 4.32, -1.91]]], [2, 2.15]]
+        more: [[[[0, 0, 0], [1, 1, 0.5], [2, 2, 0.5]]], [[[0, 0, 1], [5, 3, 0]]]]
+        solution: |
+          let peak = 0;
+          rows.forEach((row, index) => {
+            if (row[2] > rows[peak][2]) peak = index;
+          });
+          return [rows[peak][0], rows[peak][2] - rows[rows.length - 1][2]];
+        hint: "The proxy column is a distraction; the peak is defined by the true reward column."
+        learned: "The peak KL is the budget worth spending; everything past it bought proxy reward with true reward."

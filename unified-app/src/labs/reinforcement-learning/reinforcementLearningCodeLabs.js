@@ -2649,4 +2649,114 @@ return results;`,
     hints: ['Only zero-count actions pay the penalty.', 'Compare penalised scores, not raw values.'],
     explanation: 'The penalty dose decides the policy: too small and the extrapolated action still wins.',
   },
+  {
+    id: 'reward-margin',
+    stepLabel: '92.1',
+    group: 'Reward modelling step',
+    title: 'Preference margin between two scores',
+    description: 'chosen and rejected are reward model scores for one preference pair. Return the margin between them.',
+    concept: 'Only score differences enter Bradley-Terry; the zero point is unidentifiable.',
+    objective: 'Return chosen minus rejected, signed.',
+    difficulty: 'warmup',
+    starterCode: `function margin(chosen, rejected) {
+  // TODO: signed gap, not the sum of the two scores.
+  return chosen + rejected;
+}`,
+    solution: `function margin(chosen, rejected) {
+  return chosen - rejected;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('chosen ahead', margin(1.2, 0.2), 1);
+check('rejected ahead', margin(0.4, -0.6), 1);
+check('tie', margin(0.5, 0.5), 0);
+check('shift invariant', margin(6.2, 5.2), 1);
+return results;`,
+    hints: ['Shifting both scores by the same constant must not change the answer.'],
+    explanation: 'The margin is the only thing a preference pair teaches; absolute reward values carry no shared unit across models.',
+  },
+  {
+    id: 'reward-bt-loss',
+    stepLabel: '92.2',
+    group: 'Reward modelling step',
+    title: 'Bradley-Terry loss of one pair',
+    description: 'chosen and rejected are reward model scores for one preference pair. Return the Bradley-Terry loss that pair contributes.',
+    concept: 'The loss is the negative log of the predicted win probability, sigmoid of the margin.',
+    objective: 'Convert the margin to a win probability, then take its negative logarithm.',
+    difficulty: 'warmup',
+    starterCode: `function btPairLoss(chosen, rejected) {
+  // TODO: probability first, then negative log.
+  return 1 / (1 + Math.exp(-(chosen - rejected)));
+}`,
+    solution: `function btPairLoss(chosen, rejected) {
+  return Math.log(1 + Math.exp(-(chosen - rejected)));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('tie costs log 2', btPairLoss(0.5, 0.5), Math.LN2);
+check('margin one', btPairLoss(1.2, 0.2), Math.log(1 + Math.exp(-1)));
+check('ranked backwards', btPairLoss(0, 1), Math.log(1 + Math.exp(1)));
+return results;`,
+    hints: ['A tie must cost about 0.693, and ranking backwards must cost more than that.'],
+    explanation: 'The starter returns the win probability itself; the loss punishes confident wrong rankings without bound.',
+  },
+  {
+    id: 'reward-kl',
+    stepLabel: '92.3',
+    group: 'Reward modelling step',
+    title: 'KL of a mean-shifted policy',
+    description: 'mu holds the mean shift of a unit-variance Gaussian policy from its reference. Return the KL divergence in nats.',
+    concept: 'KL is the budget optimisation spends; for a mean shift it is half the squared length.',
+    objective: 'Square every component, sum, and halve.',
+    difficulty: 'warmup',
+    starterCode: `function policyKl(mu) {
+  // TODO: squared length, halved -- not the sum of components.
+  return mu.reduce((sum, v) => sum + v, 0) / 2;
+}`,
+    solution: `function policyKl(mu) {
+  return mu.reduce((sum, v) => sum + v * v, 0) / 2;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('reference', policyKl([0, 0, 0]), 0);
+check('unit shift', policyKl([1, 0]), 0.5);
+check('lesson peak region', policyKl([1.47, 1.25, 0.58]), (1.47 ** 2 + 1.25 ** 2 + 0.58 ** 2) / 2);
+check('sign free', policyKl([-2]), 2);
+return results;`,
+    hints: ['KL cannot be negative, and opposite shifts cost the same.'],
+    explanation: 'True reward peaked near KL 2 nats in the lesson; this is the meter that tells you when you have spent it.',
+  },
+  {
+    id: 'reward-pessimistic',
+    stepLabel: '92.4',
+    group: 'Reward modelling step',
+    title: 'Pessimistic ensemble score',
+    description: 'mean and sd summarise an ensemble of reward models on one response, lambda weights pessimism. Return the pessimistic score.',
+    concept: 'Disagreement is priced as a cost so the policy avoids where members cannot agree.',
+    objective: 'Subtract the weighted disagreement from the mean.',
+    difficulty: 'core',
+    starterCode: `function pessimisticScore(mean, sd, lambda) {
+  // TODO: disagreement is a cost, not a bonus.
+  return mean + lambda * sd;
+}`,
+    solution: `function pessimisticScore(mean, sd, lambda) {
+  return mean - lambda * sd;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('no pessimism', pessimisticScore(2, 0.5, 0), 2);
+check('priced disagreement', pessimisticScore(2, 0.5, 2), 1);
+check('members agree', pessimisticScore(-1, 0, 4), -1);
+return results;`,
+    hints: ['Higher disagreement must lower the score the policy chases.'],
+    explanation: 'In the lesson this rescued true reward at fixed pressure mostly by spending less KL; shared bias survives it.',
+  },
 ];
