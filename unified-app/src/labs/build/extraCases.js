@@ -144,4 +144,20 @@ export const EXTRA_CASES = Object.freeze({
     [[1, 3, 1], 0.9502],
     [[0.25, 0, 2], 0],
   ],
+  'quantization-aware-training--qat-step-size': [
+    [[0.9, 3], 0.3],
+    [[2.54, 8], 0.02],
+  ],
+  'quantization-aware-training--qat-dequantize-weight': [
+    [[-0.9, 0.45714285714285713, 7], -0.9142857142857143],
+    [[0.2, 0.5, 1], 0],
+  ],
+  'quantization-aware-training--qat-ste-gradient': [
+    [[0.7, 1, 1], 0.7],
+    [[0.7, -1.5, 1], 0],
+  ],
+  'quantization-aware-training--qat-zero-fraction': [
+    [[[0, 1, 0, 2]], 0.5],
+    [[[0.5, -0.5]], 0],
+  ],
 });

@@ -2092,3 +2092,110 @@ mech-interp-circuits:
           return 'weak';
         hint: "Validate the experiment before interpreting it: the control check comes first, then combine the two direction verdicts."
         learned: "Experiment design is ordering: a moved control invalidates both directions, however clean the headline recoveries look."
+quantization-aware-training:
+  recall:
+    - ["What distinguishes QAT from PTQ?", "PTQ rounds a finished model once and ships it; QAT fake-quantizes during fine-tuning so gradients adapt latent full-precision weights to the grid that will ship. Here 2-bit PTQ is 74.8% and QAT recovers to 92.3% against 94.0% full precision."]
+    - ["What is fake quantization?", "The forward pass uses dequantized weights and activations, exactly the values deployment will compute with, while latent full-precision weights are kept for accumulating gradient updates."]
+    - ["What gradient does the straight-through estimator use for rounding?", "The identity inside the clip range and zero outside it, ignoring the scale derivative. Rounding's true gradient is zero almost everywhere, so training through it literally would never move the latent weights."]
+    - ["Why do latent weights stay full precision during QAT?", "So sub-step gradient updates accumulate until they cross a rounding boundary; updating the dequantized weights directly would discard every update smaller than one grid step."]
+    - ["Why are per-channel weight scales the default?", "One per-tensor scale must cover the largest channel, so an outlier channel coarsens the step for everyone else. In the planted matrix at 4 bits, 99.4% of quiet-channel weights round to zero per-tensor, with about 125x their per-channel MSE."]
+    - ["What does activation calibration choose, and what is the trade?", "The clip that sets the activation scale. Min-max covers rare outliers and quantizes the everyday bulk coarsely; a percentile clip saturates the tail on purpose for a finer bulk step. Here p99 bulk MSE is about 60x lower than min-max at 4 bits."]
+    - ["When does QAT buy nothing?", "Where PTQ already sits on the ceiling: in the toy sweep 8-bit PTQ is 94.1% and 4-bit PTQ 93.7% against 94.0% full precision, so the fine-tuning run recovers nothing that was lost."]
+    - ["What happens to a saturated activation under the STE convention here?", "Its gradient is zero, because the latent value lies outside the clip range, so that path gives the unit no signal to come back; clip choice and STE convention interact."]
+    - ["What should an all-zero channel or calibration set return?", "An explicit undefined scale with exact zero output, not a substituted tiny step: zero range is missing information about the scale, and a fabricated step explodes when a real value arrives."]
+  path:
+    - ask: A model is quantized to 2 bits after training and accuracy falls from 94% to 75%. The same model fine-tuned with fake quantization at 2 bits reaches 92%. What did the fine-tuning change?
+      pick: The latent weights moved to a solution the coarse grid can represent
+      not:
+        - ['The grid gained extra codes during fine-tuning at 2 bits', 'The grid is fixed by bitwidth and scales; what changed is where the weights sit relative to its codes.']
+        - ['The rounding errors were averaged away over the fine-tuning', 'Rounding is deterministic per weight; adaptation routes the solution around it rather than averaging it out.']
+      why: 'QAT computes the loss on dequantized values, so gradient descent searches only among solutions the shipped grid can express. The toy sweep shows exactly this: 74.8% PTQ to 92.3% QAT at 2 bits, with a full-precision control proving extra training alone is not the cause.'
+    - ask: Rounding is piecewise constant, so its true gradient is zero almost everywhere. How does QAT training move the weights at all?
+      pick: A borrowed identity gradient inside the clip range updates latent weights
+      not:
+        - ['The optimizer differentiates through the rounding steps exactly', 'There is nothing to differentiate: the derivative is zero between steps and undefined at them.']
+        - ['Weights are updated in code space by integer gradient steps', 'Updates land on latent full-precision weights and only occasionally cross a rounding boundary into a new code.']
+      why: 'The straight-through estimator pretends rounding was the identity where nothing saturated, and zero outside the clip. Latent weights accumulate sub-step updates until a code flips, which is how the solution migrates onto the grid.'
+    - ask: 'A weight channel is quantized signed-symmetric with clip {clip} and largest code {q}. A weight of {w} is stored. What value does deployment actually compute with, to three decimals?'
+      with: { clip: [3.2, 1.6], q: [7, 3], w: [0.9, 0.9] }
+      answer: (clip / q) * round(w / (clip / q))
+      digits: 3
+      traps: { 'clip / q': 'That is the step size, not the stored value; the weight must first be rounded to a whole number of steps.', 'round(w / (clip / q))': 'That is the integer code; deployment multiplies it back by the step size before computing.' }
+      steps: ['The step size is the clip divided by the largest code.', 'The stored code is the weight measured in steps, rounded to a whole number.', 'Deployment reconstructs code times step: {= (clip / q) * round(w / (clip / q))}.']
+      why: 'Quantization is round to a code, then scale back. The reconstruction error is at most half a step inside the clip, which is why step size, set by clip and bitwidth, is the whole accuracy budget.'
+    - ask: 'A 4-bit per-tensor model collapses to chance while the per-channel 4-bit model is fine. Weight histograms show one channel far larger than the rest. What is the first diagnosis?'
+      pick: The shared scale is sized for the outlier and rounds quiet weights to zero
+      not:
+        - ['Four bits is simply too few for this model at any granularity', 'The per-channel model at the same 4 bits is fine, so bitwidth alone cannot explain the collapse.']
+        - ['The activation calibration set was too small to cover the tail', 'Calibration affects activation clips; the per-tensor versus per-channel difference here is in the weight scales.']
+      why: 'In the planted matrix at 4 bits the shared step is about 12x the quiet channels own step, 99.4% of quiet weights round to exactly zero, and their MSE is about 125x the per-channel value. In the network, per-tensor 2-bit PTQ is 51.1%, chance. Fix granularity before training.'
+    - ask: You must ship 3-bit weights, have a small calibration set, no training data access this week, and accuracy is already near the full-precision ceiling in PTQ tests. Which plan earns its cost?
+      pick: Per-channel PTQ with percentile calibration, and revisit QAT only if tests drop
+      not:
+        - ['Per-tensor PTQ now, then QAT later to recover whatever it loses', 'A shared scale can erase quiet channels entirely, and QAT cannot recover information the grid deleted.']
+        - ['Min-max calibration so no activation ever saturates in deployment', 'Covering rare outliers coarsens the everyday bulk, here about 60x the bulk MSE of a percentile clip at 4 bits.']
+      why: 'Granularity and calibration are cheap and cap everything downstream; QAT is a training run that pays only below the PTQ cliff. In the toy, 3-bit PTQ holds 92.3% and QAT adds about a point, while 2 bits is where adaptation earns its cost.'
+  build:
+    title: Fake-quantize weight rows per channel
+    task: 'rows is an array of weight rows and bits the weight bitwidth under the signed symmetric convention from the lesson. Return a pair: first the scales (one per row, or null for a row with no range), then the dequantized rows deployment would compute with (exact zeros for a null-scale row).'
+    fn: fakeQuantizeRows(rows, bits)
+    example: [[[[0.6, -0.2, 0.1], [0.03, -0.01, 0.005]], 2], [[0.6, 0.03], [[0.6, 0, 0], [0.03, 0, 0]]]]
+    more: [[[[0.6, -0.2, 0.1], [0.03, -0.01, 0.005]], 4], [[[0, 0], [0.5, -0.5]], 2]]
+    hints: ['Each row chooses its own clip from its largest magnitude; a row with no magnitude has no scale to report.', 'Codes are clamped to the signed range the bitwidth allows before scaling back.']
+    solution: |
+      const qmax = 2 ** (bits - 1) - 1;
+      const scales = [];
+      const dequantized = rows.map((row) => {
+        const clip = Math.max(0, ...row.map((w) => Math.abs(w)));
+        if (!(clip > 0)) { scales.push(null); return row.map(() => 0); }
+        const scale = clip / qmax;
+        scales.push(scale);
+        return row.map((w) => Math.max(-qmax, Math.min(qmax, Math.round(w / scale))) * scale + 0);
+      });
+      return [scales, dequantized];
+  drills:
+    warmups:
+      qat-step-size:
+        task: "Return the quantization step size for a signed symmetric channel from its clip and bitwidth."
+        hint: "The clip is divided among the codes the bitwidth allows on each side of zero."
+      qat-dequantize-weight:
+        task: "Return the value deployment computes with for one weight, given the weight, its channel step size and the largest code."
+        hint: "Measure the weight in steps, round to a whole code, then scale back."
+      qat-ste-gradient:
+        task: "Return the straight-through gradient for one value, given the upstream gradient, the latent value and the clip."
+        hint: "Inside the clip range the gradient passes through; outside it, nothing does."
+      qat-zero-fraction:
+        task: "Return the fraction of values in an array that are exactly zero."
+        hint: "Count the exact zeros and divide by how many values there are."
+    steps:
+      - title: "One channel scale, honestly undefined"
+        task: "row is an array of weights and bits the bitwidth under the signed symmetric convention. Return the channel step size, or null when the row has no range."
+        fn: "channelScale(row, bits)"
+        example: [[[0.6, -0.2, 0.1], 2], 0.6]
+        more: [[[0.6, -0.2, 0.1], 4], [[0, 0, 0], 4]]
+        solution: |
+          const clip = Math.max(0, ...row.map((w) => Math.abs(w)));
+          if (!(clip > 0)) return null;
+          return clip / (2 ** (bits - 1) - 1);
+        hint: "The largest magnitude sets the clip; no magnitude means no scale, not a tiny one."
+        learned: "Per-channel scales are what stop one outlier channel from sizing the step for everyone else."
+      - title: "The broken straight-through gradient"
+        task: "steGradient should return the gradient QAT passes to a latent value, given the upstream gradient, the latent value and the clip. It currently passes every gradient through, including for saturated values. Find and fix the bug."
+        fn: "steGradient(upstream, value, clip)"
+        example: [[0.7, 2.5, 1], 0]
+        more: [[0.7, 0.5, 1], [-0.3, -2, 1]]
+        broken: |
+          return upstream;
+        solution: |
+          return Math.abs(value) <= clip ? upstream : 0;
+        hint: "Check a value beyond the clip: the lesson convention gives it no gradient at all."
+        learned: "Saturated activations receive zero STE gradient, which is why clip choice decides which units can learn their way back."
+      - title: "How much coarser is the shared scale?"
+        task: "tensorScale is the shared per-tensor step and channelScale the step a quiet channel would choose alone. Return how many times coarser the shared step is."
+        fn: "scaleRatio(tensorScale, channelScale)"
+        example: [[0.453, 0.0375], 12.08]
+        more: [[0.2, 0.05], [0.09, 0.09]]
+        solution: |
+          return tensorScale / channelScale;
+        hint: "Compare the step the outlier imposes with the step the quiet channel needed."
+        learned: "A ratio near twelve at 4 bits is the planted outlier at work: 99.4% of quiet weights round to zero under the shared step."

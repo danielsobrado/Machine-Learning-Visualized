@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'ptq-rounding-vs-qat-adaptation',
+    lessonIds: ['quantization-aware-training', 'efficient-inference-compression-track', 'turboquant', 'fine-tuning'],
+    title: 'PTQ rounding vs QAT adaptation',
+    left: 'Post-training quantization: round the finished weights to per-channel grids, calibrate activation clips on a small set, ship without any gradient seeing the rounding',
+    right: 'Quantization-aware training: fake-quantize in the forward pass during fine-tuning, latent full-precision weights updated through the straight-through estimator',
+    leftSummary: 'On the seeded toy PTQ is free at 8 bits (94.1% vs 94.0% full precision) and holds at 4 bits (93.7%), then falls off a cliff at 2 bits: 74.8% per-channel and 51.1%, chance, with one per-tensor scale. It needs no training data or compute, only calibration.',
+    rightSummary: 'QAT recovers 2-bit accuracy to 92.3% in 250 fine-tuning steps, while a full-precision control with the same steps reaches 93.5%, so the gain is adaptation to the grid. At 4 and 8 bits it buys nothing here; the training run is spent only where the grid is coarse enough to hurt.',
+    commonMistake: 'Treating QAT as a universal repair, including for per-tensor scales that round 99.4% of quiet-channel weights to zero at 4 bits, or paying for QAT at bitwidths where PTQ already sits on the ceiling.',
+    diagnostic: 'Ask at which bitwidth PTQ leaves the ceiling, whether scales are per-channel, how activation clips were calibrated, and what the full-precision fine-tune control says.',
+    glossaryTerms: [],
+  },
+  {
     id: 'nerf-field-vs-gaussian-splat-primitives',
     lessonIds: ['3d-vision-geometry', 'conv2d', 'clip-encoder', 'multimodal-llm'],
     title: 'NeRF density field vs Gaussian splat primitives',

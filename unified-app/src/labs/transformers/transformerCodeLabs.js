@@ -6408,4 +6408,113 @@ return results;`,
     hints: ['Start from the part ablation failed to reveal, then scale by the full contribution.'],
     explanation: 'About 62% of the primary head contribution is hidden by backup compensation in single-head ablation.',
   },
+  {
+    id: 'qat-step-size',
+    stepLabel: '50.1',
+    group: 'Quantization-aware step',
+    title: 'Step size from clip and bitwidth',
+    description: 'clip is the largest magnitude a signed symmetric channel must cover and bits its bitwidth. Return the quantization step size.',
+    concept: 'The clip is divided among the codes on each side of zero; at 2 bits there is one step each way.',
+    objective: 'Compute a signed symmetric quantization step.',
+    difficulty: 'warmup',
+    starterCode: `function stepSize(clip, bits) {
+  // TODO: the codes per side grow with bitwidth, not linearly in bits.
+  return clip / bits;
+}`,
+    solution: `function stepSize(clip, bits) {
+  return clip / (2 ** (bits - 1) - 1);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('ternary channel', stepSize(0.6, 2), 0.6);
+check('4-bit channel', stepSize(1.05, 4), 0.15);
+check('8-bit channel', stepSize(1.27, 8), 0.01);
+return results;`,
+    hints: ['Count the codes on one side of zero first, then divide the clip among them.'],
+    explanation: 'At 2 bits the step equals the clip itself: the grid is {-clip, 0, +clip}, which is why 2-bit PTQ falls off the cliff in the lesson.',
+  },
+  {
+    id: 'qat-dequantize-weight',
+    stepLabel: '50.2',
+    group: 'Quantization-aware step',
+    title: 'The value deployment computes with',
+    description: 'weight is the latent value, scale the channel step size and qmax the largest code. Return the dequantized weight.',
+    concept: 'Round to a whole code inside the allowed range, then scale back.',
+    objective: 'Fake-quantize one weight.',
+    difficulty: 'warmup',
+    starterCode: `function dequantizeWeight(weight, scale, qmax) {
+  // TODO: deployment sees whole steps only, clamped to the code range.
+  return weight;
+}`,
+    solution: `function dequantizeWeight(weight, scale, qmax) {
+  const code = Math.max(-qmax, Math.min(qmax, Math.round(weight / scale)));
+  return code * scale + 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('rounds to nearest step', dequantizeWeight(0.9, 0.45714285714285713, 7), 0.9142857142857143);
+check('quiet weight crushed to zero', dequantizeWeight(0.08, 0.453, 7), 0);
+check('clamped at the clip', dequantizeWeight(5, 0.5, 3), 1.5);
+return results;`,
+    hints: ['Measure in steps, round, clamp, then multiply back by the step.'],
+    explanation: 'The middle check is the outlier failure in miniature: a quiet weight of 0.08 under a shared step of 0.453 rounds to exactly zero.',
+  },
+  {
+    id: 'qat-ste-gradient',
+    stepLabel: '50.3',
+    group: 'Quantization-aware step',
+    title: 'Straight-through gradient for one value',
+    description: 'upstream is the gradient arriving at the dequantized value, value the latent value and clip the clip range. Return the gradient passed to the latent value.',
+    concept: 'Identity inside the clip range, zero outside it.',
+    objective: 'Apply the straight-through estimator convention.',
+    difficulty: 'core',
+    starterCode: `function steGradient(upstream, value, clip) {
+  // TODO: saturated values pass nothing back.
+  return upstream;
+}`,
+    solution: `function steGradient(upstream, value, clip) {
+  return Math.abs(value) <= clip ? upstream : 0;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('inside the clip', steGradient(0.7, 0.5, 1), 0.7);
+check('saturated above', steGradient(0.7, 2.5, 1), 0);
+check('saturated below', steGradient(-0.3, -2, 1), 0);
+return results;`,
+    hints: ['Compare the latent magnitude with the clip before passing anything through.'],
+    explanation: 'A saturated activation gets zero gradient under this convention, so clip choice decides which units can learn their way back.',
+  },
+  {
+    id: 'qat-zero-fraction',
+    stepLabel: '50.4',
+    group: 'Quantization-aware step',
+    title: 'Fraction rounded to exactly zero',
+    description: 'values is an array of dequantized weights. Return the fraction that are exactly zero.',
+    concept: 'The zero fraction is the quickest diagnostic that a shared scale erased a channel.',
+    objective: 'Measure how much of a tensor a scale deleted.',
+    difficulty: 'core',
+    starterCode: `function zeroFraction(values) {
+  // TODO: count exact zeros against the total.
+  return 0;
+}`,
+    solution: `function zeroFraction(values) {
+  return values.filter((v) => v === 0).length / values.length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('mostly erased', zeroFraction([0, 0, 0.5, 0]), 0.75);
+check('nothing erased', zeroFraction([0.1, -0.2]), 0);
+check('fully erased', zeroFraction([0, 0, 0]), 1);
+return results;`,
+    hints: ['Exact zeros only; near-zero values still carry a code.'],
+    explanation: 'In the planted matrix at 4 bits this fraction is 99.4% for quiet channels under a per-tensor scale.',
+  },
 ];

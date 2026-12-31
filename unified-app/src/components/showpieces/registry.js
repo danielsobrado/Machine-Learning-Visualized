@@ -88,4 +88,5 @@ export const SHOWPIECE_SIMS = {
   'speech-audio-models': () => import('./sims/melFrames.js'),
   'mech-interp-circuits': () => import('./sims/inductionCircuit.js'),
   '3d-vision-geometry': () => import('./sims/stereoRays.js'),
+  'quantization-aware-training': () => import('./sims/quantGrid.js'),
 };

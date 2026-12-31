@@ -168,6 +168,7 @@ const EQUATION_OVERRIDES = {
   'time-series-forecasting-track': '\\hat{y}_{t+h}=f(y_t,y_{t-1},season(t),x_t),\\quad train[0:t]\\rightarrow test[t+1:t+h]',
   'recommender-systems-ranking-track': 'score(u,i)=p_u^Tq_i,\\quad DCG=\\sum_{r=1}^{K}\\frac{2^{rel_r}-1}{\\log_2(r+1)}',
   'recommender-training': 'P(\\text{click})=P(\\text{exposed}\\mid z_i)\\,\\sigma(p_u^Tq_i),\\quad \\text{logQ: } s_{ui}-\\log q_i',
+  'quantization-aware-training': 's=\\text{clip}/(2^{b-1}-1),\\quad \\hat{w}=s\\,\\mathrm{clamp}(\\mathrm{round}(w/s)),\\quad \\partial\\mathcal{L}/\\partial w=\\partial\\mathcal{L}/\\partial\\hat{w}\\;\\mathbf{1}[|w|\\le\\text{clip}]',
   '3d-vision-geometry': 'u=c_x+fX/Z,\\quad d=fB/Z,\\quad Z=fB/d,\\quad |\\Delta Z|\\approx Z^2|\\Delta d|/(fB)',
   'mech-interp-circuits': '\\text{recovery}=\\frac{\\text{patched}-\\text{corrupted}}{\\text{clean}-\\text{corrupted}},\\quad \\Delta\\text{logit}=\\text{logit}(B)-\\text{logit}(A)',
   'speech-audio-models': '\\text{frames/s}=1000/\\text{hop}_{ms},\\quad \\text{tokens/s}=\\text{frames/s}/\\text{downsample},\\quad \\text{WER}=(S+D+I)/N_{ref}',
@@ -435,6 +436,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move the exposure-bias slider and watch the naive trainer concentrate on popular items while the exposed-only trainer stays honest.',
     'Mistake to avoid: expecting logQ correction to debias exposure; it recovers the logged distribution, bias included, and offline NDCG on logged clicks will applaud it.',
     'Check understanding by predicting which negative definition leaves a score slope on popularity, and which way logQ moves popular share here.',
+  ),
+  'quantization-aware-training': cardSet(
+    'PTQ rounds a finished model and hopes; QAT fake-quantizes in the forward pass and trains latent weights through the straight-through estimator, so the solution moves onto the grid that ships.',
+    'Think of the scale as a budget of codes: one outlier channel spending it leaves the quiet channels rounding to zero.',
+    'Seeded toy: full precision 94.0%, 2-bit PTQ 74.8% per-channel and 51.1% per-tensor, 2-bit QAT 92.3%; at 4 bits PTQ already holds 93.7% and QAT buys nothing.',
+    'Switch the bench from per-channel to per-tensor at 4 bits and watch 99.4% of quiet planted weights round to exactly zero.',
+    'Mistake to avoid: reaching for QAT before fixing scale granularity and calibration, which cap what training can recover.',
+    'Check understanding by predicting which bitwidth makes QAT worth its training run, and what a saturated activation gradient does.',
   ),
   '3d-vision-geometry': cardSet(
     'One image fixes a ray per pixel, never a depth: scaled copies of a point at 3, 6, 12 and 24 m share the identical pixel, and a second camera buys depth through disparity at a price quadratic in distance.',

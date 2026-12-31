@@ -218,6 +218,7 @@ export const MINDMAP_CURATIONS = {
     'Which failure is active: retrieval miss, lost-in-middle, compression loss, distractor confusion, or multi-hop failure?',
     'Long context is a strategy space, not just a bigger prompt.',
   ],
+  'quantization-aware-training': ['Train on the grid you ship', 'Snap the planted channels per-tensor, then per-channel, and count the quiet weights rounded to zero.', 'Where does the PTQ cliff sit, and what does QAT recover there?', 'Granularity and calibration cap recovery; QAT at 8 bits buys nothing.'],
   '3d-vision-geometry': ['One image, a ray of answers', 'Triangulate the hero, then price one pixel of disparity error at four depths.', 'What buys depth back, and at what quadratic price?', 'Monocular scale is prior, not geometry; wide baselines lose the near field.'],
   'mech-interp-circuits': ['Ablate the head, backup takes over', 'Patch the previous-token output both ways and read necessity against sufficiency.', 'What covers for this head when it is gone?', 'Single-head ablation understates importance; the lens misses the index-writer.'],
   'speech-audio-models': ['50 tokens a second, then words', 'Trace one 30 ms burst through window, hop and downsampling and count the frames that see it.', 'What evidence did the front end step over?', 'Frame rate is an accuracy decision; WER can exceed 100%.'],

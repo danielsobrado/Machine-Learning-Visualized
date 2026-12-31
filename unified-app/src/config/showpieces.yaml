@@ -1514,3 +1514,13 @@ mech-interp-circuits:
     seed: 23
     aspect: 1.7
     seconds: 6
+quantization-aware-training:
+  title: One outlier channel sets the scale for everyone
+  caption: "The lesson model's planted weight matrix (seeded, one channel planted 18x larger than the rest, exact quantization arithmetic, not a trained production model) snapping to its grid on a signed square-root axis. At the shipped 4-bit per-tensor setting the shared scale is about 12x the step the quiet channels would choose alone and 99.4% of quiet weights round to exactly zero (rose); switch to per-channel scales and each row keeps its own grid. In the paired toy network, 2-bit PTQ falls to 74.8% (51.1% per-tensor) while QAT recovers to 92.3% against 94.0% full precision. The snap motion is playback; end positions are the model's dequantized values."
+  controls:
+    - { id: bits, type: choice, label: Bitwidth, value: 4, options: [{ id: 8, label: '8 bits' }, { id: 4, label: '4 bits' }, { id: 3, label: '3 bits' }, { id: 2, label: '2 bits' }] }
+    - { id: granularity, type: choice, label: Scale granularity, value: per-tensor, options: [{ id: per-tensor, label: Per-tensor }, { id: per-channel, label: Per-channel }] }
+  sim:
+    seed: 42
+    aspect: 1.7
+    seconds: 6

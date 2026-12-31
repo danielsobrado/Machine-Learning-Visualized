@@ -224,6 +224,7 @@ export const LESSON_GROUP_MAPPINGS = {
     source: 'transformer',
     groups: ['Shape guard', 'INT8 dot', 'Dequant fuse', 'Per-channel scale'],
   },
+  'quantization-aware-training': { source: 'transformer', groups: ['Quantization-aware step'] },
   'bert': { source: 'transformer', groups: ['80-10-10 masking rule', 'Bidirectional attention mask', 'MLM cross-entropy loss', 'BERT MLM step'] },
   'moe': {
     source: 'transformer',

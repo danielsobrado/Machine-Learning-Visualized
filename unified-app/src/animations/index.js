@@ -36,6 +36,7 @@ const animationRegistry = {
   'recommender-systems-ranking-track': lazy(() => import('./recommender-systems-ranking-track')),
   'recommender-training': lazy(() => import('./recommender-training')),
   'efficient-inference-compression-track': lazy(() => import('./efficient-inference-compression-track')),
+  'quantization-aware-training': lazy(() => import('./quantization-aware-training')),
   'transformer': lazy(() => import('./transformer')),
   'transformer-architecture-families': lazy(() => import('./transformer-architecture-families')),
   'llm-training-objectives': lazy(() => import('./llm-training-objectives')),

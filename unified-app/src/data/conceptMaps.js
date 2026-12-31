@@ -37187,6 +37187,86 @@ CONCEPT_MAPS['3d-vision-geometry'] = makeTargetedConceptMap('3d-vision-geometry'
   ],
 });
 
+
+CONCEPT_MAPS['quantization-aware-training'] = makeTargetedConceptMap('quantization-aware-training', {
+  short: 'Seeded toy MLP: PTQ collapse at 2 bits, QAT recovery through the straight-through estimator, outlier-channel granularity, percentile calibration.',
+  intuition: 'PTQ hopes the trained solution survives rounding; QAT moves the solution onto the grid that ships.',
+  formula: 'scale = clip/(2^(b-1)-1); w_hat = scale*clamp(round(w/scale)); STE gradient = upstream inside clip, 0 outside',
+  why: 'Low-bit deployment is decided by granularity, calibration and adaptation, in that order.',
+  trap: 'Per-tensor 2-bit PTQ is 51.1% here, chance, while per-channel QAT is 92.3%: training cannot recover channels a shared scale erased.',
+  practice: 'Predict where the PTQ cliff sits before reading the sweep, then state the STE gradient for a saturated activation.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('quantization-aware-training', 'compression-prereq', 'Bits are not speed', 'efficient-inference-compression-track', {
+      short: 'Quantization error, outliers and roofline costs priced at system level; this lesson prices the training-side fix.',
+      intuition: 'Fewer bits only help if kernels and memory traffic cooperate.',
+      trap: 'Assuming accuracy recovery implies latency recovery.',
+      practice: 'Name a case where 4-bit weights are accurate and still slow.',
+    }),
+    linkedSimpleNode('quantization-aware-training', 'training-prereq', 'Gradients move latent weights', 'training-loop-dynamics', {
+      short: 'QAT keeps full-precision latent weights so sub-step gradient updates accumulate until a rounding boundary is crossed.',
+      intuition: 'Many small updates, occasional grid moves.',
+      trap: 'Updating the dequantized weights directly and losing every sub-step update.',
+      practice: 'Trace three small updates that together cross one grid step.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('quantization-aware-training', 'ste-mechanism', 'Borrowed gradient through rounding', {
+      short: 'Forward uses dequantized values; backward passes the gradient unchanged inside the clip range and zeroes it outside, scale derivative ignored.',
+      intuition: 'Pretend rounding was the identity, but only where nothing saturated.',
+      formula: 'dL/dw_latent = dL/dw_quantized if |w| <= clip else 0',
+      trap: 'A saturated activation gets zero STE gradient, so clip choice decides which units can learn their way back.',
+      practice: 'State the gradient for an activation at twice the clip.',
+    }),
+    simpleNode('quantization-aware-training', 'granularity-mechanism', 'One outlier sets the shared scale', {
+      short: 'Planted 18x outlier channel: at 4 bits the per-tensor scale is about 12x the quiet channels own scale, quiet MSE about 125x worse, 99.4% of quiet weights round to zero.',
+      intuition: 'The scale is a code budget the loudest channel spends first.',
+      formula: 'per-channel: one clip and scale per output channel',
+      trap: 'Diagnosing a per-tensor collapse as a training problem and reaching for QAT first.',
+      practice: 'Predict the quiet zero fraction when the outlier factor doubles.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('quantization-aware-training', 'cliff-intuition', 'QAT pays only below the cliff', {
+      short: 'Toy sweep: 8-bit PTQ 94.1%, 4-bit 93.7%, 3-bit 92.3%, 2-bit 74.8%; QAT 92.3% at 2 bits and a wash at 4 bits and above.',
+      intuition: 'Adaptation is worth its training run exactly where rounding starts to hurt.',
+      trap: 'Paying for QAT at bitwidths where PTQ already sits on the ceiling.',
+      practice: 'Choose PTQ or QAT for 3 bits under a tight compute budget and defend it.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('quantization-aware-training', 'calibration-code', 'Percentile clip trades tail for bulk', {
+      short: 'Seeded heavy-tailed activations at 4 bits: min-max bulk MSE 0.165 vs p99 bulk MSE 0.0027, while total MSE is minimised near p99.9 because saturated outliers square.',
+      intuition: 'Saturate the rare tail on purpose to give the everyday bulk a finer step.',
+      code: 'clip = percentile(calibration, 99.9); scale = clip / (2^bits - 1)',
+      trap: 'Picking the clip by total MSE alone when downstream loss shrugs at clipped rare activations.',
+      practice: 'Say which clip wins under bulk MSE and which under total MSE, and why they differ.',
+    }),
+  ],
+  traps: [
+    simpleNode('quantization-aware-training', 'zero-range-trap', 'Zero range has no scale', {
+      short: 'An all-zero channel returns an explicit undefined scale with exact zeros, never a substituted tiny step that later values explode through.',
+      intuition: 'Missing range information is not evidence the range is tiny.',
+      trap: 'Silently falling back to a default scale for empty calibration data.',
+      practice: 'State what an all-zero calibration set should return and why.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('quantization-aware-training', 'turboquant-link', 'Protect dot products, not weights', 'turboquant', {
+      short: 'TurboQuant compresses the KV cache at low bits while preserving attention dot products, a different quantity than weight grids.',
+      intuition: 'What must survive compression decides the scheme.',
+      trap: 'Applying weight-quantization intuition to cache vectors whose errors enter through dot products.',
+      practice: 'Name the quantity each method is trying to preserve.',
+    }),
+    linkedSimpleNode('quantization-aware-training', 'serving-link', 'Recovered accuracy still needs kernels', 'efficient-llm-serving', {
+      short: 'A QAT-recovered low-bit model only serves faster if dequantization and kernel shapes cooperate with the hardware.',
+      intuition: 'Accuracy is necessary, not sufficient, for the deployment win.',
+      trap: 'Shipping a 2-bit model whose dequantize step eats the bandwidth saving.',
+      practice: 'Sketch where dequantization cost appears in a decode step.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

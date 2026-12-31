@@ -103,6 +103,7 @@ export const categories = [
       { id: 'recommender-systems-ranking-track', name: 'Recommenders: Retrieval Caps, Clicks Mislead', icon: Target, description: 'Retrieval recall ceilings, NDCG vs MAP, position bias, implicit negatives, cold start and feedback loops, priced exactly' },
       { id: 'recommender-training', name: 'Recommender Training: A Click Is Exposure Times Preference', icon: Target, description: 'Planted latent factors with popularity-driven exposure: unobserved-as-negative vs exposed-only vs popularity negatives, in-batch logQ correction recovering the biased logs, ALS vs SGD on one implicit objective, and cold start by fold-in vs history pooling' },
       { id: 'efficient-inference-compression-track', name: 'Compression: Bits Are Not Speed', icon: Cpu, description: 'Quantization error and outliers, KV-vs-weights crossover, roofline ridge batch, pruning storage, distillation break-even' },
+      { id: 'quantization-aware-training', name: 'Quantization-Aware Training: Train on the Grid You Ship', icon: Binary, description: 'Seeded toy MLP: PTQ collapse at 2 bits, QAT recovery through the straight-through estimator, per-channel vs per-tensor scales under an outlier channel, percentile calibration trade-off' },
       { id: 'residual-stream', name: 'Residual Stream: A Sum With Interference', icon: GitMerge, description: 'Superposition capacity, frozen-norm logit attribution, outlier dimensions, ablation collateral' },
       { id: 'mech-interp-circuits', name: 'Mech-Interp Circuits: Ablate the Head, the Backup Takes Over', icon: Network, description: 'Constructed 3-head transformer with exact induction circuit: previous-token plus induction composition, activation patching necessity vs sufficiency, hydra-effect backup heads, logit lens limits' },
       { id: 'bert', name: 'BERT', icon: BookOpen, description: 'Bidirectional encoder: 15% selected, 12% masked, NSP shortcut, exact 110M/340M counts' },
@@ -645,6 +646,7 @@ export const curriculumTracks = [
       'recommender-systems-ranking-track',
       'recommender-training',
       'efficient-inference-compression-track',
+      'quantization-aware-training',
       'fine-tuning',
       'moe',
       'frontier-llm-architecture-overview',
@@ -1764,6 +1766,20 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'DAPO is not just GRPO with a new name; it is a recipe where batch filtering, asymmetric clipping, token-level loss aggregation, and length reward shaping interact.',
   },
+  'quantization-aware-training': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['efficient-inference-compression-track', 'training-loop-dynamics'],
+    learningObjectives: [
+      'Quantize weights signed-symmetric and activations unsigned against an explicit clip, naming the 2-bit ternary convention',
+      'Explain fake quantization and the straight-through estimator gradient inside and outside the clip range',
+      'Measure per-tensor versus per-channel scales under an outlier channel and predict which weights round to zero',
+      'Choose a calibration percentile by trading bulk resolution against tail saturation',
+      'Read a paired PTQ/QAT bitwidth sweep and state where QAT earns its training run and where it does not',
+      'Design a low-bit deployment fixing granularity and calibration before spending on QAT',
+    ],
+    commonMisconception: 'QAT fixes any quantization collapse: here per-tensor 2-bit PTQ is 51.1%, chance, because one shared scale erases the quiet channels, while per-channel QAT recovers 92.3%; granularity and calibration cap what training can recover.',
+  },
   '3d-vision-geometry': {
     difficulty: 'advanced',
     estimatedMinutes: 24,
@@ -2689,7 +2705,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   ranking: [
     'recommender-systems-ranking-track', 'recommender-training', 'pagerank',
-    'efficient-inference-compression-track', 'test-time-compute-thinking-budgets',
+    'efficient-inference-compression-track', 'quantization-aware-training', 'test-time-compute-thinking-budgets',
   ],
   retrieval: [
     'rag', 'rag-chunking-context', 'rag-reranking-grounding', 'rag-failure-modes',
