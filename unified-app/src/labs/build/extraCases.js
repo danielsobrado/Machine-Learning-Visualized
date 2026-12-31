@@ -192,4 +192,20 @@ export const EXTRA_CASES = Object.freeze({
     [[2, 1.5], 0.5],
     [[0, 0.25], -0.25],
   ],
+  'learning-to-rank--ltr-dcg-term': [
+    [[2, 1], 3],
+    [[3, 3], 3.5],
+  ],
+  'learning-to-rank--ltr-ranknet-loss': [
+    [[1], 0.31326168751822286],
+    [[-2], 2.1269280110429727],
+  ],
+  'learning-to-rank--ltr-ips-target': [
+    [[0.1, 2], 0.17411011265922483],
+    [[0.05, 5], 0.1811949159194239],
+  ],
+  'learning-to-rank--ltr-query-weight': [
+    [[25, 5], 0.2],
+    [[50, 1], 0.02],
+  ],
 });

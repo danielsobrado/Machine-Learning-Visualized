@@ -1544,3 +1544,12 @@ conditional-random-fields:
     seed: 20261231
     aspect: 1.7
     seconds: 6
+learning-to-rank:
+  title: The objective decides which mistakes are expensive
+  caption: "The lesson model's real ranked lists for a held-out news query from seeded graded-relevance queries (planted utility, disclosed popularity-mediocrity correlation): ideal, pointwise, pairwise RankNet and LambdaRank lists beside the popularity logging policy, tile colour is grade 0-3. On 300 held-out queries NDCG@5 is pointwise 0.887, pairwise 0.894, LambdaRank 0.898, while pointwise wins grade MSE; popularity weight flips from +0.046 pointwise to -0.113 LambdaRank. Switch to clicks: naive click training collapses to 0.706, IPS recovers to 0.894 near the 0.894 oracle. Motion is a top-down reveal; every number is computed by the lesson model."
+  controls:
+    - { id: source, type: choice, label: Labels, value: graded, options: [{ id: graded, label: 'Graded relevance objectives' }, { id: clicks, label: 'Position-biased clicks' }] }
+  sim:
+    seed: 20261231
+    aspect: 1.7
+    seconds: 6

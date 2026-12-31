@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'pointwise-pairwise-listwise-objectives',
+    lessonIds: ['learning-to-rank', 'recommender-training', 'rag-reranking-grounding'],
+    title: 'Fitting grades vs fitting order vs fitting the metric',
+    left: 'Pointwise and pairwise objectives: pointwise MSE regresses the grade itself; RankNet logistic loss orders grade pairs but prices a tail pair like a top pair',
+    right: 'Listwise LambdaRank: RankNet gradients reweighted by |delta NDCG| of swapping each pair at its current positions, with query weighting chosen to match the reported metric',
+    leftSummary: 'On seeded graded queries pointwise wins grade MSE (1.89 vs 2.92) and ranks worst (NDCG@5 0.887), buying a planted popularity-mediocrity correlation (+0.046) that hurts the top of the list.',
+    rightSummary: 'LambdaRank reaches NDCG@5 0.898 and sells popularity (-0.113). Traffic weighting flips freshness sign, lifting traffic NDCG@5 0.883 to 0.921 while macro NDCG falls 0.898 to 0.881; IPS click training recovers 0.894 against naive clicks at 0.706.',
+    commonMistake: 'Choosing the objective by grade fit or pair accuracy, or reporting a weighting change as a pure improvement without naming whose queries gained.',
+    diagnostic: 'Ask which swaps the serving metric prices, whether queries count once or by traffic, and whether labels are grades or position-biased clicks.',
+    glossaryTerms: [],
+  },
+  {
     id: 'hmm-generative-vs-crf-discriminative',
     lessonIds: ['conditional-random-fields', 'hidden-markov-models', 'tokenizer-bpe'],
     title: 'Modelling how labels generate tokens vs scoring labellings directly',

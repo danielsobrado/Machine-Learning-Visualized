@@ -35,6 +35,7 @@ const animationRegistry = {
   'coconut-latent-reasoning': lazy(() => import('./coconut-latent-reasoning')),
   'recommender-systems-ranking-track': lazy(() => import('./recommender-systems-ranking-track')),
   'recommender-training': lazy(() => import('./recommender-training')),
+  'learning-to-rank': lazy(() => import('./learning-to-rank')),
   'efficient-inference-compression-track': lazy(() => import('./efficient-inference-compression-track')),
   'quantization-aware-training': lazy(() => import('./quantization-aware-training')),
   'transformer': lazy(() => import('./transformer')),

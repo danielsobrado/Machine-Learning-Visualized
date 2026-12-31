@@ -2248,4 +2248,113 @@ return results;`,
     hints: ['One click should return that item embedding unchanged.'],
     explanation: 'Mean-pooling reached NDCG 0.642 at five clicks on the lesson page, against 0.571 for bias-only cold ranking.',
   },
+
+  {
+    id: 'ltr-dcg-term',
+    stepLabel: '81.1',
+    group: 'Learning-to-rank step',
+    title: 'One DCG term',
+    description: 'rel is a graded relevance 0-3 and position is 1-based. Return the discounted gain contribution of that document.',
+    concept: 'Exponential gain makes grade 3 worth seven grade-1 documents before discount; position discount then prices where it sits.',
+    objective: 'Combine gain and discount for one position.',
+    difficulty: 'warmup',
+    starterCode: `function dcgTerm(rel, position) {
+  // TODO: grade is not gain, and position 1 is not discounted away.
+  return rel / position;
+}`,
+    solution: `function dcgTerm(rel, position) {
+  return (2 ** rel - 1) / Math.log2(position + 1);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('grade 3 at top', dcgTerm(3, 1), 7);
+check('grade 1 third', dcgTerm(1, 3), 0.5);
+check('grade 0 anywhere', dcgTerm(0, 2), 0);
+return results;`,
+    hints: ['A grade-3 document at position 1 contributes its full gain.'],
+    explanation: 'This term is the atom LambdaRank prices: swapping documents changes DCG by the difference of two such terms.',
+  },
+  {
+    id: 'ltr-ranknet-loss',
+    stepLabel: '81.2',
+    group: 'Learning-to-rank step',
+    title: 'RankNet pair loss',
+    description: 'gap is the score difference s_i - s_j for a pair where i should rank above j. Return the RankNet logistic loss.',
+    concept: 'RankNet treats the pair order as a logistic probability in the score gap; equal scores cost log 2.',
+    objective: 'Apply the logistic pair loss to a score gap.',
+    difficulty: 'warmup',
+    starterCode: `function rankNetLoss(gap) {
+  // TODO: a tie is not zero loss, and a large correct gap is not negative.
+  return -gap;
+}`,
+    solution: `function rankNetLoss(gap) {
+  return Math.log1p(Math.exp(-gap));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('tie', rankNetLoss(0), Math.log(2));
+check('correct gap', rankNetLoss(2), Math.log1p(Math.exp(-2)));
+check('wrong gap', rankNetLoss(-1), Math.log1p(Math.exp(1)));
+return results;`,
+    hints: ['The loss is a softplus of the negated gap.'],
+    explanation: 'LambdaRank reweights this loss gradient by delta NDCG; the base pair loss alone prices tail and top pairs alike.',
+  },
+  {
+    id: 'ltr-ips-target',
+    stepLabel: '81.3',
+    group: 'Learning-to-rank step',
+    title: 'IPS click target',
+    description: 'clickRate is the observed click rate for a document shown at the given 1-based position, with examination propensity position^-0.8. Return the inverse propensity weighted target.',
+    concept: 'Dividing by propensity makes the click rate an unbiased attractiveness estimate; deep positions get large weights and large variance.',
+    objective: 'Correct a click rate by its examination propensity.',
+    difficulty: 'core',
+    starterCode: `function ipsTarget(clickRate, position) {
+  // TODO: deep positions are under-counted, not over-counted.
+  return clickRate * position ** -0.8;
+}`,
+    solution: `function ipsTarget(clickRate, position) {
+  return clickRate / position ** -0.8;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('top position unchanged', ipsTarget(0.42, 1), 0.42);
+check('deep position scaled up', ipsTarget(0.0666, 10), 0.0666 / 10 ** -0.8);
+check('no clicks stays zero', ipsTarget(0, 5), 0);
+return results;`,
+    hints: ['At position 1 the target must equal the observed rate.'],
+    explanation: 'IPS training recovered NDCG@5 0.894 here against naive clicks at 0.706, near the oracle attractiveness ceiling.',
+  },
+  {
+    id: 'ltr-query-weight',
+    stepLabel: '81.4',
+    group: 'Learning-to-rank step',
+    title: 'Per-query pair weight',
+    description: 'pairCount is the number of grade-ordered pairs in a query and traffic is its traffic weight. Return the per-pair weight under traffic-weighted, per-query-normalised training.',
+    concept: 'Normalising by pair count stops pair-rich queries dominating; multiplying by traffic then chooses whose queries count more, explicitly.',
+    objective: 'Combine traffic weighting with per-query normalisation.',
+    difficulty: 'core',
+    starterCode: `function pairWeight(pairCount, traffic) {
+  // TODO: more pairs must not mean more total weight for the query.
+  return traffic * pairCount;
+}`,
+    solution: `function pairWeight(pairCount, traffic) {
+  return traffic / pairCount;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('plain query', pairWeight(40, 1), 0.025);
+check('traffic query', pairWeight(40, 5), 0.125);
+check('pair-rich query normalised', pairWeight(80, 1), 0.0125);
+return results;`,
+    hints: ['The total weight of one query should equal its traffic weight.'],
+    explanation: 'Raw pair counts let pair-rich news queries dominate silently; this weight makes the choice explicit and auditable.',
+  },
 ];

@@ -170,6 +170,7 @@ const EQUATION_OVERRIDES = {
   'time-series-forecasting-track': '\\hat{y}_{t+h}=f(y_t,y_{t-1},season(t),x_t),\\quad train[0:t]\\rightarrow test[t+1:t+h]',
   'recommender-systems-ranking-track': 'score(u,i)=p_u^Tq_i,\\quad DCG=\\sum_{r=1}^{K}\\frac{2^{rel_r}-1}{\\log_2(r+1)}',
   'recommender-training': 'P(\\text{click})=P(\\text{exposed}\\mid z_i)\\,\\sigma(p_u^Tq_i),\\quad \\text{logQ: } s_{ui}-\\log q_i',
+  'learning-to-rank': '\\lambda_{ij}=-\\sigma(-(s_i-s_j))\\,|\\Delta\\text{NDCG}_{ij}|,\\quad \\text{IPS: } \\mathbb{E}[\\text{click}/\\theta(p)]=\\text{attractiveness}',
   'quantization-aware-training': 's=\\text{clip}/(2^{b-1}-1),\\quad \\hat{w}=s\\,\\mathrm{clamp}(\\mathrm{round}(w/s)),\\quad \\partial\\mathcal{L}/\\partial w=\\partial\\mathcal{L}/\\partial\\hat{w}\\;\\mathbf{1}[|w|\\le\\text{clip}]',
   '3d-vision-geometry': 'u=c_x+fX/Z,\\quad d=fB/Z,\\quad Z=fB/d,\\quad |\\Delta Z|\\approx Z^2|\\Delta d|/(fB)',
   'mech-interp-circuits': '\\text{recovery}=\\frac{\\text{patched}-\\text{corrupted}}{\\text{clean}-\\text{corrupted}},\\quad \\Delta\\text{logit}=\\text{logit}(B)-\\text{logit}(A)',
@@ -438,6 +439,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move the exposure-bias slider and watch the naive trainer concentrate on popular items while the exposed-only trainer stays honest.',
     'Mistake to avoid: expecting logQ correction to debias exposure; it recovers the logged distribution, bias included, and offline NDCG on logged clicks will applaud it.',
     'Check understanding by predicting which negative definition leaves a score slope on popularity, and which way logQ moves popular share here.',
+  ),
+  'learning-to-rank': cardSet(
+    'Learning to rank chooses an objective that prices swaps: pointwise fits grades, RankNet fits pair order, LambdaRank reweights pairs by delta NDCG so gradient flows where the metric moves.',
+    'Think of each objective as a price list for mistakes; the top of the list and the tail are different currencies.',
+    'Seeded graded queries, paired budget: NDCG@5 pointwise 0.887, pairwise 0.894, LambdaRank 0.898, while pointwise wins grade MSE 1.89 to 2.92 and buys the planted popularity correlation LambdaRank sells.',
+    'Switch objectives, query weighting and click targets on the bench: traffic weighting flips freshness sign, naive clicks collapse to 0.706, IPS recovers to 0.894.',
+    'Mistake to avoid: reporting traffic-weighted NDCG gains while macro NDCG falls, and clipping IPS weights harder than the session count justifies.',
+    'Check understanding by predicting the popularity weight sign under each objective before switching, and pricing a top swap against a tail swap.',
   ),
   'quantization-aware-training': cardSet(
     'PTQ rounds a finished model and hopes; QAT fake-quantizes in the forward pass and trains latent weights through the straight-through estimator, so the solution moves onto the grid that ships.',

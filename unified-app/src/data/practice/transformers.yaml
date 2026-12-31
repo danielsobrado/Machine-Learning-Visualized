@@ -1983,6 +1983,108 @@ recommender-training:
           return clicks.map((c, i) => (exposures[i] === 0 ? null : c / exposures[i]));
         hint: "Zero exposures is missing information, not a zero rate; keep it visibly undefined."
         learned: "Dividing by exposure is the simplest preference estimate, and returning null for unexposed items refuses the unobserved-as-negative move in miniature."
+learning-to-rank:
+  recall:
+    - ["What do pointwise, pairwise and listwise objectives each fit?", "Pointwise fits the grade value itself, pairwise RankNet fits the order of grade-ordered pairs, and LambdaRank fits pair order reweighted by how much swapping each pair would move NDCG at its current positions."]
+    - ["Why can the best grade-MSE model rank worst?", "MSE spends capacity on grade magnitudes and query-level grade shifts that ranking cannot use; here pointwise won MSE 1.89 to 2.92 and ranked worst, NDCG@5 0.887 against LambdaRank 0.898."]
+    - ["Is LambdaRank the gradient of NDCG?", "No. NDCG is piecewise constant in the scores, so it has no useful gradient; LambdaRank constructs surrogate pair gradients by weighting RankNet gradients with delta NDCG."]
+    - ["Why did LambdaRank sell popularity while pointwise bought it?", "Popularity is planted correlated with grade 1 and anti-correlated with grade 3. Pointwise gains by predicting mediocre grades everywhere (+0.046); at the top of the list popularity signals grade 1 over grade 3, so delta-NDCG weighting pushes it negative (-0.113)."]
+    - ["What does per-query normalisation decide?", "That each query counts once regardless of how many grade-ordered pairs it contains. Raw pair counts let pair-rich queries dominate silently; here that alone raised traffic NDCG from 0.883 to 0.887."]
+    - ["What happened under traffic weighting?", "Freshness flipped sign from -0.195 to +0.265 to serve news queries: traffic NDCG@5 rose 0.883 to 0.921 while macro NDCG fell 0.898 to 0.881 and evergreen NDCG fell to 0.835. It is a product choice, not a free gain."]
+    - ["Why do naive clicks teach the logging policy?", "Click probability is examination times attractiveness, and examination was assigned by a popularity-and-clickbait policy. Naive training paid for popularity and collapsed to NDCG@5 0.706."]
+    - ["What does IPS buy and what does it cost?", "Dividing clicks by examination propensity is unbiased for attractiveness and recovered NDCG@5 0.894 near the oracle ceiling, at the cost of variance that grows deep in the list: per-session sd 1.57 at position 10 for a grade-2 document."]
+    - ["When does clipping IPS weights help?", "When sessions are scarce enough that variance costs more than the bias clipping reintroduces. At 60 sessions per query here clipping at 4 ranked worse than plain IPS, 0.857 against 0.894, so the clip level is a sample-size decision."]
+  path:
+    - ask: A ranker must place one excellent document first; documents below position 10 are never seen. Which objective prices that requirement directly?
+      pick: LambdaRank, whose pair weights follow delta NDCG at current positions
+      not:
+        - ['Pointwise MSE, whose grade fit is closest at every position', 'Grade fit spends capacity on magnitudes and tail documents the metric never sees; here it won MSE and ranked worst.']
+        - ['RankNet, whose pair order covers every document pair equally', 'Equal pair pricing is the problem: tail pairs outnumber top pairs and drown the swaps NDCG@5 charges for.']
+      why: 'Delta-NDCG weighting concentrates gradient where the served metric moves. Here NDCG@5 ran pointwise 0.887, pairwise 0.894, LambdaRank 0.898 at paired data and budget.'
+    - ask: Why does a feature correlated with grade 1 but anti-correlated with grade 3 get opposite signs under pointwise and LambdaRank training?
+      pick: Pointwise gains predicting mediocre grades; LambdaRank loses top swaps to it
+      not:
+        - ['LambdaRank sees different training queries with the correlation reversed', 'All objectives train on the same seeded queries here; only the price list for mistakes differs.']
+        - ['Pointwise training cannot represent negative feature weights at all', 'The linear scorer represents any sign; pointwise chose positive because that reduced grade MSE.']
+      why: 'Popularity weight ran +0.046 pointwise, -0.020 pairwise, -0.113 LambdaRank. Which part of the list a feature helps decides its sign under a top-heavy objective.'
+    - ask: 'A grade-2 document has attractiveness {a} and sits where examination propensity is {t}. What is its expected naive click rate per session?'
+      with: { a: [0.42, 0.68], t: [0.16, 0.28] }
+      answer: a * t
+      digits: 3
+      traps: { 'a / t': 'That is the IPS correction applied to a rate, not the observed rate; examination filters clicks down, it does not amplify them.', 'a * (1 - t)': 'That prices the chance of not being examined; a click needs examination first, then attractiveness.' }
+      steps: ['A click needs two events: examination, then a click given examination.', 'Multiply propensity {t} by attractiveness {a}.', 'The naive click rate is {= a * t}, which is why deep documents look irrelevant in raw logs.']
+      why: 'At position 10 here propensity is 0.158, so a grade-2 document clicks at 0.067 per session against 0.420 at position 1. IPS division restores the mean and pays in variance.'
+    - ask: Traffic-weighted LambdaRank lifts reported NDCG@5, but evergreen-query quality complaints rise and macro NDCG falls. What is the diagnosis?
+      pick: The weighting served high-traffic news queries at evergreen expense
+      not:
+        - ['LambdaRank pair weights overflowed once traffic multipliers were applied', 'Weights stayed finite and news NDCG rose to 0.946; the model did exactly what the weighting asked.']
+        - ['Evergreen queries left the training set when traffic weighting was enabled', 'The same queries trained both models; only their weight in the loss changed.']
+      why: 'Freshness flipped sign under traffic weighting, traffic NDCG rose 0.883 to 0.921, macro fell 0.898 to 0.881, evergreen fell to 0.835. Report the weighting beside the metric.'
+    - ask: You must train a reranker from click logs of a popularity policy, report macro NDCG over all queries, and sessions per query are plentiful. Which design fits?
+      pick: IPS-corrected targets, per-query-normalised LambdaRank, macro reporting
+      not:
+        - ['Naive click targets, traffic-weighted loss, traffic NDCG reporting', 'That stacks all three biases: logging-policy labels, high-traffic dominance, and a metric that applauds both.']
+        - ['Hard-clipped IPS targets, raw pair counts, pair-accuracy reporting', 'Hard clipping reintroduces bias plentiful sessions do not force, raw pairs let pair-rich queries dominate, and pair accuracy is tail-dominated.']
+      why: 'Each choice matches a stated requirement: IPS removes position bias (0.894 vs naive 0.706 here), per-query normalisation matches macro reporting, and LambdaRank prices top swaps.'
+  build:
+    title: LambdaRank pair gradient coefficient
+    task: 'ri and rj are grades with ri above rj, pi and pj are their current 1-based positions, gap is the score difference s_i - s_j, idealDcg is the query ideal DCG at cutoff k. Return the LambdaRank gradient coefficient for the pair: the RankNet gradient factor for the gap, scaled by the absolute NDCG change from swapping the pair, with positions beyond k contributing no discount. The coefficient is negative, since raising s_i relative to s_j reduces the loss.'
+    fn: lambdaCoefficient(ri, rj, pi, pj, gap, idealDcg, k)
+    example: [[3, 0, 1, 2, 0, 7, 10], -0.1845]
+    more: [[1, 0, 9, 10, 0, 7, 10], [3, 0, 11, 12, 0, 7, 10]]
+    hints: ['Combine the pair-order factor from the RankNet drill with the swap price from the DCG drill.', 'A swap entirely beyond the cutoff changes the served metric by nothing, however large the grade difference.']
+    solution: |
+      const gain = (rel) => 2 ** rel - 1;
+      const discount = (p) => (p <= k ? 1 / Math.log2(p + 1) : 0);
+      const delta = Math.abs((gain(ri) - gain(rj)) * (discount(pi) - discount(pj))) / idealDcg;
+      return -delta / (1 + Math.exp(gap));
+  drills:
+    warmups:
+      ltr-dcg-term:
+        task: "Return the discounted gain contribution of a document with the given grade at the given 1-based position, under the lesson conventions."
+        hint: "Grade is not gain, and the top position is not discounted away."
+      ltr-ranknet-loss:
+        task: "Return the RankNet logistic loss for a correctly ordered pair with the given score gap."
+        hint: "A tie costs something definite, and a large correct gap costs almost nothing."
+      ltr-ips-target:
+        task: "Return the inverse propensity weighted click target for an observed click rate at the given 1-based position."
+        hint: "Deep positions are under-counted in raw logs, so correction scales them up."
+      ltr-query-weight:
+        task: "Return the per-pair weight under traffic-weighted, per-query-normalised training, given pair count and traffic weight."
+        hint: "One query total weight should equal its traffic weight, however many pairs it contains."
+    steps:
+      - title: "DCG at a cutoff"
+        task: "rels holds grades in ranked order and k is the cutoff. Return DCG@k under the lesson gain and discount conventions."
+        fn: "dcgAtK(rels, k)"
+        example: [[[3, 0, 1], 3], 7.5]
+        more: [[[0, 3, 3], 2], [[1, 1, 1, 1], 10]]
+        solution: |
+          return rels.slice(0, k).reduce(
+            (sum, rel, i) => sum + (2 ** rel - 1) / Math.log2(i + 2), 0,
+          );
+        hint: "Positions are 1-based in the discount even though array indexes are not, and documents past the cutoff contribute nothing."
+        learned: "DCG is the quantity LambdaRank prices swaps in; NDCG divides it by the ideal ordering of the same grades."
+      - title: "The broken RankNet loss"
+        task: "rankNetLoss should return the logistic pair loss for a score gap where the first document should rank above the second. It currently rewards wrong order. Find and fix the bug."
+        fn: "rankNetLoss(gap)"
+        example: [[0], 0.6931]
+        more: [[2], [-1]]
+        broken: |
+          return Math.log1p(Math.exp(gap));
+        solution: |
+          return Math.log1p(Math.exp(-gap));
+        hint: "Check the two ends: a large correct gap should cost almost nothing, a large wrong gap should cost about the gap itself."
+        learned: "Sign errors in pair losses train an anti-ranker that still optimises smoothly, which is why tie and extreme-gap checks belong in the test set."
+      - title: "Diagnose position bias in click rates"
+        task: "rows holds objects with clickRate and position for documents of the same grade. Return the IPS-corrected attractiveness estimate for each row, using the lesson examination propensity, so rates from different positions become comparable."
+        fn: "correctedRates(rows)"
+        example: [[[{ clickRate: 0.42, position: 1 }, { clickRate: 0.0666, position: 10 }]], [0.42, 0.4202]]
+        more: [[[{ clickRate: 0.116, position: 5 }]], [[{ clickRate: 0, position: 3 }]]]
+        solution: |
+          return rows.map((row) => row.clickRate / row.position ** -0.8);
+        hint: "Same grade, wildly different raw rates: ask what the logging policy did to each row before users saw it."
+        learned: "Corrected rates for one grade should agree across positions; naive rates mostly measure where the logging policy put the document."
+
 mech-interp-circuits:
   recall:
     - ["What two heads compose into an induction circuit?", "A previous-token head writes token(i-1) identity into each position's residual stream, then an induction head queries with the current token, matches keys from that previous-token slot, and copies the matched position's token."]

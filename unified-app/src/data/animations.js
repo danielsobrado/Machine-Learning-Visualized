@@ -102,6 +102,7 @@ export const categories = [
       },
       { id: 'recommender-systems-ranking-track', name: 'Recommenders: Retrieval Caps, Clicks Mislead', icon: Target, description: 'Retrieval recall ceilings, NDCG vs MAP, position bias, implicit negatives, cold start and feedback loops, priced exactly' },
       { id: 'recommender-training', name: 'Recommender Training: A Click Is Exposure Times Preference', icon: Target, description: 'Planted latent factors with popularity-driven exposure: unobserved-as-negative vs exposed-only vs popularity negatives, in-batch logQ correction recovering the biased logs, ALS vs SGD on one implicit objective, and cold start by fold-in vs history pooling' },
+      { id: 'learning-to-rank', name: 'Learning to Rank: The Objective Prices the Swaps', icon: Target, description: 'Seeded graded-relevance queries: pointwise vs RankNet vs LambdaRank delta-NDCG at paired budget, query weighting flipping a feature sign, position-biased clicks with IPS and clipping priced exactly' },
       { id: 'efficient-inference-compression-track', name: 'Compression: Bits Are Not Speed', icon: Cpu, description: 'Quantization error and outliers, KV-vs-weights crossover, roofline ridge batch, pruning storage, distillation break-even' },
       { id: 'quantization-aware-training', name: 'Quantization-Aware Training: Train on the Grid You Ship', icon: Binary, description: 'Seeded toy MLP: PTQ collapse at 2 bits, QAT recovery through the straight-through estimator, per-channel vs per-tensor scales under an outlier channel, percentile calibration trade-off' },
       { id: 'residual-stream', name: 'Residual Stream: A Sum With Interference', icon: GitMerge, description: 'Superposition capacity, frozen-norm logit attribution, outlier dimensions, ablation collateral' },
@@ -647,6 +648,7 @@ export const curriculumTracks = [
       'turboquant',
       'recommender-systems-ranking-track',
       'recommender-training',
+      'learning-to-rank',
       'efficient-inference-compression-track',
       'quantization-aware-training',
       'fine-tuning',
@@ -1437,6 +1439,19 @@ const CURRICULUM_OVERRIDES = {
       'Design cold-start handling by history pooling or fold-in and name the popularity baseline it must beat',
     ],
     commonMisconception: 'LogQ correction debiases recommender training: here it recovered the exposure-biased logged distribution faithfully (bias slope on log q 0.83), so NDCG against planted preference fell from 0.611 to 0.579 and popular share rose from 33% to 63%.',
+  },
+  'learning-to-rank': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['recommender-systems-ranking-track', 'rag-reranking-grounding'],
+    learningObjectives: [
+      'Compute DCG and NDCG with exponential gain and state the conventions they depend on',
+      'Compare pointwise, pairwise RankNet and listwise LambdaRank objectives at paired data and budget',
+      'Price query weighting: per-query, raw pair counts and traffic weighting, and match it to the reported metric',
+      'Diagnose position bias in click labels and correct it with IPS, pricing clipping bias against variance',
+      'Design a ranking objective for a stated metric, query mix and label source',
+    ],
+    commonMisconception: 'The objective with the best grade fit ranks best: here pointwise wins grade MSE (1.89 vs 2.92) and ranks worst (NDCG@5 0.887 vs LambdaRank 0.898), and traffic-weighted NDCG gains hide a macro NDCG loss.',
   },
   'ml-security-robustness-track': {
     difficulty: 'advanced',
@@ -2734,7 +2749,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'consistency-models', 'dit', 'gans',
   ],
   ranking: [
-    'recommender-systems-ranking-track', 'recommender-training', 'pagerank',
+    'recommender-systems-ranking-track', 'recommender-training', 'learning-to-rank', 'pagerank',
     'efficient-inference-compression-track', 'quantization-aware-training', 'test-time-compute-thinking-budgets',
   ],
   retrieval: [

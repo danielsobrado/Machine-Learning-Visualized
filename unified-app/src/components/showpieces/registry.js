@@ -91,4 +91,5 @@ export const SHOWPIECE_SIMS = {
   'quantization-aware-training': () => import('./sims/quantGrid.js'),
   'consistency-models': () => import('./sims/consistencyJump.js'),
   'conditional-random-fields': () => import('./sims/crfLattice.js'),
+  'learning-to-rank': () => import('./sims/ltrLists.js'),
 };

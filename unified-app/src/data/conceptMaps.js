@@ -37427,6 +37427,86 @@ CONCEPT_MAPS['conditional-random-fields'] = makeTargetedConceptMap('conditional-
   ],
 });
 
+
+CONCEPT_MAPS['learning-to-rank'] = makeTargetedConceptMap('learning-to-rank', {
+  short: 'Seeded graded-relevance queries: pointwise vs RankNet vs LambdaRank delta-NDCG, query weighting, position-biased clicks with IPS.',
+  intuition: 'Every objective is a price list for swaps; choose the prices the serving metric charges.',
+  formula: 'lambda_ij = -sigmoid(-(s_i - s_j)) * |delta NDCG_ij|, IPS target = click / theta(position)',
+  why: 'Search, recommendation and RAG reranking all serve a list, not a label: the loss must price the top of that list.',
+  trap: 'Pointwise wins grade MSE 1.89 to 2.92 here and ranks worst, NDCG@5 0.887 against LambdaRank 0.898.',
+  practice: 'Predict the popularity weight sign under each objective before switching on the bench.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('learning-to-rank', 'recommender-prereq', 'Exposure bias in implicit feedback', 'recommender-training', {
+      short: 'Recommender training prices unobserved-as-negative and logQ correction; here the same logging-policy trap appears as position bias in click labels.',
+      intuition: 'The previous system wrote the labels you train on.',
+      trap: 'Treating clicks as relevance because they are abundant.',
+      practice: 'Name what a non-click at position 10 actually evidences.',
+    }),
+    linkedSimpleNode('learning-to-rank', 'rerank-prereq', 'The rerank step over retrieved chunks', 'rag-reranking-grounding', {
+      short: 'RAG reranking applies a ranker to retrieved candidates; retrieval recall caps NDCG before any objective choice matters.',
+      intuition: 'Ranking cannot win documents retrieval never returned.',
+      trap: 'Tuning the objective while the grade-3 document is outside the candidate set.',
+      practice: 'State the NDCG ceiling when retrieval drops every grade-3 chunk.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('learning-to-rank', 'lambda-mechanism', 'Delta NDCG reweights pair gradients', {
+      short: 'LambdaRank keeps the RankNet gradient and multiplies each pair by |delta NDCG@10| of swapping it at current positions, so top swaps dominate and tail swaps fade.',
+      intuition: 'Gradient flows where the metric would actually move.',
+      formula: 'weight_ij = |gain(rel_i) - gain(rel_j)| * |discount(pos_i) - discount(pos_j)| / ideal DCG',
+      trap: 'Calling LambdaRank the gradient of NDCG; NDCG is piecewise constant, the lambdas are a constructed surrogate.',
+      practice: 'Price a grade-3/0 swap at positions 1-2 against a grade-1/0 swap at positions 9-10.',
+    }),
+    simpleNode('learning-to-rank', 'ips-mechanism', 'IPS divides examination out of clicks', {
+      short: 'Click probability is examination propensity times attractiveness; dividing by propensity is unbiased for attractiveness with variance growing as propensity falls, here sd 1.57 per session at position 10.',
+      intuition: 'Rarely seen clicks count for more because each stands for many unseen chances.',
+      formula: 'E[click / theta(p)] = attractiveness, Var scales with 1/theta(p)',
+      trap: 'Clipping weights by habit: at 60 sessions per query clipping at 4 ranks worse than plain IPS, 0.857 against 0.894.',
+      practice: 'Compute the naive click mean and IPS sd for a grade-2 document at position 10.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('learning-to-rank', 'weighting-intuition', 'Query weighting chooses whose queries count', {
+      short: 'Per-query normalisation counts each query once; raw pair counts let pair-rich queries dominate; traffic weighting here flips freshness sign and trades macro NDCG 0.898 to 0.881 for traffic NDCG 0.883 to 0.921.',
+      intuition: 'The weighting is the product decision, the loss is just its courier.',
+      trap: 'Reporting the traffic-weighted gain as a pure improvement while evergreen NDCG falls to 0.835.',
+      practice: 'Match three weightings to three reporting metrics and defend each pairing.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('learning-to-rank', 'dcg-code', 'Gain, discount, normalise', {
+      short: 'DCG sums exponential gain times log discount over positions; NDCG divides by the ideal list, so conventions for gain and cutoff change the number.',
+      intuition: 'Excellent documents early are the whole game; the rest is bookkeeping.',
+      code: 'dcg = sum((2 ** rel - 1) / log2(position + 1))',
+      trap: 'Comparing NDCG across gain conventions or cutoffs as if they were one metric.',
+      practice: 'Compute DCG@3 for grades 3, 0, 1 and its NDCG against the ideal order.',
+    }),
+  ],
+  traps: [
+    simpleNode('learning-to-rank', 'popularity-trap', 'A tail feature poisons the top', {
+      short: 'Popularity is planted correlated with grade 1 and anti-correlated with grade 3: pointwise buys it at +0.046, LambdaRank sells it at -0.113, and only the second helps NDCG@5.',
+      intuition: 'Useful in the tail and harmful at the top is still harmful where it counts.',
+      trap: 'Keeping a feature because it improves the training loss without asking which positions it moves.',
+      practice: 'Explain why pair accuracy barely separates objectives that NDCG@5 separates clearly.',
+    }),
+    simpleNode('learning-to-rank', 'click-trap', 'Naive clicks learn the logging policy', {
+      short: 'The logging policy ranks by popularity and clickbait, hero NDCG@5 0.358; naive click training pays for popularity and collapses to 0.706, IPS recovers to 0.894 near the oracle ceiling.',
+      intuition: 'Abundant biased labels lose to fewer honest ones.',
+      trap: 'Validating a click-trained ranker on logged clicks, where matching the logging policy scores well.',
+      practice: 'Diagnose a ranker whose offline click NDCG rises while graded NDCG falls.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('learning-to-rank', 'recommender-link', 'Ranking inside recommender systems', 'recommender-systems-ranking-track', {
+      short: 'Recommender ranking inherits retrieval ceilings, NDCG conventions and position bias at system level; objective and weighting choices made here recur there.',
+      intuition: 'Same list, larger system, same price list.',
+      trap: 'Optimising rerank NDCG while retrieval recall silently caps the result.',
+      practice: 'Name which ceiling binds first when candidate recall drops.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

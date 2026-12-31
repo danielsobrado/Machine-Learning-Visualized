@@ -239,6 +239,7 @@ export const LESSON_GROUP_MAPPINGS = {
   },
   'recommender-systems-ranking-track': { source: 'eval', groups: ['Ranking training step'] },
   'recommender-training': { source: 'eval', groups: ['Recommender training step'] },
+  'learning-to-rank': { source: 'eval', groups: ['Learning-to-rank step'] },
   'llm-training-objectives': {
     source: 'lm',
     groups: [
