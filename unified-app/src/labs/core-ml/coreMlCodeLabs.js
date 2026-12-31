@@ -2656,4 +2656,114 @@ return results;`,
     hints: ['Distances change after each pick; recompute scores every round.', 'Cap the distance so far outliers cannot win on distance alone.'],
     explanation: 'Spacing inside the batch rises with the bonus; accuracy gain is pool-dependent, so diversity is insurance against redundancy, not a guarantee.',
   },
+  {
+    id: 'hyper-log-uniform',
+    stepLabel: '52.1',
+    group: 'Hyperparameter search step',
+    title: 'Log-uniform sample at a quantile',
+    description: 'u is a quantile in [0, 1] and lo, hi positive bounds. Return the log-uniform sample at u.',
+    concept: 'Equal mass per decade for ratio-like hyperparameters.',
+    objective: 'Interpolate evenly in log space between the bounds.',
+    difficulty: 'warmup',
+    starterCode: `function logUniform(u, lo, hi) {
+  // TODO: interpolate in log space, not linear space.
+  return lo + u * (hi - lo);
+}`,
+    solution: `function logUniform(u, lo, hi) {
+  return 10 ** (Math.log10(lo) + u * (Math.log10(hi) - Math.log10(lo)));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('low end', logUniform(0, 0.00001, 0.1), 0.00001);
+check('middle decade', logUniform(0.5, 0.00001, 0.1), 0.001);
+check('high end', logUniform(1, 0.00001, 0.1), 0.1);
+return results;`,
+    hints: ['The midpoint in log space is the geometric mean of the bounds.'],
+    explanation: 'Uniform sampling over four decades puts about 90% of mass in the top decade; log-uniform hits a one-decade good interval ten times as often here.',
+  },
+  {
+    id: 'hyper-grid-trials',
+    stepLabel: '52.2',
+    group: 'Hyperparameter search step',
+    title: 'Grid trial count',
+    description: 'levels is values per dimension and dims the dimension count. Return the grid trial count.',
+    concept: 'Grid cost multiplies per dimension; distinct values per dimension do not.',
+    objective: 'Raise levels to the dimension count.',
+    difficulty: 'warmup',
+    starterCode: `function gridTrials(levels, dims) {
+  // TODO: every dimension multiplies the count.
+  return levels * dims;
+}`,
+    solution: `function gridTrials(levels, dims) {
+  return levels ** dims;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('six dims', gridTrials(3, 6), 729);
+check('two dims', gridTrials(27, 2), 729);
+check('one dim', gridTrials(5, 1), 5);
+return results;`,
+    hints: ['729 trials can mean 3 values per dimension or 27; the count alone hides coverage.'],
+    explanation: 'Same 729 trials, utterly different coverage in the dimensions that matter: that is the effective-dimensionality trap.',
+  },
+  {
+    id: 'hyper-keep',
+    stepLabel: '52.3',
+    group: 'Hyperparameter search step',
+    title: 'Successive-halving survivors',
+    description: 'alive configs enter a rung and eta is the cull factor. Return how many survive, at least one.',
+    concept: 'Keep one in eta each rung; aggressive eta kills slow starters.',
+    objective: 'Floor the division and guard the minimum.',
+    difficulty: 'warmup',
+    starterCode: `function halvingKeep(alive, eta) {
+  // TODO: one in eta survives, never zero.
+  return alive;
+}`,
+    solution: `function halvingKeep(alive, eta) {
+  return Math.max(1, Math.floor(alive / eta));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('first rung', halvingKeep(81, 3), 27);
+check('last rung', halvingKeep(3, 3), 1);
+check('never zero', halvingKeep(2, 4), 1);
+return results;`,
+    hints: ['A rung that keeps nobody has spent budget for no winner.'],
+    explanation: 'Eta trades cost against slow-starter elimination: here eta 4 saved little over eta 2 while eliminating the eventual best far more often.',
+  },
+  {
+    id: 'hyper-winner',
+    stepLabel: '52.4',
+    group: 'Hyperparameter search step',
+    title: 'Winning config index',
+    description: 'observed holds validation scores. Return the index of the best, first on ties.',
+    concept: 'The argmax over noisy scores is where selection bias enters.',
+    objective: 'Track the running maximum and its index.',
+    difficulty: 'core',
+    starterCode: `function winnerIndex(observed) {
+  // TODO: index of the maximum, first on ties.
+  return 0;
+}`,
+    solution: `function winnerIndex(observed) {
+  let best = 0;
+  observed.forEach((v, i) => { if (v > observed[best]) best = i; });
+  return best;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('middle wins', winnerIndex([0.81, 0.87, 0.83]), 1);
+check('tie keeps first', winnerIndex([0.9, 0.9, 0.1]), 0);
+check('last wins', winnerIndex([0.1, 0.2, 0.3]), 2);
+return results;`,
+    hints: ['Strictly greater keeps the first of a tie.'],
+    explanation: 'Picking this index maximises signal plus luck; the winner score then needs held-out pricing before it can be believed.',
+  },
 ];

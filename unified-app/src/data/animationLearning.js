@@ -65,6 +65,7 @@ const EQUATION_OVERRIDES = {
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
   'train-validation-test-split': 'D=D_{train}\\cup D_{val}\\cup D_{test}',
   'cross-validation': '\\operatorname{CV}_k=\\frac{1}{k}\\sum_{i=1}^{k} score_i',
+  'hyperparameter-search': 'P(\\text{hit})=1-(1-q)^n,\\quad \\text{grid}=\\text{levels}^{\\text{dims}},\\quad x_{\\text{next}}=\\arg\\max \\text{EI}(x)',
   'data-leakage-deep-dive': 'D_{eval}\\cap Information(D_{train})=\\varnothing',
   'feature-scaling-preprocessing': 'z=\\frac{x-\\mu_{train}}{\\sigma_{train}}',
   overfitting: '\\mathcal{L}_{train}\\downarrow\\quad while\\quad \\mathcal{L}_{val}\\uparrow',
@@ -792,6 +793,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move perplexity, method, dataset and seed and watch trustworthiness, silhouette and the picture together, including the pure-noise data.',
     'Mistake to avoid: reading cluster gaps, areas or densities off the plot, or trusting clumps that pure noise also produces.',
     'Check understanding by predicting silhouette and trustworthiness at perplexity 2 versus 60 before moving the slider.',
+  ),
+  'hyperparameter-search': cardSet(
+    'Hyperparameter search spends a trial budget on configurations whose true quality is unknown, then selects a winner using noisy validation scores.',
+    'Think of prospecting: a grid drills a fixed lattice including barren ground, random drills everywhere at once, Bayesian optimisation drills where the map looks promising, and the assay office overstates whichever core it picks as best.',
+    'Hit probability is 1-(1-q)^n for iid trials; a grid of levels^dims trials tries only levels distinct values per dimension; GP-EI picks the point of maximum expected improvement under a GP surrogate; successive halving keeps the top 1/eta at each budget rung.',
+    'Move trials, validation noise, dimensions and eta, watching grid vs random best, BO regret against paired random, halving cost and elimination, and reported versus held-out winner scores.',
+    'Mistake to avoid: believing the best validation score after many trials, or that BO always beats random; noise plus a misspecified lengthscale makes BO lose outright here.',
+    'Check understanding by predicting reported and held-out scores at 10 versus 1000 configs before moving the noise slider.',
   ),
   'active-learning': cardSet(
     'Active learning chooses which unlabelled pool points to label next, spending a label budget where the model is most uncertain instead of at random.',

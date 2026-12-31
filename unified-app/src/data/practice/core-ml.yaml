@@ -2372,3 +2372,103 @@ active-learning:
           return entropy(mean) - meanEntropy;
         hint: "Compare the entropy of the average prediction with the average member entropy."
         learned: "Members agreeing on a coin flip give BALD zero: that uncertainty is aleatoric, and labelling cannot reduce it."
+hyperparameter-search:
+  recall:
+    - ["Why does random search beat grid search when few dimensions matter?", "A grid multiplies levels across every dimension, so most trials repeat the same few values in the dimensions that matter; random trials give distinct values everywhere at once."]
+    - ["What is effective dimensionality in hyperparameter search?", "The number of dimensions that actually move the score; search cost and coverage are governed by it, not by the nominal dimension count."]
+    - ["Why sample learning rate log-uniformly?", "Optima for ratio-like parameters sit in a decade, and log-uniform sampling gives each decade equal mass instead of piling mass into the top decade."]
+    - ["What does expected improvement balance?", "It scores a candidate by the expected gain over the current best under the GP posterior, trading predicted quality against uncertainty."]
+    - ["When does Bayesian optimisation lose to random search?", "When its surrogate is wrong: observation noise plus a misspecified lengthscale makes it confidently chase noise, spending trials worse than chance."]
+    - ["What does successive halving trade away?", "It trains many configs cheaply and culls by partial score, saving most of the cost but eliminating slow starters whose final quality is high."]
+    - ["Why is the best validation score a biased estimate?", "Selecting the maximum of noisy scores prefers lucky noise, so the reported score exceeds the winner true score by an amount growing with trials and noise."]
+    - ["How do held-out re-evaluation and nested CV correct selection bias?", "They price the selected config, or the whole search procedure, on data the selection never saw, removing the inflation in expectation."]
+    - ["What is the hit probability for n iid trials and a top fraction q?", "One minus the chance every trial misses: 1-(1-q)^n, which saturates rather than growing linearly with trials."]
+  path:
+    - ask: You can afford 729 training runs to tune six hyperparameters, but only learning rate and weight decay really move the score. What does a 3-level grid actually try?
+      pick: Only 3 distinct values of each important hyperparameter, repeated across 729 combinations
+      not:
+        - ['729 distinct values of each important hyperparameter, spread evenly over their ranges', 'That is what random search gives; a grid has only as many distinct values per dimension as it has levels.']
+        - ['243 distinct values of each important hyperparameter, with the rest spent on repeats', 'Grid trials factor as levels to the power of dimensions: 3^6 = 729 trials but 3 values per dimension.']
+      why: In the lesson toy random search at 729 trials beat the grid on every paired seed, mean best -0.0044 against -0.0270, because four near-irrelevant dimensions ate 81x of the grid budget.
+    - ask: Why does that grid waste grow so fast as unimportant dimensions are added, while random search barely notices them?
+      pick: Grid cost multiplies by the level count per added dimension, random cost stays one trial per distinct value everywhere
+      not:
+        - ['Grid points cluster near the centre of the space, so added dimensions push trials away from the optimum region', 'Grid levels here are evenly spaced; the waste is combinatorial repetition, not centre clustering.']
+        - ['Random search ignores unimportant dimensions automatically once their variance contribution looks small enough', 'Random search samples every dimension every trial; it wins because distinct values in important dimensions come free.']
+      why: Effective dimensionality governs coverage. Random search projects onto the important dimensions as n distinct values; a grid projects as only levels distinct values, however many trials the other dimensions multiply in.
+    - ask: 'Each random trial has probability {q} of landing in the top region. With {n} independent trials, what is the probability at least one lands there?'
+      with: { q: [0.05, 0.1], n: [20, 30] }
+      answer: 1 - (1 - q)^n
+      digits: 3
+      traps: { 'q * n': 'That is the expected number of hits, and a union bound; it double counts trials where two hits land together.', '(1 - q)^n': 'That is the probability every trial misses, the complement of the event asked for.' }
+      steps: ['One trial misses the top region with probability {= 1 - q}.', 'All {n} independent trials miss with probability {= (1 - q)^n}.', 'At least one hit is the complement: {= 1 - (1 - q)^n}.']
+    - ask: A team tunes 1,000 configs, validation jumps to 0.87 from a 0.81 baseline, and the shipped model scores 0.814 on fresh data. What is the sound diagnosis?
+      pick: Selection bias inflated the reported score; the winner true quality improved only slightly over baseline
+      not:
+        - ['The fresh data distribution shifted after tuning, so a genuinely 0.87 model now scores lower in production', 'A shift is possible in general, but the gap size and direction are exactly what best-of-many selection predicts without any shift.']
+        - ['The winning config overfit its training set during the final refit, losing the quality validation measured', 'Training overfit would show in validation too; the inflation here comes from maximising noisy validation scores.']
+      why: At validation noise 0.02 in the lesson toy, best-of-1000 reported about 0.872 for a winner truly near 0.814. Held-out re-evaluation lands on the truth; it does not refund the regret of shipping a lucky config.
+    - ask: You have 100 expensive trials, six hyperparameters of which two matter, a learning rate spanning four decades, and noisy validation. What is the sound plan?
+      pick: Log-scale the learning rate, search randomly or with BO, halve cheap partial runs, reserve untouched data to price the winner
+      not:
+        - ['Run a dense grid over all six hyperparameters, then report the best validation score as expected performance', 'The grid repeats few values in the dimensions that matter, and the best validation score is selection-inflated.']
+        - ['Spend every trial on Bayesian optimisation with default settings, since a surrogate always beats uninformed sampling', 'BO with noise and a misspecified lengthscale lost outright to random here; defaults are assumptions, and no data remains to price the winner.']
+      why: 'Scale first, distinct values in dimensions that matter second, cheap partial training to widen the funnel third, and untouched data last: each step prices a different failure measured in the lesson.'
+  build:
+    title: Plan a search budget
+    task: 'budget is the total trial count and dims the number of hyperparameters. Reserve a tenth of the budget, at least one trial, for held-out pricing of the winner; the rest is search trials. Choose the strategy: a grid when dims is at most two and search trials at least twenty-five, Bayesian optimisation when search trials are at most sixty, otherwise random search with successive halving. Return the strategy name, search trials and reserve as a three-element array, using the names grid, bayesian and random-halving.'
+    fn: planSearch(budget, dims)
+    example: [[100, 6], ['random-halving', 90, 10]]
+    more: [[[30, 6]], [[50, 2]], [[10, 2]]]
+    hints: ['Reserve first, then decide strategy from what remains.', 'Check the grid condition before the Bayesian one; a small space with enough trials is grid territory.']
+    solution: |
+      const reserve = Math.max(1, Math.round(budget * 0.1));
+      const search = budget - reserve;
+      const strategy = dims <= 2 && search >= 25 ? 'grid' : search <= 60 ? 'bayesian' : 'random-halving';
+      return [strategy, search, reserve];
+  drills:
+    warmups:
+      hyper-log-uniform:
+        task: "Return the log-uniform sample at quantile u between positive bounds lo and hi."
+        hint: "Interpolate evenly in log space, then come back."
+      hyper-grid-trials:
+        task: "Return how many trials a grid with the given levels per dimension needs."
+        hint: "Each added dimension multiplies the count."
+      hyper-keep:
+        task: "Return how many configs survive a halving rung."
+        hint: "Keep one in eta, but never fewer than one."
+      hyper-winner:
+        task: "Return the index of the best observed score, first one on ties."
+        hint: "That index is where selection bias enters."
+    steps:
+      - title: "Random-search hit probability"
+        task: "q is the fraction of the space worth hitting and n the independent trial count. Return the probability at least one trial hits it."
+        fn: "hitProbability(q, n)"
+        example: [[0.05, 30], 0.7854]
+        more: [[[0.1, 10]], [[0.5, 1]]]
+        solution: |
+          return 1 - (1 - q) ** n;
+        hint: "Price the complement: every trial missing."
+        learned: "Hit chance saturates with trials; past the knee, extra trials mostly buy selection bias."
+      - title: "The halving bug: keeping the wrong end"
+        task: "successiveHalvingKeep should return the indices of the best configs by partial score, keeping one in eta of them, at least one. Slow starters are being kept and leaders culled. Find and fix the bug."
+        fn: "successiveHalvingKeep(scores, eta)"
+        example: [[[0.9, 0.5, 0.7, 0.1, 0.8, 0.2], 3], [0, 4]]
+        more: [[[[0.1, 0.9], 2]], [[[0.3, 0.3, 0.3], 3]]]
+        broken: |
+          const keep = Math.max(1, Math.floor(scores.length / eta));
+          return scores.map((s, i) => [s, i]).sort((a, b) => a[0] - b[0]).slice(0, keep).map(([, i]) => i);
+        solution: |
+          const keep = Math.max(1, Math.floor(scores.length / eta));
+          return scores.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0]).slice(0, keep).map(([, i]) => i);
+        hint: "Which end of the ranking should survive a rung?"
+        learned: "Halving already risks killing slow starters; keeping the wrong end guarantees it, at full apparent savings."
+      - title: "Estimate selection inflation"
+        task: "reported is the best validation score and heldOut the same winner re-scored on fresh data. Return the estimated inflation, never below zero."
+        fn: "selectionInflation(reported, heldOut)"
+        example: [[0.872, 0.814], 0.058]
+        more: [[[0.81, 0.815]], [[0.9, 0.9]]]
+        solution: |
+          return Math.max(0, reported - heldOut);
+        hint: "Fresh data prices the winner; the gap to the reported maximum is the bias estimate."
+        learned: "Held-out re-evaluation removes inflation in expectation, but not the regret of having picked a lucky config."

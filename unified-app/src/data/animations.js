@@ -326,6 +326,7 @@ export const categories = [
     items: [
       { id: 'train-validation-test-split', name: 'Split: Proportions Are Not Precision', icon: Shuffle, description: 'Test-size precision, stratification variance, grouped effective n, embargo, refit caveat and exact test-reuse optimism' },
       { id: 'cross-validation', name: 'Cross-Validation: Estimator, Not Oracle', icon: GitBranch, description: 'K bias, exact LOOCV, selection leakage, corrected fold SE and the one-SE rule' },
+      { id: 'hyperparameter-search', name: 'Hyperparameter Search: Trials Are a Budget, Selection Is a Bias', icon: Target, description: 'Grid vs random under low effective dimension, log-scale priors, GP-EI Bayesian optimisation vs paired random and where it loses, successive halving slow starters, validation selection bias and held-out correction priced on known surfaces' },
       { id: 'data-leakage-deep-dive', name: 'Data Leakage: Every Leak Has a Price', icon: ShieldCheck, description: 'Target, duplicate, temporal and test-selection leaks priced against the honest score' },
       { id: 'feature-scaling-preprocessing', name: 'Feature Scaling: Units Are a Prior', icon: Scale, description: 'Standardization, min-max and robust scaling, tree invariance, ridge penalty rescaling, fit-on-test leakage and one-hot scaling' },
       { id: 'k-means', name: 'K-Means: Equal Spheres Assumed', icon: CircleDot, description: 'Assign/update Lloyd cycles, local optima and empty clusters, plus unequal-variance, elongated and scaling failures scored against known labels and an elbow on pure noise' },
@@ -836,6 +837,18 @@ const CURRICULUM_OVERRIDES = {
       'Choose grouped or time-aware folds, correct the fold-score standard error for shared training data, and apply the one-SE rule',
     ],
     commonMisconception: 'Fold scores are not independent observations: s/sqrt(K) understates the standard error of the CV mean.',
+  },
+  'hyperparameter-search': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 20,
+    prerequisites: ['cross-validation', 'overfitting', 'gaussian-processes'],
+    learningObjectives: [
+      'Explain effective dimensionality: why 729 grid trials try only 3 values per important dimension while random tries 729',
+      'Price hit probability and log-scale sampling for ratio-like hyperparameters such as learning rate',
+      'Compare GP-EI Bayesian optimisation with paired random search, including noise and lengthscale misspecification failure',
+      'Trade successive-halving cost against slow-starter elimination, and correct validation selection bias with held-out data',
+    ],
+    commonMisconception: 'More trials always make the reported score more trustworthy is false: best-of-1000 validation inflates about 0.058 at noise 0.02 here while the winner true score gains only about 0.014 over a single config.',
   },
   'data-leakage-deep-dive': {
     difficulty: 'beginner',
@@ -2457,7 +2470,7 @@ const DEFAULT_VISUAL_SIGNATURE_BY_CATEGORY = Object.freeze({
 const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   regression: [
     'linear-regression', 'bias-variance-tradeoff', 'regularization',
-    'train-validation-test-split', 'cross-validation', 'overfitting',
+    'train-validation-test-split', 'cross-validation', 'overfitting', 'hyperparameter-search',
   ],
   'classification-boundary': [
     'logistic-regression', 'knn-naive-bayes-svm', 'classification-metrics',

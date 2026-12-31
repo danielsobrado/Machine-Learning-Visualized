@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'search-vs-selection',
+    lessonIds: ['hyperparameter-search', 'cross-validation', 'overfitting'],
+    title: 'Finding a good config vs believing its score',
+    left: 'Hyperparameter search: spend trials where effective dimension, scale and surrogate say they pay',
+    right: 'Cross-validation and overfitting: estimate honestly what the selected config will do',
+    leftSummary: 'Random search beats a 729-trial grid on every seed when only two of six dimensions matter, log-uniform sampling hits the good learning-rate interval ten times as often as uniform, and GP-EI cuts regret to about 0.02 against random 0.19 until noise plus a misspecified lengthscale makes it lose outright.',
+    rightSummary: 'The same trials that find a better winner inflate its validation score: best-of-1000 reports about 0.872 for a winner truly near 0.814 at noise 0.02, and only held-out or nested evaluation prices it honestly.',
+    commonMistake: 'Treating the search objective and the evaluation estimate as the same number: maximising a noisy score biases the maximum, however good the search was.',
+    diagnostic: 'Ask how many configs were tried, what scale each was sampled on, what the surrogate assumed, and which data priced the winner after selection.',
+    glossaryTerms: [],
+  },
+  {
     id: 'federated-vs-distributed',
     lessonIds: ['federated-learning', 'distributed-training', 'gradient-descent'],
     title: 'Sharding one dataset vs averaging many owners',

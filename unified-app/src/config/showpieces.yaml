@@ -1409,3 +1409,13 @@ federated-learning:
     seed: 11
     aspect: 1.7
     seconds: 6
+hyperparameter-search:
+  title: Trials are a budget, selection is a bias
+  caption: "GP-EI Bayesian optimisation (teal) against random search (rose) on the lesson disclosed toy, a smooth 2-D two-bump surface with exactly known optimum (gold ring, 1.112), same seed, same first points, 30 trials each at the shipped settings: BO regret lands near 0.020 while random sits near 0.142, and the right panel races regret against trials spent. Raise the budget and both improve, BO in steps as it finds the peak. Switch the surrogate to misspecified (lengthscale five times too large, observation noise 0.3) and teal chases noise, ending near 0.23 regret, behind random: a surrogate model spends trials wherever its assumptions point."
+  controls:
+    - { id: trials, type: range, label: Trial budget, min: 10, max: 60, step: 5, value: 30, digits: 0 }
+    - { id: surrogate, type: choice, label: Surrogate, value: fitted, options: [{ id: fitted, label: Fitted }, { id: misspecified, label: Misspecified }] }
+  sim:
+    seed: 13
+    aspect: 1.7
+    seconds: 6

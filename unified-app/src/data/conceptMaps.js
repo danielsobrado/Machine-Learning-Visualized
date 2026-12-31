@@ -30250,6 +30250,79 @@ CONCEPT_MAPS['federated-learning'] = makeTargetedConceptMap('federated-learning'
   ],
 });
 
+CONCEPT_MAPS['hyperparameter-search'] = makeTargetedConceptMap('hyperparameter-search', {
+  short: 'Spend a trial budget under low effective dimension: random vs grid, log scales, GP-EI, successive halving, and selection bias priced on known surfaces.',
+  intuition: 'Prospecting with a noisy assay office: where you drill matters, and the best-looking core is overstated.',
+  formula: 'P(hit) = 1-(1-q)^n; grid trials = levels^dims; next trial = argmax expected improvement',
+  why: 'Every model ships hyperparameters chosen by some search, explicit or accidental; the budget arithmetic decides what was actually explored.',
+  trap: 'More trials make the reported validation score more trustworthy: the maximum of noisy scores inflates as trials grow.',
+  practice: 'Predict reported versus held-out winner score at 10 and 1000 configs.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('hyperparameter-search', 'cv-prereq', 'Validation estimates', 'cross-validation', {
+      short: 'Cross-validation estimates a config score; search maximises that estimate, which biases the maximum.',
+      intuition: 'An unbiased estimate per config becomes biased once you pick the largest.',
+      trap: 'Reusing the selection score as the performance estimate.',
+      practice: 'Say which data may price the winner after selection.',
+    }),
+    linkedSimpleNode('hyperparameter-search', 'gp-prereq', 'GP posterior bands', 'gaussian-processes', {
+      short: 'Bayesian optimisation is a GP surrogate plus an acquisition rule; lengthscale and noise assumptions drive where trials go.',
+      intuition: 'The band decides where uncertainty is worth buying.',
+      trap: 'Treating BO as model-free because it is automatic.',
+      practice: 'Predict BO behaviour when lengthscale is five times too large.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('hyperparameter-search', 'effective-dim', 'Effective dimensionality', {
+      short: 'With two of six dimensions mattering, 729 grid trials try 3 values per important dimension; random tries 729.',
+      intuition: 'Random mean best -0.0044 against grid -0.0270, winning every paired seed here.',
+      formula: 'grid distinct per dim = levels; random distinct per dim = trials',
+      trap: 'Adding grid levels in dimensions that do not matter.',
+      practice: 'Compare grid and random at 2 versus 6 dimensions.',
+    }),
+    simpleNode('hyperparameter-search', 'bo-mechanism', 'Expected improvement spends belief', {
+      short: 'GP-EI concentrates trials near the peak and cuts regret to about 0.02 against random 0.19 at budget 30 when the surrogate fits.',
+      intuition: 'Noise plus a misspecified lengthscale reverses it: regret about 0.49, zero of 12 seeds won.',
+      formula: 'EI(x) = E[max(f(x) - f_best, 0)] under the GP posterior',
+      trap: 'Assuming BO beats random by construction.',
+      practice: 'Switch the showpiece surrogate to misspecified and watch the race.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('hyperparameter-search', 'halving-intuition', 'Cheap rungs, slow starters', {
+      short: 'Successive halving at eta 3 costs about 11% of full training and keeps most of the quality, while eliminating the eventual best early in about 44% of seeds.',
+      intuition: 'Slow starters look mediocre at small budgets; culling prices speed as well as quality.',
+      trap: 'Reading partial-budget rank as final rank.',
+      practice: 'Trade eta 2 against eta 4 on cost and elimination rate.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('hyperparameter-search', 'logscale-code', 'Sample ratios on a log scale', {
+      short: 'Log-uniform learning-rate sampling hits the good interval 15.1% per draw against 1.5% uniform over four decades.',
+      intuition: 'Equal mass per decade matches how ratio-like optima sit.',
+      code: 'lr = 10 ** uniform(log10(lo), log10(hi))',
+      trap: 'Uniform sampling puts about 90% of mass in the top decade.',
+      practice: 'Compute hit chance in 20 draws both ways.',
+    }),
+  ],
+  traps: [
+    simpleNode('hyperparameter-search', 'selection-trap', 'Selection is a bias', {
+      short: 'Best-of-1000 validation reports about 0.872 for a winner truly near 0.814 at noise 0.02; held-out re-evaluation lands on the truth.',
+      intuition: 'Trials improve the shipped config and inflate its reported score at the same time.',
+      trap: 'Quoting the search maximum as expected performance.',
+      practice: 'Price the winner on untouched data and compare.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('hyperparameter-search', 'overfit-link', 'Selection overfitting', 'overfitting', {
+      short: 'Tuning on validation is fitting to validation noise; the gap grows with trials and noise, like any capacity increase.',
+      intuition: 'The search itself is a model with the validation set as training data.',
+      trap: 'Counting parameters but not trials as capacity.',
+      practice: 'Relate config count to inflation at fixed noise.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

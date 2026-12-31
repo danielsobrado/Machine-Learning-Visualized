@@ -127,6 +127,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'bias-variance-tradeoff': { source: 'nn', groups: ['Regularization', 'Training loop mechanics'] },
   'train-validation-test-split': { source: 'core', groups: ['Dataset split pipeline'] },
   'cross-validation': { source: 'core', groups: ['K-fold split'] },
+  'hyperparameter-search': { source: 'core', groups: ['Hyperparameter search step'] },
   'data-leakage-deep-dive': { source: 'core', groups: ['Leak-safe scaling'] },
   'feature-scaling-preprocessing': { source: 'core', groups: ['Feature scaling pipeline'] },
   'k-means': { source: 'core', groups: ['K-means iteration'] },
