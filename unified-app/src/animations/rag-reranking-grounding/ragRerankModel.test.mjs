@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   REL,
+  buildClaims,
   calibrationBins,
+  cosineSim,
   evaluatePipeline,
   groundingAt,
   mmrSelect,
@@ -83,13 +85,23 @@ test('MMR at lambda=1 is pure relevance; lower lambda buys coverage', () => {
 });
 
 test('MMR skips a near-duplicate for a new subtopic', () => {
+  // Similarity comes from embeddings, not the planted subtopic labels.
   const pool = [
-    { grade: 3, sub: 0, hard: false, ce: 3 },
-    { grade: 3, sub: 0, hard: false, ce: 2.9 },
-    { grade: 2, sub: 1, hard: false, ce: 2.0 },
+    { grade: 3, sub: 0, hard: false, ce: 3, emb: [2, 0, 0] },
+    { grade: 3, sub: 0, hard: false, ce: 2.9, emb: [1.9, 0.1, 0] },
+    { grade: 2, sub: 1, hard: false, ce: 2.0, emb: [0, 2, 0] },
   ];
   const selected = mmrSelect(pool, 2, 0.5);
   assert.equal(selected[1].sub, 1);
+  assert.ok(cosineSim(pool[0].emb, pool[1].emb) > 0.99);
+  assert.ok(Math.abs(cosineSim(pool[0].emb, pool[2].emb)) < 1e-9);
+});
+
+test('MMR lambda too low collapses nDCG at shipped settings', () => {
+  const pure = evaluatePipeline({ lambda: 0.9 });
+  const collapsed = evaluatePipeline({ lambda: 0.5 });
+  assert.ok(collapsed.mmr.ndcg < pure.rerank.ndcg - 0.3,
+    `${collapsed.mmr.ndcg} vs ${pure.rerank.ndcg}`);
 });
 
 test('cross-encoder sigmoid is badly miscalibrated as a probability', () => {
@@ -127,4 +139,50 @@ test('deterministic across calls', () => {
   const b = evaluatePipeline({ depth: 30, k: 6, quality: 0.4 });
   close(a.rerank.ndcg, b.rerank.ndcg, 1e-15);
   close(a.ceiling, b.ceiling, 1e-15);
+});
+
+test('fusion beats the better single retriever; a noise list hurts', () => {
+  const r = evaluatePipeline({ depth: 50, k: 8, quality: 0.55 });
+  // BM25 alone already beats the bi-encoder pool in this toy.
+  assert.ok(r.bmCeiling > r.ceiling, `${r.bmCeiling} vs ${r.ceiling}`);
+  assert.ok(r.rrfCeiling > r.bmCeiling + 0.1);
+  assert.ok(r.scoreFusionCeiling > r.bmCeiling + 0.1);
+  assert.ok(r.scoreFusionRerank.ndcg > r.rerank.ndcg + 0.05);
+  // Equal-weight fusion with a pure-noise list dilutes the good list.
+  assert.ok(r.rrfNoiseCeiling < r.ceiling - 0.05,
+    `${r.rrfNoiseCeiling} vs ${r.ceiling}`);
+  assert.ok(r.rrfNoiseRerank.ndcg < r.rerank.ndcg);
+});
+
+test('depth gains saturate: marginal recall per 100 ms falls', () => {
+  const sweep = sweepDepth({});
+  const marginals = sweep.slice(1).map((row) => row.marginalRecallPer100Ms);
+  for (let i = 1; i < marginals.length; i += 1) {
+    assert.ok(marginals[i] < marginals[i - 1], `${marginals}`);
+  }
+  assert.ok(marginals[marginals.length - 1] < 0.02);
+});
+
+test('citation recall falls as precision rises with the threshold', () => {
+  const sweep = sweepThreshold();
+  close(groundingAt(-Infinity).citationRecall, 1);
+  for (let i = 1; i < sweep.length; i += 1) {
+    assert.ok(sweep[i].citationRecall <= sweep[i - 1].citationRecall + 1e-12);
+    assert.ok(sweep[i].citationPrecision >= sweep[i - 1].citationPrecision - 1e-12);
+  }
+  const mid = groundingAt(0.5);
+  assert.ok(mid.citationPrecision > 0.8 && mid.citationRecall > 0.9);
+  const strict = groundingAt(2);
+  assert.ok(strict.citationPrecision > 0.95 && strict.citationRecall < 0.65);
+});
+
+test('a pool shallower than k cannot fill the context', () => {
+  assert.equal(evaluatePipeline({ depth: 5, k: 20 }).contextTokens, 5 * 180);
+  assert.equal(evaluatePipeline({ depth: 50, k: 8 }).contextTokens, 8 * 180);
+});
+
+test('buildClaims honours its size argument', () => {
+  assert.equal(buildClaims(600).length, 600);
+  assert.equal(buildClaims(50).length, 50);
+  assert.equal(buildClaims(600).length, 600);
 });

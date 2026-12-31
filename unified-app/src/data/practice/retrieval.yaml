@@ -304,44 +304,53 @@ rag-vector-indexing:
         learned: "0.95 is a common target. Test it again after you add many new vectors."
 rag-reranking-grounding:
   recall:
-    - ["What does a reranker do?", "It reads question and passage together and sorts the candidates again."]
-    - ["Why not use it for the whole collection?", "It is far too slow. A fast search must narrow things down first."]
-    - ["What does a cross-encoder see that a vector does not?", "How the words of the question relate to those of the passage."]
-    - ["What is rank fusion?", "Merging several result lists by their ranks."]
-    - ["What does grounded mean?", "Every statement is supported by a source."]
-    - ["How do you check it?", "Compare each sentence with its cited passage, by a second model and by samples."]
-    - ["Is a citation proof?", "No. It may exist and not support the sentence."]
-    - ["What can a reranker not repair?", "A passage that the search did not find."]
+    - ["What does a reranker do?", "It reads question and passage together and reorders the candidate pool the first stage retrieved."]
+    - ["Why not rerank the whole collection?", "A cross-encoder scores each pair jointly, so cost grows with every document; a cheap first stage must narrow the pool first."]
+    - ["What caps final recall no matter the reranker?", "Candidate recall: relevant documents the first stage missed are not in the pool and cannot be promoted back."]
+    - ["Why deepen the pool, and what does it cost?", "A deeper pool raises the recall ceiling, but cross-encoder latency grows linearly and final-recall gains saturate, so marginal gain per millisecond falls."]
+    - ["Can a deeper pool make results worse?", "Yes, with a weak reranker: more candidates mean more chances for noise to outscore relevance, so nDCG can fall as the ceiling rises."]
+    - ["Why fuse BM25 with vector search?", "Exact-term documents are weak in embedding space and strong lexically, paraphrases the reverse; fusion raises the candidate ceiling above either list alone."]
+    - ["Why does RRF use ranks, not scores?", "BM25 and cosine scores share no scale; reciprocal ranks merge the lists without normalising either score distribution."]
+    - ["When does fusion hurt?", "When one list is much weaker: equal-weight fusion dilutes the strong list, and fusing with a noise list drops the ceiling below the good retriever alone."]
+    - ["What does MMR trade, and what breaks it?", "It trades relevance for diversity via a similarity penalty; if lambda is too low relative to the two terms' scales, it picks merely-different documents and nDCG collapses."]
+    - ["Is a cross-encoder score a probability?", "No. Sigmoid of the logit is badly miscalibrated against the low pool base rate; calibrate on labelled data before thresholding it."]
+    - ["Citation precision versus citation recall?", "Precision is the share of answered claims the citation truly supports; recall is the share of supported claims that survive the verifier threshold."]
+    - ["What does raising the verifier threshold do?", "It buys citation precision with abstentions and lost citation recall; the right point depends on the cost of a wrong claim against no answer."]
   path:
-    - ask: What does a reranker do better than vector search?
-      pick: It reads the question and the passage together
+    - ask: What does a cross-encoder reranker do better than vector search?
+      pick: It reads the question and passage together, so it can see negation and entity mismatch
       not:
-        - ['It searches the whole collection at once', 'It is far too slow for that.']
-        - ['It rewrites the passages', 'It only puts them in order.']
-      why: Vector search compares two separate summaries. A reranker sees how the words relate.
-    - ask: Reranking takes {t} ms per passage in batches of {b} that run at once. How long do {n} passages take in ms, if a batch takes as long as one passage?
-      with: { t: [20, 40], b: [10, 16], n: [50, 100] }
-      answer: ceil(n / b) * t
-      traps: { n * t: 'Passages in a batch run at the same time.' }
-      steps: ['Batches: {n} ÷ {b}, rounded up, = {= ceil(n/b)}.', 'Each takes {t} ms.', '{= ceil(n/b)*t} ms.']
-    - ask: Rank fusion with the usual constant of 60 scores a passage by its rank in each list. A is first in one list and missing in the other. B is at rank {a} in both. How many times as many points does B get?
-      with: { a: [5, 10, 40] }
-      answer: 122 / (60 + a)
-      digits: 2
-      traps: { 61 / (60 + a): 'B collects points in both lists.' }
-      steps: ['A: 1 ÷ 61 = {= 1/61}.', 'B: 2 ÷ {= 60+a} = {= 2/(60+a)}.', '{= 122/(60+a)} times. Agreement between the lists beats one first place.']
-    - ask: The answer has a source link, but the source does not say that. What check is missing?
-      pick: Whether the source supports the sentence
+        - ['It searches the whole collection in one pass, so nothing relevant can be missed', 'It is far too slow per document for that; it only reorders a retrieved pool.']
+        - ['It embeds question and passage separately, so their vectors can be compared cheaply', 'That is the bi-encoder first stage. The cross-encoder reads the pair jointly.']
+        - ['It rewrites weak passages into clearer ones, so the generator can use them safely', 'It only scores and reorders; the text reaching the generator is unchanged.']
+      why: Joint reading is exactly what lets it reject hard negatives that share vocabulary but answer a different question.
+    - ask: 'The pool holds 6 of 14 relevant documents and the context holds 8 chunks. A perfect reranker orders the pool. What is the best possible final recall?'
+      pick: 6 of 14, because the reranker can only show relevant documents the pool already contains
       not:
-        - ['Whether the link opens', 'It opens and still does not support the claim.']
-        - ['Whether the answer sounds sure of itself', 'Wrong answers can sound very sure.']
-      why: Citations need checking claim by claim.
-    - ask: The right passage is never among the 50 candidates. Will a better reranker help?
-      pick: 'No, it can only sort what was found'
+        - ['8 of 14, because the context has room for eight relevant documents in total', 'Room is not supply: only 6 relevant documents are in the pool to show.']
+        - ['14 of 14, because a perfect reranker finds every relevant document eventually', 'Perfect ordering of the pool is not search; the 8 missing documents are never seen.']
+        - ['6 of 8, because recall is measured against the chunks that reach the generator', 'Recall is measured against all relevant documents, not against the context size.']
+      why: Final recall is capped by candidate recall and by context size, whichever binds first. Fix the pool, not the ordering.
+    - ask: 'A verifier answers {a} claims. Of those, {s} are truly supported by their citation, and {t} claims in total were supportable. What is the citation precision, as a percentage?'
+      with: { a: [80, 60, 100, 48], s: [72, 45, 90, 36], t: [90, 50, 120, 60] }
+      answer: s / a * 100
+      digits: 1
+      traps: { 's / t * 100': 'That is citation recall: supported claims kept over all supportable claims. Precision divides by what shipped.', '(a - s) / a * 100': 'That is the unsupported share among answered claims, the complement of precision.' }
+      steps: ['Precision looks only at answered claims: {s} supported out of {a} answered.', '{s} ÷ {a} = {= s / a * 100}%.', 'The {t} supportable claims belong in the recall denominator instead.']
+    - ask: 'You fuse your strong vector search with a new keyword list at equal weight, same pool depth, and the candidate ceiling drops below vector search alone. What is the likely cause?'
+      pick: The keyword list is much weaker, so equal-weight fusion dilutes the strong ranking
       not:
-        - ['Yes, it will move the passage to the top', 'It never sees it.']
-        - ['Yes, if it reads all of the passages twice', 'The passage still is not there.']
-      why: Fix the first search, for example with keyword search or better chunks.
+        - ['Fusion always lowers recall, because ranks throw away the score information', 'With two decent lists fusion raised the ceiling above either alone; ranks are not the problem here.']
+        - ['The pool is too shallow, so the fused list has no room for both rankings', 'Depth was unchanged and the single list did better at the same depth.']
+        - ['The reranker got worse, because fused candidates confuse the cross-encoder', 'The ceiling is measured before reranking; the pool itself got worse.']
+      why: Fusion is not free insurance. A weak second retriever needs a small weight, a better list, or none.
+    - ask: 'Raising the verifier threshold lifts citation precision from 85% to 96%, but answered claims fall from 64% to 34% and citation recall from 95% to 58%. For a medical dosage assistant, which setting is defensible?'
+      pick: The stricter one, if abstaining routes to a human; a wrong supported-looking claim costs far more than no answer
+      not:
+        - ['The looser one, because citation recall near 95% means almost every answer is correct', 'Recall counts supported claims kept, not correctness of what ships; 15% of answered claims were unsupported.']
+        - ['The stricter one, because 96% precision means the remaining answers need no human review at all', 'Precision is measured against the cited chunk, and 4% unsupported remains; it does not remove review.']
+        - ['Either, because precision and coverage always trade at the same rate in every deployment', 'The trade rate depends on the verifier and claim mix; the choice depends on the cost of each error.']
+      why: Coverage against accuracy is a cost decision, not a metric to maximise. Name what an abstention triggers before picking the threshold.
   build:
     title: Fuse two searches and check the quote
     task: 'Combine the two ranked lists of ids with reciprocal rank fusion, using the usual constant of 60 and ranks from 1. Go through the passages from best to worst and return the first id whose text contains the quote (ignore case and repeated spaces), or null.'
@@ -390,7 +399,7 @@ rag-reranking-grounding:
         hint: "One right source does not excuse a wrong one."
         learned: "Checking every citation passes vacuously when there are none. That is why the length must be checked as well."
       - title: "Does the source say so?"
-        task: "Return the share of the different words of the claim that occur in the passage. Compare in lower case, and split at everything that is not a letter or a digit."
+        task: "Return the share of the different words of the claim that occur in the passage, or 0 for a claim with no words. Compare in lower case, and split at everything that is not a letter or a digit."
         fn: "supportShare(claim, passage)"
         example: [["The lamp costs 40 euros","Price list: the lamp, 40 euros"], 0.8]
         more: [["It is waterproof","The lamp costs 40 euros"]]
@@ -398,6 +407,7 @@ rag-reranking-grounding:
           const words = (text) => [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean))];
           const source = new Set(words(passage));
           const claimed = words(claim);
+          if (!claimed.length) return 0;
           return claimed.filter((word) => source.has(word)).length / claimed.length;
         hint: "Clean both texts in the same way."
         learned: "A crude check, but it catches bold inventions. A second model can judge the finer cases."

@@ -73,6 +73,17 @@ export function buildCorpus() {
         zCe: gauss(rng),
       });
     }
+    // Observable document embeddings for MMR similarity: subtopic centroid
+    // plus noise, hard negatives sharing a vocabulary direction. Drawn from
+    // a separate stream so the scorer noise above is unchanged. MMR must
+    // never read the planted sub/hard labels directly.
+    const embRng = mulberry32(999 + q);
+    for (const doc of docs) {
+      const emb = Array.from({ length: 8 }, () => 0.45 * gauss(embRng));
+      if (doc.sub >= 0) emb[doc.sub] += 2;
+      else if (doc.hard) emb[6] += 1.6;
+      doc.emb = emb;
+    }
     queries.push(docs);
   }
   corpusCache = queries;
@@ -124,8 +135,21 @@ export function rrfOrder(scored, keyA, keyB, constant = 60) {
   );
 }
 
-// Maximal marginal relevance over the candidate pool. Similarity is 0.9 for
-// same-subtopic relevant docs (near-duplicates), 0.7 between hard negatives.
+export function cosineSim(a, b) {
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  return dot / Math.sqrt(na * nb);
+}
+
+// Maximal marginal relevance over the candidate pool. Similarity is the
+// cosine between observable document embeddings (near-duplicates of one
+// subtopic land close together); it never reads the planted labels.
 export function mmrSelect(candidates, k, lambda) {
   const pool = [...candidates];
   const selected = [];
@@ -136,7 +160,7 @@ export function mmrSelect(candidates, k, lambda) {
     for (const doc of pool) {
       if (selected.includes(doc)) continue;
       const sim = selected.length
-        ? Math.max(...selected.map((s) => (doc.sub >= 0 && doc.sub === s.sub ? 0.9 : doc.hard && s.hard ? 0.7 : 0.05)))
+        ? Math.max(...selected.map((s) => cosineSim(doc.emb, s.emb)))
         : 0;
       const score = lambda * sigmoid(doc.ce / 1.5) - (1 - lambda) * sim;
       if (score > bestScore) {
@@ -149,6 +173,21 @@ export function mmrSelect(candidates, k, lambda) {
   return selected;
 }
 
+// Equal-weight fusion of z-normalised scores. Normalisation is over the
+// whole toy corpus per query (in production, over the retrieved lists);
+// without it the two score scales are not comparable at all.
+export function zScoreFusionOrder(scored, keyA, keyB, weightA = 0.5) {
+  const stats = (key) => {
+    const mu = scored.reduce((sum, d) => sum + d[key], 0) / scored.length;
+    const sd = Math.sqrt(scored.reduce((sum, d) => sum + (d[key] - mu) ** 2, 0) / scored.length);
+    return [mu, sd];
+  };
+  const [muA, sdA] = stats(keyA);
+  const [muB, sdB] = stats(keyB);
+  const fused = (d) => weightA * ((d[keyA] - muA) / sdA) + (1 - weightA) * ((d[keyB] - muB) / sdB);
+  return [...scored].sort((a, b) => fused(b) - fused(a));
+}
+
 let preparedCache = null;
 function prepare(quality) {
   if (preparedCache && preparedCache.quality === quality) return preparedCache.rows;
@@ -157,7 +196,12 @@ function prepare(quality) {
     return {
       scored,
       byBi: [...scored].sort((a, b) => b.bi - a.bi),
+      byBm: [...scored].sort((a, b) => b.bm - a.bm),
       rrf: rrfOrder(scored, 'bi', 'bm'),
+      scoreFusion: zScoreFusionOrder(scored, 'bi', 'bm'),
+      // Ablation: RRF of the bi-encoder with a pure-noise second list.
+      // Equal-weight fusion with a useless list dilutes the good one.
+      rrfNoise: rrfOrder(scored, 'bi', 'zBm'),
     };
   });
   preparedCache = { quality, rows };
@@ -173,20 +217,30 @@ export function evaluatePipeline({ depth = 50, k = 8, quality = 0.55, lambda = 0
   const rows = prepare(quality);
   const agg = {
     ceiling: 0,
+    bmCeiling: 0,
     rrfCeiling: 0,
+    scoreFusionCeiling: 0,
+    rrfNoiseCeiling: 0,
     hardInPool: 0,
     first: emptyAgg(),
     rerank: emptyAgg(),
+    bmRerank: emptyAgg(),
     rrfRerank: emptyAgg(),
+    scoreFusionRerank: emptyAgg(),
+    rrfNoiseRerank: emptyAgg(),
     oracle: emptyAgg(),
     mmr: emptyAgg(),
   };
-  for (const { scored, byBi, rrf } of rows) {
+  for (const { scored, byBi, byBm, rrf, scoreFusion, rrfNoise } of rows) {
     const ideal = idealDcgFor(scored, k);
     const pool = byBi.slice(0, depth);
     const rrfPool = rrf.slice(0, depth);
-    agg.ceiling += pool.filter((d) => d.grade > 0).length / REL / QUERIES;
-    agg.rrfCeiling += rrfPool.filter((d) => d.grade > 0).length / REL / QUERIES;
+    const ceilingOf = (order) => order.slice(0, depth).filter((d) => d.grade > 0).length / REL / QUERIES;
+    agg.ceiling += ceilingOf(byBi);
+    agg.bmCeiling += ceilingOf(byBm);
+    agg.rrfCeiling += ceilingOf(rrf);
+    agg.scoreFusionCeiling += ceilingOf(scoreFusion);
+    agg.rrfNoiseCeiling += ceilingOf(rrfNoise);
     agg.hardInPool += pool.filter((d) => d.hard).length / depth / QUERIES;
     const add = (name, ranked) => {
       const m = rankingMetrics(ranked, k, ideal);
@@ -194,17 +248,21 @@ export function evaluatePipeline({ depth = 50, k = 8, quality = 0.55, lambda = 0
     };
     add('first', byBi);
     add('rerank', [...pool].sort((a, b) => b.ce - a.ce));
+    add('bmRerank', [...byBm.slice(0, depth)].sort((a, b) => b.ce - a.ce));
     add('rrfRerank', [...rrfPool].sort((a, b) => b.ce - a.ce));
+    add('scoreFusionRerank', [...scoreFusion.slice(0, depth)].sort((a, b) => b.ce - a.ce));
+    add('rrfNoiseRerank', [...rrfNoise.slice(0, depth)].sort((a, b) => b.ce - a.ce));
     add('oracle', [...pool].sort((a, b) => b.grade - a.grade || b.ce - a.ce));
     add('mmr', mmrSelect(pool, k, lambda));
   }
   agg.latencyMs = FIRST_STAGE_MS + depth * CROSS_MS_PER_DOC;
-  agg.contextTokens = k * TOKENS_PER_CHUNK;
+  // A pool shallower than k cannot fill the context.
+  agg.contextTokens = Math.min(k, depth) * TOKENS_PER_CHUNK;
   return agg;
 }
 
 export function sweepDepth({ k = 8, quality = 0.55 } = {}) {
-  return [5, 10, 20, 50, 100, 200].map((depth) => {
+  const rows = [5, 10, 20, 50, 100, 200].map((depth) => {
     const r = evaluatePipeline({ depth, k, quality });
     return {
       depth,
@@ -216,6 +274,13 @@ export function sweepDepth({ k = 8, quality = 0.55 } = {}) {
       latencyMs: r.latencyMs,
     };
   });
+  // Marginal final-recall gain bought per extra 100 ms of latency.
+  return rows.map((row, i) => ({
+    ...row,
+    marginalRecallPer100Ms: i === 0
+      ? null
+      : ((row.recall - rows[i - 1].recall) / (row.latencyMs - rows[i - 1].latencyMs)) * 100,
+  }));
 }
 
 // Cross-encoder scores are logits, not probabilities. Bin candidates by
@@ -289,7 +354,7 @@ export const CLAIM_MIX = [
 
 let claimsCache = null;
 export function buildClaims(n = 600) {
-  if (claimsCache) return claimsCache;
+  if (claimsCache && claimsCache.n === n) return claimsCache.claims;
   const rng = mulberry32(777);
   const claims = [];
   for (let i = 0; i < n; i += 1) {
@@ -305,7 +370,7 @@ export function buildClaims(n = 600) {
     }
     claims.push({ label: kind.label, verifier: kind.mean + gauss(rng) });
   }
-  claimsCache = claims;
+  claimsCache = { n, claims };
   return claims;
 }
 
@@ -313,11 +378,15 @@ export function groundingAt(threshold) {
   const claims = buildClaims();
   const answered = claims.filter((c) => c.verifier >= threshold);
   const supported = answered.filter((c) => c.label === 'supported').length;
+  const totalSupported = claims.filter((c) => c.label === 'supported').length;
   return {
     answeredShare: answered.length / claims.length,
     abstainShare: 1 - answered.length / claims.length,
     // Among answered claims, how many the citation actually supports.
     citationPrecision: answered.length ? supported / answered.length : null,
+    // Of all truly supported claims, how many survive the threshold.
+    // Only fully supported counts: partial and contradicted are unsupported.
+    citationRecall: totalSupported ? supported / totalSupported : null,
     unsupportedShare: answered.length ? 1 - supported / answered.length : null,
     // With no verifier at all, every claim ships with its citation.
     naiveCitationPrecision: claims.filter((c) => c.label === 'supported').length / claims.length,
