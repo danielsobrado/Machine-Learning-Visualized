@@ -1586,6 +1586,113 @@ difference-in-differences:
           return estimate - slopeGap * distance - 1.96 * se;
         hint: "The trend penalty compounds over the distance; the uncertainty margin is the usual two-sided one."
         learned: "Sensitivity bounds replace the pretest verdict: state how large a slope gap the conclusion survives."
+regression-discontinuity-synthetic-control:
+  recall:
+    - ["What does sharp regression discontinuity estimate?", "The treatment effect at the cutoff: the limit of expected outcomes approaching from above minus the limit from below. It is local to units near the threshold and says nothing about far-away units without extrapolation assumptions."]
+    - ["Why is bandwidth a bias-variance dial in RD?", "Narrow windows use few points near the cutoff so variance is high (sd 0.50 at h=0.05 here); wide windows let curvature leak into the intercept gap (bias -0.34 at h=1.0). Replication RMSE is U-shaped, best near h=0.5 on this toy."]
+    - ["Why do high-degree global polynomials fail at the cutoff?", "Far-away points steer the fit and the polynomial oscillates at the boundary where the estimand lives. Degree 6 here had RMSE 0.35 using every point, worse than local linear at h=0.35 with RMSE 0.18."]
+    - ["How does sorting at the cutoff show up, and what does it do?", "Density bunches just above the threshold (bin-count ratio 1.06 clean to 2.45 manipulated here) and covariates jump. Selected sorters bias the naive estimate, +0.40 here, because smoothness of potential outcomes is broken."]
+    - ["What does donut RD buy and what does it cost?", "Excluding a ring around the cutoff wider than the sorting window cuts bias from +0.40 to -0.11 here, at sd 0.41 instead of 0.30 plus extrapolation of the local lines across the hole. It needs the sorting width known or bounded."]
+    - ["Why are synthetic-control weights constrained to the simplex?", "Non-negative weights summing to one make the synthetic an interpolation of real donors, never an extrapolation with cancelling negative weights. The price is a pre-fit floor when the treated unit sits outside the donor convex hull."]
+    - ["How does placebo inference work in synthetic control?", "Each donor is pretend-treated and fitted from the remaining donors; the treated post/pre RMSPE ratio is ranked among placebo ratios. Here ratio 16.2 against a largest placebo 2.68 gives rank 1 of 20, p=0.05."]
+    - ["Why is p=0.05 a floor with 19 donors, not a triumph?", "Rank p-values are granular: the smallest attainable value is 1/(donors+1). With 19 donors that is 0.05 however large the effect; the pool size caps the evidence before data arrive."]
+    - ["What do hull failure and donor contamination each do?", "Outside the hull, pre-RMSPE floors (0.447 vs 0.199 here) and the gap biases to 4.07 against truth 3.10, announcing itself. Contamination of the heaviest donor shrinks the gap by weight times effect (3.17 to 2.37) with pre-fit untouched, announcing nothing."]
+  path:
+    - ask: A scholarship is awarded at an exam score of 60 and outcomes jump at 60. Which effect does sharp RD estimate?
+      pick: 'The effect for students scoring near the 60 cutoff'
+      not:
+        - ['The average effect across all students who sat the exam', 'RD is local: smoothness identifies the jump only at the threshold. Far-from-cutoff students need extrapolation assumptions the design does not supply.']
+        - ['The effect on students who would score 60 without studying', 'The running variable is the observed score; the estimand conditions on scoring at the cutoff, not on a latent no-effort score.']
+      why: 'Sharp RD estimates E[Y(1)-Y(0) | x=0] at the cutoff. Locality is the estimand, and reporting it as an ATE overstates what the design bought.'
+    - ask: In local-linear RD, why does widening the bandwidth eventually hurt even as standard errors shrink?
+      pick: 'Curvature far from the cutoff leaks into the intercept gap'
+      not:
+        - ['Wider windows include treated units with larger true effects', 'The planted effect here is constant; the bias comes from the mean curving harder above the cutoff than below, which a wide line fit misreads as jump.']
+        - ['Triangular weights stop summing to one in wide windows', 'Weights are normalised inside the fit at any bandwidth. The failure is approximation error, not weight arithmetic.']
+      why: 'Bias grows with h squared times the curvature gap while sd falls with points in window: bias -0.34 at h=1.0 against sd 0.12 here. Precision around the wrong number is the trap.'
+    - ask: 'A synthetic-control study has {j} donors and the treated post/pre RMSPE ratio ranks {r} among the treated unit and all placebos, largest first. What is the rank p-value?'
+      with: { j: [19, 12, 9, 29], r: [1, 2, 1, 3] }
+      answer: r / (j + 1)
+      digits: 3
+      traps: { 'r / j': 'That forgets the treated unit itself in the ranking; the denominator counts donors plus the treated unit.', '1 / (j + 1)': 'That is the floor when the treated unit ranks first; a lower rank gives a larger p-value.' }
+      steps: ['The ranking contains the {j} placebo donors plus the treated unit itself.', 'Rank {r} out of {= j + 1} units is the share at least as extreme as treated.', 'Rank p-value: {= r / (j + 1)}.']
+      why: 'With 19 donors and rank 1 this is 0.05, the granularity floor. A reported p below 1/(donors+1) is arithmetic fiction, however large the gap.'
+    - ask: 'Density bunches just above an RD cutoff, covariates jump there too, and the outcome estimate is large and precise at wide bandwidth. What is the sound diagnosis?'
+      pick: 'Sorting broke smoothness; precision is measuring selection'
+      not:
+        - ['The effect is real because density and covariates confirm it', 'Bunching and covariate jumps are the manipulation alarm: units just above the cutoff are selected, so the jump mixes effect with who sorted.']
+        - ['The bandwidth is too narrow to average out the bunching', 'Widening dilutes but does not remove selection near the cutoff, and adds curvature bias; here naive bias was +0.40 at h=0.2 under sorting.']
+      why: 'Check density and balance first. A donut wider than the sorting window cut bias to -0.11 here at higher sd; that price, or a redesigned running variable, belongs in the report.'
+    - ask: 'One region adopts a policy, 19 clean donor regions have long pre-periods, and the treated region sits inside their range. Which design earns the headline?'
+      pick: 'Synthetic control, pre-fit and placebo rank reported'
+      not:
+        - ['Difference-in-differences on the donor average, pretrends flat', 'The plain average ignores that donors differ in level and loading; the simplex blend matches the pre-path (pre-RMSPE 0.199 here) and flat pretrends are weak evidence anyway.']
+        - ['Regression discontinuity on the adoption date as running variable', 'Time is not a running variable with units either side of a cutoff; a before-after jump confounds every concurrent shock with the policy.']
+      why: 'Match the design to the assignment structure: one treated aggregate plus a clean donor pool is synthetic control, with pre-RMSPE, placebo rank and its 1/20 floor beside the gap, and donors screened for contamination.'
+  build:
+    title: Choose the quasi-experiment that survives its diagnostic
+    task: 'rows holds candidate designs with estimate, sensitivity (largest bias the diagnostic allows), se and diagnosticPass. Among designs whose diagnostic passes, return the index with the best worst-case lower bound, estimate minus sensitivity minus 1.96 standard errors, first index winning ties, or null when none passes.'
+    fn: chooseQuasiDesign(rows)
+    example: [[[{ estimate: 2.4, sensitivity: 0.4, se: 0.1, diagnosticPass: false }, { estimate: 1.9, sensitivity: 0.1, se: 0.2, diagnosticPass: true }]], 1]
+    more: [[[{ estimate: 3, sensitivity: 0.1, se: 0.1, diagnosticPass: true }, { estimate: 2, sensitivity: 0, se: 0.1, diagnosticPass: true }]], [[{ estimate: 2, sensitivity: 0.1, se: 0.1, diagnosticPass: false }]]]
+    hints: ['A failed diagnostic disqualifies a design however precise its estimate looks.', 'Compare worst cases among the survivors, not headline estimates.']
+    solution: |
+      let best = null;
+      let bestScore = -Infinity;
+      rows.forEach((row, index) => {
+        if (!row.diagnosticPass) return;
+        const score = row.estimate - row.sensitivity - 1.96 * row.se;
+        if (score > bestScore) { bestScore = score; best = index; }
+      });
+      return best;
+  drills:
+    warmups:
+      quasi-rd-jump:
+        task: "left and right hold fitted outcome limits approaching a cutoff from below and above. Return the sharp RD jump estimate."
+        hint: "The estimand is a difference of limits at the cutoff, above minus below."
+      quasi-density-ratio:
+        task: "below and above hold unit counts in equal bins just below and just above a cutoff. Return the density ratio, or null when the below count is zero."
+        hint: "Bunching above the cutoff pushes the ratio above one; an empty below bin makes it undefined, not zero."
+      quasi-synthetic-gap:
+        task: "treated holds the treated unit outcome path, donors an array of donor paths and weights their synthetic-control weights. Return the gap path, treated minus blend, period by period."
+        hint: "Blend the donors with the weights first, then subtract period by period."
+      quasi-placebo-p:
+        task: "treatedRatio is the treated post/pre RMSPE ratio and placeboRatios the donor placebo ratios. Return the rank p-value counting the treated unit itself."
+        hint: "Count placebos at least as extreme as treated, add the treated unit, and divide by donors plus one."
+    steps:
+      - title: "Rank p-value with its floor"
+        task: "treatedRatio is the treated post/pre RMSPE ratio and placeboRatios the donor placebo ratios. Return an object with rank (1 is largest) and pValue, counting the treated unit itself in the denominator."
+        fn: "placeboRank(treatedRatio, placeboRatios)"
+        example: [[16.2, [2.68, 2.15, 1.84]], { rank: 1, pValue: 0.25 }]
+        more: [[1.5, [2.68, 2.15, 1.84]], [3, []]]
+        solution: |
+          const rank = 1 + placeboRatios.filter((r) => r >= treatedRatio).length;
+          return { rank, pValue: rank / (placeboRatios.length + 1) };
+        hint: "The treated unit is one of the ranked units; that plus-one is the granularity floor."
+        learned: "With 19 donors rank 1 gives p=0.05 and nothing smaller is attainable, however large the ratio."
+      - title: "The p-value that forgets the treated unit"
+        task: "placeboP should return the rank p-value counting the treated unit itself. It currently divides by the donor count only, so p can read below the attainable floor. Find and fix the bug."
+        fn: "placeboP(treatedRatio, placeboRatios)"
+        example: [[16.2, [2.68, 2.15]], 0.3333333333333333]
+        more: [[1, [2, 3]], [5, [1]]]
+        broken: |
+          const rank = 1 + placeboRatios.filter((r) => r >= treatedRatio).length;
+          return rank / placeboRatios.length;
+        solution: |
+          const rank = 1 + placeboRatios.filter((r) => r >= treatedRatio).length;
+          return rank / (placeboRatios.length + 1);
+        hint: "How many units are being ranked, and is the treated unit one of them?"
+        learned: "Dividing by donors only manufactures p-values below 1/(donors+1), the floor the pool size imposes."
+      - title: "Contamination shrink from weight and effect"
+        task: "gap is a synthetic-control mean gap, weight the fitted weight on a donor that received share of the same effect, and effect the mean planted effect. Return the gap after contamination."
+        fn: "contaminatedGap(gap, weight, share, effect)"
+        example: [[3.17, 0.256, 1, 3.1], 2.3764]
+        more: [[3.17, 0.256, 0, 3.1], [2, 0.5, 0.5, 2]]
+        solution: |
+          return gap - weight * share * effect;
+        hint: "The synthetic rises by the contaminated donor weight times the leaked effect; pre-fit never sees it."
+        learned: "Full contamination of the heaviest donor here shrank the gap 3.17 to 2.37, exactly weight times effect, with no diagnostic in the fit."
+
 survival-analysis:
   recall:
     - ["What is right-censoring?", "The event is known not to have happened before the censoring time and is unobserved after it, so the subject contributes risk-set time exactly while watched."]

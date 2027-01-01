@@ -334,6 +334,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'treatment-effects': { source: 'exp', groups: ['Difference in means'] },
   'propensity-scores': { source: 'exp', groups: ['Propensity score weighting'] },
   'difference-in-differences': { source: 'exp', groups: ['Difference-in-differences step'] },
+  'regression-discontinuity-synthetic-control': { source: 'exp', groups: ['RD and synthetic control step'] },
   'survival-analysis': { source: 'exp', groups: ['Survival step'] },
   'sequential-testing-peeking': { source: 'exp', groups: ['A/B test z-statistic'] },
   'confounding-simpsons-paradox': { source: 'exp', groups: ['DAG adjustment-set checks'] },

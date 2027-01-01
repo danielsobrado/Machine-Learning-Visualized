@@ -400,6 +400,7 @@ export const categories = [
       { id: 'treatment-effects', name: 'Treatment Effects: Assignment Is Not Take-Up', icon: Users, description: 'ATE, ATT, CATE and LATE priced exactly: selection bias, noncompliance, per-protocol traps and exclusion violations' },
       { id: 'propensity-scores', name: 'Propensity Scores: Overlap Is the Estimand', icon: Scale, description: 'Extreme weights, per-arm ESS, trimming and overlap estimands, matching calipers and doubly robust bias priced exactly' },
       { id: 'difference-in-differences', name: 'Difference-in-Differences: Parallel Trends Is the Estimand', icon: TrendingUp, description: 'Planted ATT priced exactly: trend-violation bias, pretrend-test low power, anticipation and composition contamination, staggered TWFE negative weights and few-cluster inference' },
+      { id: 'regression-discontinuity-synthetic-control', name: 'Regression Discontinuity & Synthetic Control: The Jump Is Local, the Donor Is a Blend', icon: TrendingUp, description: 'Planted jump 2 and planted donor blend priced exactly: bandwidth bias-variance U-curve, global-polynomial boundary variance, sorting density ratio 1.06 to 2.45 with donut repair priced, simplex weights, placebo rank p=0.05 floor with 19 donors, convex-hull pre-fit floor and donor contamination shrinking the gap by weight times effect' },
     ],
   },
   {
@@ -615,6 +616,7 @@ export const curriculumTracks = [
       'treatment-effects',
       'propensity-scores',
       'difference-in-differences',
+      'regression-discontinuity-synthetic-control',
       'classification-metrics',
       'calibration',
       'data-leakage-deep-dive',
@@ -1463,6 +1465,19 @@ const CURRICULUM_OVERRIDES = {
       'Cluster inference at the assignment level and handle few clusters honestly',
     ],
     commonMisconception: 'Flat pretrends prove parallel trends, and TWFE always estimates an ATT; here a bias worth 45% of the ATT passes the pretest most of the time, and TWFE flips sign while every effect is positive.',
+  },
+  'regression-discontinuity-synthetic-control': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['difference-in-differences', 'treatment-effects', 'causal-graphs-dags'],
+    learningObjectives: [
+      'State the sharp RD estimand as a local effect at the cutoff and price bandwidth bias against variance',
+      'Diagnose sorting at the cutoff from density bunching and price the donut repair',
+      'Fit synthetic-control weights on the simplex from pre-periods only and read the pre-fit as identification evidence',
+      'Run placebo permutation inference and state its granularity floor from the donor count',
+      'Recognise convex-hull failure and donor contamination, and screen donors as identification work',
+    ],
+    commonMisconception: 'A precise wide-bandwidth or global-polynomial RD estimate and a tiny synthetic-control p-value are strong evidence: here widening h to 1.0 biases the jump by -0.34 while sd falls, degree-6 global RMSE 0.35 loses to local linear using a third of the data, and with 19 donors p=0.05 is the smallest rank p-value attainable however large the gap.',
   },
   'time-series-forecasting-track': {
     difficulty: 'intermediate',
@@ -2878,7 +2893,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   tree: ['tree-ensembles', 'moe', 'frontier-moe-systems', 'bloom-filter'],
   dag: [
     'confounding-simpsons-paradox', 'causal-graphs-dags', 'causal-discovery', 'treatment-effects',
-    'propensity-scores', 'difference-in-differences', 'ab-testing-foundations', 'power-sample-size',
+    'propensity-scores', 'difference-in-differences', 'regression-discontinuity-synthetic-control', 'ab-testing-foundations', 'power-sample-size',
     'sequential-testing-peeking', 'cuped-variance-reduction',
   ],
   'neural-network': [

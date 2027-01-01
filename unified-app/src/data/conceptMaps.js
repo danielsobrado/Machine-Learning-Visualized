@@ -38391,6 +38391,86 @@ CONCEPT_MAPS['multi-agent-games'] = makeTargetedConceptMap('multi-agent-games', 
   ],
 });
 
+
+CONCEPT_MAPS['regression-discontinuity-synthetic-control'] = makeTargetedConceptMap('regression-discontinuity-synthetic-control', {
+  short: 'Sharp RD reads the outcome jump at an assignment cutoff; synthetic control blends untreated donors on the simplex to reproduce a treated unit pre-treatment path. Planted jump 2, planted mean effect 3.10, both priced against ground truth.',
+  intuition: 'Build the counterfactual nearby -- just across the cutoff, or from donors who moved like the treated unit -- and check it exactly where it is built.',
+  formula: 'tau_RD = lim above E[Y|x] - lim below E[Y|x] at x=0; SC weights minimise pre-period error subject to w>=0, sum w=1; gap = treated - blend',
+  why: 'Threshold rules and single treated aggregates are where randomisation is absent but assignment structure remains; these designs narrow the untestable claim to smoothness at a point or a pre-period fit.',
+  trap: 'Wide-bandwidth precision biased -0.34 at h=1.0, sorting density ratio 2.45, and placebo p=0.05 that is the floor with 19 donors, not strong evidence.',
+  practice: 'Predict the donut price and the smallest placebo p-value for a given donor count before touching the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('regression-discontinuity-synthetic-control', 'did-prereq', 'Counterfactual trends first', 'difference-in-differences', {
+      short: 'DiD builds the counterfactual from a control trend; RD builds it across a cutoff and synthetic control from a weighted donor blend, each with its own checkable claim.',
+      intuition: 'Same question, three places to hide the assumption: trend, smoothness, pre-fit.',
+      trap: 'Treating flat pretrends, density continuity or pre-fit as proof rather than partial diagnostics.',
+      practice: 'Name where each design checks its counterfactual.',
+    }),
+    linkedSimpleNode('regression-discontinuity-synthetic-control', 'estimand-prereq', 'Which effect is delivered', 'treatment-effects', {
+      short: 'Sharp RD delivers a local effect at the cutoff, fuzzy RD a complier effect at the cutoff, synthetic control the treated unit effect path; none is an ATE.',
+      intuition: 'Locality is the estimand, not a nuisance to apologise for.',
+      trap: 'Extrapolating a cutoff jump to units far from the threshold without extra assumptions.',
+      practice: 'State the population each estimate describes.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('regression-discontinuity-synthetic-control', 'bandwidth-mechanism', 'Bandwidth trades bias for variance', {
+      short: 'Local-linear replication RMSE is U-shaped: 0.50 at h=0.05 (sd 0.50), 0.18 near h=0.5, 0.36 at h=1.0 where curvature asymmetry biases the jump -0.34. Global degree-6 polynomial RMSE 0.35 using every point.',
+      intuition: 'Points far from the cutoff are bought with smoothness; boundary fits are variance-hungry.',
+      formula: 'bias ~ h^2 x curvature gap; sd falls with points in window',
+      trap: 'Choosing the bandwidth or polynomial degree that gives the prettiest significance.',
+      practice: 'Report half and double bandwidth beside the headline.',
+    }),
+    simpleNode('regression-discontinuity-synthetic-control', 'simplex-mechanism', 'Simplex weights interpolate, never extrapolate', {
+      short: 'Weights w>=0 summing to 1 fitted on 24 pre-periods: pre-RMSPE 0.199 and gap 3.17 vs planted 3.10 inside the hull; outside the hull pre-RMSPE floors at 0.447 and the gap reads 4.07.',
+      intuition: 'The synthetic is a stunt double cast from real donors; if no casting matches, the counterfactual does not exist in the pool.',
+      formula: 'min pre-period squared error over the simplex; gap_t = Y_t - sum_j w_j Y_jt',
+      trap: 'Reading fitted weights as recovered truth, or fitting donors on post-period data.',
+      practice: 'Judge pre-fit and gap stability, not weight recovery.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('regression-discontinuity-synthetic-control', 'placebo-intuition', 'Placebo rank has a granularity floor', {
+      short: 'Treated post/pre RMSPE ratio 16.2 against largest placebo 2.68 gives rank 1 of 20 and p=0.05, which is also the smallest p 19 donors can produce.',
+      intuition: 'Permutation evidence is capped by pool size before any data arrive.',
+      trap: 'Quoting p below 1/(donors+1), or ranking raw post gaps instead of ratios.',
+      practice: 'State the floor beside every placebo p-value.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('regression-discontinuity-synthetic-control', 'density-code', 'Density ratio is the sorting alarm', {
+      short: 'Counts in 0.05 bins either side of the cutoff: ratio 1.06 clean, 2.45 when 35% of near-cutoff units sort above it carrying unobserved quality; naive bias +0.40, donut bias -0.11 at sd 0.41 vs 0.30.',
+      intuition: 'Bunching just above the threshold is manipulation made visible before outcomes are even read.',
+      code: 'ratio = count(0 <= x < bin) / count(-bin <= x < 0)',
+      trap: 'Running RD on a manipulated running variable because the outcome jump looks clean.',
+      practice: 'Check density and covariate balance at the cutoff first.',
+    }),
+  ],
+  traps: [
+    simpleNode('regression-discontinuity-synthetic-control', 'contamination-trap', 'Contaminated donors shrink the gap silently', {
+      short: 'Giving the heaviest fitted donor (weight 0.256) the same post effect shrinks the gap 3.17 to 2.37, exactly weight times effect, with pre-fit and weights untouched.',
+      intuition: 'Spillover into the donor pool raises the counterfactual with the treated unit.',
+      trap: 'Treating donor screening as data cleaning instead of identification.',
+      practice: 'Exclude donors plausibly exposed to treatment or spillovers, and say so.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('regression-discontinuity-synthetic-control', 'propensity-link', 'Overlap is locality in covariate space', 'propensity-scores', {
+      short: 'Propensity trimming changes the estimand the way bandwidth and donut choices do: every design pays for locality with a narrower population.',
+      intuition: 'Cutoff, hull and overlap are one requirement wearing three geometries.',
+      trap: 'Trimming or widening silently and keeping the original estimand label.',
+      practice: 'Name the population after every locality choice.',
+    }),
+    linkedSimpleNode('regression-discontinuity-synthetic-control', 'dag-link', 'Assignment structure is a graph claim', 'causal-graphs-dags', {
+      short: 'Smoothness at the cutoff and donor exogeneity are assumptions about what else moves with assignment; the graph says which covariates should balance.',
+      intuition: 'Diagnostics check the observable implications of the assignment story.',
+      trap: 'Adjusting for post-treatment covariates that the design already handles.',
+      practice: 'List covariates that must be smooth or balanced, then check them.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

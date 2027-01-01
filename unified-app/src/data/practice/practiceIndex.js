@@ -86,7 +86,7 @@ export const PRACTICE_FILES = Object.freeze({
       'model-debugging', 'model-interpretability', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',
       'ml-security-robustness-track', 'ab-testing-foundations', 'power-sample-size', 'sequential-testing-peeking',
       'cuped-variance-reduction', 'confounding-simpsons-paradox', 'causal-graphs-dags', 'causal-discovery', 'treatment-effects',
-      'propensity-scores', 'difference-in-differences', 'survival-analysis',
+      'propensity-scores', 'difference-in-differences', 'regression-discontinuity-synthetic-control', 'survival-analysis',
     ],
   },
   transformers: {

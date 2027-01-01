@@ -386,4 +386,21 @@ export const EXTRA_CASES = Object.freeze({
     [[[[0.5, 0.5]], [2]], [0.5, 0.5]],
   ],
 
+  'regression-discontinuity-synthetic-control--quasi-rd-jump': [
+    [[1, 3], 2],
+    [[2.5, 2.5], 0],
+  ],
+  'regression-discontinuity-synthetic-control--quasi-density-ratio': [
+    [[20, 19], 0.95],
+    [[0, 5], null],
+  ],
+  'regression-discontinuity-synthetic-control--quasi-synthetic-gap': [
+    [[[10, 12], [[8, 9], [12, 13]], [0.5, 0.5]], [0, 1]],
+    [[[5, 7], [[5, 5]], [1]], [0, 2]],
+  ],
+  'regression-discontinuity-synthetic-control--quasi-placebo-p': [
+    [[16.2, [2.68, 2.15, 1.84]], 0.25],
+    [[3, []], 1],
+  ],
+
 });

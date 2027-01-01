@@ -188,6 +188,7 @@ const animationRegistry = {
   'treatment-effects': lazy(() => import('./treatment-effects')),
   'propensity-scores': lazy(() => import('./propensity-scores')),
   'difference-in-differences': lazy(() => import('./difference-in-differences')),
+  'regression-discontinuity-synthetic-control': lazy(() => import('./regression-discontinuity-synthetic-control')),
   'maximum-likelihood-estimation': lazy(() => import('./maximum-likelihood-estimation')),
   'survival-analysis': lazy(() => import('./survival-analysis')),
   'loss-functions-likelihoods': lazy(() => import('./loss-functions-likelihoods')),

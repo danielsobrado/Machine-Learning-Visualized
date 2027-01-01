@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'cutoff-vs-donor-vs-trend-counterfactuals',
+    lessonIds: ['regression-discontinuity-synthetic-control', 'difference-in-differences', 'propensity-scores'],
+    title: 'Cutoff vs donor blend vs trend: where the counterfactual is checked',
+    left: 'RD checks smoothness at one point: density ratio 1.06 clean vs 2.45 under sorting, bandwidth RMSE U-shaped (0.50 at h=0.05, 0.18 near h=0.5, 0.36 at h=1.0). Synthetic control checks a pre-period fit: pre-RMSPE 0.199 inside the hull vs 0.447 outside it, placebo rank p floored at 1/20 with 19 donors',
+    right: 'DiD checks pretrends, which are low-powered evidence for parallel trends, and propensity methods check overlap in covariate space; each design moves the untestable claim to a different, partly inspectable place',
+    leftSummary: 'Report the diagnostic beside the headline: density ratio and bandwidth sensitivity for RD, pre-RMSPE, placebo rank and donor screening for synthetic control.',
+    rightSummary: 'Flat pretrends and covariate balance are the same genre of partial check; none of them proves the counterfactual, each bounds a different failure.',
+    commonMistake: 'Quoting precision the design cannot support: a wide-bandwidth RD estimate biased -0.34, or a synthetic-control p-value below the 1/(donors+1) floor.',
+    diagnostic: 'Ask where the counterfactual was checked, what the diagnostic read, and what estimand locality the design actually delivers.',
+    glossaryTerms: [],
+  },
+  {
     id: 'average-vs-last-iterate-vs-population',
     lessonIds: ['multi-agent-games', 'gans', 'rl-exploration'],
     title: 'Average vs last iterate vs population: what self-play actually converges',

@@ -1715,6 +1715,7 @@ test('experimentation and causal ML promotes the full causal roadmap into active
     'treatment-effects',
     'propensity-scores',
     'difference-in-differences',
+    'regression-discontinuity-synthetic-control',
     'classification-metrics',
     'calibration',
     'data-leakage-deep-dive',

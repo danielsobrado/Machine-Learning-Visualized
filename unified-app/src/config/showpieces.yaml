@@ -1652,3 +1652,14 @@ multi-agent-games:
     seed: 3
     aspect: 1.7
     seconds: 7
+regression-discontinuity-synthetic-control:
+  title: The jump is local, the donor is a blend
+  caption: "Two seeded planted toys from the lesson model. RD mode: 900 units around a cutoff with planted jump 2, local-linear fits inside the bandwidth; shipped stress sorts 35% of units just below the cutoff above it, bunching the density and biasing the naive estimate up while the donut readout prices the repair. Switch to synthetic control: a treated unit against its simplex-weighted donor blend over 36 periods, planted mean effect 3.10, where stress contaminates the heaviest donor and shrinks the gap with no pre-fit warning, and bandwidth sets the pre-fit window share. Placebo p=0.05 is the floor with 19 donors, not a triumph."
+  controls:
+    - { id: mode, type: choice, label: Design, value: rd, options: [{ id: rd, label: Regression discontinuity }, { id: sc, label: Synthetic control }] }
+    - { id: bandwidth, type: range, label: Bandwidth / pre-fit share, min: 0.05, max: 1, step: 0.01, value: 0.2, digits: 2 }
+    - { id: stress, type: range, label: Sorting / contamination stress, min: 0, max: 0.8, step: 0.05, value: 0.35, digits: 2 }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 7

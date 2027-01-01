@@ -47,6 +47,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['tsne-umap'],
   ['model-based-rl-mcts'],
   ['difference-in-differences'],
+  ['regression-discontinuity-synthetic-control'],
   ['kalman-filter'],
   ['hidden-markov-models'],
   ['particle-filters'],

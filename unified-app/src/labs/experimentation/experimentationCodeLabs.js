@@ -1694,4 +1694,117 @@ return results;`,
     hints: ['Log-scale coefficients exponentiate back to multiplicative effects.'],
     explanation: 'Reading beta as a percentage or adding it to one misstates every Cox result; the interval exponentiates the same way.',
   },
+  {
+    id: 'quasi-rd-jump',
+    stepLabel: '80.1',
+    group: 'RD and synthetic control step',
+    title: 'Sharp RD jump from fitted limits',
+    description: 'left and right hold fitted outcome limits approaching a cutoff from below and above. Return the sharp RD jump estimate.',
+    concept: 'The estimand is a difference of limits at the cutoff, local to units near the threshold.',
+    objective: 'Subtract the below limit from the above limit.',
+    difficulty: 'warmup',
+    starterCode: `function rdJump(left, right) {
+  // TODO: the jump is not the treated-side level.
+  return right;
+}`,
+    solution: `function rdJump(left, right) {
+  return right - left;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('planted jump', rdJump(1, 3), 2);
+check('no jump', rdJump(2.5, 2.5), 0);
+check('negative jump', rdJump(4, 3.5), -0.5);
+return results;`,
+    hints: ['Both limits are evaluated at the same cutoff point.', 'Above minus below, in that order.'],
+    explanation: 'Reading the treated-side level as the effect credits the whole baseline to treatment; only the discontinuity at the cutoff is identified.',
+  },
+  {
+    id: 'quasi-density-ratio',
+    stepLabel: '80.2',
+    group: 'RD and synthetic control step',
+    title: 'Density ratio at the cutoff',
+    description: 'below and above hold unit counts in equal bins just below and just above a cutoff. Return the density ratio, or null when the below count is zero.',
+    concept: 'Bunching above the cutoff is sorting made visible; an empty below bin makes the ratio undefined.',
+    objective: 'Divide above by below, guarding the empty-bin case honestly.',
+    difficulty: 'warmup',
+    starterCode: `function densityRatio(below, above) {
+  // TODO: an empty below bin is undefined, not zero.
+  return above / below;
+}`,
+    solution: `function densityRatio(below, above) {
+  if (below === 0) return null;
+  return above / below;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = expected === null ? actual === null : Math.abs(actual - expected) < 1e-9;
+  results.push({ name, actual, expected, passed });
+}
+check('clean', densityRatio(20, 19), 0.95);
+check('bunched', densityRatio(13, 27), 27 / 13);
+check('empty below', densityRatio(0, 5), null);
+return results;`,
+    hints: ['Ratio near one is continuity; well above one is bunching.', 'Return null rather than Infinity when below is zero.'],
+    explanation: 'Manipulated replications averaged ratio 2.45 against 1.06 clean; the diagnostic fires before outcomes are read.',
+  },
+  {
+    id: 'quasi-synthetic-gap',
+    stepLabel: '80.3',
+    group: 'RD and synthetic control step',
+    title: 'Synthetic-control gap path',
+    description: 'treated holds the treated unit outcome path, donors an array of donor paths and weights their synthetic-control weights. Return the gap path, treated minus blend, period by period.',
+    concept: 'The synthetic is a weighted blend of donors; the gap path is the effect estimate over time.',
+    objective: 'Blend donors with the weights, then subtract from treated each period.',
+    difficulty: 'core',
+    starterCode: `function syntheticGap(treated, donors, weights) {
+  // TODO: blend the donors before subtracting.
+  return treated.map((y) => y);
+}`,
+    solution: `function syntheticGap(treated, donors, weights) {
+  return treated.map((y, t) => y - donors.reduce((sum, donor, j) => sum + weights[j] * donor[t], 0));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = actual.length === expected.length
+    && actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9);
+  results.push({ name, actual, expected, passed });
+}
+check('blend', syntheticGap([10, 12], [[8, 9], [12, 13]], [0.5, 0.5]), [0, 1]);
+check('single donor', syntheticGap([5, 7], [[5, 5]], [1]), [0, 2]);
+check('weighted', syntheticGap([9], [[10], [6]], [0.25, 0.75]), [2]);
+return results;`,
+    hints: ['Weights belong to donors, periods index inside each donor path.', 'Pre-period gaps near zero are the fit; post gaps are the estimate.'],
+    explanation: 'Weights are fitted on pre-periods only; applying them post-treatment is what makes the gap a counterfactual contrast.',
+  },
+  {
+    id: 'quasi-placebo-p',
+    stepLabel: '80.4',
+    group: 'RD and synthetic control step',
+    title: 'Placebo rank p-value',
+    description: 'treatedRatio is the treated post/pre RMSPE ratio and placeboRatios the donor placebo ratios. Return the rank p-value counting the treated unit itself.',
+    concept: 'Permutation evidence is granular: the floor is 1/(donors+1).',
+    objective: 'Count placebos at least as extreme, add the treated unit, divide by donors plus one.',
+    difficulty: 'core',
+    starterCode: `function placeboP(treatedRatio, placeboRatios) {
+  // TODO: the treated unit is one of the ranked units.
+  return 1 / placeboRatios.length;
+}`,
+    solution: `function placeboP(treatedRatio, placeboRatios) {
+  const rank = 1 + placeboRatios.filter((r) => r >= treatedRatio).length;
+  return rank / (placeboRatios.length + 1);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('rank one floor', placeboP(16.2, [2.68, 2.15, 1.84]), 0.25);
+check('mid rank', placeboP(2, [2.68, 2.15, 1.84]), 0.75);
+check('no donors', placeboP(3, []), 1);
+return results;`,
+    hints: ['Rank 1 is largest; ties count as at least as extreme.', 'Denominator is donors plus the treated unit.'],
+    explanation: 'With 19 donors the floor is p=0.05 however large the gap; smaller reported values are arithmetic fiction.',
+  },
 ];
