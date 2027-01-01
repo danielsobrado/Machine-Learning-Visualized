@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'average-vs-last-iterate-vs-population',
+    lessonIds: ['multi-agent-games', 'gans', 'rl-exploration'],
+    title: 'Average vs last iterate vs population: what self-play actually converges',
+    left: 'In zero-sum self-play the time-average strategy converges to Nash (fictitious-play average exploitability 0.0012 and regret-matching average 0.0023 at 100,000 exact steps) while the last iterate cycles at exploitability up to 1; a population mixture is the same average made explicit, unexploitable when uniform over the pure cycle and 0.25 when skewed 2:1:1',
+    right: 'Single-agent exploration grades against a stationary optimum, and GAN training runs the same zero-sum dynamics in continuous form: simultaneous gradient descent-ascent on min_x max_y x*y spirals out by sqrt(1 + eta^2) per step, so its last iterate oscillates even when an averaged iterate is near the saddle',
+    leftSummary: 'Ship and grade the average or the population: exploitability against a best response is the scoreboard, because payoff against your own current policy is 0 by symmetry for every strategy, pure rock included.',
+    rightSummary: 'Exploration bonuses and GAN losses both assume a fixed target; once the target adapts, convergence claims must name which iterate -- average, last, or mixture -- they describe.',
+    commonMistake: 'Reporting the final checkpoint of a self-play or GAN run as converged because training loss or self-play win rate flattened, when the last iterate is the most exploitable object in the run.',
+    diagnostic: 'Ask for exploitability of the shipped policy against a held-out best response, and whether the shipped object is an average, a mixture, or a last iterate.',
+    glossaryTerms: [],
+  },
+  {
     id: 'dictionary-vs-circuit-vs-attribution',
     lessonIds: ['sparse-autoencoders', 'mech-interp-circuits', 'model-interpretability'],
     title: 'Dictionary vs circuit vs attribution: what each interpretability method can claim',

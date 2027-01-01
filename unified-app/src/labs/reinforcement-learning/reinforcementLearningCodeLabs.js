@@ -2869,4 +2869,124 @@ return results;`,
     hints: ['Add mass whose index is not demonstrated; demonstrated mass is what you subtract from one.'],
     explanation: 'BC spends 15.5% of steps off-support at T=50 on the toy; DAgger aggregation cuts that to 3.2% by labelling exactly those states.',
   },
+
+  {
+    id: 'games-best-response',
+    stepLabel: '94.1',
+    group: 'Multi-agent games step',
+    title: 'Best response to a mixed strategy',
+    description: "A is a payoff matrix (rows are your actions, columns the opponent's) and y the opponent's mixed strategy. Return the index of your best pure response, breaking ties toward the lowest index.",
+    concept: 'Against an adaptive opponent every lean has a priced counter; the best response is the row earning most against the opponent mix.',
+    objective: 'Price every row against the mix, then take the argmax.',
+    difficulty: 'warmup',
+    starterCode: `function bestResponseAction(A, y) {
+  // TODO: price each row against y, return the best row index.
+  return 0;
+}`,
+    solution: `function bestResponseAction(A, y) {
+  const values = A.map((row) => row.reduce((sum, a, j) => sum + a * y[j], 0));
+  return values.indexOf(Math.max(...values));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+const RPS = [[0, -1, 1], [1, 0, -1], [-1, 1, 0]];
+check('paper counters rock lean', bestResponseAction(RPS, [0.5, 0.3, 0.2]), 1);
+check('scissors counters paper lean', bestResponseAction(RPS, [0.2, 0.6, 0.2]), 2);
+check('uniform ties to first', bestResponseAction(RPS, [1 / 3, 1 / 3, 1 / 3]), 0);
+return results;`,
+    hints: ['Expected payoff of a row is its dot product with the opponent mix.', 'indexOf the maximum breaks ties toward the lowest index for free.'],
+    explanation: 'Against (0.5, 0.3, 0.2) paper earns 0.30 per round; against uniform every row earns 0, the Nash signature.',
+  },
+  {
+    id: 'games-exploitability',
+    stepLabel: '94.2',
+    group: 'Multi-agent games step',
+    title: 'Exploitability of one strategy',
+    description: 'A is a payoff matrix, s your mixed strategy and value the game value. Return how much a best-responding opponent wins per round against s, above the value.',
+    concept: 'Exploitability grades a strategy against its perfect counter, the measurement self-play win rate cannot give because self-payoff is 0 by symmetry.',
+    objective: 'Take the largest counter payoff against s, subtract the value.',
+    difficulty: 'warmup',
+    starterCode: `function exploitability(A, s, value) {
+  // TODO: best counter payoff against s, above value.
+  return 0;
+}`,
+    solution: `function exploitability(A, s, value) {
+  const values = A.map((row) => row.reduce((sum, a, j) => sum + a * s[j], 0));
+  return Math.max(...values) - value;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+const RPS = [[0, -1, 1], [1, 0, -1], [-1, 1, 0]];
+check('pure rock', exploitability(RPS, [1, 0, 0], 0), 1);
+check('rock lean', exploitability(RPS, [0.5, 0.3, 0.2], 0), 0.3);
+check('uniform Nash', exploitability(RPS, [1 / 3, 1 / 3, 1 / 3], 0), 0);
+return results;`,
+    hints: ['Price every pure counter against your mix before choosing the opponent move.', 'Subtract the game value once, after the maximum.'],
+    explanation: 'Anchors: pure strategies 1, 60/20/20 mixes 0.40, uniform 0. The fictitious-play average reaches 0.0012 while its last iterate stays 1.',
+  },
+  {
+    id: 'games-average-strategy',
+    stepLabel: '94.3',
+    group: 'Multi-agent games step',
+    title: 'Time-average strategy of a run',
+    description: 'strategies is an array of mixed strategies played over a self-play run. Return their time-average strategy, or null when the array is empty.',
+    concept: 'Convergence in fictitious play and regret matching is a property of the average strategy; the last iterate cycles at exploitability up to 1.',
+    objective: 'Average component by component, guarding the empty run.',
+    difficulty: 'core',
+    starterCode: `function averageStrategy(strategies) {
+  // TODO: component-wise mean, null when empty.
+  return strategies[0] ?? null;
+}`,
+    solution: `function averageStrategy(strategies) {
+  if (strategies.length === 0) return null;
+  return strategies[0].map((_, i) => strategies.reduce((sum, s) => sum + s[i], 0) / strategies.length);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = expected === null ? actual === null
+    : actual.length === expected.length && actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9);
+  results.push({ name, actual, expected, passed });
+}
+check('pure cycle averages to Nash', averageStrategy([[1, 0, 0], [0, 1, 0], [0, 0, 1]]), [1 / 3, 1 / 3, 1 / 3]);
+check('two mixes', averageStrategy([[0.6, 0.4], [0.2, 0.8]]), [0.4, 0.6]);
+check('empty run', averageStrategy([]), null);
+return results;`,
+    hints: ['Each component averages independently over the run.', 'An empty run returns null, not a zero strategy.'],
+    explanation: 'Averaging the pure cycle gives exactly uniform; averaging 100,000 fictitious-play iterates gives exploitability 0.0012.',
+  },
+  {
+    id: 'games-mixture',
+    stepLabel: '94.4',
+    group: 'Multi-agent games step',
+    title: 'Strategy a population mixture plays',
+    description: 'population is an array of mixed strategies and weights their population weights. Return the single mixed strategy the weighted population plays.',
+    concept: 'A population is a strategy: uniform weights over the pure cycle play Nash, skewed weights play a leaning mix an opponent can price.',
+    objective: 'Weight member probabilities and renormalise by total weight.',
+    difficulty: 'core',
+    starterCode: `function mixtureStrategy(population, weights) {
+  // TODO: weighted mean of member strategies.
+  return population[0];
+}`,
+    solution: `function mixtureStrategy(population, weights) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  return population[0].map((_, i) => population.reduce((sum, s, k) => sum + weights[k] * s[i], 0) / total);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = actual.length === expected.length
+    && actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9);
+  results.push({ name, actual, expected, passed });
+}
+const pure = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+check('uniform population is Nash', mixtureStrategy(pure, [1, 1, 1]), [1 / 3, 1 / 3, 1 / 3]);
+check('skewed population leans', mixtureStrategy(pure, [2, 1, 1]), [0.5, 0.25, 0.25]);
+check('single champion', mixtureStrategy(pure, [0, 1, 0]), [0, 1, 0]);
+return results;`,
+    hints: ['Weights need not sum to 1; divide by their total.', 'Zero weight removes a member exactly, which is latest-champion training.'],
+    explanation: 'The 2:1:1 mixture is (0.5, 0.25, 0.25) with exploitability 0.25; uniform weights are unexploitable.',
+  },
 ];

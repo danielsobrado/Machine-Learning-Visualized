@@ -1624,3 +1624,112 @@ imitation-learning:
           return 'healthy';
         hint: "The interventional gap is checked before occupancy, because a leaked feature can hide behind low off-support time."
         learned: "Signal cloning showed demo error 0.02 and shifted 0.90 (causal confusion), while plain BC showed off-support 0.155 at T=50 (covariate shift); the two failures need different fixes."
+multi-agent-games:
+  recall:
+    - ["What is a Nash equilibrium in a two-player zero-sum game?", "A pair of strategies neither player can improve by deviating alone. Rock-paper-scissors and matching pennies both have uniform Nash mixes with game value 0: against uniform every pure response earns exactly 0, so there is nothing to exploit."]
+    - ["How is exploitability defined here, and what are its anchor values?", "How much a best-responding opponent wins per round above the game value, max_i (A s)_i - value (NashConv/2 for a pair). Pure rock scores 1, the mix (0.5, 0.3, 0.2) scores 0.30 exploited by paper, uniform scores 0."]
+    - ["Why does self-play win rate measure nothing in rock-paper-scissors?", "Payoff of any strategy against itself is 0 by symmetry, pure rock included, while pure rock has exploitability 1. A league of one always reads 50%; grade against a held-out best response instead."]
+    - ["What does fictitious play converge, and what does it not?", "The average action frequency converges to uniform: exploitability 0.069 at 100 steps to 0.0012 at 100,000. The last iterate is always a pure action with exploitability exactly 1, cycling paper, scissors, rock in lengthening runs."]
+    - ["How does regret matching choose its strategy?", "In proportion to positive cumulative regret, uniform when none is positive. It is the engine inside CFR for poker. Its average exploitability decays 0.111 to 0.0023 over 100 to 100,000 steps while the last iterate cycles between 0.33 and 1."]
+    - ["Why can no Elo rating rank rock, paper and scissors?", "The pairwise verdicts cycle: rock beats scissors beats paper beats rock, each by 1. Any scalar total order contradicts one verdict. Report the pairwise matrix and exploitability when strategies counter each other."]
+    - ["What does a population buy that the latest champion does not?", "The uniform mixture of the three pure strategies is exactly Nash, exploitability 0; the latest champion alone is a pure strategy at exploitability 1 that the next counter beats. A skewed 2:1:1 mixture costs 0.25, so population weights are strategy choices."]
+    - ["Why does simultaneous gradient descent-ascent spiral on min_x max_y x*y?", "The update matrix [[1, -eta], [eta, 1]] rotates and scales the radius by sqrt(1 + eta^2) every step: at eta 0.1 the radius reaches 1.64 in 100 steps. Each player descends correctly; the pair cycles, which is the Dirac GAN in miniature."]
+    - ["What do you ship from a self-play run, and how do you grade it?", "The average strategy or the population mixture, graded by exploitability against a best response or held-out exploiter. On the toy that is 0.004-0.010 at 10,000 steps instead of the last iterate's 1."]
+  path:
+    - ask: Against an opponent who adapts to your habits in rock-paper-scissors, which kind of strategy can be optimal?
+      pick: 'A mixed strategy no counter can exploit'
+      not:
+        - ['The pure action with the best recent win rate', 'Every pure action is maximally exploitable: pure rock loses every round to paper, exploitability 1, whatever its recent win rate against scissors-heavy opponents.']
+        - ['A deterministic rotation through all three actions', 'A predictable rotation is a leaked schedule: an opponent who learns the pattern counters every step, which is worse than the uniform mix they cannot exploit at all.']
+      why: 'The Nash optimum is the uniform mix (1/3, 1/3, 1/3): every pure response earns exactly 0 against it. Randomisation is the strategy, not exploration noise.'
+    - ask: In fictitious play, why does the policy keep changing even as training succeeds?
+      pick: 'Best responses cycle while frequencies converge'
+      not:
+        - ['The learning rate is too high to settle down', 'Fictitious play has no learning rate; each step is an exact best response to empirical frequencies, and the cycle is structural, slowing as counts grow.']
+        - ['Exploration noise keeps injecting random actions', 'There is no sampling or noise: deterministic best responses to settling frequencies produce lengthening runs of paper, scissors, rock.']
+      why: 'Each best response overshoots the frequencies it corrects. Average exploitability falls 0.069 to 0.0012 over 100 to 100,000 steps while the last iterate, always pure, stays at exploitability 1.'
+    - ask: 'A rock-heavy strategy plays rock with probability a = {a} and splits the rest evenly between paper and scissors. What is its exploitability in rock-paper-scissors (value 0)?'
+      with: { a: [0.6, 0.8, 0.5, 0.7] }
+      answer: (3 * a - 1) / 2
+      digits: 2
+      traps: { 'a - 1 / 3': 'That is the lean above uniform, not what a counter wins: paper beats the rock share and loses to the scissors share, so both enter the payoff.', '1 - a': 'That is the total non-rock share; exploitability prices the best counter, paper, whose payoff nets wins against rock against losses to scissors.' }
+      steps: ['Write the strategy with paper and scissors shares from the even split.', 'Price each pure counter against it and take the largest payoff.', 'Exploitability: {= (3 * a - 1) / 2}.']
+      why: 'At a = 0.6 this is the population rock-heavy mix with exploitability 0.40; only a = 1/3 gives 0. Any lean is a priced leak.'
+    - ask: 'Your self-play agent wins 50% against its current checkpoint, and the latest policy plays pure paper. The team calls it converged. What is the diagnosis?'
+      pick: 'Self-grading hides a maximally exploitable iterate'
+      not:
+        - ['Converged: 50% against itself is the Nash signature', 'Payoff against itself is 0 by symmetry for every strategy, pure paper included, while scissors beats pure paper every round: exploitability 1.']
+        - ['Undertrained: run self-play longer at this setting', 'Longer runs improve the average, not the last iterate: fictitious play still ends on a pure action at exploitability 1 after 100,000 steps.']
+      why: 'Grade against a best response and ship the average or population: at 10,000 steps the averages score 0.004-0.010 exploitability where the last iterate scores 1.'
+    - ask: 'You can train against one opponent pool for a nontransitive game. Which pool earns it?'
+      pick: 'A weighted population including past counters'
+      not:
+        - ['Only the latest champion, the strongest opponent', 'The champion is a pure point in strategy space with exploitability 1; training only against it teaches its counter, which the previous champion then beats. The cycle is the failure.']
+        - ['Only opponents the current policy already beats', 'Beaten opponents give no gradient toward the counter-strategies that exploit you; prioritised sampling plays the opponents you lose to, not the ones you farm.']
+      why: 'The uniform mixture over the pure cycle is unexploitable and a skewed 2:1:1 mixture costs 0.25, so pool weights are strategy. Keep past counters, weight deliberately, add strategies that beat the current mixture.'
+  build:
+    title: Cheapest population design under exploitability budget
+    task: 'rows is an array of candidate opponent populations with members, exploitability and coverage measured against a held-out best response. Return the population with the fewest members among those with exploitability at or below maxExploitability and coverage at or above minCoverage, breaking ties toward lower exploitability, or null when none qualifies.'
+    fn: designPopulation(rows, maxExploitability, minCoverage)
+    example: [[[{ members: 1, exploitability: 1, coverage: 0.33 }, { members: 3, exploitability: 0, coverage: 1 }, { members: 7, exploitability: 0, coverage: 1 }], 0.05, 0.9], { members: 3, exploitability: 0, coverage: 1 }]
+    more: [[[{ members: 3, exploitability: 0.25, coverage: 1 }], 0.05, 0.9], [[{ members: 3, exploitability: 0.04, coverage: 0.95 }, { members: 3, exploitability: 0.01, coverage: 0.92 }], 0.05, 0.9]]
+    hints: ['Filter by both budgets first; the latest champion alone never qualifies on exploitability.', 'Ties on member count go to lower exploitability, so replace the best only on fewer members, or equal members with lower exploitability.']
+    solution: |
+      let best = null;
+      for (const row of rows) {
+        if (row.exploitability > maxExploitability || row.coverage < minCoverage) continue;
+        if (best === null || row.members < best.members
+          || (row.members === best.members && row.exploitability < best.exploitability)) best = row;
+      }
+      return best;
+  drills:
+    warmups:
+      games-best-response:
+        task: "A is a payoff matrix (rows are your actions, columns the opponent's) and y the opponent's mixed strategy. Return the index of your best pure response, breaking ties toward the lowest index."
+        hint: "Price every row against the opponent mix first; the best response is the row with the largest expected payoff."
+      games-exploitability:
+        task: "A is a payoff matrix, s your mixed strategy and value the game value. Return how much a best-responding opponent wins per round against s, above the value."
+        hint: "The opponent picks the counter that earns most against your mix; subtract the value only after taking that maximum."
+      games-average-strategy:
+        task: "strategies is an array of mixed strategies played over a self-play run. Return their time-average strategy, or null when the array is empty."
+        hint: "Average component by component; an empty run has no average policy to ship."
+      games-mixture:
+        task: "population is an array of mixed strategies and weights their population weights. Return the single mixed strategy the weighted population plays."
+        hint: "Weight each member's action probabilities and renormalise by the total weight; weights are strategy choices."
+    steps:
+      - title: "Best response with its price"
+        task: "A is a payoff matrix and y the opponent's mixed strategy. Return an object with the best pure response index as action and its expected payoff as value, breaking ties toward the lowest index."
+        fn: "bestResponse(A, y)"
+        example: [[[[0, -1, 1], [1, 0, -1], [-1, 1, 0]], [0.5, 0.3, 0.2]], { action: 1, value: 0.3 }]
+        more: [[[[0, -1, 1], [1, 0, -1], [-1, 1, 0]], [0.3333333333333333, 0.3333333333333333, 0.3333333333333333]], [[[1, -1], [-1, 1]], [0.7, 0.3]]]
+        solution: |
+          const values = A.map((row) => row.reduce((sum, a, j) => sum + a * y[j], 0));
+          const action = values.indexOf(Math.max(...values));
+          return { action, value: values[action] };
+        hint: "Price all rows against the mix before choosing; ties keep the earliest row."
+        learned: "Against (0.5, 0.3, 0.2) the best response is paper earning 0.30 per round; against uniform every response earns 0, which is the Nash signature."
+      - title: "The broken self-play grade"
+        task: "gradePolicy should return 'exploitable' when exploitability exceeds 0.05, else 'safe'. It currently grades by self-play payoff, so pure rock passes. Find and fix the bug."
+        fn: "gradePolicy(exploitability, selfPayoff)"
+        example: [[1, 0], 'exploitable']
+        more: [[0, 0], [0.3, 0]]
+        broken: |
+          if (selfPayoff < -0.05) return 'exploitable';
+          return 'safe';
+        solution: |
+          if (exploitability > 0.05) return 'exploitable';
+          return 'safe';
+        hint: "Self-play payoff is 0 by symmetry for every strategy; the grade must come from what a best response wins."
+        learned: "Pure rock has self-payoff 0 and exploitability 1. Any grader reading self-play win rate certifies the most exploitable policy in the population."
+      - title: "Price a population mixture"
+        task: "A is a payoff matrix, population an array of mixed strategies, weights their population weights and value the game value. Return the exploitability of the weighted population mixture."
+        fn: "mixtureExploitability(A, population, weights, value)"
+        example: [[[[0, -1, 1], [1, 0, -1], [-1, 1, 0]], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [1, 1, 1], 0], 0]
+        more: [[[[0, -1, 1], [1, 0, -1], [-1, 1, 0]], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [2, 1, 1], 0], [[[0, -1, 1], [1, 0, -1], [-1, 1, 0]], [[1, 0, 0]], [1], 0]]
+        solution: |
+          const total = weights.reduce((a, b) => a + b, 0);
+          const mix = population[0].map((_, i) => population.reduce((sum, s, k) => sum + weights[k] * s[i], 0) / total);
+          const values = A.map((row) => row.reduce((sum, a, j) => sum + a * mix[j], 0));
+          return Math.max(...values) - value;
+        hint: "Collapse the population to the one strategy it plays first, then price the best counter against that mixture."
+        learned: "Uniform weights over the pure cycle give exploitability 0; skewing to 2:1:1 gives 0.25. Population design is strategy design."

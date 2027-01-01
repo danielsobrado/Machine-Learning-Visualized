@@ -178,6 +178,7 @@ const EQUATION_OVERRIDES = {
   'learning-to-rank': '\\lambda_{ij}=-\\sigma(-(s_i-s_j))\\,|\\Delta\\text{NDCG}_{ij}|,\\quad \\text{IPS: } \\mathbb{E}[\\text{click}/\\theta(p)]=\\text{attractiveness}',
   'quantization-aware-training': 's=\\text{clip}/(2^{b-1}-1),\\quad \\hat{w}=s\\,\\mathrm{clamp}(\\mathrm{round}(w/s)),\\quad \\partial\\mathcal{L}/\\partial w=\\partial\\mathcal{L}/\\partial\\hat{w}\\;\\mathbf{1}[|w|\\le\\text{clip}]',
   'data-curation-synthetic-data': 'J=|A\\cap B|/|A\\cup B|,\\quad P(\\text{MinHash agree})=J,\\quad \\text{score}=c+(1-c)\\,\\text{skill},\\quad D_{\\text{eff}}=\\sum_e \\rho^e',
+  'multi-agent-games': 'x^TAy,\\quad \\text{exploitability}(s)=\\max_i(As)_i-v,\\quad \\bar\\pi_T=\\frac{1}{T}\\sum_t\\pi_t',
   'imitation-learning': '\\text{BC cost}=O(\\epsilon T^2),\\quad \\text{DAgger cost}=O(\\epsilon T),\\quad \\epsilon=\\mathbb{E}_{s\\sim\\pi^*}[\\mathbf{1}\\{\\hat\\pi(s)\\ne\\pi^*(s)\\}]',
   'masked-autoencoding': '\\mathcal{L}_{\\mathrm{MAE}}=\\frac{1}{|M|}\\sum_{i\\in M}\\|\\hat{x}_i-x_i\\|^2,\\quad p_{\\mathrm{teacher}}=\\mathrm{softmax}\\left(\\frac{z-c}{\\tau}\\right)',
   'detection-segmentation': '\\mathrm{IoU}=|A\\cap B|/|A\\cup B|,\\quad \\mathrm{PQ}=\\mathrm{SQ}\\cdot\\mathrm{RQ},\\quad \\mathrm{RQ}=\\frac{TP}{TP+0.5FP+0.5FN}',
@@ -473,6 +474,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag real data mixed back in from 0% to 20% and watch extinct categories return, then sweep the quality filter and price junk share against tail retention.',
     'Mistake to avoid: reporting token count, filter purity or a decontaminated score without the duplicate share, tail retention and residual overlap behind it.',
     'Check understanding by predicting contamination inflation for a weaker model, and why pure resampling collapses far slower than sharpened recursion.',
+  ),
+  'multi-agent-games': cardSet(
+    'Against an adaptive opponent the optimum is a mixed Nash strategy, graded by exploitability against a best response; self-play dynamics converge in their average while the last iterate cycles.',
+    'Think of rock-paper-scissors against someone watching your habits: any lean is a leak with a price, and only the uniform mix gives the watcher nothing.',
+    'Pure rock exploitability 1 with self-payoff 0; (0.5, 0.3, 0.2) exploitability 0.30; fictitious-play average 0.069 to 0.0012 over 100 to 100,000 steps with last iterate 1 throughout; regret-matching average 0.111 to 0.0023, last iterate cycling 0.33 to 1; uniform population mixture 0, skewed 2:1:1 mixture 0.25.',
+    'Drag the rock and paper shares and watch the best response price every lean, then switch the showpiece between fictitious play and regret matching.',
+    'Mistake to avoid: grading self-play by win rate against the current checkpoint, or shipping the last iterate of a run whose average converged.',
+    'Check understanding by predicting exploitability for (0.6, 0.2, 0.2) and for the uniform mixture of the three pure strategies, before touching the sliders.',
   ),
   'imitation-learning': cardSet(
     'Behavioral cloning trains on expert occupancy and deploys on learner occupancy; that covariate shift turns a small per-step error into horizon-compounding cost.',

@@ -38312,6 +38312,85 @@ CONCEPT_MAPS['sparse-autoencoders'] = makeTargetedConceptMap('sparse-autoencoder
   ],
 });
 
+CONCEPT_MAPS['multi-agent-games'] = makeTargetedConceptMap('multi-agent-games', {
+  short: 'Exact zero-sum games: Nash mixes, exploitability against a best response, fictitious play and regret matching converging in average while last iterates cycle, nontransitive populations.',
+  intuition: 'Any lean is a leak with a price; only the mix that gives a watcher nothing to exploit is safe, and only the average of self-play finds it.',
+  formula: 'payoff x^T A y; exploitability(s) = max_i (A s)_i - value; average strategy (1/T) sum_t pi_t',
+  why: 'Adaptive opponents break single-agent assumptions in self-play RL, GANs and league training; exploitability is the grade self-play win rate cannot give.',
+  trap: 'Pure rock wins 50% against itself with exploitability 1; the fictitious-play last iterate stays at 1 for 100,000 steps while its average reaches 0.0012.',
+  practice: 'Predict the best response and exploitability for a leaning mix before dragging the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('multi-agent-games', 'exploration-prereq', 'Stationary opponent first', 'rl-exploration', {
+      short: 'Bandit exploration grades against a fixed best arm; games replace the fixed arm with an opponent who best-responds to your habits.',
+      intuition: 'Regret against a fixed optimum becomes regret against a moving counter-strategy.',
+      trap: 'Importing epsilon-greedy intuition unchanged: randomisation in a game is the strategy, not exploration noise.',
+      practice: 'Name what the opponent can learn from your action frequencies.',
+    }),
+    linkedSimpleNode('multi-agent-games', 'foundations-prereq', 'Policies and expected return', 'rl-foundations', {
+      short: 'A mixed strategy is a policy over three actions; expected payoff x^T A y is the return both players fight over.',
+      intuition: 'The payoff matrix is a one-step MDP whose transition the opponent controls.',
+      trap: 'Searching for a pure optimal policy when the optimum is a distribution.',
+      practice: 'Price any pair of mixes from the matrix before simulating.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('multi-agent-games', 'fictitious-mechanism', 'Fictitious play averages, never settles', {
+      short: 'Best-responding to empirical frequencies cycles paper, scissors, rock in lengthening runs; average exploitability falls 0.069 to 0.0012 over 100 to 100,000 steps, last iterate stays exactly 1.',
+      intuition: 'Each correction overshoots by less as counts grow, so the cycle slows without stopping.',
+      formula: 'pi_t = best response to opponent frequency; ship (1/T) sum_t pi_t',
+      trap: 'Reading a still-changing policy as non-convergence, or the latest pure action as the learned strategy.',
+      practice: 'Report average and last-iterate exploitability side by side.',
+    }),
+    simpleNode('multi-agent-games', 'regret-mechanism', 'Regret matching buys the average', {
+      short: 'Playing proportional to positive cumulative regret (the CFR engine) decays average exploitability 0.111 to 0.0023 at 100,000 steps while the last iterate cycles between 0.33 and 1.',
+      intuition: 'No-regret learning guarantees the average, never the checkpoint.',
+      formula: 'pi_t(a) proportional to max(cumulative regret_a, 0)',
+      trap: 'Evaluating only the final checkpoint, or mistaking zero-regret stillness at Nash for a learner that never moved.',
+      practice: 'Keep the running average strategy as a first-class artefact.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('multi-agent-games', 'nontransitive-intuition', 'No best strategy, only a population', {
+      short: 'Rock beats scissors beats paper beats rock, so no scalar rating ranks the cycle; the uniform population mixture is unexploitable, a 2:1:1 mixture costs 0.25 per round, the latest champion alone is exploitability 1.',
+      intuition: 'Every champion is somebody else\'s prey; the population is the strategy.',
+      trap: 'Ranking countering strategies by one Elo number, or training only against the latest checkpoint.',
+      practice: 'Report the pairwise matrix and weight the population deliberately.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('multi-agent-games', 'exploitability-code', 'Exploitability is a max, not a match', {
+      short: 'Grade s by max_i (A s)_i - value: pure rock 1, (0.5, 0.3, 0.2) 0.30, uniform 0, matching-pennies 70/30 heads 0.40.',
+      intuition: 'Ask what the perfect counter wins, not what your twin wins.',
+      code: 'exploitability = max(rowPayoffs(A, s)) - value',
+      trap: 'Self-play win rate, which is 0 by symmetry for every strategy in rock-paper-scissors.',
+      practice: 'Hold out a best-response exploiter for evaluation.',
+    }),
+  ],
+  traps: [
+    simpleNode('multi-agent-games', 'last-iterate-trap', 'Converged run, exploitable checkpoint', {
+      short: 'Both self-play rules converge in average and cycle in last iterate; simultaneous GDA on the bilinear GAN game spirals out by sqrt(1 + eta^2) per step for the same reason.',
+      intuition: 'The dynamics orbit the saddle; averaging is what lands on it.',
+      trap: 'Shipping the final GAN or self-play checkpoint because the loss curve flattened.',
+      practice: 'Average iterates, add optimism, or keep the population -- and say which you shipped.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('multi-agent-games', 'gans-link', 'Generator against discriminator', 'gans', {
+      short: 'GAN training is zero-sum dynamics in continuous form; oscillation there is the rock-paper-scissors cycle with gradients.',
+      intuition: 'Two correct descents can still spiral when each target moves.',
+      trap: 'Tuning only the generator learning rate for a dynamics problem.',
+      practice: 'Check averaged weights before declaring divergence.',
+    }),
+    linkedSimpleNode('multi-agent-games', 'offline-link', 'The opponent who never moves', 'offline-rl', {
+      short: 'Offline RL is the opposite extreme: a fixed dataset opponent that cannot counter you, so extrapolation error replaces exploitability as the failure.',
+      intuition: 'Adaptive opponent, fixed opponent: the two ends of the same axis.',
+      trap: 'Applying population methods where the problem is coverage, or coverage fixes where the problem is a counter-strategy.',
+      practice: 'Name whether your evaluation opponent adapts before choosing the metric.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

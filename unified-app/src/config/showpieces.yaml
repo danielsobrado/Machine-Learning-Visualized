@@ -1643,3 +1643,12 @@ sparse-autoencoders:
     seed: 5
     aspect: 1.7
     seconds: 6
+multi-agent-games:
+  title: The average converges, the iterate cycles
+  caption: "Exact self-play on the rock-paper-scissors strategy simplex, imported from the lesson model with no sampling (fictitious play seeded with one past rock; regret matching from warm-start regrets with exact expected updates; playback log-scaled in steps). The gold average strategy spirals into the uniform Nash centre -- exploitability 0.010 at 10,000 steps for regret matching, 0.004 for fictitious play -- while the rose last iterate orbits the corners, pure and maximally exploitable at 1 under fictitious play and cycling between 0.33 and 1 under regret matching. Switch methods and watch the same spiral: convergence is a property of the average, not the checkpoint."
+  controls:
+    - { id: method, type: choice, label: Self-play rule, value: regret, options: [{ id: regret, label: Regret matching }, { id: fictitious, label: Fictitious play }] }
+  sim:
+    seed: 3
+    aspect: 1.7
+    seconds: 7

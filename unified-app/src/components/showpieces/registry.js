@@ -101,5 +101,6 @@ export const SHOWPIECE_SIMS = {
   'detection-segmentation': () => import('./sims/crowdNms.js'),
   'masked-autoencoding': () => import('./sims/maskedPatches.js'),
   'imitation-learning': () => import('./sims/daggerDrift.js'),
+  'multi-agent-games': () => import('./sims/strategySimplex.js'),
   'data-curation-synthetic-data': () => import('./sims/tailCollapse.js'),
 };
