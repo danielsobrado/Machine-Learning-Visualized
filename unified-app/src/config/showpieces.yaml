@@ -1616,3 +1616,12 @@ imitation-learning:
     seed: 20270101
     aspect: 1.7
     seconds: 6
+particle-filters:
+  title: Half the posterior can die by resampling drift
+  caption: "The lesson model's magnitude-sensor double well (real bootstrap filter, seed 39, same observations as the lesson page; gold trace is the planted truth the filter never sees): the exact posterior keeps half its mass in each well forever, but at the shipped 50 particles resampling drift drives one well extinct and the cloud ends confident in the wrong well. Over 40 seeds N = 50 loses a well in 25 runs and N = 200 in 4; drag particles up and watch both colours survive. Step reveal is playback, not a model process."
+  controls:
+    - { id: particles, type: range, label: Particles, min: 25, max: 1000, step: 25, value: 50, digits: 0 }
+  sim:
+    seed: 39
+    aspect: 1.7
+    seconds: 6

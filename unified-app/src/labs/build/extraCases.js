@@ -320,4 +320,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[0.2, 0.3, 0.5], [2]], 0.5],
     [[[0.5, 0.5], [0, 1]], 0],
   ],
+  'particle-filters--pf-normalize-weights': [
+    [[[1, 3]], [0.25, 0.75]],
+    [[[]], null],
+  ],
+  'particle-filters--pf-ess': [
+    [[[0.5, 0.5]], 2],
+    [[[]], null],
+  ],
+  'particle-filters--pf-mode-mass': [
+    [[[-1, 1], [1, 3]], 0.75],
+    [[[2, 3], [0.5, 0.5]], 1],
+  ],
+  'particle-filters--pf-offspring-expected': [
+    [[0.25, 100], { mean: 25, variance: 18.75 }],
+    [[0, 100], { mean: 0, variance: 0 }],
+  ],
 });

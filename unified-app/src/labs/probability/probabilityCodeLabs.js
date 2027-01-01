@@ -1557,4 +1557,122 @@ return results;`,
     hints: ['The sign tells the update direction: positive raises the weight, negative lowers it.'],
     explanation: 'In the lesson hero, B-PER to I-PER fires twice in gold and 1.903 times in expectation, so its weight rises; O to I-PER never fires in gold and is pushed down.',
   },
+  {
+    id: 'pf-normalize-weights',
+    stepLabel: '91.1',
+    group: 'Particle filter step',
+    title: 'Normalise weights, refuse the impossible',
+    description: 'Return the weights scaled to sum to one, or null when they sum to zero or the array is empty.',
+    concept: 'A zero total means the observation is impossible under the model; renormalising it into a uniform posterior fabricates certainty.',
+    objective: 'Guard the total before dividing.',
+    difficulty: 'warmup',
+    starterCode: `function normalizeWeights(weights) {
+  // TODO: scale to sum one, null when impossible.
+  return weights;
+}`,
+    solution: `function normalizeWeights(weights) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return null;
+  return weights.map((w) => w / total);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: JSON.stringify(actual) === JSON.stringify(expected) });
+}
+check('halves', normalizeWeights([2, 2]), [0.5, 0.5]);
+check('impossible', normalizeWeights([0, 0]), null);
+check('empty', normalizeWeights([]), null);
+return results;`,
+    hints: ['The guard comes before the division.', 'Empty and all-zero both have total zero.'],
+    explanation: 'Silent fallback to uniform weights hides a misspecified sensor; the lesson model throws on impossible observations for the same reason.',
+  },
+  {
+    id: 'pf-ess',
+    stepLabel: '91.2',
+    group: 'Particle filter step',
+    title: 'Effective sample size',
+    description: 'Return the effective sample size of a weight array, or null for an empty array or zero total.',
+    concept: 'ESS counts independent opinions: N for uniform weights, 1 when one particle owns the posterior.',
+    objective: 'Normalise, square, sum, invert.',
+    difficulty: 'warmup',
+    starterCode: `function effectiveSampleSize(weights) {
+  // TODO: reciprocal of summed squared normalised weights.
+  return weights.length;
+}`,
+    solution: `function effectiveSampleSize(weights) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return null;
+  const sumSquares = weights.reduce((a, w) => a + (w / total) ** 2, 0);
+  return 1 / sumSquares;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: expected === null ? actual === null : Math.abs(actual - expected) < 1e-9 });
+}
+check('uniform', effectiveSampleSize([0.25, 0.25, 0.25, 0.25]), 4);
+check('one owner', effectiveSampleSize([1, 0, 0]), 1);
+check('skewed', effectiveSampleSize([0.5, 0.25, 0.25]), 8 / 3);
+check('impossible', effectiveSampleSize([0, 0]), null);
+return results;`,
+    hints: ['Square after normalising, not before.', 'Uniform weights must return the count exactly.'],
+    explanation: 'ESS below N/2 triggers resampling; on the toy it collapses from 244 to about 1 in nine steps without it.',
+  },
+  {
+    id: 'pf-mode-mass',
+    stepLabel: '91.3',
+    group: 'Particle filter step',
+    title: 'Mode mass of a cloud',
+    description: 'particles and weights are parallel arrays. Return the total normalised weight of particles with positive value, or null when weights sum to zero.',
+    concept: 'Mode mass is the measurement that exposes drift: exact 0.5 against a cloud at 0.02 is a lost mode, however tight the cloud looks.',
+    objective: 'Sum the positive side, divide by total weight.',
+    difficulty: 'core',
+    starterCode: `function modeMass(particles, weights) {
+  // TODO: normalised weight on the positive side.
+  return 0.5;
+}`,
+    solution: `function modeMass(particles, weights) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return null;
+  let right = 0;
+  particles.forEach((x, i) => { if (x > 0) right += weights[i]; });
+  return right / total;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: expected === null ? actual === null : Math.abs(actual - expected) < 1e-9 });
+}
+check('balanced', modeMass([-2, 2], [0.5, 0.5]), 0.5);
+check('drifted', modeMass([-2, -1.9, 2], [0.49, 0.49, 0.02]), 0.02);
+check('impossible', modeMass([1], [0]), null);
+return results;`,
+    hints: ['Divide by total weight, not particle count.', 'Zero-valued particles belong to neither mode.'],
+    explanation: 'Report mode mass beside every point estimate; a 50/50 posterior summarised as one corridor is the defect.',
+  },
+  {
+    id: 'pf-offspring-expected',
+    stepLabel: '91.4',
+    group: 'Particle filter step',
+    title: 'Offspring mean and multinomial variance',
+    description: 'Return an object with mean and variance of the offspring count for a particle of the given weight when drawing n offspring multinomially.',
+    concept: 'Multinomial offspring are binomial: variance Nw(1-w) is noise systematic resampling removes almost entirely.',
+    objective: 'Binomial mean and variance in one object.',
+    difficulty: 'core',
+    starterCode: `function offspringStats(weight, n) {
+  // TODO: binomial mean and variance.
+  return { mean: 0, variance: 0 };
+}`,
+    solution: `function offspringStats(weight, n) {
+  return { mean: n * weight, variance: n * weight * (1 - weight) };
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual.mean - expected.mean) < 1e-9 && Math.abs(actual.variance - expected.variance) < 1e-9 });
+}
+check('half weight', offspringStats(0.5, 100), { mean: 50, variance: 25 });
+check('small weight', offspringStats(0.0625, 100), { mean: 6.25, variance: 5.859375 });
+check('certain', offspringStats(1, 100), { mean: 100, variance: 0 });
+return results;`,
+    hints: ['Variance carries the complementary probability.', 'A weight-one particle has no offspring uncertainty.'],
+    explanation: 'Measured multinomial variance 24.7 against theory 25 for w = 0.5; systematic resampling measured 0.0 on the same vector.',
+  },
 ];

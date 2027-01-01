@@ -413,6 +413,7 @@ export const categories = [
       { id: 'mcmc', name: 'MCMC: Acceptance Is Not Efficiency', icon: Shuffle, description: 'Seeded Metropolis, Gibbs and HMC on a known two-mode posterior: proposal scale, ESS, mode trapping, R-hat with dispersed starts, thinning and burn-in priced against grid truth' },
       { id: 'kalman-filter', name: 'Kalman Filter: The Gain Is a Variance Ratio', icon: Activity, description: 'Exact linear-Gaussian tracking against planted truth: Q/R misspecification priced by RMSE, band coverage and innovation whiteness, observation gaps, outlier pull and gate lockout, smoother margin as the price of causality' },
       { id: 'hidden-markov-models', name: 'Hidden Markov Models: The Best Path Is Not the Best Guess', icon: Workflow, description: 'Exact forward-backward, filtering and Viterbi against planted states: joint path vs per-step marginal disagreement, Baum-Welch label switching and symmetric trap, unidentifiable emissions, geometric dwell and forward underflow' },
+      { id: 'particle-filters', name: 'Particle Filters: Resampling Can Kill a Mode', icon: Workflow, description: 'Exact grid posterior referee for a magnitude-sensor double well: ESS degeneracy without resampling, mode loss in 25/40 seeds at N=50, systematic vs multinomial offspring variance, bootstrap vs auxiliary vs optimal proposal ESS 85/102/140, dimension curse particles for fixed ESS' },
       { id: 'conditional-random-fields', name: 'Conditional Random Fields: Score the Whole Sequence', icon: Workflow, description: 'Exact linear-chain CRF for BIO labelling: independent argmax invalid sequences, forward-backward partition and marginals verified by brute force, Viterbi vs marginal decoding, label bias vs MEMM and HMM, empirical-minus-expected training gradient' },
       { id: 'sampling-confidence-intervals', name: 'Confidence Intervals: Nominal Is a Claim', icon: BarChart3, description: 'Exact coverage of Wald, Wilson, Clopper-Pearson and bootstrap intervals, plus t versus z and conditional coverage' },
       { id: 'hypothesis-testing-intuition', name: 'Hypothesis Testing: Alpha Is a Budget', icon: Target, description: 'Effect size, variability and sample size, plus uniform null p-values, multiplicity, peeking and the winner curse' },
@@ -1083,6 +1084,19 @@ const CURRICULUM_OVERRIDES = {
       'Diagnose unidentifiable emissions, geometric dwell mismatch and forward underflow',
     ],
     commonMisconception: 'The Viterbi path gives the most likely state at each time: here it disagrees with the smoothed argmax at about 21% of positions and is less accurate per step, because joint and marginal decoding answer different questions.',
+  },
+  'particle-filters': {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['kalman-filter', 'hidden-markov-models', 'mcmc'],
+    learningObjectives: [
+      'Run predict/update on a weighted particle cloud and state what the weights represent',
+      'Measure weight degeneracy with ESS and price resampling against impoverishment',
+      'Diagnose mode loss by resampling drift against an exact posterior referee',
+      'Choose resampling scheme and proposal by measured offspring variance and ESS',
+      'Estimate the dimension bill: particles needed for fixed ESS as weighting dimension grows',
+    ],
+    commonMisconception: 'A tight particle cloud means the filter is certain: here the exact posterior stays 50/50 between wells while N = 50 loses a well entirely in 25 of 40 seeds, so the confident single answer is manufactured by resampling drift and is the wrong well half the time.',
   },
   'conditional-random-fields': {
     difficulty: 'intermediate',
@@ -2802,7 +2816,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'loss-functions-likelihoods', 'expected-value-variance', 'entropy',
     'cross-entropy', 'sampling-strategies', 'initialization',
   ],
-  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models', 'conditional-random-fields', 'in-context-learning'],
+  bayes: ['conditional-probability', 'bayes-rule-ml', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models', 'particle-filters', 'conditional-random-fields', 'in-context-learning'],
   'roc-pr': ['roc-pr-curves', 'anomaly-detection'],
   calibration: [
     'calibration', 'model-monitoring', 'model-fairness', 'uncertainty-estimation',

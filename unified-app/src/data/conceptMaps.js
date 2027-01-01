@@ -38074,6 +38074,85 @@ CONCEPT_MAPS['imitation-learning'] = makeTargetedConceptMap('imitation-learning'
   ],
 });
 
+CONCEPT_MAPS['particle-filters'] = makeTargetedConceptMap('particle-filters', {
+  short: 'Exact grid referee for a magnitude-sensor double well: ESS degeneracy, resampling drift and mode loss, proposal pricing, dimension curse.',
+  intuition: 'A crowd of guesses walks, fades by sensor fit, and clones its survivors; the crowd can forget a whole corridor the sensor never ruled out.',
+  formula: 'w_i proportional to w_i_prev * p(y | x_i); ESS = 1 / sum(w^2); resample below ESS N/2',
+  why: 'Nonlinear dynamics and multimodal posteriors break closed-form filtering; weighted samples fit any posterior whose weighting dimension stays small.',
+  trap: 'Exact posterior 50/50 between wells forever, yet N = 50 loses a well in 25/40 seeds: the tight cloud is drift, not certainty, and wrong half the time.',
+  practice: 'Predict mode loss and ESS before dragging particles or sensor sharpness.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('particle-filters', 'kalman-prereq', 'Exact when linear-Gaussian', 'kalman-filter', {
+      short: 'Kalman carries one Gaussian exactly; particles are what you pay when dynamics or sensor leave that family.',
+      intuition: 'If the posterior stays Gaussian, sampling it is pure loss.',
+      trap: 'Reaching for particles where the exact recursion fits.',
+      practice: 'Check linearity and Gaussianity before choosing the representation.',
+    }),
+    linkedSimpleNode('particle-filters', 'hmm-prereq', 'Exact over a finite state', 'hidden-markov-models', {
+      short: 'HMM forward filtering is this recursion with one weight per discrete state, computed exactly; particles sample a continuous state instead.',
+      intuition: 'Same predict/update, exact sum replaced by weighted samples.',
+      trap: 'Forgetting the discrete case never degenerates or loses a mode.',
+      practice: 'Name what the sample approximation buys over the exact sum.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('particle-filters', 'degeneracy-mechanism', 'Weights multiply, ESS dies', {
+      short: 'Without resampling ESS falls from 244 to about 1 by step 9 at N = 1000; resampling resets weights but keeps only about 85 unique of 200 and 7 founding ancestors by step 40.',
+      intuition: 'Importance sampling over a growing trajectory concentrates on one ancestor.',
+      formula: 'ESS = 1 / sum(w^2), between 1 and N',
+      trap: 'Resampling every step by default and accelerating impoverishment.',
+      practice: 'Resample adaptively on ESS, and report unique ancestors.',
+    }),
+    simpleNode('particle-filters', 'proposal-mechanism', 'Look before you move', {
+      short: 'Mean ESS at N = 200: bootstrap 85, auxiliary 102, exact optimal 140; worst-step ESS 19 against 67. Observation-aware proposals buy particles you never simulate.',
+      intuition: 'Proposing blind and weighting after wastes the cloud where the sensor forbids.',
+      formula: 'optimal: x ~ p(x | x_prev, y), weight p(y | x_prev)',
+      trap: 'Bootstrap with a precise sensor: most particles land at negligible likelihood.',
+      practice: 'Price proposals in ESS per unit compute, not particles alone.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('particle-filters', 'mode-loss-intuition', 'Drift manufactures certainty', {
+      short: 'Nothing prefers either well, so resampling noise decides: N = 50 extinct in 25/40 seeds, N = 200 in 4/40, exact posterior 50/50 throughout.',
+      intuition: 'Two equal corridors, one crowd: cloning noise eventually empties one.',
+      trap: 'Summarising a multimodal posterior by its mean or its surviving mode.',
+      practice: 'Report mode mass beside every point estimate.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('particle-filters', 'systematic-code', 'Systematic beats multinomial free', {
+      short: 'Offspring variance for w = 0.5 at 100 offspring: multinomial 24.7 (theory 25), systematic 0.0 -- exactly 50 every time, counts always within one of Nw.',
+      intuition: 'One offset, equally spaced points: unbiased with almost no added noise.',
+      code: 'count_i in {floor(N w_i), ceil(N w_i)} under systematic resampling',
+      trap: 'Shipping multinomial defaults that feed genetic drift.',
+      practice: 'Audit the resampling scheme before adding particles.',
+    }),
+  ],
+  traps: [
+    simpleNode('particle-filters', 'dimension-trap', 'The dimension bill is exponential', {
+      short: 'Particles for ESS = 200: 292 at d = 1, 4,347 at d = 8, about 122,000 at d = 32 in the independent-dimension experiment.',
+      intuition: 'Log-weight variance adds per dimension, so ESS fraction multiplies down.',
+      trap: 'Brute particle count for a high-dimensional weighting.',
+      practice: 'Rao-Blackwellise, temper, or resample locally; count weighting dimension first.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('particle-filters', 'mcmc-link', 'Same ESS arithmetic, static posterior', 'mcmc', {
+      short: 'MCMC ESS prices autocorrelation and mode trapping in a fixed posterior; particle ESS prices weight concentration along a trajectory.',
+      intuition: 'Both ask how many independent opinions the samples really carry.',
+      trap: 'Reading nominal sample count as information in either method.',
+      practice: 'Report ESS and mode coverage, never raw draws alone.',
+    }),
+    linkedSimpleNode('particle-filters', 'kalman-link', 'Marginalise what is exact', 'kalman-filter', {
+      short: 'Rao-Blackwellised filters sample only the nonlinear part and run a Kalman filter per particle for the linear-Gaussian part, cutting weighting dimension.',
+      intuition: 'Sample the hard dimensions, integrate the easy ones exactly.',
+      trap: 'Sampling dimensions an exact recursion could carry.',
+      practice: 'Split the state before sizing the cloud.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

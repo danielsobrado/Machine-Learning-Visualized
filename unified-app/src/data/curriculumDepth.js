@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'exact-recursion-vs-particles',
+    lessonIds: ['particle-filters', 'kalman-filter', 'hidden-markov-models'],
+    title: 'Exact recursion vs particles: what the representation can hold',
+    left: 'Kalman and HMM filtering carry the exact posterior in a closed form -- one Gaussian, or one probability per discrete state -- so the representation never loses a mode and never degenerates; the price is the model class: linear-Gaussian dynamics, or a finite state space',
+    right: 'A particle filter carries weighted samples, so nonlinear dynamics and non-Gaussian, multimodal posteriors fit; the price is Monte Carlo error with structure: weight degeneracy, resampling drift and mode loss that grow with weighting dimension',
+    leftSummary: 'On their toys both exact filters are referees: Kalman gain is a variance ratio with white innovations when specified, HMM forward-backward separates filtering, smoothing and Viterbi exactly. Neither can represent the magnitude-sensor double well, whose posterior is two modes forever.',
+    rightSummary: 'On that well the exact grid posterior stays 50/50 while N = 50 particles lose a well in 25/40 seeds and ESS without resampling collapses to about 1 by step 9; systematic resampling and observation-aware proposals buy ESS back (85 to 140 mean ESS) but cannot repeal drift or the exponential dimension bill.',
+    commonMistake: 'Reaching for particles where an exact recursion fits, or trusting a tight particle cloud as certainty where the exact posterior is multimodal.',
+    diagnostic: 'Ask whether the posterior stays in a closed family, what the effective weighting dimension is, and what mode mass and ESS say beside the point estimate.',
+    glossaryTerms: [],
+  },
+  {
     id: 'cloning-vs-aggregation-vs-offline',
     lessonIds: ['imitation-learning', 'offline-rl', 'rl-foundations'],
     title: 'Cloning vs aggregation vs offline RL: who corrects the learner, and where',

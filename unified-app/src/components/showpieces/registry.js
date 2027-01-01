@@ -72,6 +72,7 @@ export const SHOWPIECE_SIMS = {
   'difference-in-differences': () => import('./sims/parallelTrends.js'),
   'kalman-filter': () => import('./sims/kalmanTrack.js'),
   'hidden-markov-models': () => import('./sims/hmmRibbon.js'),
+  'particle-filters': () => import('./sims/particleCloud.js'),
   'distributed-training': () => import('./sims/pipelineGrid.js'),
   'active-learning': () => import('./sims/poolQuery.js'),
   'in-context-learning': () => import('./sims/posteriorSharpen.js'),

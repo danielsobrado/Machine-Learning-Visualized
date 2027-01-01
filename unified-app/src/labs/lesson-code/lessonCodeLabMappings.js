@@ -149,6 +149,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'mcmc': { source: 'prob', groups: ['MCMC step'] },
   'kalman-filter': { source: 'prob', groups: ['Kalman filter step'] },
   'hidden-markov-models': { source: 'prob', groups: ['HMM inference step'] },
+  'particle-filters': { source: 'prob', groups: ['Particle filter step'] },
   'conditional-random-fields': { source: 'prob', groups: ['CRF sequence step'] },
   'knn-naive-bayes-svm': { source: 'core', groups: ['kNN predict'] },
   'tree-ensembles': { source: 'core', groups: ['Ensemble predict'] },

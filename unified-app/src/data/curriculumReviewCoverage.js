@@ -49,6 +49,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['difference-in-differences'],
   ['kalman-filter'],
   ['hidden-markov-models'],
+  ['particle-filters'],
   ['distributed-training'],
   ['active-learning'],
   ['in-context-learning'],

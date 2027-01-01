@@ -149,6 +149,7 @@ const EQUATION_OVERRIDES = {
   'mcmc': '\\alpha=\\min(1,e^{\\log p(x^\\prime)-\\log p(x)}),\\quad ESS=\\frac{n}{1+2\\sum_k\\rho_k}',
   'kalman-filter': 'K=P^-H^T(HP^-H^T+R)^{-1},\\quad \\hat{x}=\\hat{x}^-+K(y-H\\hat{x}^-),\\quad P^-=FPF^T+Q',
   'hidden-markov-models': '\\alpha_t(j)\\propto B_j(y_t)\\sum_i\\alpha_{t-1}(i)A_{ij},\\quad \\gamma_t\\propto\\alpha_t\\beta_t,\\quad \\delta_t(j)=\\log B_j(y_t)+\\max_i[\\delta_{t-1}(i)+\\log A_{ij}]',
+  'particle-filters': 'w_i\\propto w_i^- p(y_t\\mid x_i),\\quad \\mathrm{ESS}=1/\\sum_i w_i^2,\\quad \\text{resample if }\\mathrm{ESS}<N/2',
   'conditional-random-fields': 'P(y\\mid x)=\\frac{\\exp(\\sum_t e_t(y_t)+\\sum_t T_{y_{t-1}y_t})}{Z(x)},\\quad \\nabla\\log P(y^*\\mid x)=\\text{empirical counts}-\\mathbb{E}_{P(y\\mid x)}[\\text{counts}]',
   'tsne-umap': 'H(p(\\cdot\\mid i))=\\log(\\text{perplexity}),\\quad q_{ij}\\propto(1+\\lVert y_i-y_j\\rVert^2)^{-1},\\quad \\min KL(P\\Vert Q)',
   'active-learning': '\\text{margin: }\\arg\\min_x |p(y{=}1\\mid x)-\\tfrac12|,\\quad \\text{BALD: } H(\\mathbb{E}_\\theta p)-\\mathbb{E}_\\theta H(p)',
@@ -926,6 +927,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag emission match and stickiness and watch smoothed, filtered and Viterbi accuracy plus their disagreement move together against planted truth.',
     'Mistake to avoid: reporting Viterbi as per-step most likely states, comparing fitted state labels across runs without alignment, and trusting dwell shapes the geometric law cannot bend.',
     'Check understanding by predicting disagreement and smoothed accuracy when emission match drops toward one third, before moving the slider.',
+  ),
+  'particle-filters': cardSet(
+    'A particle filter carries the posterior as weighted samples: propagate through the dynamics, weight by the sensor likelihood, resample when ESS collapses.',
+    'Think of a crowd of guesses about where you are: each step everyone walks by the motion model, guesses the sensor dislikes fade, and the survivors clone themselves.',
+    'Exact grid referee on a magnitude-sensor double well: posterior stays 50/50 between wells, yet N = 50 loses a well in 25/40 seeds, ESS without resampling falls to about 1 by step 9, and proposal choice prices mean ESS at 85 bootstrap, 102 auxiliary, 140 optimal.',
+    'Drag particles, assumed sensor sd and the resample threshold and watch the tick row go one colour while the exact curve keeps both modes.',
+    'Mistake to avoid: reading a tight cloud as certainty, shipping multinomial resampling, and proposing from the dynamics when the sensor is precise.',
+    'Check understanding by predicting mode-loss rate and ESS when particles halve or the sensor sharpens, before moving the slider.',
   ),
   'conditional-random-fields': cardSet(
     'A linear-chain CRF scores whole label sequences, emission fit plus transition fit, and normalises once over every sequence, so BIO validity is priced into decoding instead of hoped for per token.',

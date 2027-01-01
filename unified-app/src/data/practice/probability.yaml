@@ -2021,3 +2021,113 @@ conditional-random-fields:
           return -1;
         hint: "Check each I- label against the label immediately before it, including the start of the sequence."
         learned: "This is the diagnosis independent argmax fails at 'with' in the hero sentence, then continues the phantom person through 'Joao'; a decoder that masks these moves makes the answer always -1 by construction."
+particle-filters:
+  recall:
+    - ["What does a particle filter carry, and what are the two steps?", "Weighted samples of the posterior. Predict propagates each particle through the dynamics; update multiplies each weight by the sensor likelihood and renormalises. Resampling redraws particles by weight when degeneracy demands it."]
+    - ["What is ESS and what are its bounds?", "Effective sample size, 1 over the sum of squared normalised weights. It lies between 1 (one particle owns the posterior) and N (uniform weights), and counts how many independent opinions the cloud is worth."]
+    - ["Why do weights degenerate without resampling?", "Weights multiply every step, so log-weight variance grows with time and a few particles take everything. On the toy ESS at N = 1000 falls from 244 to about 1 by step 9 while the exact posterior stays bimodal."]
+    - ["What does resampling cost?", "Diversity. Duplicates replace unique particles (about 85 unique of 200 per resample on the toy, 7 founding ancestors left by step 40), and modes compete by genetic drift until one can go extinct."]
+    - ["What is mode loss and why does it look like certainty?", "Resampling drift empties one posterior mode entirely. The surviving cloud is tight and confident, but on the toy the exact posterior is still 50/50 between wells and N = 50 loses a well in 25/40 seeds, wrong half the time."]
+    - ["Systematic vs multinomial resampling?", "Both are unbiased with expected offspring Nw. Multinomial counts are Binomial with variance Nw(1-w); systematic keeps every count within one of Nw. Measured variance for w = 0.5 at 100 offspring: 24.7 against 0.0."]
+    - ["Bootstrap vs auxiliary vs optimal proposal?", "Bootstrap proposes from the dynamics and weights after; auxiliary pre-selects ancestors by predictive likelihood; optimal samples from p(x | x_prev, y) so weights are predictive likelihoods. Mean ESS at N = 200 on the toy: 85, 102, 140."]
+    - ["Why does particle count explode with dimension?", "Log-weight variance adds across independent dimensions, so ESS/N falls exponentially and particles for fixed ESS grow exponentially: 292 at d = 1 to about 122,000 at d = 32 in the toy experiment."]
+    - ["When is a particle filter the wrong tool?", "When the posterior stays in a closed family (Kalman for linear-Gaussian, HMM forward for finite state) or the weighting dimension is large with no structure to exploit: Rao-Blackwellisation, observation-aware proposals, tempering or local resampling must cut the bill first."]
+  path:
+    - ask: A magnitude sensor cannot distinguish two symmetric corridors, and the prior is symmetric. What does the exact posterior look like after a minute of filtering?
+      pick: Two equal modes, one per corridor, mean between them
+      not:
+        - ['One mode that sharpens as observations accumulate', 'Sharpening needs observations that favour one corridor; a magnitude sensor gives both corridors identical likelihoods forever, so mass stays split.']
+        - ['A single Gaussian centred between the corridors', 'The mean sits between the corridors, but the posterior mass does not: it is bimodal, and a Gaussian summary hides exactly the ambiguity that matters.']
+      why: 'Symmetry is exact: prior, dynamics and sensor are all sign-blind, so the grid posterior keeps half its mass in each well at every step with mean exactly 0. Any single-corridor answer came from the approximation, not the data.'
+    - ask: ESS keeps collapsing toward 1 within a few steps when resampling is disabled. What mechanism drives the collapse?
+      pick: Weights multiply each step, so their variance compounds
+      not:
+        - ['Particles diffuse away from the true state over time', 'Diffusion spreads the cloud, but ESS measures weight concentration; even a well-placed cloud degenerates because likelihood ratios multiply along the trajectory.']
+        - ['The sensor noise is larger than the process noise', 'That ratio sets how fast degeneracy bites, not whether: any informative sensor multiplies unequal likelihoods into the weights every step.']
+      why: 'Sequential importance sampling weights a whole trajectory, a growing-dimensional target. Log-weight variance adds per step, ESS falls from 244 to about 1 by step 9 at N = 1000 on the toy, and resampling exists to reset that multiplication.'
+    - ask: 'Normalised particle weights are [{a}, {b}, {b}]. What is the effective sample size?'
+      with: { a: [0.5, 0.6], b: [0.25, 0.2] }
+      answer: 1 / (a ^ 2 + 2 * b ^ 2)
+      digits: 3
+      traps: { 'a ^ 2 + 2 * b ^ 2': 'That is the sum of squared weights itself; ESS is its reciprocal, which is what turns concentration into a count.', '1 / a': 'That prices only the largest weight and ignores how the remaining mass splits; ESS uses every squared weight.' }
+      steps: ['Square each normalised weight and add them.', 'The sum measures concentration: one owner gives 1, uniform gives 1/N.', 'Invert it: {= 1 / (a ^ 2 + 2 * b ^ 2)}.']
+      why: 'ESS = 1 / sum(w^2) counts independent opinions: weights 0.5/0.25/0.25 give 2.67, not 3, because the largest particle already owns half the posterior. Resample when ESS falls below a threshold such as N/2.'
+    - ask: 'A 100-particle localiser ends with every particle in the left corridor, tightly clustered, while an exact grid filter on the same data reports 50/50 between corridors. What is the diagnosis?'
+      pick: 'Mode loss: resampling drift emptied the right corridor'
+      not:
+        - ['Sensor failure: the observations secretly favoured left', 'The exact filter on identical observations stays 50/50, so the data never favoured either corridor; the asymmetry is Monte Carlo, not sensor.']
+        - ['Convergence: the cloud found the true corridor', 'Convergence to one corridor would need evidence for it; drift manufactures a tight cloud in a corridor chosen by resampling noise, wrong half the time.']
+      why: 'Duplicates replace diversity at each resample and equal modes compete by genetic drift until one is extinct: 25/40 seeds at N = 50 on the toy. The tight cloud is the failure signature, and mode mass beside the estimate is the measurement that exposes it.'
+    - ask: Your filter must track a 30-dimensional state with a precise sensor and a fixed compute budget. Which design earns the budget?
+      pick: Rao-Blackwellise the linear part, sample the rest, propose with the observation
+      not:
+        - ['Raise particles tenfold and keep the bootstrap proposal', 'The bill is exponential in weighting dimension (292 to about 122,000 particles from d = 1 to d = 32 on the toy); tenfold buys about three dimensions.']
+        - ['Resample every step with multinomial draws for diversity', 'Resampling every step accelerates impoverishment, and multinomial adds Binomial offspring noise; systematic adaptive resampling is strictly quieter.']
+      why: 'Structure cuts the exponent: marginalise linear-Gaussian dimensions exactly, let the proposal look at the observation (mean ESS 85 to 140 at N = 200 on the toy), resample systematically only below an ESS threshold. Particle count alone cannot pay an exponential bill.'
+  build:
+    title: Cheapest filter design that keeps its modes
+    task: 'rows is an array of candidate designs with particles, meanEss and modeLossRate measured over seeds. Return the design with the fewest particles among those with modeLossRate at or below maxRate and meanEss at or above minEss, breaking ties toward higher meanEss, or null when none qualifies.'
+    fn: designFilter(rows, maxRate, minEss)
+    example: [[[{ particles: 50, meanEss: 22, modeLossRate: 0.625 }, { particles: 200, meanEss: 85, modeLossRate: 0.1 }, { particles: 1000, meanEss: 430, modeLossRate: 0 }], 0.15, 50], { particles: 200, meanEss: 85, modeLossRate: 0.1 }]
+    more: [[[{ particles: 50, meanEss: 22, modeLossRate: 0.625 }], 0.15, 50], [[{ particles: 200, meanEss: 85, modeLossRate: 0.1 }, { particles: 200, meanEss: 140, modeLossRate: 0.05 }], 0.15, 50]]
+    hints: ['Filter by both constraints first, then compare particle count among survivors.', 'Ties on particles go to higher meanEss, so replace the best only on fewer particles, or equal particles with higher ESS.']
+    solution: |
+      let best = null;
+      for (const row of rows) {
+        if (row.modeLossRate > maxRate || row.meanEss < minEss) continue;
+        if (best === null || row.particles < best.particles
+          || (row.particles === best.particles && row.meanEss > best.meanEss)) best = row;
+      }
+      return best;
+  drills:
+    warmups:
+      pf-normalize-weights:
+        task: "Return the weights scaled to sum to one, or null when they sum to zero or the array is empty."
+        hint: "Guard the total before dividing; an impossible observation must surface, not renormalise into garbage."
+      pf-ess:
+        task: "Return the effective sample size of a weight array, or null for an empty array or zero total."
+        hint: "Normalise first, square, add, then invert; uniform weights should return the count."
+      pf-mode-mass:
+        task: "particles and weights are parallel arrays. Return the total normalised weight of particles with positive value, or null when weights sum to zero."
+        hint: "Add only the positive side, then divide by the total weight, not by the particle count."
+      pf-offspring-expected:
+        task: "Return the expected offspring count and its multinomial variance for a particle of the given weight when drawing n offspring, as an object with mean and variance."
+        hint: "The count is binomial: mean scales with n and weight, variance carries the complementary probability too."
+    steps:
+      - title: "Weight update from likelihoods"
+        task: "weights are current particle weights and likelihoods are the sensor likelihood of each propagated particle. Return the updated normalised weights, or null when the total is zero because the observation is impossible under the model."
+        fn: "weightUpdate(weights, likelihoods)"
+        example: [[[0.5, 0.5], [0.9, 0.1]], [0.9, 0.1]]
+        more: [[[0.25, 0.75], [0.2, 0.2]], [[0.5, 0.5], [0, 0]]]
+        solution: |
+          const raw = weights.map((w, i) => w * likelihoods[i]);
+          const total = raw.reduce((a, b) => a + b, 0);
+          if (!(total > 0)) return null;
+          return raw.map((w) => w / total);
+        hint: "Multiply first, renormalise second, and treat a zero total as an impossible observation rather than a uniform posterior."
+        learned: "This multiplication, repeated, is the degeneracy engine: ESS fell from 244 to about 1 in nine steps on the toy without resampling."
+      - title: "The broken ESS that always says healthy"
+        task: "effectiveSampleSize should return how many independent particles a weight array is worth: the count for uniform weights, near one when a single particle owns the posterior. It currently returns the particle count for every input, so resampling never triggers. Find and fix the bug."
+        fn: "effectiveSampleSize(weights)"
+        example: [[[0.5, 0.25, 0.25]], 2.6666666666666665]
+        more: [[[0.25, 0.25, 0.25, 0.25]], [[1, 0, 0]]]
+        broken: |
+          return weights.length;
+        solution: |
+          const total = weights.reduce((a, b) => a + b, 0);
+          if (!(total > 0)) return null;
+          const sumSquares = weights.reduce((a, w) => a + (w / total) ** 2, 0);
+          return 1 / sumSquares;
+        hint: "Concentration lives in the squared normalised weights; the count alone cannot see one particle owning everything."
+        learned: "ESS below N/2 is the resampling trigger; an ESS that always reports N disables the cure while degeneracy proceeds."
+      - title: "Diagnose the filter failure"
+        task: "essFraction is ESS divided by particle count, rightMass is posterior mass in the right mode, and exactRightMass is the exact posterior mass there. Return 'degenerate' when essFraction is below 0.1, else 'mode-lost' when rightMass differs from exactRightMass by more than 0.4, else 'healthy'."
+        fn: "diagnoseFilter(essFraction, rightMass, exactRightMass)"
+        example: [[0.43, 0.02, 0.5], 'mode-lost']
+        more: [[0.01, 0.5, 0.5], [0.43, 0.47, 0.5]]
+        solution: |
+          if (essFraction < 0.1) return 'degenerate';
+          if (Math.abs(rightMass - exactRightMass) > 0.4) return 'mode-lost';
+          return 'healthy';
+        hint: "Check weight concentration before mode mass: a degenerate cloud has no meaningful mode mass to compare."
+        learned: "Toy signatures: ESS fraction near 0.001 without resampling (degenerate), right mass 0.02 against exact 0.5 after drift (mode-lost), 0.47 when healthy."
