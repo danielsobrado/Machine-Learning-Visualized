@@ -175,6 +175,7 @@ const EQUATION_OVERRIDES = {
   'recommender-training': 'P(\\text{click})=P(\\text{exposed}\\mid z_i)\\,\\sigma(p_u^Tq_i),\\quad \\text{logQ: } s_{ui}-\\log q_i',
   'learning-to-rank': '\\lambda_{ij}=-\\sigma(-(s_i-s_j))\\,|\\Delta\\text{NDCG}_{ij}|,\\quad \\text{IPS: } \\mathbb{E}[\\text{click}/\\theta(p)]=\\text{attractiveness}',
   'quantization-aware-training': 's=\\text{clip}/(2^{b-1}-1),\\quad \\hat{w}=s\\,\\mathrm{clamp}(\\mathrm{round}(w/s)),\\quad \\partial\\mathcal{L}/\\partial w=\\partial\\mathcal{L}/\\partial\\hat{w}\\;\\mathbf{1}[|w|\\le\\text{clip}]',
+  'detection-segmentation': '\\mathrm{IoU}=|A\\cap B|/|A\\cup B|,\\quad \\mathrm{PQ}=\\mathrm{SQ}\\cdot\\mathrm{RQ},\\quad \\mathrm{RQ}=\\frac{TP}{TP+0.5FP+0.5FN}',
   '3d-vision-geometry': 'u=c_x+fX/Z,\\quad d=fB/Z,\\quad Z=fB/d,\\quad |\\Delta Z|\\approx Z^2|\\Delta d|/(fB)',
   'mech-interp-circuits': '\\text{recovery}=\\frac{\\text{patched}-\\text{corrupted}}{\\text{clean}-\\text{corrupted}},\\quad \\Delta\\text{logit}=\\text{logit}(B)-\\text{logit}(A)',
   'speech-audio-models': '\\text{frames/s}=1000/\\text{hop}_{ms},\\quad \\text{tokens/s}=\\text{frames/s}/\\text{downsample},\\quad \\text{WER}=(S+D+I)/N_{ref}',
@@ -458,6 +459,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Switch the bench from per-channel to per-tensor at 4 bits and watch 99.4% of quiet planted weights round to exactly zero.',
     'Mistake to avoid: reaching for QAT before fixing scale granularity and calibration, which cap what training can recover.',
     'Check understanding by predicting which bitwidth makes QAT worth its training run, and what a saturated activation gradient does.',
+  ),
+  'detection-segmentation': cardSet(
+    'Detection evaluation is a claim on space: IoU matching decides who owns each object, AP prices the ranking, and NMS cannot tell a duplicate from a crowd partner.',
+    'Think of each ground-truth object as a seat: the highest score claims it, duplicates stand, and NMS clears everyone sitting too close to a seated box.',
+    'Duplicate at IoU 0.93 ranked above the true second person costs person AP50 down to 0.833; NMS 0.5 then deletes that person (crowd IoU 0.54) and mAP50 falls to 0.833, while NMS 0.6 gives 1.000; merged people score semantic mIoU 1.000 but PQ 0.811.',
+    'Drag the NMS threshold from 0.5 to 0.6 and watch the second person return, then switch matching to IoU 0.75 and watch the dog vanish from AP.',
+    'Mistake to avoid: blaming the model or the score threshold for a deleted crowd partner, or reporting semantic mIoU for a system that must count instances.',
+    'Check understanding by predicting which threshold band separates duplicates from neighbours here, and why a 12 px object on a stride-32 map is usually unassigned.',
   ),
   '3d-vision-geometry': cardSet(
     'One image fixes a ray per pixel, never a depth: scaled copies of a point at 3, 6, 12 and 24 m share the identical pixel, and a second camera buys depth through disparity at a price quadratic in distance.',

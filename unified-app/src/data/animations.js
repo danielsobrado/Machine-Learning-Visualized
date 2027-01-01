@@ -280,6 +280,7 @@ export const categories = [
       { id: 'max-pooling', name: 'Max Pooling: Phase, Not Invariance', icon: Maximize, description: 'Argmax routing and discarded detail, plus where shift tolerance ends: window phase, noise bias, gradient sparsity, checkerboard aliasing and global max versus average' },
       { id: 'conv-relu', name: 'Conv + ReLU: The Gate Has a Price', icon: Box, description: 'Signed evidence gated by ReLU: polarity loss, paired filters and their dead zone, bias as threshold, dead channels, and exact batch-norm folding' },
       { id: '3d-vision-geometry', name: '3D Vision Geometry: One Image, a Ray of Answers', icon: Image, description: 'Exact pinhole projection on a planted scene: monocular scale ambiguity, stereo disparity with quadratic depth error, epipolar constraint, NeRF volume rendering and a disclosed Gaussian-splat stand-in' },
+      { id: 'detection-segmentation', name: 'Detection & Segmentation: The Crowd NMS Deletes', icon: Boxes, description: 'Exact planted boxes and masks: IoU matching and AP, NMS suppressing a found crowd partner at threshold 0.5, anchor vs anchor-free vs DETR bipartite assignment, small-object stride limits, semantic vs instance vs panoptic quality' },
       { id: 'graph-neural-networks', name: 'Graph Neural Networks: Depth Is a Budget', icon: Network, description: 'Exact message passing on planted graphs: GCN/GAT/GraphSAGE aggregation, oversmoothing energy and rank collapse, oversquashing at a bridge, heterophily inversion and the WL expressivity ceiling' },
       { id: 'contrastive-learning', name: 'Contrastive Learning: Negatives Are the Lesson', icon: Target, description: 'Exact InfoNCE on planted clusters: temperature as hardness, batch negatives and false-negative loss floor, augmentation shortcut versus destroyed label, alignment without negatives losing uniformity and rank' },
       { id: 'neural-network', name: 'Neural Network: Symmetry, Width, Depth', icon: Network, description: 'Identical units never split, depth buys linear pieces exponentially, and test error peaks at the interpolation threshold' },
@@ -568,6 +569,7 @@ export const curriculumTracks = [
       'conv-relu',
       'max-pooling',
       '3d-vision-geometry',
+      'detection-segmentation',
       'lstm',
     ],
   },
@@ -1856,6 +1858,20 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'QAT fixes any quantization collapse: here per-tensor 2-bit PTQ is 51.1%, chance, because one shared scale erases the quiet channels, while per-channel QAT recovers 92.3%; granularity and calibration cap what training can recover.',
   },
+  'detection-segmentation': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['conv2d', '3d-vision-geometry'],
+    learningObjectives: [
+      'Match detections to ground truth by class-aware greedy IoU and explain why a duplicate at IoU 0.93 is a false positive',
+      'Compute AP from the ranked list and separate ranking loss from localisation strictness (AP50 vs AP75)',
+      'Diagnose NMS crowd suppression and choose a threshold from duplicate vs neighbour overlap',
+      'Compare anchor, anchor-free point and DETR bipartite assignment, including who gets no positive',
+      'Price small-object stride coverage exactly as (size/stride)^2 below size = stride',
+      'Distinguish semantic, instance and panoptic scoring and read PQ as SQ times RQ',
+    ],
+    commonMisconception: 'A found object deleted from the output means the model missed it: here both people are found at scores 0.96 and 0.92, and NMS at threshold 0.5 deletes the second because crowd overlap IoU 0.54 exceeds it, halving person AP.',
+  },
   '3d-vision-geometry': {
     difficulty: 'advanced',
     estimatedMinutes: 24,
@@ -2763,7 +2779,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   'neural-network': [
     'relu', 'leaky-relu', 'neural-network', 'computation-graph-backprop',
-    'conv2d', 'max-pooling', 'conv-relu', '3d-vision-geometry', 'dropout-batchnorm', 'graph-neural-networks', 'contrastive-learning',
+    'conv2d', 'max-pooling', 'conv-relu', '3d-vision-geometry', 'detection-segmentation', 'dropout-batchnorm', 'graph-neural-networks', 'contrastive-learning',
     'multimodal-llm', 'omni-multimodal-architectures', 'speech-audio-models',
   ],
   attention: [

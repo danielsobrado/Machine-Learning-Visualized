@@ -37756,6 +37756,86 @@ CONCEPT_MAPS['second-order-optimization'] = makeTargetedConceptMap('second-order
   ],
 });
 
+
+CONCEPT_MAPS['detection-segmentation'] = makeTargetedConceptMap('detection-segmentation', {
+  short: 'Exact planted boxes and masks: IoU matching and AP, NMS crowd suppression, anchor vs anchor-free vs DETR assignment, small-object stride, semantic vs instance vs panoptic.',
+  intuition: 'Each object is a seat claimed by the highest score; NMS clears everyone sitting too close, duplicate or neighbour alike.',
+  formula: 'IoU = |A and B|/|A or B|; AP = precision-envelope area; PQ = SQ * RQ',
+  why: 'Localisation turns classification metrics into a claim on space, and every detector family is an answer to who claims, who is suppressed, and who was never assigned.',
+  trap: 'NMS at 0.5 deletes the second person found at score 0.92 (crowd IoU 0.54): person AP halves while the model did nothing wrong.',
+  practice: 'Predict mAP50 at NMS 0.5 and 0.6 before dragging, then state the stride-32 coverage of a 12 px object.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('detection-segmentation', 'conv-prereq', 'Strides the head reads', 'conv2d', {
+      short: 'Detection heads read conv feature maps at a stride; a 12 px object on a stride-32 map has a responsible point in only 14% of placements.',
+      intuition: 'Stride decides which objects exist for the head before features are computed.',
+      trap: 'Blaming capacity for small-object misses that assignment coverage already forbids.',
+      practice: 'Compute point coverage for your smallest object at each pyramid level.',
+    }),
+    linkedSimpleNode('detection-segmentation', 'geometry-prereq', 'Boxes flatten depth away', '3d-vision-geometry', {
+      short: 'A box lives in the projected image: two people at different depths can overlap at box IoU 0.52 while their masks overlap at only 0.28.',
+      intuition: 'Projection discards depth, then box overlap invents collisions masks do not have.',
+      trap: 'Reading box overlap as physical overlap in a crowd.',
+      practice: 'Name what a depth channel would change about crowd suppression.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('detection-segmentation', 'matching-mechanism', 'Matching is a claim, AP prices ranking', {
+      short: 'Duplicate at IoU 0.93 ranked above the true second person: person AP50 0.833, mAP50 0.944; dog IoU 0.61 passes AP50 and fails AP75, mAP75 0.611.',
+      intuition: 'The seat is claimed once; standing duplicates ranked early still cost AP.',
+      formula: 'greedy by score, class-aware, each GT claimed once; AP = envelope area',
+      trap: 'Calling a duplicate a localisation error, or AP an accuracy.',
+      practice: 'Reorder the duplicate below person-b and predict person AP.',
+    }),
+    simpleNode('detection-segmentation', 'nms-mechanism', 'NMS cannot tell duplicate from neighbour', {
+      short: 'Duplicate overlap 0.83, crowd overlap 0.54: NMS 0.5 suppresses both and mAP50 is 0.833, NMS 0.6 suppresses only duplicates and mAP50 is 1.000.',
+      intuition: 'One threshold bets on how much same-class objects overlap in your data.',
+      formula: 'suppress same-class IoU > threshold, in score order',
+      trap: 'Raising the score threshold to fix a suppression deletion.',
+      practice: 'State the separating band, then when no band exists.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('detection-segmentation', 'assignment-intuition', 'Assignment decides who learns', {
+      short: 'Stride 16: 9,000 anchors, dog gets 3 positives; stride 32: dog gets 0 positive anchors and 0 centre points. DETR matching sends the duplicate query to no-object instead.',
+      intuition: 'No positive assignment, no gradient, no object -- before capacity matters.',
+      trap: 'Tuning the head while the smallest class has no positives at its level.',
+      practice: 'Count positives per object size before training, not recall after.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('detection-segmentation', 'panoptic-code', 'PQ separates delineation from recognition', {
+      short: 'Merged people: semantic mIoU 1.000, merged mask IoU 0.65 vs person-b, person-a unmatched; SQ 0.913, RQ 0.889, PQ 0.811.',
+      intuition: 'Semantic scoring unions instances away; panoptic matching counts them.',
+      code: 'PQ = SQ * TP / (TP + 0.5 FP + 0.5 FN), unique match at mask IoU > 0.5',
+      trap: 'Reporting mIoU for a system that must count or track instances.',
+      practice: 'Predict PQ when the merged mask matches neither person above 0.5.',
+    }),
+  ],
+  traps: [
+    simpleNode('detection-segmentation', 'threshold-trap', 'Operating point is not AP', {
+      short: 'After NMS 0.6, F1 is 0.889 at score 0.5, 1.000 at 0.64, 0.857 at 0.7; above 0.96 precision is undefined, not zero.',
+      intuition: 'AP integrates thresholds; deployment picks one and pays for it.',
+      trap: 'Tuning the threshold on the reporting set and calling the F1 generalisation.',
+      practice: 'Choose a threshold from a validation sweep, then freeze it.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('detection-segmentation', 'metrics-link', 'Precision-recall without space', 'classification-metrics', {
+      short: 'Detection inherits precision and recall, then adds the matching claim: a duplicate is an FP however well localised, and localisation strictness splits AP50 from AP75.',
+      intuition: 'Same ratios, new failure modes from geometry.',
+      trap: 'Importing classification thresholds into detection without the matching rule.',
+      practice: 'Name an FP that classification metrics cannot express.',
+    }),
+    linkedSimpleNode('detection-segmentation', 'multimodal-link', 'Grounding needs boxes back', 'multimodal-llm', {
+      short: 'Vision-language models that ground phrases must emit regions; IoU matching and duplicate suppression return as soon as a phrase can match two objects.',
+      intuition: 'Naming is classification; pointing is detection.',
+      trap: 'Scoring grounding by text similarity while boxes overlap the wrong instance.',
+      practice: 'Sketch the duplicate failure for a referring expression in a crowd.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

@@ -1580,3 +1580,12 @@ second-order-optimization:
     seed: 20261231
     aspect: 1.7
     seconds: 6
+detection-segmentation:
+  title: NMS cannot tell a duplicate from a crowd partner
+  caption: "The lesson model's exact planted scene (seeded jitter, planted boxes and scores, not a trained detector): gold dashed ground truth for two overlapping people, a car and a small dog; predictions reveal in score order, kept solid, suppressed rose. At the shipped NMS threshold 0.5 the second person -- found at score 0.92, IoU 0.54 with the first -- is suppressed as if a duplicate and mAP50 falls to 0.833; drag the threshold to 0.6 and both people survive, only true duplicates (IoU above 0.8) die, and mAP50 is 1.000. Reveal order is playback by score rank, not a model process."
+  controls:
+    - { id: nmsThreshold, type: range, label: NMS IoU threshold, min: 0.3, max: 0.95, step: 0.01, value: 0.5, digits: 2 }
+  sim:
+    seed: 41
+    aspect: 1.7
+    seconds: 6

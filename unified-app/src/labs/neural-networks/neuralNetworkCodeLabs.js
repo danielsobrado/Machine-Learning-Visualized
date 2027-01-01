@@ -4869,4 +4869,117 @@ return results;`,
     hints: ['A missing mode with true mass 0.2 must report a gap of 0.2, however well the other modes match.'],
     explanation: 'Grid truth gives masses 0.450/0.350/0.200 here; the eps 0.05 sampler fractions 0.93/0.04/0.03 are a coverage gap of 0.48.',
   },
+  {
+    id: 'detect-intersection-area',
+    stepLabel: '89.1',
+    group: 'Detection step',
+    title: 'Intersection area of two boxes',
+    description: 'a and b are boxes [x1, y1, x2, y2] in pixels. Return the area of their overlap, 0 when they do not overlap.',
+    concept: 'Overlap width and height are each clamped at zero; disjoint boxes must not contribute negative area.',
+    objective: 'Compute box intersection area.',
+    difficulty: 'warmup',
+    starterCode: `function intersectionArea(a, b) {
+  // TODO: disjoint boxes currently produce a positive product of two negatives.
+  const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+  const h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+  return w * h;
+}`,
+    solution: `function intersectionArea(a, b) {
+  const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]));
+  const h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  return w * h;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('crowd pair overlap', intersectionArea([80, 90, 200, 330], [118, 90, 238, 330]), 19680);
+check('disjoint boxes', intersectionArea([0, 0, 10, 10], [20, 20, 30, 30]), 0);
+check('contained box', intersectionArea([0, 0, 100, 100], [10, 10, 40, 50]), 1200);
+return results;`,
+    hints: ['Clamp each overlap dimension at zero before multiplying.'],
+    explanation: 'The crowd pair overlaps by 82 by 240 px; that intersection over the union is the 0.519 box IoU NMS reacts to.',
+  },
+  {
+    id: 'detect-mask-iou',
+    stepLabel: '89.2',
+    group: 'Detection step',
+    title: 'Mask IoU from cell counts',
+    description: 'intersection, sizeA and sizeB are mask cell counts. Return the mask IoU, or 0 when both masks are empty.',
+    concept: 'Union is both sizes minus the shared cells; counting the intersection twice understates IoU.',
+    objective: 'Compute mask IoU from counts.',
+    difficulty: 'warmup',
+    starterCode: `function maskIoU(intersection, sizeA, sizeB) {
+  // TODO: the shared cells are currently counted in both sizes.
+  return intersection / (sizeA + sizeB);
+}`,
+    solution: `function maskIoU(intersection, sizeA, sizeB) {
+  const union = sizeA + sizeB - intersection;
+  return union <= 0 ? 0 : intersection / union;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('merged mask vs person-b', maskIoU(39, 60, 39), 0.65);
+check('identical masks', maskIoU(38, 38, 38), 1);
+check('both empty', maskIoU(0, 0, 0), 0);
+return results;`,
+    hints: ['Subtract the intersection once when forming the union, and guard the empty case.'],
+    explanation: 'The merged person mask matches person-b at IoU 0.65, above the panoptic 0.5 rule, which is why person-a is the unmatched one.',
+  },
+  {
+    id: 'detect-precision',
+    stepLabel: '89.3',
+    group: 'Detection step',
+    title: 'Precision at an operating point',
+    description: 'tp and fp are true and false positive counts after matching. Return precision, or null when nothing was kept.',
+    concept: 'Precision with no kept detections is undefined, not 0 or 1; returning a number fabricates an operating point.',
+    objective: 'Compute precision with the empty case honest.',
+    difficulty: 'warmup',
+    starterCode: `function precision(tp, fp) {
+  // TODO: an empty kept set currently reports a fabricated precision.
+  return tp / Math.max(1, tp + fp);
+}`,
+    solution: `function precision(tp, fp) {
+  return tp + fp === 0 ? null : tp / (tp + fp);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: expected === null ? actual === null : Math.abs(actual - expected) < 1e-9 });
+}
+check('threshold 0.5 admits one FP', precision(4, 1), 0.8);
+check('perfect kept set', precision(4, 0), 1);
+check('nothing kept', precision(0, 0), null);
+return results;`,
+    hints: ['Check the denominator before dividing; empty means undefined.'],
+    explanation: 'Pushing the score threshold above 0.96 keeps nothing on the planted scene, and the bench reports precision undefined.',
+  },
+  {
+    id: 'detect-point-coverage',
+    stepLabel: '89.4',
+    group: 'Detection step',
+    title: 'Small-object point coverage',
+    description: 'size is a square object side in pixels and stride the feature-map stride. Return the fraction of placements with a grid point inside the object, capped at 1.',
+    concept: 'Below size = stride, coverage is the square of the size-to-stride ratio: both axes must catch a grid line.',
+    objective: 'Compute anchor-free point coverage.',
+    difficulty: 'core',
+    starterCode: `function pointCoverage(size, stride) {
+  // TODO: one axis catching a grid point is not enough.
+  return Math.min(1, size / stride);
+}`,
+    solution: `function pointCoverage(size, stride) {
+  return Math.min(1, (size / stride) ** 2);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('12 px on stride 32', pointCoverage(12, 32), 0.140625);
+check('12 px on stride 16', pointCoverage(12, 16), 0.5625);
+check('32 px on stride 16', pointCoverage(32, 16), 1);
+return results;`,
+    hints: ['The placement must catch a grid point horizontally and vertically.'],
+    explanation: 'A 12 px object on a stride-32 map has a responsible point in only 14% of placements; the rest is an assignment lottery.',
+  },
 ];

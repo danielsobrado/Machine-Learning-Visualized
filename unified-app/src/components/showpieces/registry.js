@@ -95,4 +95,5 @@ export const SHOWPIECE_SIMS = {
   'meta-learning': () => import('./sims/metaAdapt.js'),
   'energy-based-models': () => import('./sims/energyField.js'),
   'second-order-optimization': () => import('./sims/curvatureValley.js'),
+  'detection-segmentation': () => import('./sims/crowdNms.js'),
 };

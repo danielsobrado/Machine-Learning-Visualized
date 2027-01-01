@@ -1875,3 +1875,148 @@ contrastive-learning:
           return (depth * depth) / (focal * maxErrorPerPixel);
         hint: "Invert the error relationship: the budget and focal length divide the squared depth."
         learned: "This is the first half of the build; the second half checks whether that baseline still lets the rig see near objects."
+detection-segmentation:
+  recall:
+    - ["Why is a duplicate detection at IoU 0.93 a false positive?", "Matching claims each ground-truth object once, greedily by score. The duplicate is well localised but its object is already claimed, so it counts as a false positive and costs AP when ranked above true positives."]
+    - ["What does AP measure that precision at one threshold does not?", "AP integrates precision over recall across the whole ranked list, so it prices ranking: a false positive ranked above a true positive costs AP even if a later score threshold would remove it."]
+    - ["Why does mAP fall from AP50 to AP75 with no ranking change?", "The matching rule tightens: a box at IoU 0.61 is a true positive at threshold 0.5 and a miss at 0.75. AP75 prices localisation strictness, here dropping mAP from 0.944 to 0.611 on the dog alone."]
+    - ["How does NMS delete a real person in a crowd?", "NMS suppresses same-class boxes overlapping the top box above a threshold. The second person overlaps the first at IoU 0.54, above the default 0.5, so she is deleted as if a duplicate despite scoring 0.92."]
+    - ["What separates duplicates from crowd neighbours, and when does nothing?", "A threshold between neighbour overlap and duplicate overlap, here 0.6 between 0.54 and 0.83. When those distributions overlap in real crowds no threshold separates them; soft-NMS, mask suppression or set prediction is needed."]
+    - ["Why can a small object get no training signal at stride 32?", "Assignment coverage vanishes: the 36 px dog gets zero positive anchors (best IoU 0.39) and zero centre points at stride 32, and a 12 px object has a grid point inside in only 14% of placements."]
+    - ["How do anchor, anchor-free and DETR assignment differ?", "Anchors tile preset boxes and take IoU >= 0.5 positives; anchor-free heads assign grid points inside the box with a tie-break for shared points; DETR solves a one-to-one bipartite matching between learned queries and objects, duplicates going to no-object."]
+    - ["Why does DETR need no NMS?", "Training assignment is one-to-one, so a duplicate query is explicitly trained as no-object and learns to stay silent. The crowd separation problem moves into learned query behaviour instead of a suppression threshold."]
+    - ["How can semantic mIoU be perfect while panoptic quality is not?", "Semantic scoring unions instances of a class, so merging two people into exactly their union costs nothing. Panoptic matching is unique per segment: one person goes unmatched, RQ falls to 0.889 and PQ is 0.811 despite mIoU 1.000."]
+  path:
+    - ask: A prediction merges two overlapping people into one mask that is exactly the union of their two ground-truth masks. Which score notices the error?
+      pick: Panoptic quality, because segment matching is one-to-one
+      not:
+        - ['Semantic mIoU, because merged pixels change class labels', 'The merged mask has the correct class on every pixel; semantic scoring unions instances before comparing, so no pixel label is wrong.']
+        - ['Neither score, because the union mask covers both people', 'Coverage is not identity: one ground-truth person is left unmatched by the unique panoptic matching, which recognition quality charges for.']
+      why: 'Semantic mIoU is 1.000 here while PQ is 0.811: the merged mask matches one person at IoU 0.65 and the other is a false negative. Instance identity is invisible to per-class pixel scoring.'
+    - ask: Both people in a crowd are detected, scores 0.96 and 0.92, yet the output reports one person. What mechanism most likely deleted the second?
+      pick: NMS, because crowd overlap exceeds the suppression threshold
+      not:
+        - ['The score threshold, because 0.92 falls below typical operating cutoffs', 'A 0.92 score clears any sane operating threshold, and suppression happens before thresholding is even consulted.']
+        - ['Matching, because evaluation claims each object only once', 'Matching is an evaluation rule, not an inference step; it cannot remove a box from the deployed output.']
+      why: 'The second person overlaps the first at box IoU 0.54, above the default NMS threshold 0.5, so suppression treats her as a duplicate. Raising the threshold to 0.6 keeps both people and still deletes true duplicates at IoU 0.83.'
+    - ask: 'Two identical boxes are {w} px wide and {h} px tall, offset horizontally by {dx} px with no vertical offset. What is their IoU?'
+      with: { w: [100, 120], h: [200, 240], dx: [40, 82] }
+      answer: (w - dx) * h / (2 * w * h - (w - dx) * h)
+      digits: 3
+      traps: { '(w - dx) / w': 'That is overlap as a fraction of one box width, not intersection over union; the union grows beyond one box as the offset grows.', 'dx / (2 * w - dx)': 'That measures the non-overlapping strip against the union; IoU needs the shared region in the numerator.' }
+      steps: ['The shared region is the un-offset width times the full height.', 'The union is both box areas minus the shared region counted twice.', 'Divide shared by union: {= (w - dx) * h / (2 * w * h - (w - dx) * h)}.']
+      why: 'The crowd pair here is 120 by 240 px offset by 38 px, giving IoU 0.519 -- just above the default NMS threshold, which is the whole crowd-suppression problem in one number.'
+    - ask: 'A detector misses 12 px objects on a stride-32 feature map but finds 48 px objects reliably, and more training data does not help. What is the first diagnosis to check?'
+      pick: 'Assignment coverage: most placements have no responsible point'
+      not:
+        - ['Capacity: the detection head is too small to represent such tiny objects', 'Capacity would also hurt larger objects and respond to data; a hard size cutoff at the stride points at assignment, not representation.']
+        - ['NMS: small boxes are being suppressed by larger neighbours', 'Suppression needs a higher-scored overlapping box; isolated small objects with no assigned point never produce a box to suppress.']
+      why: 'Below size = stride, point coverage is (size/stride)^2: a 12 px object on stride 32 has a grid point inside in only 14% of placements, and anchor positives vanish the same way. No assignment means no gradient, however much data arrives.'
+    - ask: You must detect overlapping people and 16 px objects with one detector. Which design process earns both requirements?
+      pick: Check assignment coverage per size, then set NMS from crowd overlap
+      not:
+        - ['Use stride 32 everywhere and lower the score threshold for recall', 'A lower threshold cannot recover objects nobody was assigned to learn, and stride 32 gives a 16 px object a point in only 25% of placements.']
+        - ['Keep NMS at 0.5 and train longer so duplicates score lower', 'Training does not move the geometric fact that crowd neighbours overlap above 0.5; suppression deletes them however well ranked they are.']
+      why: 'Small objects need a stride and anchor scale that actually assign positives, and crowded people need a suppression threshold above neighbour overlap or a set-prediction head. Both are checkable from geometry before training starts.'
+  build:
+    title: Operating threshold design from ranked detections
+    task: 'scores and isTrue are equal-length arrays in any order: isTrue marks detections that would match a distinct ground-truth object, and totalObjects is the number of ground-truth objects. Consider keeping detections with score at or above each distinct score present. Return an object with threshold, precision, recall and f1 for the choice with the highest F1, breaking ties toward the higher threshold.'
+    fn: designThreshold(scores, isTrue, totalObjects)
+    example: [[[0.96, 0.92, 0.89, 0.64, 0.55, 0.48], [true, true, true, true, false, false], 4], { threshold: 0.64, precision: 1, recall: 1, f1: 1 }]
+    more: [[[0.9, 0.8, 0.7], [true, false, true], 2], [[0.5, 0.4], [false, true], 1]]
+    hints: ['Every distinct score is a candidate operating point; counts above it give precision and recall directly.', 'Ties go to the higher threshold, so only replace the best on a strictly better F1 when sweeping downward.']
+    solution: |
+      const candidates = [...new Set(scores)].sort((a, b) => b - a);
+      let best = null;
+      for (const threshold of candidates) {
+        let tp = 0;
+        let kept = 0;
+        scores.forEach((score, i) => {
+          if (score >= threshold) {
+            kept += 1;
+            if (isTrue[i]) tp += 1;
+          }
+        });
+        const precision = kept === 0 ? 0 : tp / kept;
+        const recall = totalObjects === 0 ? 0 : tp / totalObjects;
+        const f1 = precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
+        if (best === null || f1 > best.f1) best = { threshold, precision, recall, f1 };
+      }
+      return best;
+  drills:
+    warmups:
+      detect-intersection-area:
+        task: "Return the overlap area of two boxes, 0 when they do not overlap."
+        hint: "Disjoint boxes must not contribute a product of two negative lengths."
+      detect-mask-iou:
+        task: "Return mask IoU from intersection and the two mask sizes, 0 when both are empty."
+        hint: "Shared cells belong to the union once, not twice."
+      detect-precision:
+        task: "Return precision from true and false positive counts, or null when nothing was kept."
+        hint: "An empty kept set has no operating point to report."
+      detect-point-coverage:
+        task: "Return the fraction of placements where a grid point falls inside a square object, capped at 1."
+        hint: "Both axes must catch a grid line, not just one."
+    steps:
+      - title: "Box IoU from coordinates"
+        task: "a and b are boxes [x1, y1, x2, y2] in pixels. Return their intersection over union, or 0 when the union is empty."
+        fn: "boxIoU(a, b)"
+        example: [[[80, 90, 200, 330], [118, 90, 238, 330]], 0.5189873417721519]
+        more: [[[0, 0, 10, 10], [5, 0, 15, 10]], [[0, 0, 10, 10], [20, 20, 30, 30]]]
+        solution: |
+          const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]));
+          const h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+          const inter = w * h;
+          const area = (box) => Math.max(0, box[2] - box[0]) * Math.max(0, box[3] - box[1]);
+          const union = area(a) + area(b) - inter;
+          return union <= 0 ? 0 : inter / union;
+        hint: "Clamp the overlap dimensions at zero, then shared area over combined area."
+        learned: "The crowd pair scores 0.519: just above the default NMS threshold, which is why the next drill deletes a person."
+      - title: "The broken NMS that keeps the worst box"
+        task: "nmsKeep should return the indices kept by class-aware non-maximum suppression, in score order: a kept box suppresses lower-scored same-class boxes whose IoU with it is strictly greater than threshold. It currently processes boxes from lowest score upward. Find and fix the bug."
+        fn: "nmsKeep(boxes, scores, classes, threshold)"
+        example: [[[[85, 94, 205, 334], [77, 86, 198, 326], [120, 95, 243, 333]], [0.96, 0.94, 0.92], ['person', 'person', 'person'], 0.6], [0, 2]]
+        more: [[[[85, 94, 205, 334], [77, 86, 198, 326], [120, 95, 243, 333]], [0.96, 0.94, 0.92], ['person', 'person', 'person'], 0.5], [[[0, 0, 100, 100], [0, 0, 100, 100]], [0.9, 0.8], ['person', 'car'], 0.5]]
+        broken: |
+          const iou = (a, b) => {
+            const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]));
+            const h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+            const inter = w * h;
+            const area = (box) => (box[2] - box[0]) * (box[3] - box[1]);
+            return inter / (area(a) + area(b) - inter);
+          };
+          const order = boxes.map((_, i) => i).sort((x, y) => scores[x] - scores[y]);
+          const kept = [];
+          for (const i of order) {
+            if (!kept.some((k) => classes[k] === classes[i] && iou(boxes[k], boxes[i]) > threshold)) kept.push(i);
+          }
+          return kept;
+        solution: |
+          const iou = (a, b) => {
+            const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]));
+            const h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+            const inter = w * h;
+            const area = (box) => (box[2] - box[0]) * (box[3] - box[1]);
+            return inter / (area(a) + area(b) - inter);
+          };
+          const order = boxes.map((_, i) => i).sort((x, y) => scores[y] - scores[x]);
+          const kept = [];
+          for (const i of order) {
+            if (!kept.some((k) => classes[k] === classes[i] && iou(boxes[k], boxes[i]) > threshold)) kept.push(i);
+          }
+          return kept;
+        hint: "Suppression must flow from the highest score downward; check the sort direction."
+        learned: "At threshold 0.6 both people survive and the duplicate dies; at 0.5 the crowd partner dies too -- the threshold, not the ranking, is the crowd bet."
+      - title: "Diagnose whether a separating threshold exists"
+        task: "duplicateIoU is the overlap of a duplicate with its original and neighbourIoU the overlap of two real neighbouring objects. A threshold suppresses the duplicate when it is below duplicateIoU and keeps the neighbour when it is at or above neighbourIoU. Return an object with feasible (whether such a threshold exists), minThreshold (the smallest threshold keeping the neighbour) and maxThreshold (the exclusive upper bound that still suppresses the duplicate)."
+        fn: "crowdDiagnosis(duplicateIoU, neighbourIoU)"
+        example: [[0.83, 0.54], { feasible: true, minThreshold: 0.54, maxThreshold: 0.83 }]
+        more: [[0.5, 0.6], [0.54, 0.54]]
+        solution: |
+          return {
+            feasible: neighbourIoU < duplicateIoU,
+            minThreshold: neighbourIoU,
+            maxThreshold: duplicateIoU,
+          };
+        hint: "The separating band is empty exactly when neighbours overlap at least as much as duplicates."
+        learned: "Here the band 0.54 to 0.83 exists and 0.6 sits inside it; when it does not, no threshold tuning saves the crowd and the head itself must change."

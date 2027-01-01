@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'nms-suppression-vs-set-prediction',
+    lessonIds: ['detection-segmentation', 'conv2d', '3d-vision-geometry'],
+    title: 'NMS suppression vs DETR set prediction: who removes the duplicate',
+    left: 'Anchor and anchor-free detectors emit many overlapping candidates per object and remove duplicates after the fact with non-maximum suppression: keep the top score, delete same-class boxes overlapping it above a hand-set IoU threshold',
+    right: 'DETR-style set prediction emits a fixed set of learned queries trained with one-to-one bipartite matching: the duplicate query is assigned no-object during training, so inference needs no suppression step',
+    leftSummary: 'On the exact planted scene the duplicate overlaps person-a at IoU 0.83 and the real second person at IoU 0.54, so NMS at 0.5 deletes a found person and mAP50 falls to 0.833, while 0.6 separates them and mAP50 is 1.000 -- a band that vanishes when duplicate and neighbour overlap distributions intersect.',
+    rightSummary: 'The disclosed planted-query matching assigns q0 to person-a, q2 to person-b and the duplicate q1 to no-object at total cost 1.89, where greedy per-query choice claims person-a three times. The crowd problem moves into learned query separation, paid for with slower convergence and a fixed query budget.',
+    commonMistake: 'Treating NMS threshold as a harmless cleanup constant, or DETR as NMS-free therefore duplicate-free: suppression deletes neighbours, and set prediction must learn the separation NMS used to impose.',
+    diagnostic: 'Ask what removes duplicates, what overlap distribution the threshold bets on, and which stage -- assignment, suppression, ranking, operating point -- bounds recall first.',
+    glossaryTerms: [],
+  },
+  {
     id: 'diagonal-vs-full-curvature',
     lessonIds: ['second-order-optimization', 'optimizers', 'gradient-descent'],
     title: 'Diagonal vs full curvature: what the preconditioner can see',

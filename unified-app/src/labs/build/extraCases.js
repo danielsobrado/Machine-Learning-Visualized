@@ -256,4 +256,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[4, -2, 1]], true],
     [[[4, 2, 1]], false],
   ],
+  'detection-segmentation--detect-intersection-area': [
+    [[[0, 0, 10, 10], [5, 0, 15, 10]], 50],
+    [[[0, 0, 10, 10], [10, 0, 20, 10]], 0],
+  ],
+  'detection-segmentation--detect-mask-iou': [
+    [[17, 38, 39], 0.2833333333333333],
+    [[0, 10, 10], 0],
+  ],
+  'detection-segmentation--detect-precision': [
+    [[3, 1], 0.75],
+    [[0, 2], 0],
+  ],
+  'detection-segmentation--detect-point-coverage': [
+    [[8, 32], 0.0625],
+    [[24, 32], 0.5625],
+  ],
 });
