@@ -4982,4 +4982,120 @@ return results;`,
     hints: ['The placement must catch a grid point horizontally and vertically.'],
     explanation: 'A 12 px object on a stride-32 map has a responsible point in only 14% of placements; the rest is an assignment lottery.',
   },
+  {
+    id: 'mae-visible-count',
+    stepLabel: '90.1',
+    group: 'Masked autoencoding step',
+    title: 'Visible patches after masking',
+    description: 'patches is the total patch count and ratio the masking fraction. Return how many patches stay visible, rounding the masked count to the nearest patch.',
+    concept: 'The encoder cost is set by the visible count; rounding the masked share first keeps counts integral and paired across ratios.',
+    objective: 'Compute the visible patch count.',
+    difficulty: 'warmup',
+    starterCode: `function visibleCount(patches, ratio) {
+  // TODO: a fractional patch count is not a count the encoder can run on.
+  return patches * (1 - ratio);
+}`,
+    solution: `function visibleCount(patches, ratio) {
+  return patches - Math.round(ratio * patches);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('75% of 64 patches', visibleCount(64, 0.75), 16);
+check('75% of 196 tokens', visibleCount(196, 0.75), 49);
+check('15% of 64 patches', visibleCount(64, 0.15), 54);
+return results;`,
+    hints: ['Round the hidden count to a whole patch before subtracting.'],
+    explanation: 'At 75% masking the toy encoder runs on 16 of 64 patches and a patch-16 ViT on 49 of 196 tokens, which is where the compute saving comes from.',
+  },
+  {
+    id: 'mae-masked-mse',
+    stepLabel: '90.2',
+    group: 'Masked autoencoding step',
+    title: 'Masked-only reconstruction error',
+    description: 'prediction and target are equal-length arrays and masked lists the hidden indices. Return mean squared error over masked indices only, or null when masked is empty.',
+    concept: 'Visible patches are inputs, not targets; grading them rewards copying, and an empty mask has no defined loss.',
+    objective: 'Compute masked-only MSE with the empty case honest.',
+    difficulty: 'warmup',
+    starterCode: `function maskedMse(prediction, target, masked) {
+  // TODO: visible patches currently dilute the loss, and empty masks divide by zero.
+  let sum = 0;
+  for (let i = 0; i < target.length; i += 1) sum += (prediction[i] - target[i]) ** 2;
+  return sum / target.length;
+}`,
+    solution: `function maskedMse(prediction, target, masked) {
+  if (masked.length === 0) return null;
+  let sum = 0;
+  for (const i of masked) sum += (prediction[i] - target[i]) ** 2;
+  return sum / masked.length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: expected === null ? actual === null : Math.abs(actual - expected) < 1e-9 });
+}
+check('visible errors ignored', maskedMse([100, 2, 5, 100], [1, 2, 3, 4], [1, 2]), 2);
+check('perfect reconstruction', maskedMse([1, 2], [1, 2], [0, 1]), 0);
+check('nothing masked', maskedMse([1, 2], [1, 2], []), null);
+return results;`,
+    hints: ['Sum and divide over the masked indices only, and guard the empty mask before dividing.'],
+    explanation: 'MAE loss grades only what was hidden; including visible patches would reward the copying strategy the masking ratio is meant to defeat.',
+  },
+  {
+    id: 'mae-entropy',
+    stepLabel: '90.3',
+    group: 'Masked autoencoding step',
+    title: 'Teacher distribution entropy',
+    description: 'probs is a probability distribution. Return its entropy in nats, treating zero-probability entries as contributing nothing.',
+    concept: 'Entropy near log K is the uniform-collapse signature; zero entries must be skipped, not logged.',
+    objective: 'Compute distribution entropy in nats.',
+    difficulty: 'warmup',
+    starterCode: `function entropy(probs) {
+  // TODO: the log base and the sign both matter, and zeros need care.
+  return probs.reduce((sum, p) => sum + p * Math.log2(p), 0);
+}`,
+    solution: `function entropy(probs) {
+  return probs.reduce((sum, p) => (p > 0 ? sum - p * Math.log(p) : sum), 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('uniform over 8 prototypes', entropy(new Array(8).fill(1 / 8)), Math.log(8));
+check('one-hot distribution', entropy([1, 0, 0]), 0);
+check('fair coin', entropy([0.5, 0.5]), Math.log(2));
+return results;`,
+    hints: ['Entropy is the negative expected log probability, in nats when the log is natural.'],
+    explanation: 'The DINO uniform limit sits at entropy 2.079, essentially log 8, while centering plus sharpening brings it to 0.001 with balanced usage.',
+  },
+  {
+    id: 'mae-max-usage',
+    stepLabel: '90.4',
+    group: 'Masked autoencoding step',
+    title: 'Largest prototype usage',
+    description: 'rows is a batch of probability distributions over the same prototypes. Return the largest average usage of any prototype, or null for an empty batch.',
+    concept: 'Usage concentration is the dominant-prototype collapse signature; it is a column mean over the batch, not a per-row maximum.',
+    objective: 'Compute maximum mean prototype usage.',
+    difficulty: 'warmup',
+    starterCode: `function maxUsage(rows) {
+  // TODO: a single confident row is not batch-level prototype dominance.
+  return Math.max(...rows.flat());
+}`,
+    solution: `function maxUsage(rows) {
+  if (rows.length === 0) return null;
+  const totals = new Array(rows[0].length).fill(0);
+  for (const row of rows) row.forEach((p, k) => { totals[k] += p; });
+  return Math.max(...totals) / rows.length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: expected === null ? actual === null : Math.abs(actual - expected) < 1e-9 });
+}
+check('balanced batch', maxUsage([[0.5, 0.5], [0.5, 0.5]]), 0.5);
+check('dominant prototype', maxUsage([[0.9, 0.1], [0.7, 0.3]]), 0.8);
+check('empty batch', maxUsage([]), null);
+return results;`,
+    hints: ['Average each prototype over the whole batch before taking the maximum.'],
+    explanation: 'Sharpening alone gave one prototype 0.573 of teacher mass on the planted logits; centering brought maximum usage back to 0.125, the balanced 1/8.',
+  },
 ];

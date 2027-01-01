@@ -176,6 +176,7 @@ const EQUATION_OVERRIDES = {
   'learning-to-rank': '\\lambda_{ij}=-\\sigma(-(s_i-s_j))\\,|\\Delta\\text{NDCG}_{ij}|,\\quad \\text{IPS: } \\mathbb{E}[\\text{click}/\\theta(p)]=\\text{attractiveness}',
   'quantization-aware-training': 's=\\text{clip}/(2^{b-1}-1),\\quad \\hat{w}=s\\,\\mathrm{clamp}(\\mathrm{round}(w/s)),\\quad \\partial\\mathcal{L}/\\partial w=\\partial\\mathcal{L}/\\partial\\hat{w}\\;\\mathbf{1}[|w|\\le\\text{clip}]',
   'data-curation-synthetic-data': 'J=|A\\cap B|/|A\\cup B|,\\quad P(\\text{MinHash agree})=J,\\quad \\text{score}=c+(1-c)\\,\\text{skill},\\quad D_{\\text{eff}}=\\sum_e \\rho^e',
+  'masked-autoencoding': '\\mathcal{L}_{\\mathrm{MAE}}=\\frac{1}{|M|}\\sum_{i\\in M}\\|\\hat{x}_i-x_i\\|^2,\\quad p_{\\mathrm{teacher}}=\\mathrm{softmax}\\left(\\frac{z-c}{\\tau}\\right)',
   'detection-segmentation': '\\mathrm{IoU}=|A\\cap B|/|A\\cup B|,\\quad \\mathrm{PQ}=\\mathrm{SQ}\\cdot\\mathrm{RQ},\\quad \\mathrm{RQ}=\\frac{TP}{TP+0.5FP+0.5FN}',
   '3d-vision-geometry': 'u=c_x+fX/Z,\\quad d=fB/Z,\\quad Z=fB/d,\\quad |\\Delta Z|\\approx Z^2|\\Delta d|/(fB)',
   'mech-interp-circuits': '\\text{recovery}=\\frac{\\text{patched}-\\text{corrupted}}{\\text{clean}-\\text{corrupted}},\\quad \\Delta\\text{logit}=\\text{logit}(B)-\\text{logit}(A)',
@@ -468,6 +469,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag real data mixed back in from 0% to 20% and watch extinct categories return, then sweep the quality filter and price junk share against tail retention.',
     'Mistake to avoid: reporting token count, filter purity or a decontaminated score without the duplicate share, tail retention and residual overlap behind it.',
     'Check understanding by predicting contamination inflation for a weaker model, and why pure resampling collapses far slower than sharpened recursion.',
+  ),
+  'masked-autoencoding': cardSet(
+    'Masking ratio decides whether reconstruction rewards copying neighbours or learning shape; the probe, not the loss, tells you which happened.',
+    'Think of hiding most of a jigsaw: with a few pieces missing you interpolate edges, with most missing you must know what the picture is.',
+    'Texture copying wins MSE at 15% masking (1.340 vs shape 1.698) with probe 0.502; shape wins at 75% (1.743 vs 1.763) with probe 0.987, falling to 0.792 at 95%; visible-only encoding of 49/196 tokens cuts attention pairs 16x.',
+    'Drag masking from 0.15 to 0.75 and watch the rewarded feature flip, then to 0.95 and watch the probe starve.',
+    'Mistake to avoid: copying BERT 15% masking into vision, or judging pretraining by reconstruction loss, which is best exactly where the representation is useless.',
+    'Check understanding by predicting which masking ratio a highly redundant video dataset needs, and which collapse centering alone invites in DINO.',
   ),
   'detection-segmentation': cardSet(
     'Detection evaluation is a claim on space: IoU matching decides who owns each object, AP prices the ranking, and NMS cannot tell a duplicate from a crowd partner.',

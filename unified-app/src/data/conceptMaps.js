@@ -37916,6 +37916,85 @@ CONCEPT_MAPS['data-curation-synthetic-data'] = makeTargetedConceptMap('data-cura
   ],
 });
 
+CONCEPT_MAPS['masked-autoencoding'] = makeTargetedConceptMap('masked-autoencoding', {
+  short: 'Exact seeded planted patches: masking-ratio sweep, texture copying vs shape feature, downstream probe, visible-only compute, DINO centering/sharpening, JEPA latent target.',
+  intuition: 'Hide a few jigsaw pieces and you interpolate edges; hide most and you must know what the picture is.',
+  formula: 'MAE loss = MSE on masked patches only; DINO teacher = softmax((z - center)/tau)',
+  why: 'Self-supervised vision without negatives: the masking ratio and the target decide what the representation must keep, what it may ignore, and what trivial solution threatens it.',
+  trap: 'At 15% masking reconstruction MSE is lowest (1.340) and the probe is chance (0.502): copying neighbours solved the task.',
+  practice: 'Predict the rewarded feature and probe at 15%, 75% and 95% masking before dragging the slider.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('masked-autoencoding', 'bert-prereq', 'Masking in language at 15%', 'bert', {
+      short: 'BERT masks 15% of tokens because language is information-dense per token; images are redundant, so MAE masks 75% before copying fails.',
+      intuition: 'Same dial, different redundancy: the ratio is set by how well neighbours predict each other.',
+      trap: 'Copying the 15% constant into vision and calling the low loss a success.',
+      practice: 'Estimate neighbour predictability for your modality before choosing a ratio.',
+    }),
+    linkedSimpleNode('masked-autoencoding', 'contrastive-prereq', 'Negatives are the other answer', 'contrastive-learning', {
+      short: 'Contrastive learning spreads views apart with negatives; MAE, DINO and JEPA avoid negatives and must each defeat a different trivial solution.',
+      intuition: 'Remove the negatives and collapse or copying moves in; every method names its guard.',
+      trap: 'Assuming no negatives means no collapse mechanism to check.',
+      practice: 'Name the trivial solution for each objective before training it.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('masked-autoencoding', 'crossover-mechanism', 'Copying wins low, shape wins at 75%', {
+      short: 'Texture MSE 1.340 vs shape 1.698 at 15% masking; shape 1.743 vs texture 1.763 at 75%; winning MSE rises throughout while the probe peaks in the middle.',
+      intuition: 'Loss pressure follows whichever feature reconstructs cheapest at that ratio.',
+      formula: 'masked-only MSE, paired nested masks, probe on the rewarded feature',
+      trap: 'Selecting the ratio by reconstruction loss picks the trivial end.',
+      practice: 'Sweep ratio and probe together; report both curves.',
+    }),
+    simpleNode('masked-autoencoding', 'compute-mechanism', 'Encoder sees visible patches only', {
+      short: '49 of 196 tokens at 75% masking: attention pairs 2,401 of 38,416 (1/16), per-token work 1/4, total ratio 0.156 at half-attention mix, 6.4x speedup.',
+      intuition: 'Mask tokens go to the cheap decoder, never to the encoder you keep.',
+      formula: 'attention ((1-r)N)^2, token work (1-r)N',
+      trap: 'Counting the decoder as free, or the speedup as infinite at r = 1.',
+      practice: 'Price both terms at your sequence length and mix.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('masked-autoencoding', 'dino-intuition', 'Centering and sharpening cancel each other', {
+      short: 'Sharpening alone: one prototype takes 0.57 of teacher mass. Centering alone: balanced usage, entropy 1.63 of log 8. Both: usage 0.125, entropy 0.001, argmax accuracy 1.00.',
+      intuition: 'Each force prevents exactly the collapse the other invites.',
+      trap: 'Diagnosing collapse from argmax accuracy, which reads 1.00 even in the uniform limit here.',
+      practice: 'Watch entropy and per-prototype usage, not accuracy.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('masked-autoencoding', 'jepa-code', 'Latent target has no texture floor', {
+      short: 'Pixel floor 1.64 even with shape known exactly; latent target variance 0.36, predicted at MSE 0.086 at 75% masking.',
+      intuition: 'Predict a representation and the target encoder chooses what is worth predicting.',
+      code: 'loss = ||predictor(context) - stopgrad(target(hidden))||^2',
+      trap: 'Dropping stop-gradient: constant latent scores zero loss.',
+      practice: 'State what your target forces the model to ignore.',
+    }),
+  ],
+  traps: [
+    simpleNode('masked-autoencoding', 'starvation-trap', 'Past the peak, evidence runs out', {
+      short: 'Probe 0.987 at 75% masking, 0.896 at 90%, 0.792 at 95% with 3 visible patches; reconstruction keeps hardening while representation quality falls.',
+      intuition: 'The useful ratio is a band between trivial copying and starvation.',
+      trap: 'More masking is always harder therefore always better.',
+      practice: 'Find both ends of the band on a probe sweep.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('masked-autoencoding', 'clip-link', 'The encoder gets used downstream', 'clip-encoder', {
+      short: 'A pretrained vision encoder becomes the image side of CLIP-style dual encoders; what masking taught it to keep bounds what alignment can read.',
+      intuition: 'Pretraining decides the features; alignment only reweights them.',
+      trap: 'Blaming alignment for shape information pretraining never stored.',
+      practice: 'Probe the frozen encoder before aligning it.',
+    }),
+    linkedSimpleNode('masked-autoencoding', 'multimodal-link', 'Vision tokens for a language model', 'multimodal-llm', {
+      short: 'Multimodal LLMs consume vision-encoder tokens; visible-only pretraining is why large encoders are affordable, and probe quality is what the projector inherits.',
+      intuition: 'The language model sees only what the encoder kept.',
+      trap: 'Scaling the projector while the encoder representation is texture.',
+      practice: 'Check frozen-feature probes at the masking ratio you pretrained with.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

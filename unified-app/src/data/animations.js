@@ -284,6 +284,7 @@ export const categories = [
       { id: 'detection-segmentation', name: 'Detection & Segmentation: The Crowd NMS Deletes', icon: Boxes, description: 'Exact planted boxes and masks: IoU matching and AP, NMS suppressing a found crowd partner at threshold 0.5, anchor vs anchor-free vs DETR bipartite assignment, small-object stride limits, semantic vs instance vs panoptic quality' },
       { id: 'graph-neural-networks', name: 'Graph Neural Networks: Depth Is a Budget', icon: Network, description: 'Exact message passing on planted graphs: GCN/GAT/GraphSAGE aggregation, oversmoothing energy and rank collapse, oversquashing at a bridge, heterophily inversion and the WL expressivity ceiling' },
       { id: 'contrastive-learning', name: 'Contrastive Learning: Negatives Are the Lesson', icon: Target, description: 'Exact InfoNCE on planted clusters: temperature as hardness, batch negatives and false-negative loss floor, augmentation shortcut versus destroyed label, alignment without negatives losing uniformity and rank' },
+      { id: 'masked-autoencoding', name: 'Masked Autoencoding & Self-Distillation: Hide 75%, Learn the Shape', icon: Grid3X3, description: 'Exact seeded planted patches: texture copying wins reconstruction at low masking with probe at chance, shape wins at 75% with probe 0.987, visible-only encoder compute, DINO centering vs sharpening collapse, JEPA latent target' },
       { id: 'neural-network', name: 'Neural Network: Symmetry, Width, Depth', icon: Network, description: 'Identical units never split, depth buys linear pieces exponentially, and test error peaks at the interpolation threshold' },
       { id: 'computation-graph-backprop', name: 'Backpropagation: Cheap Gradients, Stored Graph', icon: Workflow, description: 'Reverse vs forward mode, fan-out accumulation, broadcasting, checkpointing, gradient checks' },
       { id: 'initialization', name: 'Initialization: Variance Is a Mean', icon: Sparkles, description: 'Xavier and He gains, residual-stream accumulation, correlation and finite-width spread through depth' },
@@ -571,6 +572,7 @@ export const curriculumTracks = [
       'max-pooling',
       '3d-vision-geometry',
       'detection-segmentation',
+      'masked-autoencoding',
       'lstm',
     ],
   },
@@ -971,6 +973,19 @@ const CURRICULUM_OVERRIDES = {
       'Diagnose contamination masking and choose defences such as robust covariance or a verified-clean reference set',
     ],
     commonMisconception: 'A high AUC does not mean a usable alert stream: here AUC 0.997 at 0.1% prevalence is precision 0.085, about nine true alerts against 97 false per 10,000 events, and point-wise scores catch none of the collective anomalies at a 1% false-positive rate.',
+  },
+  'masked-autoencoding': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['contrastive-learning', 'bert'],
+    learningObjectives: [
+      'Explain MAE asymmetry: encoder on visible patches only, lightweight decoder with mask tokens, loss on masked patches only',
+      'Predict from data redundancy whether a masking ratio rewards copying or shape, and verify with a probe rather than reconstruction loss',
+      'Price visible-only encoder compute: attention pairs quadratic, per-token work linear in the visible count',
+      'Diagnose DINO uniform vs dominant-prototype collapse from entropy and usage, and say what centering and sharpening each prevent',
+      'Contrast pixel, prototype and latent targets (MAE, DINO, JEPA) by what each target forces the representation to keep or ignore',
+    ],
+    commonMisconception: 'Low reconstruction loss means good representations: on the planted toy 15% masking gives the lowest winning MSE (1.340) and a probe at chance (0.502), because copying neighbour texture solves the task; at 75% reconstruction is harder (1.743) and the probe is 0.987.',
   },
   'contrastive-learning': {
     difficulty: 'intermediate',
@@ -2795,7 +2810,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   'neural-network': [
     'relu', 'leaky-relu', 'neural-network', 'computation-graph-backprop',
-    'conv2d', 'max-pooling', 'conv-relu', '3d-vision-geometry', 'detection-segmentation', 'dropout-batchnorm', 'graph-neural-networks', 'contrastive-learning',
+    'conv2d', 'max-pooling', 'conv-relu', '3d-vision-geometry', 'detection-segmentation', 'dropout-batchnorm', 'graph-neural-networks', 'contrastive-learning', 'masked-autoencoding',
     'multimodal-llm', 'omni-multimodal-architectures', 'speech-audio-models',
   ],
   attention: [

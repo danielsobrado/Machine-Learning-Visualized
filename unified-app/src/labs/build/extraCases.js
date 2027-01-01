@@ -288,4 +288,20 @@ export const EXTRA_CASES = Object.freeze({
     [[8, 32], 0.0625],
     [[24, 32], 0.5625],
   ],
+  'masked-autoencoding--mae-visible-count': [
+    [[64, 0.5], 32],
+    [[196, 0], 196],
+  ],
+  'masked-autoencoding--mae-masked-mse': [
+    [[[0, 0], [3, 4], [0, 1]], 12.5],
+    [[[1, 2], [1, 2], []], null],
+  ],
+  'masked-autoencoding--mae-entropy': [
+    [[[0.25, 0.25, 0.25, 0.25]], 1.3862943611198906],
+    [[[1, 0]], 0],
+  ],
+  'masked-autoencoding--mae-max-usage': [
+    [[[[1, 0], [1, 0]]], 1],
+    [[[]], null],
+  ],
 });

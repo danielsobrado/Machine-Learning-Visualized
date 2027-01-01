@@ -47,7 +47,7 @@ export const PRACTICE_FILES = Object.freeze({
     lessons: [
       'relu', 'leaky-relu', 'softmax', 'optimizers', 'layer-normalization', 'lstm', 'conv2d', 'max-pooling',
       'conv-relu', 'neural-network', 'computation-graph-backprop', 'initialization', 'training-loop-dynamics',
-      'dropout-batchnorm', 'gradient-problems', 'vae', 'graph-neural-networks', 'contrastive-learning', '3d-vision-geometry', 'detection-segmentation',
+      'dropout-batchnorm', 'gradient-problems', 'vae', 'graph-neural-networks', 'contrastive-learning', '3d-vision-geometry', 'detection-segmentation', 'masked-autoencoding',
     ],
   },
   nlp: {

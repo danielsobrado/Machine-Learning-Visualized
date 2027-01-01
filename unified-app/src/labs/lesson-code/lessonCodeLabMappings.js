@@ -172,6 +172,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'conv2d': { source: 'nn', groups: ['Conv2D step'] },
   '3d-vision-geometry': { source: 'nn', groups: ['Vision geometry step'] },
   'detection-segmentation': { source: 'nn', groups: ['Detection step'] },
+  'masked-autoencoding': { source: 'nn', groups: ['Masked autoencoding step'] },
   'max-pooling': { source: 'nn', groups: ['Window max'] },
   'conv-relu': { source: 'nn', groups: ['ReLU clip'] },
   'initialization': { source: 'nn', groups: ['He std'] },

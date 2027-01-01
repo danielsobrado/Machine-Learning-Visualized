@@ -96,5 +96,6 @@ export const SHOWPIECE_SIMS = {
   'energy-based-models': () => import('./sims/energyField.js'),
   'second-order-optimization': () => import('./sims/curvatureValley.js'),
   'detection-segmentation': () => import('./sims/crowdNms.js'),
+  'masked-autoencoding': () => import('./sims/maskedPatches.js'),
   'data-curation-synthetic-data': () => import('./sims/tailCollapse.js'),
 };

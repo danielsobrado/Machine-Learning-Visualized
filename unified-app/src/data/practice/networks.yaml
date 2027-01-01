@@ -2020,3 +2020,118 @@ detection-segmentation:
           };
         hint: "The separating band is empty exactly when neighbours overlap at least as much as duplicates."
         learned: "Here the band 0.54 to 0.83 exists and 0.6 sits inside it; when it does not, no threshold tuning saves the crowd and the head itself must change."
+masked-autoencoding:
+  recall:
+    - ["What does the MAE encoder see, and what does the decoder see?", "The encoder runs only on visible patches, which is both the compute saving and the pressure to store real content. The lightweight decoder receives encoded visible tokens plus learned mask tokens and reconstructs hidden pixels; it is discarded after pretraining."]
+    - ["Why is MAE masking 75% while BERT masking is 15%?", "Redundancy differs: neighbouring image patches predict each other through local texture, so copying solves reconstruction until most patches are hidden. Language tokens are information-dense, so hiding 15% already forces contextual inference."]
+    - ["Why can low reconstruction loss mean a useless representation?", "At low masking, copying neighbour texture minimises masked MSE without encoding global shape. On the planted toy, 15% masking gives winning MSE 1.340 and a downstream probe of 0.502, chance, while 75% gives MSE 1.743 and probe 0.987."]
+    - ["What happens past the useful masking band?", "Evidence starves: with too few visible patches the shape estimate is noise-dominated. The toy probe falls from 0.987 at 75% masking to 0.792 at 95%, where only 3 of 64 patches remain visible."]
+    - ["How much compute does visible-only encoding save at 75% masking?", "Attention pairs scale with visible tokens squared and per-token work linearly. For 196 tokens, 49 visible gives pairs 2,401 of 38,416 (1/16) and token work 1/4; at a half-attention cost mix the encoder ratio is 0.156, a 6.4x saving before the decoder."]
+    - ["What collapse does DINO sharpening prevent, and what does it invite?", "Low teacher temperature prevents the uniform collapse where every image maps to a flat prototype distribution. Alone it invites the opposite collapse: one dominant prototype takes most teacher mass, 0.57 on the planted logits."]
+    - ["What collapse does DINO centering prevent, and what does it invite?", "Subtracting the running mean of teacher logits removes shared bias toward one prototype. Alone it invites soft, near-uniform targets: entropy 1.63 of log 8 on the planted logits, balanced but weak teaching signal."]
+    - ["Why diagnose DINO collapse from entropy and usage, not argmax accuracy?", "Tiny logit differences can keep argmax correct while distributions are effectively uniform. In the toy uniform limit entropy is 2.079, essentially log 8, and mean max probability is 0.127, yet argmax accuracy still reads 1.00."]
+    - ["How does JEPA differ from MAE, and what new risk appears?", "JEPA predicts latent representations of hidden regions instead of pixels, so unpredictable texture need not be modelled; the toy pixel floor is 1.64 while the latent target is predicted at MSE 0.086. The risk is representational collapse, since a constant latent scores zero without stop-gradient or EMA discipline."]
+  path:
+    - ask: A vision encoder is pretrained by hiding 75% of image patches and reconstructing them. Which part of the system is kept for downstream use?
+      pick: The encoder that only ever processed visible patches
+      not:
+        - ['The decoder that reconstructed the hidden patch pixels', 'The decoder is a pretraining scaffold and is discarded; keeping it would keep the part specialised for pixel detail, not the transferable representation.']
+        - ['Both parts, since downstream tasks also need reconstruction', 'Downstream classification and detection read encoder features; reconstruction ability is the training signal, not the product.']
+      why: 'MAE asymmetry is the design: a large encoder on visible patches only, a lightweight decoder with mask tokens that is thrown away. The encoder tokens are the representation everything downstream inherits.'
+    - ask: At 15% masking on redundant images, reconstruction loss is excellent but a frozen-feature probe is at chance. What mechanism explains both facts at once?
+      pick: Copying neighbour texture solves reconstruction without shape
+      not:
+        - ['The encoder is too small to represent the image content at all', 'Capacity limits would hurt reconstruction too; here reconstruction is excellent precisely because a trivial local strategy solves it.']
+        - ['The probe labels are unrelated to anything in the images', 'On the toy the shape feature probe is 1.000 at the same masking; the information is present, the objective never rewarded storing it.']
+      why: 'Neighbours share local texture, so interpolation minimises masked MSE at low masking. The loss rewards copying, the rewarded feature carries no class signal, and only raising the masking ratio until copying fails changes what is learned.'
+    - ask: 'An encoder receives {n} patch tokens and masking hides a fraction {r} of them. Attention is a fraction {f} of encoder cost and the rest scales per token. What fraction of full-token encoder compute remains?'
+      with: { n: [196, 256], r: [0.75, 0.5], f: [0.5, 0.6] }
+      answer: f * (1 - r) ^ 2 + (1 - f) * (1 - r)
+      digits: 3
+      traps: { '(1 - r) ^ 2': 'That prices only the attention term and pretends per-token MLP and projection work is free; both terms must be weighted by their cost share.', '1 - r': 'That prices only per-token work and misses that attention pairs shrink with the square of the visible count.' }
+      steps: ['Visible tokens are the unmasked fraction of the total.', 'Attention pairs scale with the square of that fraction, per-token work linearly.', 'Weight the two scalings by their shares of encoder cost: {= f * (1 - r) ^ 2 + (1 - f) * (1 - r)}.']
+      why: 'At 196 tokens, 75% masking and a half-attention mix this is 0.156 of full encoder compute, a 6.4x saving. The token count itself cancels; only the visible fraction and the cost mix matter, and the decoder is counted separately.'
+    - ask: 'A DINO run shows teacher entropy near log K, balanced prototype usage, and argmax accuracy that still looks healthy. What is the diagnosis?'
+      pick: 'Uniform collapse: targets are flat despite correct argmax'
+      not:
+        - ['Dominant-prototype collapse: one prototype wins every image', 'That failure shows usage concentrated near 1 on one prototype and low entropy, the opposite pattern from balanced usage at maximal entropy.']
+        - ['Healthy training: balanced usage is the goal of centering', 'Balanced usage with maximal entropy means every image gets the same flat target; centering succeeded and sharpening is missing or too weak.']
+      why: 'Entropy near log K with mean max probability near 1/K is the uniform collapse sharpening exists to prevent. Argmax can stay correct on tiny logit differences, which is why collapse is read from entropy and usage.'
+    - ask: You must pretrain on highly redundant video frames for a shape-based downstream label, with a modest compute budget. Which design process earns all three constraints?
+      pick: Sweep masking ratio by probe, keep visible-only encoding
+      not:
+        - ['Mask 15% like BERT and select the checkpoint by lowest loss', 'Low masking on redundant frames rewards copying, and lowest reconstruction loss selects exactly the trivial end where the probe is at chance.']
+        - ['Mask 95% so reconstruction is hardest and therefore most semantic', 'Past the useful band evidence starves; the toy probe falls to 0.792 at 95% masking even though reconstruction keeps getting harder.']
+      why: 'Redundancy sets the ratio: raise masking until copying fails, verify with a frozen-feature probe sweep rather than loss, stop before starvation, and keep the visible-only encoder that makes large-model pretraining affordable.'
+  build:
+    title: Masking-ratio design from a probe sweep
+    task: 'rows is an array of objects with ratio, probe and mse from a masking sweep. Return the row with the highest probe among those with mse at or below maxMse, breaking ties toward the lower ratio, or null when no row qualifies.'
+    fn: designMaskingRatio(rows, maxMse)
+    example: [[[{ ratio: 0.15, probe: 0.502, mse: 1.34 }, { ratio: 0.75, probe: 0.987, mse: 1.743 }, { ratio: 0.95, probe: 0.792, mse: 1.873 }], 1.8], { ratio: 0.75, probe: 0.987, mse: 1.743 }]
+    more: [[[{ ratio: 0.5, probe: 0.9, mse: 2.0 }], 1.8], [[{ ratio: 0.5, probe: 0.9, mse: 1.5 }, { ratio: 0.75, probe: 0.9, mse: 1.6 }], 1.8]]
+    hints: ['Filter by the reconstruction budget first, then compare probe values among the survivors.', 'Ties go to the lower ratio, so only replace the best on a strictly higher probe, or an equal probe at a lower ratio.']
+    solution: |
+      let best = null;
+      for (const row of rows) {
+        if (row.mse > maxMse) continue;
+        if (best === null || row.probe > best.probe
+          || (row.probe === best.probe && row.ratio < best.ratio)) best = row;
+      }
+      return best;
+  drills:
+    warmups:
+      mae-visible-count:
+        task: "Return how many patches stay visible when a masking ratio hides part of a patch grid, rounding the masked count to the nearest patch."
+        hint: "Round the hidden count first, then subtract from the total."
+      mae-masked-mse:
+        task: "Return mean squared error over masked positions only, or null when nothing is masked."
+        hint: "Visible positions must not dilute or inflate the loss; an empty mask has no loss to report."
+      mae-entropy:
+        task: "Return the entropy in nats of a probability distribution, treating zero-probability entries as contributing nothing."
+        hint: "Each term needs the probability times its own log, with zeros skipped rather than logged."
+      mae-max-usage:
+        task: "Return the largest average prototype usage across a batch of probability rows, or null for an empty batch."
+        hint: "Average each prototype column over the batch first, then take the largest column mean."
+    steps:
+      - title: "Mask patches by permutation"
+        task: "permutation lists patch indices in hiding order and ratio is the masking fraction. Return an object with masked and visible arrays: masked holds the first rounded ratio share of the permutation, visible holds the rest, both in permutation order."
+        fn: "maskPatches(permutation, ratio)"
+        example: [[[3, 0, 2, 1], 0.75], { masked: [3, 0, 2], visible: [1] }]
+        more: [[[0, 1, 2, 3, 4, 5, 6, 7], 0.25], [[5, 4, 3, 2], 0]]
+        solution: |
+          const count = Math.round(ratio * permutation.length);
+          return {
+            masked: permutation.slice(0, count),
+            visible: permutation.slice(count),
+          };
+        hint: "Nested masks hide a prefix of one fixed hiding order, so raising the ratio only hides more."
+        learned: "At 75% masking of 64 patches, 48 are hidden and the encoder runs on 16; the same permutation makes sweep ratios paired rather than independent draws."
+      - title: "The broken reconstruction loss that grades visible patches"
+        task: "maskedLoss should return mean squared error over masked indices only, or null when masked is empty. It currently averages over every patch, so a model that copies visible patches looks better than it is. Find and fix the bug."
+        fn: "maskedLoss(prediction, target, masked)"
+        example: [[[100, 2, 5, 100], [1, 2, 3, 4], [1, 2]], 2]
+        more: [[[0, 0], [3, 4], [0, 1]], [[1, 2], [1, 2], []]]
+        broken: |
+          let sum = 0;
+          for (let i = 0; i < target.length; i += 1) {
+            sum += (prediction[i] - target[i]) ** 2;
+          }
+          return target.length === 0 ? null : sum / target.length;
+        solution: |
+          if (masked.length === 0) return null;
+          let sum = 0;
+          for (const i of masked) sum += (prediction[i] - target[i]) ** 2;
+          return sum / masked.length;
+        hint: "Check which indices enter the sum and which count divides it; both must be the masked set."
+        learned: "MAE loss is masked-only: visible patches are inputs, not targets, and grading them rewards copying what was given."
+      - title: "Diagnose DINO collapse from entropy and usage"
+        task: "entropy is mean teacher entropy in nats, prototypes is K, and maxUsage is the largest average prototype usage. Return 'uniform' when entropy is at least 95% of log K, else 'dominant' when maxUsage exceeds 0.5, else 'balanced'."
+        fn: "collapseDiagnosis(entropy, prototypes, maxUsage)"
+        example: [[2.079, 8, 0.125], 'uniform']
+        more: [[0.25, 8, 0.573], [0.001, 8, 0.125]]
+        solution: |
+          if (entropy >= 0.95 * Math.log(prototypes)) return 'uniform';
+          if (maxUsage > 0.5) return 'dominant';
+          return 'balanced';
+        hint: "Compare entropy against its maximum for K prototypes before looking at usage concentration."
+        learned: "Sharpening alone gave max usage 0.573 (dominant), the temperature-100 limit gave entropy 2.079 (uniform), and centering plus sharpening was balanced at usage 0.125."

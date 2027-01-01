@@ -66,6 +66,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['mech-interp-circuits'],
   ['3d-vision-geometry'],
   ['detection-segmentation'],
+  ['masked-autoencoding'],
   ['data-curation-synthetic-data'],
   ['quantization-aware-training'],
   ['consistency-models'],

@@ -58,6 +58,7 @@ const animationRegistry = {
   'conv-relu': lazy(() => import('./conv-relu')),
   '3d-vision-geometry': lazy(() => import('./3d-vision-geometry')),
   'detection-segmentation': lazy(() => import('./detection-segmentation')),
+  'masked-autoencoding': lazy(() => import('./masked-autoencoding')),
   'neural-network': lazy(() => import('./neural-network/EnhancedNeuralNetwork')),
   'lstm': lazy(() => import('./lstm')),
   'layer-normalization': lazy(() => import('./layer-normalization')),

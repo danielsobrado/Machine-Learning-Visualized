@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'pixel-vs-latent-target',
+    lessonIds: ['masked-autoencoding', 'contrastive-learning', 'bert'],
+    title: 'Pixel target vs latent/prototype target: what must the representation ignore',
+    left: 'MAE reconstructs hidden pixels: the target cannot collapse, but it contains unpredictable texture and noise, so part of the loss is an irreducible floor that still pulls capacity toward local detail unless masking is high enough to make copying fail',
+    right: 'DINO and JEPA predict distributions or latent states produced by a teacher/target encoder: the target can discard texture by construction, but a constant representation would score zero without centering/sharpening balance or stop-gradient/EMA discipline',
+    leftSummary: 'On the planted patches, texture copying wins masked MSE at 15% masking (1.340 vs shape 1.698) with probe 0.502; at 75% shape wins (1.743 vs 1.763) and the probe is 0.987. Even perfect shape knowledge cannot beat the pixel floor 1.64 of texture-plus-noise variance.',
+    rightSummary: 'The latent target c*a has variance 0.36 and is predicted at MSE 0.086 at 75% masking with no texture floor. In the DINO arithmetic, sharpening alone gives one prototype 0.57 of teacher mass, centering alone leaves entropy 1.63 of log 8, and both together balance usage at 0.125 with entropy 0.001.',
+    commonMistake: 'Judging any of these objectives by their own loss: reconstruction loss is lowest where copying makes the representation useless, and latent loss is lowest at total collapse.',
+    diagnostic: 'Ask what the target contains that is unpredictable, what trivial solution minimises the loss, and what the frozen-feature probe says across the masking or temperature sweep.',
+    glossaryTerms: [],
+  },
+  {
     id: 'fresh-vs-repeated-vs-synthetic-data',
     lessonIds: ['data-curation-synthetic-data', 'scaling-laws', 'data-leakage-deep-dive'],
     title: 'Fresh vs repeated vs synthetic data: what a token is worth',
