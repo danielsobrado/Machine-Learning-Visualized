@@ -180,6 +180,7 @@ const animationRegistry = {
   'conditional-probability': lazy(() => import('./conditional-probability')),
   'bayes-rule-ml': lazy(() => import('./bayes-rule-ml')),
   'central-limit-theorem': lazy(() => import('./central-limit-theorem')),
+  'lagrange-kkt': lazy(() => import('./lagrange-kkt')),
   'sampling-confidence-intervals': lazy(() => import('./sampling-confidence-intervals')),
   'hypothesis-testing-intuition': lazy(() => import('./hypothesis-testing-intuition')),
   'ab-testing-foundations': lazy(() => import('./ab-testing-foundations')),

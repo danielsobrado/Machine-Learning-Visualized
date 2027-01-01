@@ -472,4 +472,21 @@ export const EXTRA_CASES = Object.freeze({
     [[0.3, 0.1], 35],
   ],
 
+
+  'lagrange-kkt--kkt-stationarity': [
+    [[-0.8, -0.8, 0.8, 1, 1], 0],
+    [[3, 4, 0, 1, 0], 5],
+  ],
+  'lagrange-kkt--multiplier-from-excess': [
+    [[1, 2], 0.5],
+    [[-3, 1.5], 0],
+  ],
+  'lagrange-kkt--complementary-slackness': [
+    [[2, 0], 0],
+    [[0, 5], 0],
+  ],
+  'lagrange-kkt--penalty-violation': [
+    [[2, 1.25, 36], 2 / 46],
+    [[0, 1.25, 4], 0],
+  ],
 });

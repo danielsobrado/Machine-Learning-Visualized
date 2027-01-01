@@ -1705,3 +1705,13 @@ central-limit-theorem:
     seed: 11
     aspect: 1.7
     seconds: 7
+lagrange-kkt:
+  title: Every constraint has a price, and lambda is it
+  caption: "Exact arithmetic from the lesson model; mint dots are seeded feasible samples and feed no readout. Contour ellipses of f(x, y) = 0.5[(x-2)^2 + k(y-1)^2] grow from the target (2, 1) until the gold contour is tangent to the rose budget line x + y = c. At shipped settings c = 1, k = 4: optimum (0.4, 0.6), f = 1.6, lambda = 1.6, so relaxing the budget buys objective at rate 1.6 per unit. The violet quadratic-penalty point at rho = 4 busts the budget by 0.333; finite penalty always cheats, the augmented Lagrangian with the right price does not. Drag c past 3 and the constraint goes slack: lambda switches to 0 by complementary slackness. Tangency follows the objective geometry, not Euclidean projection, so raising k gives up x instead of y."
+  controls:
+    - { id: c, type: range, label: Budget c, min: -1, max: 5, step: 0.1, value: 1, digits: 1 }
+    - { id: k, type: range, label: Curvature k in y, min: 0.25, max: 16, step: 0.25, value: 4, digits: 2 }
+  sim:
+    seed: 17
+    aspect: 1.7
+    seconds: 7

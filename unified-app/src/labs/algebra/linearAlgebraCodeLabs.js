@@ -5312,4 +5312,112 @@ return results;`,
     hints: ['The weight is 0 at n=0 and 1 at n=N/2.', 'It follows a cosine raised so its minimum touches zero.'],
     explanation: 'Measured in the lesson: Hann cuts far sidelobes from -14.0 dB to -30.9 dB for a between-bins tone, and widens the main lobe in exchange.',
   },
+  {
+    id: 'kkt-stationarity',
+    stepLabel: '28.1',
+    group: 'Lagrange KKT step',
+    title: 'Stationarity residual',
+    description: 'gx and gy are the objective gradient components, lambda is a multiplier, and nx and ny are the constraint gradient components. Return the stationarity residual magnitude.',
+    concept: 'Stationarity grad f + lambda grad g = 0 is tangency with a price; its residual length audits a claimed optimum.',
+    objective: 'Combine the gradients with the multiplier and measure what is left.',
+    difficulty: 'warmup',
+    starterCode: `function kktStationarity(gx, gy, lambda, nx, ny) {
+  // TODO: tangency means nothing is left over.
+  return Math.hypot(gx, gy);
+}`,
+    solution: `function kktStationarity(gx, gy, lambda, nx, ny) {
+  return Math.hypot(gx + lambda * nx, gy + lambda * ny);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped tangency', kktStationarity(-1.6, -1.6, 1.6, 1, 1), 0);
+check('wrong price', kktStationarity(-1.6, -1.6, 0.5, 1, 1), Math.hypot(-1.1, -1.1));
+check('unconstrained', kktStationarity(0, 0, 0, 1, 1), 0);
+return results;`,
+    hints: ['Zero means the gradients are exactly parallel with the claimed price.', 'The residual is a length of the combined gradient, not a component.'],
+    explanation: 'At the shipped optimum grad f = (-1.6, -1.6) and lambda(1, 1) cancels it exactly; any other lambda leaves a residual that names the mispricing.',
+  },
+  {
+    id: 'multiplier-from-excess',
+    stepLabel: '28.2',
+    group: 'Lagrange KKT step',
+    title: 'Multiplier from excess, sign included',
+    description: 'excess is a + b - c for the budget problem and m is 1 + 1/k. Return the KKT multiplier, remembering a slack budget prices at zero.',
+    concept: 'Lambda = excess / m when the constraint binds and 0 when slack: dual feasibility and complementary slackness in one line.',
+    objective: 'Price the binding budget, never price a slack one.',
+    difficulty: 'warmup',
+    starterCode: `function multiplierFromExcess(excess, m) {
+  // TODO: a slack budget must not charge.
+  return excess / m;
+}`,
+    solution: `function multiplierFromExcess(excess, m) {
+  return Math.max(0, excess / m);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped', multiplierFromExcess(2, 1.25), 1.6);
+check('slack', multiplierFromExcess(-1, 1.25), 0);
+check('just binding', multiplierFromExcess(0, 2), 0);
+return results;`,
+    hints: ['A negative excess must not produce a negative multiplier under this convention.', 'Complementary slackness forces lambda to zero exactly when slack appears.'],
+    explanation: 'Lambda 1.6 at excess 2, m 1.25; past c = 3 the excess turns negative and the price switches off, not negative.',
+  },
+  {
+    id: 'complementary-slackness',
+    stepLabel: '28.3',
+    group: 'Lagrange KKT step',
+    title: 'Complementary slackness product',
+    description: 'lambda is a multiplier and slack is c - (x + y), the unused budget. Return the complementary slackness product whose vanishing KKT requires.',
+    concept: 'Lambda times slack must vanish: binding constraints may charge, slack constraints are free.',
+    objective: 'Audit the active-set condition as one product.',
+    difficulty: 'core',
+    starterCode: `function complementarySlackness(lambda, slack) {
+  // TODO: either factor may be the zero.
+  return lambda + slack;
+}`,
+    solution: `function complementarySlackness(lambda, slack) {
+  return lambda * slack;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('binding', complementarySlackness(1.6, 0), 0);
+check('slack', complementarySlackness(0, 1), 0);
+check('violation', complementarySlackness(0.5, -2), -1);
+return results;`,
+    hints: ['Either factor being zero satisfies the condition.', 'The product is what you audit, including its sign when infeasible.'],
+    explanation: 'The solver returning (2, 1) with lambda 0.5 at c = 1 has product -1 in slack terms: a positive price on a violated budget.',
+  },
+  {
+    id: 'penalty-violation',
+    stepLabel: '28.4',
+    group: 'Lagrange KKT step',
+    title: 'Quadratic penalty violation',
+    description: 'excess is a + b - c, m is 1 + 1/k, and rho is a quadratic penalty strength. Return the budget violation of the penalised solution.',
+    concept: 'Violation = excess / (rho m + 1): positive at every finite rho, shrinking like 1/rho.',
+    objective: 'Price the cheating a finite penalty always does.',
+    difficulty: 'core',
+    starterCode: `function penaltyViolation(excess, m, rho) {
+  // TODO: finite rho never quite enforces.
+  return 0;
+}`,
+    solution: `function penaltyViolation(excess, m, rho) {
+  return excess <= 0 ? 0 : excess / (rho * m + 1);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('rho 4 shipped', penaltyViolation(2, 1.25, 4), 1 / 3);
+check('rho 400', penaltyViolation(2, 1.25, 400), 2 / 501);
+check('slack budget', penaltyViolation(-1, 1.25, 4), 0);
+return results;`,
+    hints: ['It must shrink as rho grows yet stay positive at every finite rho when excess is positive.', 'Solve mu = rho * violation together with the budget equation.'],
+    explanation: 'Measured in the lesson: rho = 4 violates by 1/3, rho = 400 by 0.004. The augmented Lagrangian removes the bias with a multiplier estimate instead.',
+  },
 ];

@@ -63,6 +63,7 @@ const EQUATION_OVERRIDES = {
   svd: 'A=U\\Sigma V^T,\\quad \\sigma_1\\ge\\sigma_2\\ge\\cdots\\ge0',
   'qr-decomposition': 'A=QR,\\quad Q^TQ=I,\\quad R\\;\\text{upper triangular}',
   'taylor-series': 'f(a+h)\\approx f(a)+f\\prime(a)h+\\frac{f\\prime\\prime(a)}{2}h^2,\\quad |R_n|\\le \\frac{M|h|^{n+1}}{(n+1)!}',
+  'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
   'train-validation-test-split': 'D=D_{train}\\cup D_{val}\\cup D_{test}',
@@ -343,6 +344,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Manipulate base rate, hit rate, false alarm rate, cost ratio and feature correlation to see calibration break while accuracy survives.',
     'Mistake to avoid: sensitivity is P(evidence | class), a likelihood, not the probability of the class.',
     'Check understanding by computing the action threshold when a miss costs twenty false alarms.',
+  ),
+  'lagrange-kkt': cardSet(
+    'A constrained optimum is a tangency: the objective gradient is parallel to the constraint gradient, and the multiplier lambda is the shadow price of the budget, df*/dc = -lambda under the L = f + lambda g, g <= 0 convention.',
+    'Think price, not penalty: complementary slackness says a slack constraint is free (lambda = 0) and a binding one charges per unit; SVM alphas, ridge strength and the GRPO KL coefficient are the same object.',
+    'Shipped quadratic: optimum (0.4, 0.6), lambda 1.6, f 1.6; relaxing c 1 to 2 drops f to 0.4. Penalty rho=4 violates by 1/3, augmented Lagrangian exact at rho=4. Nonconvex (x^2-1)^2 with x=0: primal 1, dual 0, gap 1. SVM margins (1,1,3), alphas (0.25,0.25,0).',
+    'Drag the budget c through 3 and watch lambda switch off, then raise penalty rho and watch violation shrink like 1/rho without reaching zero.',
+    'Mistake to avoid: reading lambda sign without the convention, treating KKT as a global certificate without convexity, or enforcing a hard constraint with a finite quadratic penalty.',
+    'Check understanding by auditing a claimed optimum against the four KKT residuals and naming which one fails, before touching the sliders.',
   ),
   'central-limit-theorem': cardSet(
     'The sample mean has an exact law by convolution; the LLN concentrates it when the mean exists, the CLT makes its wobble normal when variance is finite, and skewness, heavy tails and dependence each price a failure.',

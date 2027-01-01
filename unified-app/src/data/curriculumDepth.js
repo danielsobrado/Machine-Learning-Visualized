@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'constraint-vs-penalty-vs-price',
+    lessonIds: ['lagrange-kkt', 'optimization', 'regularization'],
+    title: 'Hard constraint vs quadratic penalty vs multiplier price: what enforces the budget?',
+    left: 'A hard constraint with its multiplier is exact: shipped quadratic optimum (0.4, 0.6), lambda 1.6, df*/dc = -1.6, complementary slackness decides the active set, and the dual certifies f* = 1.6 with zero gap because the problem is convex. Ridge lambda and the GRPO KL coefficient are this price chosen in advance instead of solved for',
+    right: 'A quadratic penalty only rents feasibility: at rho=4 the penalised point violates the budget by 1/3 with effective mu 1.333 against lambda* 1.6, at rho=400 violation is still 0.004 and conditioning grows with rho. The augmented Lagrangian restores exactness at rho=4 by carrying a multiplier estimate, which is why ADMM-style solvers price first and penalise for stability',
+    leftSummary: 'Lambda is a price with units of objective per budget; slack constraints price at zero.',
+    rightSummary: 'Penalty bias falls like 1/rho and never vanishes at finite rho; a multiplier estimate removes it.',
+    commonMistake: 'Cranking a penalty weight to enforce a hard constraint, or quoting a multiplier sign without its convention.',
+    diagnostic: 'Ask for the four KKT residuals separately, the violation at the shipped rho, and what df*/dc the multiplier claims.',
+    glossaryTerms: [],
+  },
+  {
     id: 'clt-approximation-vs-exact-coverage-vs-dependence',
     lessonIds: ['central-limit-theorem', 'sampling-confidence-intervals', 'power-sample-size'],
     title: 'Normal approximation vs exact coverage vs dependence: which assumption is the interval spending?',

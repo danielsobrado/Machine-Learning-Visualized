@@ -38783,6 +38783,92 @@ CONCEPT_MAPS['central-limit-theorem'] = makeTargetedConceptMap('central-limit-th
   ],
 });
 
+CONCEPT_MAPS['lagrange-kkt'] = makeTargetedConceptMap('lagrange-kkt', {
+  short: 'Constrained optimum as tangency with a price: shipped quadratic optimum (0.4, 0.6), lambda 1.6, df*/dc = -1.6; complementary slackness picks the active set; convex dual certifies f* = 1.6, nonconvex gap exactly 1.',
+  intuition: 'Lambda is what the budget charges per unit; a slack constraint charges nothing.',
+  formula: 'grad f + lambda grad g = 0, lambda >= 0, lambda g = 0, df*/dc = -lambda (L = f + lambda g, g <= 0)',
+  why: 'SVM duals, ridge strength, KL budgets in GRPO and every constrained solver spend this one price.',
+  trap: 'KKT as a global certificate without convexity, or finite quadratic penalty as enforcement: rho=400 still violates by 0.004.',
+  practice: 'Audit a claimed optimum against the four KKT residuals and name the failing one before touching the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('lagrange-kkt', 'optimization-prereq', 'Unconstrained geometry first', 'optimization', {
+      short: 'Convexity, saddles and penalty pricing in the unconstrained landscape. Here convexity is what upgrades KKT from necessary to sufficient and closes the duality gap; the nonconvex example keeps KKT and loses the certificate, gap exactly 1.',
+      intuition: 'Constraints price the landscape; convexity decides what the price proves.',
+      trap: 'Importing unconstrained stationarity intuition into a constrained, nonconvex problem.',
+      practice: 'State which KKT conclusion convexity buys and which it does not.',
+    }),
+    linkedSimpleNode('lagrange-kkt', 'gradient-prereq', 'Gradients point uphill', 'gradient-descent', {
+      short: 'Tangency is a statement about gradients: grad f = -lambda grad g at the optimum, here (-1.6, -1.6) against constraint normal (1, 1). No feasible descent direction remains exactly when the gradients align.',
+      intuition: 'Parallel gradients mean the wall and the slope agree.',
+      trap: 'Projecting the target Euclidean-style (1, 0) instead of tangency in the objective geometry (0.4, 0.6) at k = 4.',
+      practice: 'Predict how the optimum split moves as k grows.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('lagrange-kkt', 'shadow-price-mechanism', 'Lambda is the shadow price', {
+      short: 'Envelope theorem: df*/dc = -lambda. Relaxing c from 1 to 2 drops f from 1.6 to 0.4, average rate 1.2 between endpoint prices 1.6 and 0.8. Equality x + y = 4 flips the sign: lambda = -0.8, larger c costs.',
+      intuition: 'The multiplier is a derivative of the value function, not a fudge factor.',
+      formula: 'df*/dc = -lambda',
+      trap: 'Quoting lambda sign without stating the Lagrangian convention.',
+      practice: 'Price a small budget relaxation from lambda alone.',
+    }),
+    simpleNode('lagrange-kkt', 'duality-mechanism', 'The dual is a computable lower bound', {
+      short: 'g(lambda) = inf L <= f* for lambda >= 0 always; shipped convex problem g(1.6) = f* = 1.6, strong duality. Nonconvex (x^2-1)^2 subject to x = 0: primal 1, dual 0, gap exactly 1, KKT satisfied throughout.',
+      intuition: 'Weak duality is free; strong duality is bought with convexity.',
+      formula: 'd* <= p*, equality under convexity plus Slater',
+      trap: 'Treating a dual bound as the optimum when the gap is unmeasured.',
+      practice: 'Bound the nonconvex dual for a nonzero lambda from the witness point.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('lagrange-kkt', 'active-set-intuition', 'Complementary slackness picks who binds', {
+      short: 'lambda * slack = 0: binding constraints may charge, slack ones price at zero. Box x <= 1, y <= 2 gives lambda_x = 1, lambda_y = 0; tightening y <= 0.5 switches lambda_y to 2 = k(b - 0.5). SVM far point at margin 3 carries alpha = 0.',
+      intuition: 'Only the walls you touch can push back.',
+      formula: 'lambda_i * g_i(x) = 0 for every i',
+      trap: 'A positive multiplier on a slack constraint, or alpha > 0 off the margin.',
+      practice: 'Read the active set off a multiplier vector.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('lagrange-kkt', 'penalty-code', 'Penalty bias, augmented repair', {
+      short: 'Quadratic penalty violation mu/rho: rho=4 violates by 1/3 (mu 1.333 vs lambda* 1.6), rho=400 by 0.004 with conditioning growing in rho. Augmented Lagrangian with lambda-hat = lambda* is exact at rho=4; updating lambda-hat += rho*violation converges to 1.6.',
+      intuition: 'Prices enforce; penalties only rent feasibility.',
+      code: 'mu = excess / (m + 1/rho); violation = mu / rho',
+      trap: 'Cranking rho until the subproblem is too ill-conditioned to solve.',
+      practice: 'Choose rho for a violation tolerance and state the conditioning cost.',
+    }),
+  ],
+  traps: [
+    simpleNode('lagrange-kkt', 'nonconvex-trap', 'KKT is necessary, not sufficient', {
+      short: 'min (x^2-1)^2 + y^2 subject to y = 0 has KKT points x in {-1, 0, 1} with f = (0, 1, 0): x = 0 is a local maximum along the constraint. Stationarity certifies no local feasible improvement, nothing global.',
+      intuition: 'Without convexity, tangency can be a peak wearing a certificate.',
+      trap: 'Reporting a stationary point of a nonconvex problem as the optimum.',
+      practice: 'Classify the three stationary points by second derivative along the constraint.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('lagrange-kkt', 'svm-link', 'Support vectors are active constraints', 'knn-naive-bayes-svm', {
+      short: 'Hard-margin dual: w = sum alpha_i y_i x_i, alpha >= 0, alpha_i(margin_i - 1) = 0. Exact toy margins (1, 1, 3), alphas (0.25, 0.25, 0): only support vectors build w = (0.5, 0.5), and the dual touches data through inner products, which is where kernels enter.',
+      intuition: 'The margin constraints that bind are the model.',
+      trap: 'Expecting every training point to influence a hard-margin SVM.',
+      practice: 'State which points survive if the far point moves further away.',
+    }),
+    linkedSimpleNode('lagrange-kkt', 'regularization-link', 'Ridge strength is a budget price', 'regularization', {
+      short: 'Disk budget r = 2.5 around (3, 4): optimum (1.5, 2), lambda = 1, df*/dr = -2.5. Ridge with lambda = 1 lands on the identical point: penalised form is the Lagrangian of the norm budget, sweeping lambda traces sweeping r.',
+      intuition: 'Tuning regularization chooses a price; the constraint is real either way.',
+      trap: 'Treating lambda as dimensionless magic instead of objective per unit norm budget.',
+      practice: 'Convert a ridge lambda into the norm radius it prices.',
+    }),
+    linkedSimpleNode('lagrange-kkt', 'grpo-link', 'Beta prices the KL budget', 'grpo-reasoning', {
+      short: 'Maximise reward subject to KL <= delta and the KL coefficient beta is the shadow price of that budget. Fixing beta chooses a price, not a budget; adapting beta solves for the price that meets the budget, exactly the multiplier update of the augmented Lagrangian.',
+      intuition: 'A fixed KL coefficient is a price tag on drift from the reference policy.',
+      trap: 'Reporting beta as if it guaranteed a KL level.',
+      practice: 'Say what adapting beta buys that fixing it does not.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

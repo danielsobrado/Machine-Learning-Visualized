@@ -337,6 +337,7 @@ export const categories = [
       { id: 'complex-fourier', name: 'Complex Numbers & Fourier: Rotation Is Multiplication, Frequency Is a Basis', icon: Waves, description: 'Exact DFT toy: rotation as multiplication and Euler phasors, orthogonal roots-of-unity basis, Parseval and conjugate symmetry, 70 Hz aliasing to 30 Hz at fs=100 with identical samples, half-integer leakage (sidelobe -14.0 dB rect vs -30.9 dB Hann at N=64) traded against main-lobe width, convolution theorem with wrap-around, FFT 5,120 vs DFT 1,048,576 multiplications at N=1024' },
       { id: 'gradient-descent', name: 'Gradient Descent: Conditioning Sets the Budget', icon: TrendingUp, description: 'Stability limit 2/L, condition number, momentum square root, SGD noise floor' },
       { id: 'optimization', name: 'Optimization: Geometry Before Updates', icon: Target, description: 'Convexity, saddle odds and escape, Newton cost and failure modes, KKT constraints and penalty pricing' },
+      { id: 'lagrange-kkt', name: 'Lagrange, KKT & Duality: Every Constraint Has a Price', icon: Scale, description: 'Exact constrained quadratic: contour tangency at (0.4, 0.6) with lambda 1.6 as shadow price df*/dc = -1.6, complementary slackness and active sets, strong duality vs a nonconvex gap of exactly 1, penalty violation 1/3 at rho=4 vs exact augmented Lagrangian, SVM support vectors and ridge/KL budgets' },
       { id: 'second-order-optimization', name: 'Second-Order Optimization: Rescale the Valley', icon: Target, description: 'Exact rotated quadratic, saddle and small-net toys: Newton in one step vs GD 376 steps to tolerance, diagonal preconditioning blind at 45 degrees, Adam fast then orbiting, damping as trust region, Gauss-Newton/Fisher residual term, KFAC/Shampoo Kronecker pricing' },
       { id: 'linear-regression', name: 'Linear Regression: BLUE, With Conditions', icon: LineChart, description: 'OLS assumptions, influence, heteroscedasticity, attenuation and collinearity' },
     ],
@@ -528,6 +529,7 @@ export const curriculumTracks = [
       'entropy',
       'spearman-correlation',
       'gradient-descent',
+      'lagrange-kkt',
       'linear-regression',
     ],
   },
@@ -851,6 +853,19 @@ const CURRICULUM_OVERRIDES = {
       'Use the convolution theorem with correct zero-padding and price FFT against direct DFT',
     ],
     commonMisconception: 'A peak at 30 Hz sampled at fs=100 proves a 30 Hz tone, and energy in every bin proves noise: 70 Hz gives identical samples (difference 3.4e-14), and one clean 8.5-cycle tone leaks 14.4% of its energy outside the main lobe with sidelobes at -14.0 dB under a rectangular window.',
+  },
+  'lagrange-kkt': {
+    difficulty: 'intermediate',
+    estimatedMinutes: 24,
+    prerequisites: ['optimization', 'gradient-descent'],
+    learningObjectives: [
+      'Find a constrained optimum by tangency and state the sign convention that makes lambda a shadow price df*/dc = -lambda',
+      'Audit the four KKT conditions separately and use complementary slackness to identify the active set',
+      'Compute a dual lower bound, state when strong duality holds, and exhibit a nonconvex duality gap',
+      'Price penalty-method bias against the augmented Lagrangian and choose rho for a violation tolerance',
+      'Read SVM alphas, ridge strength and the GRPO KL coefficient as multipliers of their budgets',
+    ],
+    commonMisconception: 'KKT conditions certify a global optimum and a large penalty enforces a constraint: here a nonconvex problem satisfies KKT with duality gap exactly 1, and quadratic penalty at rho = 400 still violates the budget by 0.004 while wrecking conditioning.',
   },
   'gradient-descent': {
     difficulty: 'beginner',
@@ -3005,7 +3020,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'spearman-correlation',
   ],
   optimization: [
-    'taylor-series', 'gradient-descent', 'optimization', 'second-order-optimization', 'optimizers', 'gradient-problems',
+    'taylor-series', 'gradient-descent', 'optimization', 'lagrange-kkt', 'second-order-optimization', 'optimizers', 'gradient-problems',
     'llm-training-objectives', 'fine-tuning', 'meta-learning', 'feature-scaling-preprocessing',
   ],
 });

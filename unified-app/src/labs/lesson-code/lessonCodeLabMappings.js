@@ -83,6 +83,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'qr-decomposition': { source: 'linear', groups: ['Orthonormal bases', 'QR bridge'] },
   'taylor-series': { source: 'linear', groups: ['Taylor approximation step'] },
   'complex-fourier': { source: 'linear', groups: ['Complex Fourier step'] },
+  'lagrange-kkt': { source: 'linear', groups: ['Lagrange KKT step'] },
   'gradient-descent': [
     { source: 'nn', groups: ['Derivative basics'] },
     { source: 'nn', groups: ['Gradient descent least squares'] },

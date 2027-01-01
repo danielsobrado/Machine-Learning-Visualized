@@ -60,6 +60,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['taylor-series'],
   ['complex-fourier'],
   ['central-limit-theorem'],
+  ['lagrange-kkt'],
   ['hyperparameter-search'],
   ['spectral-clustering'],
   ['anomaly-detection'],

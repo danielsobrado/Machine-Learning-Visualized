@@ -1708,3 +1708,109 @@ complex-fourier:
           return cycles * sampleRate / N;
         hint: "Bins past the halfway point count backwards from the transform length; the Nyquist bin itself stays positive."
         learned: "Bin 13 of 16 at fs=100 is -18.75 Hz, the mirror of bin 3. Reading the upper half as high positive frequencies double-counts real signals."
+
+lagrange-kkt:
+  recall:
+    - ["State the KKT conditions under the convention L = f + lambda g, g <= 0.", "Primal feasibility g(x) <= 0, dual feasibility lambda >= 0, stationarity grad f + lambda grad g = 0, and complementary slackness lambda g(x) = 0. Shipped quadratic: optimum (0.4, 0.6), lambda 1.6, all four exact."]
+    - ["What does lambda mean, and what is its sign telling you?", "Lambda is the shadow price: df*/dc = -lambda for g(x) <= c. At c = 1, lambda = 1.6, relaxing buys objective at rate 1.6 per unit. Equality forcing flips sign: x + y = 4 gives lambda = -0.8, larger c costs."]
+    - ["What does complementary slackness decide?", "The active set: either a constraint binds (slack zero, lambda may be positive) or it is slack (lambda must be 0). At c = 4 the shipped problem has lambda = 0 and slack 1; in the SVM toy the margin-3 point carries alpha = 0 while the two margin-1 support vectors carry 0.25 each."]
+    - ["When does strong duality hold, and what breaks it here?", "Convex problem plus a constraint qualification such as Slater: shipped dual g(1.6) = f* = 1.6, zero gap. Nonconvex min (x^2-1)^2 subject to x = 0 has primal 1, dual 0, gap exactly 1, with KKT satisfied at the optimum. Weak duality d* <= p* always holds."]
+    - ["Why is KKT not sufficient without convexity?", "Stationarity only rules out local feasible improvement. Min (x^2-1)^2 + y^2 subject to y = 0 has KKT points x in {-1, 0, 1} with f = (0, 1, 0); x = 0 is a local maximum along the constraint wearing a KKT certificate."]
+    - ["How biased is a quadratic penalty, exactly?", "Violation is mu/rho with mu = excess/(m + 1/rho), positive at every finite rho. Shipped problem: rho = 4 violates by 1/3 (mu 1.333 vs lambda* 1.6), rho = 400 by 0.004, while Hessian conditioning grows with rho. The augmented Lagrangian with lambda-hat = lambda* is exact at rho = 4."]
+    - ["How are ridge strength and the GRPO KL coefficient multipliers?", "Ridge is the Lagrangian of a norm budget: lambda = 1 around (3, 4) lands on (1.5, 2), the r = 2.5 disk optimum. GRPO beta prices the KL budget likewise: fixing beta chooses a price, adapting it meets the budget."]
+    - ["Why does the SVM dual only need support vectors and inner products?", "Complementary slackness alpha_i(margin_i - 1) = 0 zeroes alpha off the margin, so w = sum alpha_i y_i x_i is built only by support vectors; the dual objective touches data through inner products x_i . x_j, which kernels replace."]
+    - ["How do you diagnose a claimed constrained optimum?", "Audit the four KKT residuals separately: primal violation, lambda sign, complementary product, stationarity norm. Each failure names a different repair; a single combined score hides which condition broke."]
+  path:
+    - ask: 'A quadratic objective has elliptical contours centred at (2, 1), and the budget x + y <= 1 cuts across them. Where is the constrained optimum?'
+      pick: 'Where the smallest reachable contour is tangent to the budget line'
+      not:
+        - ['At the Euclidean projection of (2, 1) onto the line, the point (1, 0)', 'Projection is tangency for circular contours only. With k = 4, y-movement costs four times x-movement, so the tangent point is (0.4, 0.6), giving up more of the cheap coordinate.']
+        - ['At the centre (2, 1), because it minimises the objective itself', 'The centre busts the budget: x + y = 3 > 1. Primal feasibility is a KKT condition, not an optional extra.']
+      why: 'Tangency means grad f is parallel to the constraint gradient; the proportionality constant is lambda, here 1.6 at (0.4, 0.6).'
+    - ask: 'The budget is relaxed until the unconstrained minimiser is strictly feasible, yet a solver still reports lambda = 0.5. Which condition is violated?'
+      pick: 'Complementary slackness: a slack constraint must carry lambda = 0'
+      not:
+        - ['Dual feasibility, because lambda must be negative when slack', 'Under L = f + lambda g with g <= 0, lambda >= 0 always. Slack forces lambda to exactly 0 through complementary slackness, never negative.']
+        - ['Nothing: lambda is a free parameter the solver may choose', 'Lambda is determined by stationarity and complementary slackness together. A positive price on a slack constraint contradicts lambda * slack = 0.']
+      why: 'Complementary slackness is the active-set logic: binding constraints may charge, slack constraints are free.'
+    - ask: 'For the shipped problem the excess a + b - c is {excess} and m = 1 + 1/k is {m}. What is lambda at the active optimum?'
+      with: { excess: [2, 1, 3], m: [1.25, 2, 1.5] }
+      answer: excess / m
+      digits: 4
+      traps: { 'excess * m': 'That prices the budget backwards: a flatter objective (larger m) needs a smaller multiplier to move the same distance, so lambda divides by m.', 'excess - m': 'Subtraction has no stationarity behind it. The budget equation is lambda * m = excess, so lambda = excess / m.' }
+      steps: ['Stationarity moves the point by lambda in x and lambda/k in y.', 'The budget absorbs lambda(1 + 1/k) = lambda m = excess.', 'So lambda = {= excess / m}, and df*/dc = -lambda.']
+      why: 'Shipped values excess 2, m 1.25 give lambda 1.6, the shadow price relaxing c from 1 buys objective at rate 1.6 per unit.'
+    - ask: 'A solver returns (2, 1) with lambda = 0.5 for the shipped problem c = 1. What is the sound diagnosis?'
+      pick: 'Infeasible and non-stationary: it busts the budget by 2 and grad f + lambda(1, 1) = (0.5, 0.5)'
+      not:
+        - ['Optimal up to tolerance, since lambda is positive and the point minimises f', 'Positive lambda is only dual feasibility. Primal feasibility, stationarity and complementary slackness all fail; the true optimum is (0.4, 0.6) with lambda 1.6.']
+        - ['Only complementary slackness fails, the rest is fine', 'Complementary slackness does fail (0.5 * 2 = 1), but so do primal feasibility and stationarity. Auditing residuals separately is the point.']
+      why: 'Each KKT residual names a different failure and repair; collapsing them into one score hides all three.'
+    - ask: 'You must enforce a hard budget in a solver and a quadratic penalty at rho = 4 still violates it by 1/3. Which design is defensible?'
+      pick: 'Carry a multiplier estimate (augmented Lagrangian) and update it by rho times violation'
+      not:
+        - ['Raise rho until violation is negligible and accept the conditioning', 'Violation falls like 1/rho and never reaches zero at finite rho, while Hessian conditioning grows with rho: rho = 400 still violates by 0.004 in a much harder subproblem.']
+        - ['Report the penalised objective as the constrained optimum', 'The penalised point beats f* only by busting the budget: f = 1.111 against true 1.6 at violation 1/3. That is cheating priced as progress.']
+      why: 'The multiplier estimate does the enforcing work; with lambda-hat = lambda* the augmented Lagrangian is exact at rho = 4, and the update lambda-hat += rho * violation converges to lambda*.'
+  build:
+    title: 'Penalty design: rho for a violation tolerance'
+    task: 'excess is a + b - c for the budget problem, m is 1 + 1/k, and tol is the largest budget violation you will accept from a quadratic penalty. Return an object with rho (the smallest penalty strength meeting the tolerance, 0 when the budget is already slack) and violation (the violation at that rho).'
+    fn: penaltyDesign(excess, m, tol)
+    example: [[2, 1.25, 0.3333333333333333], { rho: 4, violation: 0.3333333333333333 }]
+    more: [[2, 1.25, 0.1], [-1, 1.25, 0.1], [3, 2, 0.05]]
+    hints: ['Write the penalty violation as a function of rho first, and check its limit as rho grows before solving for anything.', 'When the budget is already slack there is nothing to penalise, whatever tol says.']
+    solution: |
+      if (excess <= 0) return { rho: 0, violation: 0 };
+      const rho = Math.max(0, (excess / tol - 1) / m);
+      return { rho, violation: excess / (rho * m + 1) };
+  drills:
+    warmups:
+      kkt-stationarity:
+        task: "gx and gy are the objective gradient components, lambda is a multiplier, and nx and ny are the constraint gradient components. Return the stationarity residual magnitude."
+        hint: "Zero means the gradients are exactly parallel with the claimed price; the residual is a length, not a component."
+      multiplier-from-excess:
+        task: "excess is a + b - c for the budget problem and m is 1 + 1/k. Return the KKT multiplier, remembering a slack budget prices at zero."
+        hint: "A negative excess must not produce a negative multiplier under this convention."
+      complementary-slackness:
+        task: "lambda is a multiplier and slack is c - (x + y), the unused budget. Return the complementary slackness product whose vanishing KKT requires."
+        hint: "Either factor being zero satisfies the condition; the product is what you audit."
+      penalty-violation:
+        task: "excess is a + b - c, m is 1 + 1/k, and rho is a quadratic penalty strength. Return the budget violation of the penalised solution."
+        hint: "It must shrink as rho grows yet stay positive at every finite rho when excess is positive."
+    steps:
+      - title: "Solve the active budget"
+        task: "a and b are the target coordinates, k is the y curvature, and c is the budget x + y <= c. Return an object with x, y and lambda at the constrained optimum."
+        fn: "solveBudget(a, b, k, c)"
+        example: [[2, 1, 4, 1], { x: 0.4, y: 0.6, lambda: 1.6 }]
+        more: [[2, 1, 4, 4], [3, 0, 1, 1]]
+        solution: |
+          const excess = a + b - c;
+          const lambda = excess > 0 ? excess / (1 + 1 / k) : 0;
+          return { x: a - lambda, y: b - lambda / k, lambda };
+        hint: "Decide whether the constraint binds before pricing it; a slack budget returns the target untouched."
+        learned: "Tangency plus complementary slackness in one function: shipped optimum (0.4, 0.6) at lambda 1.6, target itself once c reaches 3."
+      - title: "The multiplier with the wrong sign"
+        task: "multiplier(excess, m) should return the KKT multiplier for the budget problem under L = f + lambda g, g <= 0. It currently returns negative values for a binding constraint. Find and fix the bug."
+        fn: "multiplier(excess, m)"
+        example: [[2, 1.25], 1.6]
+        more: [[-1, 1.25], [3, 2]]
+        broken: |
+          return -Math.max(0, excess / m);
+        solution: |
+          return Math.max(0, excess / m);
+        hint: "Check dual feasibility: which sign may lambda take under this convention, and what does slack force?"
+        learned: "Sign conventions are load-bearing: lambda = 1.6 prices relaxation at df*/dc = -1.6; the negated value claims relaxing the budget hurts."
+      - title: "Active set of a box"
+        task: "a and b are the target coordinates, k is the y curvature, and ux and uy are upper bounds on x and y. Return an object with x, y, lambdaX and lambdaY at the optimum."
+        fn: "solveBox(a, b, k, ux, uy)"
+        example: [[2, 1, 4, 1, 0.5], { x: 1, y: 0.5, lambdaX: 1, lambdaY: 2 }]
+        more: [[2, 1, 4, 1, 2], [0, 0, 2, 1, 1]]
+        solution: |
+          return {
+            x: Math.min(a, ux),
+            y: Math.min(b, uy),
+            lambdaX: Math.max(0, a - ux),
+            lambdaY: k * Math.max(0, b - uy),
+          };
+        hint: "The diagonal objective separates: each bound binds or not on its own, and y prices through its curvature."
+        learned: "Each bound prices only when it binds: lambda_y = k(b - uy) = 2 here, and 0 when uy = 2 leaves y slack."
