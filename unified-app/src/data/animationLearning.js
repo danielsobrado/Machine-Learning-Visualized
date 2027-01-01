@@ -161,6 +161,7 @@ const EQUATION_OVERRIDES = {
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
   'bayes-rule-ml': '\\log\\frac{P(y\\mid x)}{1-P(y\\mid x)}=\\log\\frac{P(y)}{1-P(y)}+\\log\\frac{P(x\\mid y)}{P(x\\mid \\neg y)}',
+  'central-limit-theorem': 'Z=\\frac{\\bar{X}-\\mu}{\\sigma/\\sqrt{n}}\\to N(0,1),\\quad \\sup|F_Z-\\Phi|\\le 0.4748\\frac{\\rho}{\\sigma^3\\sqrt{n}}',
   'sampling-confidence-intervals': '\\hat{p}\\pm z\\sqrt{\\frac{\\hat{p}(1-\\hat{p})}{n}}',
   'probability-distributions': 'p(x)\\ge 0,\\quad \\sum_x p(x)=1\\quad or\\quad \\int p(x)\\,dx=1',
   'hypothesis-testing-intuition': 'z=\\frac{observed\\ effect}{standard\\ error}',
@@ -342,6 +343,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Manipulate base rate, hit rate, false alarm rate, cost ratio and feature correlation to see calibration break while accuracy survives.',
     'Mistake to avoid: sensitivity is P(evidence | class), a likelihood, not the probability of the class.',
     'Check understanding by computing the action threshold when a miss costs twenty false alarms.',
+  ),
+  'central-limit-theorem': cardSet(
+    'The sample mean has an exact law by convolution; the LLN concentrates it when the mean exists, the CLT makes its wobble normal when variance is finite, and skewness, heavy tails and dependence each price a failure.',
+    'Think shape against speed: skewness of the mean falls as gamma1/sqrt(n), so a skewed law keeps its shoulder long after n = 30, while a Cauchy mean never concentrates at all.',
+    'Exact KS to normal at n = 30: die 0.0214, rare event 0.1474, payout 0.1141; Berry-Esseen bound 0.3466 for the payout at n = 30 against exact 0.1141. Cauchy P(|mean| > 1) = 0.50 at every n. Equicorrelated rho = 0.1, n = 100: effective n 9.2. Payout t-interval coverage 43.6% at n = 10 vs 91.4% with known sigma.',
+    'Switch distributions and drag n, then push rho up and watch effective n collapse while n stands still.',
+    'Mistake to avoid: citing n >= 30 as a theorem, quoting a symmetric interval for a skewed mean, or counting correlated rows as independent evidence.',
+    'Check understanding by predicting which direction a payout t interval misses and why, before touching the sliders.',
   ),
   'sampling-confidence-intervals': cardSet(
     'Confidence intervals solve the problem of reporting sample estimates with their sampling uncertainty, and of choosing a procedure whose coverage claim survives audit.',

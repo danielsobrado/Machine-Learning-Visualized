@@ -455,4 +455,21 @@ export const EXTRA_CASES = Object.freeze({
     [[16, 32], 1],
   ],
 
+  'central-limit-theorem--mean-standard-error': [
+    [[1.7078, 30], 1.7078 / Math.sqrt(30)],
+    [[0.3, 100], 0.03],
+  ],
+  'central-limit-theorem--standardize-mean': [
+    [[3.5, 3.5, 1.7078, 30], 0],
+    [[0.1, 0.65, 2.1743, 10], (0.1 - 0.65) / (2.1743 / Math.sqrt(10))],
+  ],
+  'central-limit-theorem--effective-sample-size': [
+    [[30, 0.1], 30 / 3.9],
+    [[50, 0], 50],
+  ],
+  'central-limit-theorem--sample-size-for-margin': [
+    [[1, 0.98], 4],
+    [[0.3, 0.1], 35],
+  ],
+
 });

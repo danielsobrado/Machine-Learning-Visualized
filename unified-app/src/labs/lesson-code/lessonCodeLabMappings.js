@@ -107,6 +107,7 @@ export const LESSON_GROUP_MAPPINGS = {
     { source: 'nn', groups: ['Softmax cross-entropy'] },
     { source: 'lm', groups: ['Cross-entropy over sequence positions', 'Tiny language-model loss'] },
   ],
+  'central-limit-theorem': { source: 'prob', groups: ['CLT LLN step'] },
   'sampling-confidence-intervals': {
     source: 'exp',
     groups: ['Standard error and confidence intervals'],

@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'clt-approximation-vs-exact-coverage-vs-dependence',
+    lessonIds: ['central-limit-theorem', 'sampling-confidence-intervals', 'power-sample-size'],
+    title: 'Normal approximation vs exact coverage vs dependence: which assumption is the interval spending?',
+    left: 'The CLT shape claim: standardised mean against N(0,1), exact KS distance 0.0214 for a die at n=30 but 0.1141 for the skewed payout and 0.1474 for a rare event, Berry-Esseen bound 0.3466 for the payout. With true sigma known, the payout z interval still covers 91.4% at n=10, so shape alone is not the main failure',
+    right: 'The spent claim: a t interval estimating sigma from the same skewed sample covers only 43.6% at n=10 and 78.4% at n=30, misses almost entirely below mu, because samples without the rare payout report low mean and low s together. Dependence spends a third assumption: equicorrelated rho=0.1 at n=100 has effective n 9.2 and a variance floor no n removes, so power and interval width computed from n are fiction',
+    leftSummary: 'Shape error is priced by skewness over sqrt(n) and bounded by Berry-Esseen.',
+    rightSummary: 'Coverage error is priced by estimated sigma under skew; width error by correlation through effective n.',
+    commonMistake: 'Citing n >= 30 and the CLT for a narrow symmetric interval on a skewed, correlated metric.',
+    diagnostic: 'Ask for skewness against sqrt(n), whether sigma is estimated from the same sample, and what the effective sample size is after correlation.',
+    glossaryTerms: [],
+  },
+  {
     id: 'rect-vs-hann-window-vs-aliasing',
     lessonIds: ['complex-fourier', 'speech-audio-models', 'conv2d'],
     title: 'Rectangular vs Hann window vs aliasing: which spectral error are you paying?',

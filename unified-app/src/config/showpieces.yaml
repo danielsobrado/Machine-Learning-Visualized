@@ -1695,3 +1695,13 @@ complex-fourier:
     seed: 3
     aspect: 1.7
     seconds: 7
+central-limit-theorem:
+  title: Averages concentrate, when they can
+  caption: "Exact convolution from the lesson model; mint dots are seeded draws from that same law. Sky stems are the exact distribution of the standardised mean, gold is the normal limit shape. At shipped settings, the skewed payout law (0/1/10) at n = 30: exact KS distance to normal 0.1141, Berry-Esseen bound 0.3466, skewness of the mean still 0.722, so the shoulder survives long past n = 30. Switch to the die and the stems hug the curve (KS 0.0214 at n = 30). Switch to Cauchy and concentration dies: the mean law is the identical Cauchy density at every n, P(|mean| > 1) = 0.50 always, while the gold naive normal prediction shrinks as 1/sqrt(n). Finite mean buys the LLN, finite variance buys the normal shape, skewness sets the speed."
+  controls:
+    - { id: dist, type: choice, label: Distribution, value: payout, options: [{ id: payout, label: Payout 0/1/10 }, { id: bernoulli, label: Rare event p=0.1 }, { id: die, label: Fair die }, { id: cauchy, label: Cauchy (no mean) }] }
+    - { id: n, type: range, label: Sample size n, min: 1, max: 100, step: 1, value: 30, digits: 0 }
+  sim:
+    seed: 11
+    aspect: 1.7
+    seconds: 7

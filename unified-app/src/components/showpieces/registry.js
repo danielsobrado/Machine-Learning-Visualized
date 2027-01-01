@@ -107,4 +107,5 @@ export const SHOWPIECE_SIMS = {
   'differential-privacy': () => import('./sims/neighbourDistributions.js'),
   'taylor-series': () => import('./sims/polynomialHug.js'),
   'complex-fourier': () => import('./sims/phasorSpectrum.js'),
+  'central-limit-theorem': () => import('./sims/samplingDistribution.js'),
 };

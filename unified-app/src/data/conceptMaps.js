@@ -38703,6 +38703,86 @@ CONCEPT_MAPS['complex-fourier'] = makeTargetedConceptMap('complex-fourier', {
   ],
 });
 
+CONCEPT_MAPS['central-limit-theorem'] = makeTargetedConceptMap('central-limit-theorem', {
+  short: 'The sample mean has an exact law by convolution. LLN concentrates it when the mean exists, CLT normalises its wobble when variance is finite; payout KS to normal 0.1141 at n=30 vs die 0.0214, Cauchy P(|mean|>1) = 0.50 at every n.',
+  intuition: 'Averaging divides variance by n and skewness by sqrt(n); what survives at your n is whatever those divisions have not yet killed.',
+  formula: 'Z = (mean - mu)/(sigma/sqrt(n)) -> N(0,1); sup|F_Z - Phi| <= 0.4748 rho/(sigma^3 sqrt(n))',
+  why: 'Confidence intervals, hypothesis tests, power calculations and every standard error in ML spend this one approximation.',
+  trap: 'n >= 30 as a theorem: payout t-interval coverage is 43.6% at n=10 and 78.4% at n=30, misses almost entirely below mu.',
+  practice: 'Predict the miss direction of a skewed t interval and the effective n at rho=0.1, n=100 before touching the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('central-limit-theorem', 'moments-prereq', 'Moments and whether they exist', 'expected-value-variance', {
+      short: 'E[mean] = mu needs a finite mean, Var(mean) = sigma^2/n needs finite variance and independence. Payout mu = 0.65, sigma = 2.174, skewness 3.96; Cauchy has neither moment, Pareto alpha = 1.5 has the mean but not the variance.',
+      intuition: 'Existence of moments is the licence each theorem spends.',
+      trap: 'Quoting a sample variance for a law whose population variance is infinite.',
+      practice: 'State which theorems Pareto alpha = 1.5 and alpha = 0.8 each license.',
+    }),
+    linkedSimpleNode('central-limit-theorem', 'distributions-prereq', 'The law being averaged', 'probability-distributions', {
+      short: 'Die skewness 0, rare event p = 0.1 skewness 2.67, payout skewness 3.96. The shape factor rho/sigma^3 (1.28 / 2.73 / 4.00) ranks how slowly each mean normalises before any data arrives.',
+      intuition: 'The population shape is the convergence-speed budget.',
+      trap: 'Judging normality of the mean from normality of nothing in particular.',
+      practice: 'Rank the three laws by KS distance at n = 30 from skewness alone.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('central-limit-theorem', 'convolution-mechanism', 'Convolution is the exact sampling law', {
+      short: 'The sum law is the n-fold convolution of the population law; two dice give P(mean = 3.5) = 6/36 exactly. KS distance to Phi is summed from the atoms, checking both sides of each jump: payout 0.2581 at n=10, 0.0393 at n=100.',
+      intuition: 'Simulation estimates what convolution knows.',
+      formula: 'law(mean) = law(X)^{*n} scaled by 1/n',
+      trap: 'Reading a histogram of simulated means as the sampling distribution itself.',
+      practice: 'State P(mean = 3.5) for two dice and Var(mean) in terms of sigma and n.',
+    }),
+    simpleNode('central-limit-theorem', 'berry-esseen-mechanism', 'Berry-Esseen bounds the error', {
+      short: 'sup|F_Z - Phi| <= 0.4748 rho/(sigma^3 sqrt(n)). Payout at n=10: bound 0.6003 against exact KS 0.2581; die bound 0.1922 against 0.0371. Holds everywhere here, two to five times loose, vacuous above 1 at tiny n.',
+      intuition: 'A worst-case guarantee over shapes, not a prediction for yours.',
+      formula: 'bound = 0.4748 * (rho/sigma^3) / sqrt(n)',
+      trap: 'Reporting the bound as the error you will actually get.',
+      practice: 'Compute the n that halves a Berry-Esseen bound.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('central-limit-theorem', 'dependence-intuition', 'Correlated draws are fewer draws', {
+      short: 'Equicorrelated rho = 0.1 at n = 100: variance factor 10.9, SE inflated 3.30x, effective n 9.2, variance floor rho sigma^2 that no n removes. AR(1) rho = 0.9 at n = 100: factor 17.2, effective n 5.8.',
+      intuition: 'Averaging cannot remove the component every draw shares.',
+      formula: 'ESS = n / [1 + (n-1)rho]',
+      trap: 'Counting clustered or serial rows as independent evidence.',
+      practice: 'State effective n for rho = 0.1 at n = 30 and as n grows without bound.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('central-limit-theorem', 'coverage-code', 'Exact coverage by enumeration', {
+      short: 'Enumerate count compositions with multinomial probabilities and test each t interval against planted mu: die covers 94.7% at n=10, payout 43.6% with 56.4% missing below and 0.01% above; known-sigma z covers 91.4%, so estimated sigma under skew is the failure.',
+      intuition: 'Coverage is a sum over samples, not a property of one interval.',
+      code: 'for each composition: p = multinomial(counts); covered += p if |mean - mu| <= t*s/sqrt(n)',
+      trap: 'Blaming the CLT shape when centre and width are coupled through skewness.',
+      practice: 'Explain why all-zero samples produce narrow, low, wrong intervals.',
+    }),
+  ],
+  traps: [
+    simpleNode('central-limit-theorem', 'heavy-tail-trap', 'Heavy tails veto both theorems', {
+      short: 'Cauchy mean is exactly Cauchy at every n: P(|mean| > 1) = 0.50, IQR 2, no concentration however large n grows. Pareto alpha in (1,2) keeps the LLN but fluctuations scale n^(1/alpha - 1) to a stable limit, not the normal.',
+      intuition: 'One enormous draw can always outvote the accumulated sum.',
+      trap: 'Averaging more heavy-tailed data and expecting the average to settle.',
+      practice: 'State the fluctuation exponent for Pareto alpha = 1.5 against the CLT -1/2.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('central-limit-theorem', 'intervals-link', 'Nominal coverage audited', 'sampling-confidence-intervals', {
+      short: 'Intervals spend the CLT plus an estimated standard error. The payout audit here (43.6% at n=10) is the mean version of the Wald failure audited there for proportions, with Wilson and Clopper-Pearson as repairs.',
+      intuition: 'Nominal 95% is a claim about a procedure under assumptions.',
+      trap: 'A narrow interval from a skewed sample read as precision.',
+      practice: 'Name which assumption each interval repair relaxes.',
+    }),
+    linkedSimpleNode('central-limit-theorem', 'power-link', 'Standard errors spent on decisions', 'power-sample-size', {
+      short: 'Power and sample-size formulas divide effects by sigma/sqrt(n). Skewness, infinite variance or correlation (effective n 9.2 at rho = 0.1, n = 100) silently reprice every one of those calculations.',
+      intuition: 'Design formulas inherit the sampling law they assume.',
+      trap: 'Powering a study on n while the data deliver effective n.',
+      practice: 'Reprice a margin calculation at rho = 0.1 and state when it is infeasible.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

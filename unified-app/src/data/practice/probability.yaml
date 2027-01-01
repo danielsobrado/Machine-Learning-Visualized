@@ -2136,3 +2136,107 @@ particle-filters:
           return 'healthy';
         hint: "Check weight concentration before mode mass: a degenerate cloud has no meaningful mode mass to compare."
         learned: "Toy signatures: ESS fraction near 0.001 without resampling (degenerate), right mass 0.02 against exact 0.5 after drift (mode-lost), 0.47 when healthy."
+central-limit-theorem:
+  recall:
+    - ["State the LLN and CLT with their hypotheses.", "LLN: the mean converges to mu when E|X| is finite. CLT: the standardised mean (mean - mu)/(sigma/sqrt(n)) converges to N(0,1) when variance is finite and draws are independent. Finite mean buys concentration; finite variance buys the normal shape and the sqrt(n) rate."]
+    - ["Why does skewness set the CLT convergence speed?", "Skewness of the mean is gamma1/sqrt(n), so it decays slowly. Exact KS to normal at n = 30: die (skewness 0) 0.0214, payout (skewness 3.96) 0.1141, rare event p = 0.1 (skewness 2.67) 0.1474. n >= 30 is a hope skewness can veto."]
+    - ["What does Berry-Esseen bound, and how loose is it here?", "sup|F_Z - Phi| <= 0.4748 rho/(sigma^3 sqrt(n)) with rho = E|X - mu|^3. Payout at n = 10: bound 0.6003 against exact KS 0.2581; die bound 0.1922 against 0.0371. A worst-case guarantee over shapes, two to five times the truth, vacuous above 1."]
+    - ["Why does a Cauchy mean never concentrate?", "Cauchy(0,1) has no mean and no variance and is stable: the mean of n iid copies is exactly Cauchy(0,1) again. P(|mean| > 1) = 0.50 and IQR = 2 at every n. One enormous draw can always outvote the accumulated sum."]
+    - ["How does Pareto alpha = 1.5 split the two theorems?", "Mean exists (alpha > 1) so the LLN holds; variance is infinite (alpha <= 2) so the CLT fails: fluctuations of the mean scale as n^{-1/3} instead of n^{-1/2} and the limit is a skewed stable law, not the normal."]
+    - ["What is effective sample size under correlation?", "The independent n with the same Var(mean). Equicorrelated rho: Var(mean) = sigma^2/n [1 + (n-1)rho], so ESS = n/[1 + (n-1)rho]. At rho = 0.1, n = 100: ESS 9.2, SE inflated 3.30x, and variance floors at rho sigma^2 however large n grows."]
+    - ["Why did the payout t interval cover only 43.6% at n = 10?", "Skewness couples centre and width: samples with no 10 report a low mean and a low s together, so the interval is narrow, low and wrong. Misses 56.4% below mu, 0.01% above; with true sigma known it covers 91.4%. Estimating sigma is the failure."]
+    - ["What does Chebyshev promise against the exact LLN tail?", "P(|mean - mu| > eps) <= sigma^2/(n eps^2) using variance alone. Payout, eps = 0.5, n = 100: bound 18.9% against exact 1.9%, nearly ten times loose; at n = 10 the bound is 1.89, vacuous. Honest, wasteful, and flagged rather than capped."]
+    - ["How is the exact sampling distribution computed here?", "By n-fold convolution of the discrete population law over the sum lattice, then dividing by n. No simulation: probabilities, KS distances and coverage are summed exactly, with multinomial enumeration for t-interval coverage."]
+  path:
+    - ask: 'A fair die is averaged over n = 30 rolls. A payout law (0/1/10, skewness about 4) is averaged over n = 30 draws. Which standardised mean is closer to normal?'
+      pick: 'The die mean, by roughly a factor of five in KS distance'
+      not:
+        - ['The payout mean, because larger values average out faster', 'Larger rare values do the opposite: they keep the mean skewed. Exact KS at n = 30 is 0.1141 for the payout against 0.0214 for the die.']
+        - ['Both equally, because n = 30 is where the CLT takes over', 'There is no such threshold. Skewness of the mean falls as gamma1/sqrt(n); at n = 30 the payout mean still has skewness 0.72.']
+      why: 'Convergence speed is priced by shape, not by n alone: skewness over sqrt(n) is the shoulder that survives.'
+    - ask: 'Samples from a skewed payout law keep producing narrow t intervals that miss the true mean from below. What mechanism couples the failures?'
+      pick: 'Samples missing the rare large value report low mean and low s together'
+      not:
+        - ['The t critical value is too small for this sample size', 'The t value already exceeds 1.96. With true sigma known, coverage at n = 10 is 91.4%; estimating sigma from the skewed sample collapses it to 43.6%.']
+        - ['The sample mean is biased downward for skewed laws', 'E[mean] = mu exactly at every n, skewed or not. The interval misses because its width shrinks exactly when its centre is low.']
+      why: 'Skewness couples centre and width: no large payout means a low mean and a small s in the same sample, so the interval is narrow, low and wrong, missing below 56.4% of the time at n = 10.'
+    - ask: 'Draws are equicorrelated with rho = {rho} and n = {n}. By what factor is Var(mean) larger than the independent formula sigma^2/n?'
+      with: { rho: [0.1, 0.05, 0.3], n: [100, 30, 10] }
+      answer: 1 + (n - 1) * rho
+      digits: 4
+      traps: { '1 + rho': 'That prices correlation as a fixed surcharge. Every one of the n(n-1) pairs contributes, so the factor grows with n: 1 + (n-1)rho.', 'n * rho': 'That drops the independent part entirely. Even at rho = 0 the factor is 1, not 0; the formula is 1 + (n-1)rho.' }
+      steps: ['Var(sum) = n sigma^2 + n(n-1) rho sigma^2.', 'Divide by n^2 for the mean: sigma^2/n times the bracket.', 'Factor = {= 1 + (n - 1) * rho}, so effective n = {n} / {= 1 + (n - 1) * rho}.']
+      why: 'At rho = 0.1, n = 100 the factor is 10.9, the standard error inflates 3.30x and effective n is 9.2. Correlation is not a small correction at large n; it is the whole budget.'
+    - ask: 'A metric averaging mostly zeros with occasional large values gets a narrow symmetric 95% interval at n = 30, reported to two decimals citing the CLT. What is the sound diagnosis?'
+      pick: 'Unproven: exact coverage for such a law is nearer 78% and misses below'
+      not:
+        - ['Sound: n = 30 is the standard CLT threshold for intervals', 'No threshold theorem exists. The payout law at n = 30 has KS 0.1141 to normal and exact t coverage 78.4%, with misses almost entirely below mu.']
+        - ['Unproven only because the interval should use z instead of t', 'Swapping critical values barely moves it. The failure is estimated sigma coupled to a low centre under skewness, not the t-versus-z choice.']
+      why: 'Nominal coverage inherits skewness, estimated sigma and dependence. Audit the law, use a skew-aware interval, and report asymmetry instead of a symmetric plus-minus.'
+    - ask: 'You must estimate a mean to margin 0.2 at sigma about 2.17, but draws share pairwise correlation rho = 0.1 that design cannot remove. Which plan is defensible?'
+      pick: 'Declare the margin infeasible under this correlation and redesign the sampling'
+      not:
+        - ['Collect the independent-design n = 455 and report the margin as met', 'At rho = 0.1 the variance floors at rho sigma^2 = 0.47, far above the budget (0.2/1.96)^2 = 0.010. No n meets the margin; 455 correlated draws have effective n under 10.']
+        - ['Collect ten times the independent n to overwhelm the correlation', 'Effective n floors near 1/rho = 10 however large n grows, because averaging cannot remove the shared component. More of the same draws buys almost nothing.']
+      why: 'Correlation imposes a variance floor rho sigma^2. When it busts the margin budget, the repair is independent clusters or a wider margin, not more correlated rows.'
+  build:
+    title: 'Sampling plan: margin under correlation'
+    task: 'sigma is a population standard deviation, margin is a target 95% half-width using critical value 1.96, and rho is the common pairwise correlation between draws. Return an object with feasible (whether any sample size meets the margin) and n (the smallest such sample size, or null when infeasible).'
+    fn: samplingPlan(sigma, margin, rho)
+    example: [[2.1743, 0.2, 0], { feasible: true, n: 455 }]
+    more: [[1, 0.196, 0], [2.1743, 0.2, 0.1], [1, 0.5, 0.01]]
+    hints: ['Write the variance of the mean as a part that shrinks with n plus a part that never does, and compare the never part with the margin budget first.', 'When feasible, solve the variance inequality for n and round up to a whole draw.']
+    solution: |
+      const target = (margin / 1.96) ** 2;
+      const floor = rho * sigma * sigma;
+      if (floor >= target) return { feasible: false, n: null };
+      const n = Math.ceil(((1 - rho) * sigma * sigma) / (target - floor));
+      return { feasible: true, n: Math.max(1, n) };
+  drills:
+    warmups:
+      mean-standard-error:
+        task: "sigma is a population standard deviation and n is a sample size. Return the standard error of the sample mean."
+        hint: "Quadrupling n must halve the answer; precision is bought at square-root prices."
+      standardize-mean:
+        task: "mean is a sample mean, mu and sigma are the population mean and standard deviation, and n is the sample size. Return the standardised statistic whose limit law the CLT describes."
+        hint: "The same gap is more surprising at larger n, so the answer must grow with n."
+      effective-sample-size:
+        task: "n is the number of draws and rho is the common pairwise correlation between them. Return the effective sample size, the independent sample size with the same variance of the mean."
+        hint: "At rho = 0.1 and n = 100 the answer is about 9.2, and it floors near 1/rho."
+      sample-size-for-margin:
+        task: "sigma is a population standard deviation and margin is a target 95% half-width using critical value 1.96. Return the smallest integer sample size whose half-width fits the margin, for independent draws."
+        hint: "Halving the margin quadruples the required n, and a fractional draw does not exist."
+    steps:
+      - title: "Convolve two distributions"
+        task: "a and b are probability arrays over consecutive integer values starting at 0. Return the probability array of their sum, over consecutive integers starting at 0."
+        fn: "convolvePmf(a, b)"
+        example: [[[0.5, 0.5], [0.5, 0.5]], [0.25, 0.5, 0.25]]
+        more: [[[1], [0.2, 0.8]], [[0.9, 0.1], [0.9, 0.1]]]
+        solution: |
+          const out = new Array(a.length + b.length - 1).fill(0);
+          for (let i = 0; i < a.length; i++) {
+            for (let j = 0; j < b.length; j++) out[i + j] += a[i] * b[j];
+          }
+          return out;
+        hint: "Every pair of outcomes contributes its product to exactly one sum index."
+        learned: "This is the exact sampling law: n-fold convolution of the population law, no simulation. Two dice peak at P(mean = 3.5) = 6/36 by this arithmetic."
+      - title: "The standard error that shrank too fast"
+        task: "standardError(sigma, n) should return the standard error of a sample mean. It currently divides by n instead of its square root. Find and fix the bug."
+        fn: "standardError(sigma, n)"
+        example: [[2, 16], 0.5]
+        more: [[3, 1], [0.3, 100]]
+        broken: |
+          return sigma / n;
+        solution: |
+          return sigma / Math.sqrt(n);
+        hint: "Check what quadrupling n does to the answer, and what it should do."
+        learned: "Var(mean) divides by n; the standard error is its square root. The bug understates uncertainty by sqrt(n), growing worse exactly as data accumulates."
+      - title: "Berry-Esseen bound"
+        task: "beRatio is rho/sigma^3 for a distribution and n is the sample size. Return the Berry-Esseen bound on the KS distance to normal, using constant 0.4748."
+        fn: "berryEsseen(beRatio, n)"
+        example: [[4, 100], 0.18992]
+        more: [[1.28, 30], [2.73, 10]]
+        solution: |
+          return 0.4748 * beRatio / Math.sqrt(n);
+        hint: "The bound falls at the same square-root rate as the error it bounds."
+        learned: "Payout beRatio about 4.00 gives bound 0.600 at n = 10 against exact KS 0.258: a guarantee, not a prediction, and vacuous when it exceeds 1."

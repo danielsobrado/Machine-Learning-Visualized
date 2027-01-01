@@ -1675,4 +1675,112 @@ return results;`,
     hints: ['Variance carries the complementary probability.', 'A weight-one particle has no offspring uncertainty.'],
     explanation: 'Measured multinomial variance 24.7 against theory 25 for w = 0.5; systematic resampling measured 0.0 on the same vector.',
   },
+  {
+    id: 'mean-standard-error',
+    stepLabel: '92.1',
+    group: 'CLT LLN step',
+    title: 'Mean and standard error',
+    description: 'sigma is a population standard deviation and n is a sample size. Return the standard error of the sample mean.',
+    concept: 'Var(mean) = sigma^2/n for independent draws, so the standard error is sigma over sqrt(n), not sigma over n.',
+    objective: 'Divide by the square root of the sample size.',
+    difficulty: 'warmup',
+    starterCode: `function standardError(sigma, n) {
+  // TODO: precision is bought at square-root prices.
+  return sigma / n;
+}`,
+    solution: `function standardError(sigma, n) {
+  return sigma / Math.sqrt(n);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('payout n=10', standardError(2.1743, 10), 2.1743 / Math.sqrt(10));
+check('quadruple n halves', standardError(2, 16), 0.5);
+check('n=1', standardError(3, 1), 3);
+return results;`,
+    hints: ['Quadrupling n must halve the answer, not quarter it.', 'The variance divides by n; the standard error is its square root.'],
+    explanation: 'This one square root is the economics of sample size and the denominator of every z and t statistic.',
+  },
+  {
+    id: 'standardize-mean',
+    stepLabel: '92.2',
+    group: 'CLT LLN step',
+    title: 'Standardise a sample mean',
+    description: 'mean is a sample mean, mu and sigma are the population mean and standard deviation, and n is the sample size. Return the standardised statistic whose limit law the CLT describes.',
+    concept: 'Z = (mean - mu) / (sigma/sqrt(n)): centre by mu, scale by the standard error, not by sigma.',
+    objective: 'Centre, then divide by the standard error.',
+    difficulty: 'warmup',
+    starterCode: `function standardizeMean(mean, mu, sigma, n) {
+  // TODO: the scale is the standard error, not sigma.
+  return (mean - mu) / sigma;
+}`,
+    solution: `function standardizeMean(mean, mu, sigma, n) {
+  return (mean - mu) / (sigma / Math.sqrt(n));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('at mu', standardizeMean(0.65, 0.65, 2.1743, 10), 0);
+check('one SE above', standardizeMean(1.65, 0.65, 2, 4), 1);
+check('scales with sqrt n', standardizeMean(1.65, 0.65, 2, 16), 2);
+return results;`,
+    hints: ['The same gap is more surprising at larger n; your answer must grow with n.', 'Divide by sigma/sqrt(n), the standard error from the previous drill.'],
+    explanation: 'Forgetting the sqrt(n) understates surprise by exactly that factor; it is the most common standardisation bug in hand-rolled tests.',
+  },
+  {
+    id: 'effective-sample-size',
+    stepLabel: '92.3',
+    group: 'CLT LLN step',
+    title: 'Effective sample size under correlation',
+    description: 'n is the number of draws and rho is the common pairwise correlation between them. Return the effective sample size: the independent sample size with the same variance of the mean.',
+    concept: 'Equicorrelation multiplies Var(mean) by 1 + (n-1)rho, so effective n is n divided by that factor and floors near 1/rho.',
+    objective: 'Discount n by the variance inflation factor.',
+    difficulty: 'core',
+    starterCode: `function effectiveSampleSize(n, rho) {
+  // TODO: correlated draws are fewer draws.
+  return n;
+}`,
+    solution: `function effectiveSampleSize(n, rho) {
+  return n / (1 + (n - 1) * rho);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('independent', effectiveSampleSize(100, 0), 100);
+check('rho 0.1 n 100', effectiveSampleSize(100, 0.1), 100 / 10.9);
+check('floor near 1/rho', effectiveSampleSize(10000, 0.1), 10000 / 1000.9);
+return results;`,
+    hints: ['At rho = 0.1 and n = 100 the answer is about 9.2, not 100.', 'The discount factor grows with n itself; that is why it floors.'],
+    explanation: 'Measured in the lesson: rho = 0.1, n = 100 gives effective n 9.2, and n = 10,000 still under 10.1. Counting rows is not counting evidence.',
+  },
+  {
+    id: 'sample-size-for-margin',
+    stepLabel: '92.4',
+    group: 'CLT LLN step',
+    title: 'Sample size for a margin',
+    description: 'sigma is a population standard deviation and margin is a target 95% half-width using the critical value 1.96. Return the smallest integer sample size whose half-width fits the margin, for independent draws.',
+    concept: 'Half-width 1.96 sigma/sqrt(n) <= margin solves to n >= (1.96 sigma/margin)^2, rounded up.',
+    objective: 'Invert the half-width formula and round up to a whole draw.',
+    difficulty: 'core',
+    starterCode: `function sampleSizeForMargin(sigma, margin) {
+  // TODO: invert the square root, then round the right way.
+  return Math.round(1.96 * sigma / margin);
+}`,
+    solution: `function sampleSizeForMargin(sigma, margin) {
+  return Math.ceil((1.96 * sigma / margin) ** 2);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('unit sigma margin 0.196', sampleSizeForMargin(1, 0.196), 100);
+check('payout margin 0.2', sampleSizeForMargin(2.1743, 0.2), 455);
+check('rounds up', sampleSizeForMargin(1, 0.5), 16);
+return results;`,
+    hints: ['Halving the margin quadruples the required n.', 'A fractional draw does not exist; the ceiling is part of the answer.'],
+    explanation: 'The payout law needs n = 455 independent draws for a 0.2 margin at sigma = 2.1743; the build task prices what correlation does to that plan.',
+  },
 ];
