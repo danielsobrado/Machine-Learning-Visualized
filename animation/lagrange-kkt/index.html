@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a2a4a" />
+    <title>Lagrange, KKT &amp; Duality: Every Constraint Has a Price - Machine Learning Visualized</title>
+    <!-- Start Single Page Apps for GitHub Pages -->
+    <script type="text/javascript">
+      // Single Page Apps for GitHub Pages
+      // MIT License
+      // https://github.com/rafgraph/spa-github-pages
+      (function(l) {
+        if (l.search[1] === '/' ) {
+          var decoded = l.search.slice(1).split('&').map(function(s) { 
+            return s.replace(/~and~/g, '&')
+          }).join('?');
+          window.history.replaceState(null, null,
+              l.pathname.slice(0, -1) + decoded + l.hash
+          );
+        }
+      }(window.location))
+    </script>
+    <!-- Handle CSS and JS preload errors gracefully -->
+    <script type="text/javascript">
+      window.addEventListener('vite:preloadError', (event) => {
+        if (event.payload && typeof event.payload.message === 'string' && event.payload.message.includes('preload CSS')) {
+          event.preventDefault();
+          console.warn('Vite CSS preload error intercepted and ignored:', event.payload.message);
+        } else {
+          // For JS or other critical preload errors, reload the page to get the latest bundle
+          console.error('Vite JS/critical preload error, reloading page:', event.payload);
+          window.location.reload();
+        }
+      });
+    </script>
+    <!-- End Single Page Apps for GitHub Pages -->
+    <meta name="description" content="Exact constrained quadratic: contour tangency at (0.4, 0.6) with lambda 1.6 as shadow price df*/dc = -1.6, complementary slackness and active sets, strong duality vs a nonconvex gap of exactly 1, penalty violation 1/3 at rho=4 vs exact augmented Lagrangian, SVM support vectors and ridge/KL budgets. Interactive visual lesson with worked examples and controls." />
+    <meta name="keywords" content="Machine Learning, Deep Learning, AI, https://danielsobrado.github.io/Machine-Learning-Visualized" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Lagrange, KKT &amp; Duality: Every Constraint Has a Price - Machine Learning Visualized" />
+    <meta property="og:description" content="Exact constrained quadratic: contour tangency at (0.4, 0.6) with lambda 1.6 as shadow price df*/dc = -1.6, complementary slackness and active sets, strong duality vs a nonconvex gap of exactly 1, penalty violation 1/3 at rho=4 vs exact augmented Lagrangian, SVM support vectors and ridge/KL budgets. Interactive visual lesson with worked examples and controls." />
+    <meta property="og:url" content="https://danielsobrado.github.io/Machine-Learning-Visualized/animation/lagrange-kkt/" />
+    <meta property="og:site_name" content="Machine Learning Visualized" />
+    <meta property="og:image" content="https://danielsobrado.github.io/Machine-Learning-Visualized/favicon.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Lagrange, KKT &amp; Duality: Every Constraint Has a Price - Machine Learning Visualized" />
+    <meta name="twitter:description" content="Exact constrained quadratic: contour tangency at (0.4, 0.6) with lambda 1.6 as shadow price df*/dc = -1.6, complementary slackness and active sets, strong duality vs a nonconvex gap of exactly 1, penalty violation 1/3 at rho=4 vs exact augmented Lagrangian, SVM support vectors and ridge/KL budgets. Interactive visual lesson with worked examples and controls." />
+    <meta name="twitter:image" content="https://danielsobrado.github.io/Machine-Learning-Visualized/favicon.svg" />
+    <link rel="canonical" href="https://danielsobrado.github.io/Machine-Learning-Visualized/animation/lagrange-kkt/" />
+    <link rel="icon" type="image/svg+xml" href="/Machine-Learning-Visualized/favicon.svg" />
+    <script type="module" crossorigin src="/Machine-Learning-Visualized/assets/index-Ceq8jDtG.js"></script>
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/react-vendor-BeqvafmB.js">
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/router-BOQIj1s7.js">
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/icons-N6DDHzpw.js">
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/curriculum-depth-data-Dl59H8W-.js">
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/concept-maps-data-DZAwDZWq.js">
+    <link rel="stylesheet" crossorigin href="/Machine-Learning-Visualized/assets/index-DYwKWb18.css">
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
+  </body>
+</html>
