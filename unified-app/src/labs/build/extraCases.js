@@ -336,4 +336,20 @@ export const EXTRA_CASES = Object.freeze({
     [[0.25, 100], { mean: 25, variance: 18.75 }],
     [[0, 100], { mean: 0, variance: 0 }],
   ],
+  'normalizing-flows--nf-coupling-forward': [
+    [[[0, 1], 0.5, -0.25], [-0.25, 1]],
+    [[[2, -1], 0, 0], [2, -1]],
+  ],
+  'normalizing-flows--nf-coupling-inverse': [
+    [[[-0.25, 1], 0.5, -0.25], [0, 1]],
+    [[[2, -1], 0, 0], [2, -1]],
+  ],
+  'normalizing-flows--nf-log-det': [
+    [[[1, -1, 0.5]], 0.5],
+    [[[]], 0],
+  ],
+  'normalizing-flows--nf-bridge-share': [
+    [[[[0, 0], [3, 0]], 0.5], 0.5],
+    [[[], 0.5], null],
+  ],
 });

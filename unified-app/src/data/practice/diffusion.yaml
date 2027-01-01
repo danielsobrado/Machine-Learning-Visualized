@@ -1491,3 +1491,111 @@ consistency-models:
           return best;
         hint: "On-mode fraction is the tempting column; share error decides first and quality only breaks ties."
         learned: "In the lesson the 8-evaluation renoise sampler wins on sharpness and loses on coverage; the shipping rule has to encode which failure is costly."
+normalizing-flows:
+  recall:
+    - ["What makes a normalizing flow's density exact?", "Invertibility plus change of variables: log p(x) = log p_z(f^-1(x)) + log|det J of the inverse map|. No partition function to estimate and no variational bound; on the toy the density integrates to 1.000000 and the analytic log-det matches finite differences."]
+    - ["Why is a coupling layer's log-det just a sum of scales?", "Half the coordinates pass through untouched and the other half is scaled by exp(s) of the untouched part, so the Jacobian is triangular with exp(s) and 1 on the diagonal. The determinant is the product of the diagonal however complicated the conditioner network is."]
+    - ["What breaks if coupling masks never alternate?", "The conditioning coordinates never move, so their marginal stays exactly the base marginal. On the toy the fixed-mask flow keeps y ~ N(0, 1) against a target sd of 0.45 and stalls at KL 1.014 with 23.7% bridge mass, against KL 0.0072 alternating at the same depth."]
+    - ["Why do flows cover modes instead of dropping them?", "Maximum likelihood minimises forward KL, KL(target || flow), which punishes missing target mass heavily and extra mass in empty regions barely. Toy samples split near 50/50 between modes at every depth, the opposite of GAN mode collapse."]
+    - ["What is the bridge, and why can depth only thin it?", "Mass a continuous invertible map must place between separated modes because the connected base support cannot tear into two. Bridge-strip mass falls 5.05% to 1.47% to 0.85% at depths 2/4/8 against a 0.70% target; closing it fully would need a discontinuous or non-invertible map."]
+    - ["How can KL be 0.0026 while samples still look wrong?", "Forward KL barely prices mass where target density is near zero. At depth 8 centre density is still 3.2x target and 5.1% of samples land below target density 0.02, inside an excellent likelihood. Audit bridge or low-density sample share beside likelihood."]
+    - ["Coupling vs MAF vs IAF: which direction is sequential?", "Coupling is parallel both ways (8 passes each at D = 64, 8 layers) with half the dims idle per layer. MAF density is 8 passes but sampling is 512 sequential passes; IAF mirrors it. Choose by which operation the application repeats."]
+    - ["Depth or width for between-mode samples?", "Depth. Narrowing the conditioner from 8 to 4 at depth 4 worsens KL (0.0072 to 0.0191) and centre ratio (11.1x to 17.2x) while bridge mass stays 1.47%; doubling depth is what thins the bridge."]
+    - ["When is a flow the wrong generative family?", "When data lives near a lower-dimensional manifold or modes are truly disconnected: same-dimension invertibility forces violent stretching, the bridge problem in high dimensions. A VAE latent, diffusion sampler or mixture base fits that geometry better."]
+  path:
+    - ask: A generative model must report exact log-likelihoods for anomaly scoring and sample quickly. Which family fits both requirements?
+      pick: A coupling flow, parallel both ways
+      not:
+        - ['A GAN with a well-trained discriminator', 'A discriminator score is not a density; GANs report no likelihood at all, however sharp the samples.']
+        - ['An energy-based model with Langevin sampling', 'Its density carries an intractable normaliser Z, so likelihoods are known only up to a constant, and sampling is iterative.']
+      why: 'Change of variables gives the exact density and coupling layers run parallel both ways: 8 sequential passes each direction at D = 64 with 8 layers on the toy accounting, against 512 for the sequential autoregressive direction.'
+    - ask: In one affine coupling layer, why does the conditioner network's complexity not enter the Jacobian determinant?
+      pick: 'Triangular Jacobian, only diagonal scales count'
+      not:
+        - ['The conditioner is trained to have unit determinant', 'Nothing constrains the conditioner that way; its derivatives sit off the diagonal, where triangular structure makes them irrelevant to the determinant.']
+        - ['Scale and shift cancel in the determinant', 'The shift t never appears in the Jacobian at all, and the scale contributes exp(s) per transformed coordinate; there is no cancellation.']
+      why: 'Untouched coordinates contribute 1s and transformed coordinates exp(s) on the diagonal; conditioner derivatives fill the off-diagonal triangle. Log-det is the sum of s, verified against finite-difference Jacobians on the toy.'
+    - ask: 'A coupling flow in D = {d} dimensions stacks L = {l} layers. Sampling with the density-first autoregressive variant (MAF) at the same depth takes how many sequential conditioner passes?'
+      with: { d: [64, 32], l: [8, 4] }
+      answer: d * l
+      digits: 0
+      traps: { 'l': 'That is the coupling count, parallel both ways; MAF sampling fills coordinates one at a time inside every layer.', 'd + l': 'Sequential passes multiply, not add: each of the layers needs D coordinate steps in sequence.' }
+      steps: ['MAF density is one masked pass per layer because all coordinates are known.', 'Sampling must generate coordinates in order, D sequential steps per layer.', 'Total sequential passes: {= d * l}.']
+      why: 'At D = 64 and 8 layers MAF sampling is 512 sequential passes against coupling at 8, while MAF density matches coupling at 8. IAF mirrors the trade. The family choice is which direction your application repeats.'
+    - ask: 'Your flow hits near-perfect held-out likelihood on two separated clusters, but 5% of samples land in the empty region between them. What is the diagnosis?'
+      pick: 'Topology bridge: the base cannot tear'
+      not:
+        - ['Likelihood bug: exact density would forbid those samples', 'Exact density integrates to one and still assigns the bridge its mass; on the toy depth 2 scores KL 0.067 with 5.05% bridge mass and verified log-dets.']
+        - ['Mode collapse: one cluster is being dropped entirely', 'Collapse is the GAN failure; forward-KL flows cover both modes near 50/50 and smear between them instead.']
+      why: 'A continuous invertible map sends the connected base support to a connected image, so mass crosses the valley. Forward KL barely prices it. Depth thins the bridge (5.05% to 0.85% by depth 8 on the toy); a mixture base or different family removes the constraint.'
+    - ask: Samples keep landing between modes and the budget allows one change. Which earns it?
+      pick: More coupling depth, then re-measure bridge mass
+      not:
+        - ['A wider conditioner at the same depth', 'Width buys likelihood, not topology: narrowing 8 to 4 worsened KL and centre ratio while bridge mass stayed 1.47% on the toy, so widening is the symmetric non-fix.']
+        - ['Longer training at the same architecture', 'The bridge is a representational constraint of continuous invertibility, not an optimisation shortfall; training longer polishes KL while the valley crossing remains.']
+      why: 'Depth is the bridge knob: 5.05% to 1.47% to 0.85% across depths 2/4/8 against a 0.70% target. If depth stops paying, change the topology itself -- mixture base, dequantisation, or a family without same-dimension invertibility.'
+  build:
+    title: Cheapest flow design under a bridge budget
+    task: 'rows is an array of candidate flow designs with layers, kl and bridge measured against ground truth. Return the design with the fewest layers among those with bridge at or below maxBridge and kl at or below maxKl, breaking ties toward lower kl, or null when none qualifies.'
+    fn: designFlow(rows, maxBridge, maxKl)
+    example: [[[{ layers: 2, kl: 0.067, bridge: 0.0505 }, { layers: 4, kl: 0.0072, bridge: 0.0147 }, { layers: 8, kl: 0.0026, bridge: 0.0085 }], 0.02, 0.01], { layers: 4, kl: 0.0072, bridge: 0.0147 }]
+    more: [[[{ layers: 2, kl: 0.067, bridge: 0.0505 }], 0.02, 0.01], [[{ layers: 4, kl: 0.009, bridge: 0.014 }, { layers: 4, kl: 0.0072, bridge: 0.0147 }], 0.02, 0.01]]
+    hints: ['Filter by both budgets first; a design that fails bridge never wins on KL.', 'Ties on layers go to lower KL, so replace the best only on fewer layers, or equal layers with lower KL.']
+    solution: |
+      let best = null;
+      for (const row of rows) {
+        if (row.bridge > maxBridge || row.kl > maxKl) continue;
+        if (best === null || row.layers < best.layers
+          || (row.layers === best.layers && row.kl < best.kl)) best = row;
+      }
+      return best;
+  drills:
+    warmups:
+      nf-coupling-forward:
+        task: "point is a 2D pair, s and t are the scale and shift for the first coordinate given the second. Return the transformed pair, leaving the second coordinate untouched."
+        hint: "Only the first coordinate moves; the conditioning coordinate passes through exactly."
+      nf-coupling-inverse:
+        task: "point is a transformed 2D pair and s and t are the scale and shift that were applied to the first coordinate. Return the original pair."
+        hint: "Undo in reverse order: remove the shift before undoing the scale, and leave the second coordinate alone."
+      nf-log-det:
+        task: "scales is an array of per-layer scale values s for a coupling flow. Return the log absolute Jacobian determinant of the generative map."
+        hint: "Triangular Jacobians multiply their diagonal; in log space that is a sum, with no conditioner terms."
+      nf-bridge-share:
+        task: "points is an array of 2D samples and halfWidth the bridge strip half-width. Return the fraction of samples whose first coordinate lies inside the strip, or null for no samples."
+        hint: "Count inside the strip over total samples; an empty sample set has no share to report."
+    steps:
+      - title: "Exact log-density of one coupling layer"
+        task: "point is a data pair, s and t the scale and shift for the first coordinate given the second, and the base is a standard 2D Gaussian. Return the exact log-density of the point under this one-layer flow."
+        fn: "couplingLogPdf(point, s, t)"
+        example: [[[1.6, 0], 0, 0], -3.1178770664093456]
+        more: [[[0, 0], 0, 0], [[2, 1], 0.5, 0.25]]
+        solution: |
+          const z0 = (point[0] - t) * Math.exp(-s);
+          const z1 = point[1];
+          return -Math.log(2 * Math.PI) - 0.5 * (z0 * z0 + z1 * z1) - s;
+        hint: "Invert the layer first, score under the base Gaussian, then apply the log-det correction with the inverse map's sign."
+        learned: "This is the whole exactness claim in one line: base log-density minus s, no normaliser estimated. The lesson verifies it against finite-difference Jacobians."
+      - title: "The broken log-det sign"
+        task: "flowLogPdf should return the exact log-density under a one-layer coupling flow with scale s and shift t on the first coordinate. It currently adds the log-det term with the wrong sign, so stretched regions score too high. Find and fix the bug."
+        fn: "flowLogPdf(point, s, t)"
+        example: [[[2, 1], 0.5, 0.25], -3.4011924607031165]
+        more: [[[0, 0], 0, 0], [[1.6, 0], -0.5, 0.5]]
+        broken: |
+          const z0 = (point[0] - t) * Math.exp(-s);
+          return -Math.log(2 * Math.PI) - 0.5 * (z0 * z0 + point[1] * point[1]) + s;
+        solution: |
+          const z0 = (point[0] - t) * Math.exp(-s);
+          return -Math.log(2 * Math.PI) - 0.5 * (z0 * z0 + point[1] * point[1]) - s;
+        hint: "Density uses the inverse map: expanding space by exp(s) in the generative direction dilutes density, so the correction subtracts."
+        learned: "Sign errors here are silent and plausible-looking; the lesson pins the analytic log-det against a finite-difference Jacobian so this bug cannot ship."
+      - title: "Diagnose the flow failure"
+        task: "kl is forward KL against ground truth, bridge the between-mode mass share and bridgeTarget the target share. Return 'bridge' when bridge exceeds three times bridgeTarget, else 'likelihood' when kl exceeds 0.05, else 'healthy'."
+        fn: "diagnoseFlow(kl, bridge, bridgeTarget)"
+        example: [[0.067, 0.0505, 0.007], 'bridge']
+        more: [[0.4, 0.01, 0.007], [0.0026, 0.0085, 0.007]]
+        solution: |
+          if (bridge > 3 * bridgeTarget) return 'bridge';
+          if (kl > 0.05) return 'likelihood';
+          return 'healthy';
+        hint: "Check the sample-side failure before the likelihood: a fat bridge can hide inside a good KL, not the other way round."
+        learned: "Toy signatures: depth 2 is 'bridge' at KL 0.067, the Gaussian baseline is 'likelihood' territory, depth 8 is 'healthy' with bridge 0.85% against 0.70% target."

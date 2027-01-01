@@ -120,6 +120,7 @@ const EQUATION_OVERRIDES = {
   'rag-failure-modes': '\\text{answer} \\le \\text{context} \\le \\text{pool} \\le \\text{chunk} \\le \\text{corpus ceilings}',
   gans: '\\min_G\\max_D\\;\\mathbb{E}[\\log D(x)]+\\mathbb{E}[\\log(1-D(G(z)))],\\quad D^*=\\frac{p_{data}}{p_{data}+p_g},\\quad V^*=-\\log 4+2\\,\\mathrm{JS}',
   'energy-based-models': 'p_\\theta(x)=\\frac{e^{-E_\\theta(x)}}{Z(\\theta)},\\quad \\nabla_x\\log p=-\\nabla_x E,\\quad x\\prime=x-\\tfrac{\\epsilon}{2T}\\nabla E+\\sqrt{\\epsilon}\\,z,\\quad \\nabla_\\theta\\log p=\\mathbb{E}_{data}[-\\nabla_\\theta E]-\\mathbb{E}_{model}[-\\nabla_\\theta E]',
+  'normalizing-flows': '\\log p(x)=\\log p_z(f^{-1}(x))+\\log|\\det J_{f^{-1}}(x)|,\\quad x_a=z_a e^{s(z_b)}+t(z_b),\\quad \\log|\\det|=\\sum s',
   'diffusion-basics': 'x_t=\\sqrt{\\bar{\\alpha}_t}\\,x_0+\\sqrt{1-\\bar{\\alpha}_t}\\,\\epsilon,\\quad \\hat{x}_0=(x_t-\\sqrt{1-\\bar{\\alpha}_t}\\,\\hat{\\epsilon}_\\theta)/\\sqrt{\\bar{\\alpha}_t}',
   'diffusion-sampling': 'x_s=\\sqrt{\\bar{\\alpha}_s}\\,\\hat{x}_0+\\sqrt{1-\\bar{\\alpha}_s-\\sigma_t^2}\\,\\hat{\\epsilon}+\\sigma_t z,\\quad \\sigma_t=\\eta\\sqrt{\\tfrac{1-\\bar{\\alpha}_s}{1-\\bar{\\alpha}_t}}\\sqrt{1-\\tfrac{\\bar{\\alpha}_t}{\\bar{\\alpha}_s}}',
   'consistency-models': 'f(x,\\sigma)=c_{skip}(\\sigma)x+c_{out}(\\sigma)F(c_{in}(\\sigma)x,\\log\\sigma),\\quad f(x,\\epsilon)=x,\\quad \\mathcal{L}=\\|f_\\theta(x_{n+1},\\sigma_{n+1})-f_{target}(\\hat{x}_n,\\sigma_n)\\|^2',
@@ -1335,6 +1336,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Move eps and temperature on the bench and watch particles cross or fail to cross the barrier, then switch the negative phase and compare learned weights against grid truth.',
     'Mistake to avoid: ranking checkpoints by mean data energy (no absolute zero without Z) and trusting sharp samples from chains that never visited a mode.',
     'Check understanding by predicting the negative phase trapped chains will report, and which mode training will inflate as a result.',
+  ),
+  'normalizing-flows': cardSet(
+    'A normalizing flow is an invertible map from a base Gaussian to data: density is exact by change of variables, sampling is one forward pass, and coupling layers keep the Jacobian triangular so the log-det is a sum of scales.',
+    'Think of stretching a rubber sheet printed with a Gaussian: you can warp it into two hills, but the sheet cannot tear, so a thin bridge of material always crosses the valley between them.',
+    'Planted two-mode mixture, exact quadrature truth: KL 0.067/0.0072/0.0026 and bridge mass 5.05%/1.47%/0.85% at depths 2/4/8 against 0.70% target; centre density 27.5x/11.1x/3.2x too high; fixed mask stalls at KL 1.014; samples split near 50/50 at every depth.',
+    'Drag coupling depth and watch rose bridge particles thin out while the KL readout improves faster than the samples clean up.',
+    'Mistake to avoid: certifying a flow by likelihood alone. Forward KL barely prices mass in near-empty regions, so the bridge hides inside a good score.',
+    'Check understanding by predicting bridge mass and centre density when depth doubles, before moving the slider.',
   ),
   'diffusion-basics': cardSet(
     'Diffusion basics solve the beginner gap between latent-variable models and advanced SD3 components.',

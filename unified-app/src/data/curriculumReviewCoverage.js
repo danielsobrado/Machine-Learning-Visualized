@@ -76,6 +76,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['learning-to-rank'],
   ['meta-learning'],
   ['energy-based-models'],
+  ['normalizing-flows'],
   ['second-order-optimization'],
 ]);
 

@@ -38153,6 +38153,85 @@ CONCEPT_MAPS['particle-filters'] = makeTargetedConceptMap('particle-filters', {
   ],
 });
 
+CONCEPT_MAPS['normalizing-flows'] = makeTargetedConceptMap('normalizing-flows', {
+  short: 'Exact coupling flow on a planted two-mode mixture: change-of-variables density, topology bridge, depth vs width, coupling vs autoregressive pricing.',
+  intuition: 'Stretch a rubber sheet printed with a Gaussian into two hills: the sheet cannot tear, so a thin bridge always crosses the valley.',
+  formula: 'log p(x) = log p_z(f^-1(x)) + log|det J of f^-1|; coupling log-det is the sum of scales s',
+  why: 'Exact likelihood with one-pass sampling, for density scoring, compression and anomaly work where a bound or no density will not do.',
+  trap: 'Depth 8 KL 0.0026 nats yet centre density 3.2x target and bridge 0.85% vs 0.70%: likelihood certifies the density, not the samples.',
+  practice: 'Predict bridge mass and centre density before dragging depth.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('normalizing-flows', 'vae-prereq', 'Bound instead of exact', 'vae', {
+      short: 'The VAE maximises an ELBO with a latent space that can change dimension; a flow keeps dimension and reports the exact density, paying with invertibility constraints.',
+      intuition: 'Trade the exact number for a workspace, or keep the number and accept the sheet cannot tear.',
+      trap: 'Comparing ELBO and flow log-likelihood as if both were densities.',
+      practice: 'Name which density statement each family can make exactly.',
+    }),
+    linkedSimpleNode('normalizing-flows', 'ebm-prereq', 'The normaliser a flow never needs', 'energy-based-models', {
+      short: 'Energy-based models define density up to an intractable Z; a flow builds normalisation in by construction, since the base density and Jacobian account for every unit of mass.',
+      intuition: 'EBM: shape known, total unknown. Flow: total conserved by the warp.',
+      trap: 'Ranking EBM checkpoints by unnormalised energy, or flows by likelihood alone.',
+      practice: 'Check the density integrates to one before trusting either.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('normalizing-flows', 'coupling-mechanism', 'Triangular Jacobian, half idle', {
+      short: 'Each coupling layer transforms half the coordinates given the other half; log-det is the sum of scales however deep the conditioner is. Fixed mask stalls at KL 1.014 against 0.0072 alternating at depth 4.',
+      intuition: 'The untouched half is the handle that makes inversion and determinant trivial.',
+      formula: 'x_a = z_a exp(s(z_b)) + t(z_b); log|det| = sum of s',
+      trap: 'Forgetting to alternate masks or permute, leaving marginals frozen at the base.',
+      practice: 'Verify every coordinate moves across a pair of layers.',
+    }),
+    simpleNode('normalizing-flows', 'forward-kl-mechanism', 'Forward KL covers modes', {
+      short: 'Maximum likelihood minimises KL(target || flow): missing target mass is punished heavily, extra mass in empty regions barely. Samples split near 50/50 at every depth, never dropping a mode.',
+      intuition: 'Cover everything the data does, smear a little where it does not.',
+      formula: 'minimise E_target[-log p_flow] = KL(target || flow) + entropy',
+      trap: 'Expecting GAN-style sharpness from a mode-covering objective.',
+      practice: 'Report low-density sample share beside likelihood.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('normalizing-flows', 'bridge-intuition', 'Topology leaves a bridge', {
+      short: 'One connected base cannot map continuously and invertibly onto two separated modes without mass crossing the valley: bridge 5.05% at depth 2, 0.85% at depth 8, target 0.70%.',
+      intuition: 'Depth stretches the sheet thinner across the valley; it cannot cut it.',
+      trap: 'Calling bridge samples a likelihood bug instead of a topology tax.',
+      practice: 'Measure between-mode mass whenever modes are separated.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('normalizing-flows', 'cost-code', 'Which direction pays sequentially', {
+      short: 'At D = 64, width 128, 8 layers: coupling 8 sequential passes both ways and 99,840 params; MAF density 8, sampling 512; IAF mirrored, both 198,656 params.',
+      intuition: 'Coupling is parallel both ways because half the dims idle; autoregressive is expressive per dim and sequential one way.',
+      code: 'sequential passes: coupling L/L, MAF L/(L*D), IAF (L*D)/L',
+      trap: 'Choosing MAF for generation latency or IAF for likelihood scoring.',
+      practice: 'Price the operation your application actually repeats.',
+    }),
+  ],
+  traps: [
+    simpleNode('normalizing-flows', 'width-trap', 'Width buys likelihood, depth buys topology', {
+      short: 'Narrowing conditioner 8 to 4 at depth 4 worsens KL 0.0072 to 0.0191 and centre ratio 11.1x to 17.2x while bridge mass stays 1.47%: the bridge is depth work.',
+      intuition: 'A smarter conditioner fits the hills; more layers thin the valley crossing.',
+      trap: 'Widening to fix between-mode samples.',
+      practice: 'Ablate depth and width separately against bridge mass.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('normalizing-flows', 'gan-link', 'Opposite failure: mode seeking', 'gans', {
+      short: 'GAN training can drop modes entirely (4/8 covered at 86% precision on its toy); forward-KL flows cover modes and smear the valley instead.',
+      intuition: 'One family forgets modes, the other cannot stop visiting between them.',
+      trap: 'Ranking either by sharpness or likelihood alone.',
+      practice: 'Audit coverage and bridge mass as separate numbers.',
+    }),
+    linkedSimpleNode('normalizing-flows', 'flow-matching-link', 'Velocity field instead of layers', 'flow-matching', {
+      short: 'Flow matching learns an ODE velocity field from noise to data; density then costs a trace along the trajectory rather than one triangular determinant per layer.',
+      intuition: 'Same transport idea, invertibility by integration instead of architecture.',
+      trap: 'Assuming flow-matching density is as cheap as coupling density.',
+      practice: 'Count density evaluations, not just sample steps.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

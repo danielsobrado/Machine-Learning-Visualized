@@ -72,6 +72,7 @@ const animationRegistry = {
   'vae': lazy(() => import('./vae')),
   'gans': lazy(() => import('./gans')),
   'energy-based-models': lazy(() => import('./energy-based-models')),
+  'normalizing-flows': lazy(() => import('./normalizing-flows')),
   'frontier-llm-architecture-overview': lazy(() => import('./frontier-llm-architecture-overview')),
   'frontier-moe-systems': lazy(() => import('./frontier-moe-systems')),
   'multi-head-latent-attention': lazy(() => import('./multi-head-latent-attention')),

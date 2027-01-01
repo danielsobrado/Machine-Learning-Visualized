@@ -2745,4 +2745,117 @@ return results;`,
     hints: ['Add absolute differences mode by mode; the lesson reports the total, 0.039 one-step growing to 0.105 at 8 evaluations.'],
     explanation: 'This is the number that catches renoise mode drain while on-mode sharpness is still improving.',
   },
+  {
+    id: 'nf-coupling-forward',
+    stepLabel: '84.1',
+    group: 'Normalizing flow step',
+    title: 'One coupling layer, forward',
+    description: 'point is a 2D pair, s and t the scale and shift for the first coordinate given the second. Return the transformed pair, leaving the second coordinate untouched.',
+    concept: 'The untouched coordinate is the handle: it makes the Jacobian triangular and inversion trivial.',
+    objective: 'Scale and shift one coordinate, pass the other through.',
+    difficulty: 'warmup',
+    starterCode: `function couplingForward(point, s, t) {
+  // TODO: transform the first coordinate only.
+  return point;
+}`,
+    solution: `function couplingForward(point, s, t) {
+  return [point[0] * Math.exp(s) + t, point[1]];
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = actual.length === expected.length
+    && actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9);
+  results.push({ name, actual, expected, passed });
+}
+check('identity scale', couplingForward([1.6, 0.5], 0, 0.25), [1.85, 0.5]);
+check('stretch', couplingForward([1, -0.9], Math.log(2), -0.5), [1.5, -0.9]);
+return results;`,
+    hints: ['The second coordinate is returned exactly as given.', 'Scale multiplies before the shift is added.'],
+    explanation: 'Alternating which coordinate is the handle is where expressiveness lives; a fixed mask stalls at KL 1.014 on the toy.',
+  },
+  {
+    id: 'nf-coupling-inverse',
+    stepLabel: '84.2',
+    group: 'Normalizing flow step',
+    title: 'One coupling layer, inverse',
+    description: 'point is a transformed 2D pair and s and t the scale and shift that were applied to the first coordinate. Return the original pair.',
+    concept: 'Inversion needs no network evaluation beyond the same s and t, because the conditioning coordinate never moved.',
+    objective: 'Undo shift then scale on one coordinate.',
+    difficulty: 'warmup',
+    starterCode: `function couplingInverse(point, s, t) {
+  // TODO: undo the shift and scale on the first coordinate.
+  return point;
+}`,
+    solution: `function couplingInverse(point, s, t) {
+  return [(point[0] - t) * Math.exp(-s), point[1]];
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = actual.length === expected.length
+    && actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9);
+  results.push({ name, actual, expected, passed });
+}
+check('undo shift', couplingInverse([1.85, 0.5], 0, 0.25), [1.6, 0.5]);
+check('undo stretch', couplingInverse([1.5, -0.9], Math.log(2), -0.5), [1, -0.9]);
+return results;`,
+    hints: ['Reverse the forward order: shift off first, then unscale.', 'The second coordinate passes through unchanged.'],
+    explanation: 'Round-trip error on the trained depth-8 toy flow is below 1e-14; exact invertibility is architectural, not learned.',
+  },
+  {
+    id: 'nf-log-det',
+    stepLabel: '84.3',
+    group: 'Normalizing flow step',
+    title: 'Log-det of a coupling stack',
+    description: 'scales is an array of per-layer scale values s for a coupling flow. Return the log absolute Jacobian determinant of the generative map.',
+    concept: 'Triangular Jacobians multiply their diagonal entries exp(s); in log space the determinant is a sum with no conditioner terms.',
+    objective: 'Sum the scales.',
+    difficulty: 'warmup',
+    starterCode: `function couplingLogDet(scales) {
+  // TODO: log-det of the stack from its layer scales.
+  return 0;
+}`,
+    solution: `function couplingLogDet(scales) {
+  return scales.reduce((sum, s) => sum + s, 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('two layers', couplingLogDet([0.5, -0.25]), 0.25);
+check('identity stack', couplingLogDet([0, 0, 0]), 0);
+check('empty stack', couplingLogDet([]), 0);
+return results;`,
+    hints: ['Each layer contributes its s once; signs matter, stretching and compressing cancel in log space.'],
+    explanation: 'Density subtracts this sum (inverse map); the sign flip is the classic silent bug the lesson pins against finite differences.',
+  },
+  {
+    id: 'nf-bridge-share',
+    stepLabel: '84.4',
+    group: 'Normalizing flow step',
+    title: 'Bridge share of a sample set',
+    description: 'points is an array of 2D samples and halfWidth the bridge strip half-width. Return the fraction of samples whose first coordinate lies inside the strip, or null for no samples.',
+    concept: 'Bridge share is the sample-side measurement likelihood hides: 5.05% at depth 2 on the toy against a 0.70% target, inside KL 0.067.',
+    objective: 'Count inside the strip over total, guarding the empty case.',
+    difficulty: 'core',
+    starterCode: `function bridgeShare(points, halfWidth) {
+  // TODO: fraction inside the strip, null when empty.
+  return 0;
+}`,
+    solution: `function bridgeShare(points, halfWidth) {
+  if (points.length === 0) return null;
+  const inside = points.filter((p) => Math.abs(p[0]) < halfWidth).length;
+  return inside / points.length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = expected === null ? actual === null : Math.abs(actual - expected) < 1e-9;
+  results.push({ name, actual, expected, passed });
+}
+check('one of four in bridge', bridgeShare([[0.1, 0], [1.6, 0], [-1.6, 0], [2, 1]], 0.5), 0.25);
+check('none in bridge', bridgeShare([[1.6, 0], [-1.6, 0]], 0.5), 0);
+check('empty', bridgeShare([], 0.5), null);
+return results;`,
+    hints: ['Strictly inside the strip: compare absolute first coordinate against halfWidth.', 'An empty sample set returns null, not zero.'],
+    explanation: 'Report this beside likelihood whenever modes are separated; forward KL barely prices the mass it counts.',
+  },
 ];

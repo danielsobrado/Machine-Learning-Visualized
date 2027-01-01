@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'exact-density-vs-bound-vs-none',
+    lessonIds: ['normalizing-flows', 'vae', 'gans'],
+    title: 'Exact density vs bound vs none: what each generative family can report',
+    left: 'A normalizing flow reports its exact log-density by change of variables and samples in one forward pass; the price is invertibility -- same dimension in and out, cheap triangular Jacobians, and a topology tax when one connected base must cover separated modes',
+    right: 'A VAE reports a lower bound (ELBO) with a latent space that can change dimension, and a GAN reports no density at all; the prices are bound gap and prior holes for the VAE, and mode-seeking collapse with no likelihood to audit for the GAN',
+    leftSummary: 'On the planted two-mode toy the depth-8 coupling flow reaches KL 0.0026 nats with density integrating to 1.000000 and log-det matching finite differences, yet bridge mass stays 0.85% against 0.70% target and centre density 3.2x too high: exact likelihood, imperfect samples, both measured.',
+    rightSummary: 'Forward-KL training makes the flow cover both modes near 50/50 at every depth, the opposite failure from the GAN toy collapsing to 4/8 modes at higher precision; the VAE neighbour trades the exact number for a latent workspace and pays with posterior collapse and prior holes.',
+    commonMistake: 'Ranking generative families by one number -- likelihood, FID or sample sharpness -- when each family hides its failure in a different place: bridge mass, bound gap, or dropped modes.',
+    diagnostic: 'Ask what density statement the model can make exactly, what its training objective punishes (missing mass or extra mass), and which sample-side measurement would expose its characteristic failure.',
+    glossaryTerms: [],
+  },
+  {
     id: 'exact-recursion-vs-particles',
     lessonIds: ['particle-filters', 'kalman-filter', 'hidden-markov-models'],
     title: 'Exact recursion vs particles: what the representation can hold',

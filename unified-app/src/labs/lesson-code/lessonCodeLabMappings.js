@@ -318,6 +318,7 @@ export const LESSON_GROUP_MAPPINGS = {
   },
   'gans': { source: 'nn', groups: ['GAN step'] },
   'energy-based-models': { source: 'nn', groups: ['Energy-based step'] },
+  'normalizing-flows': { source: 'diffusion', groups: ['Normalizing flow step'] },
   'multimodal-llm': { source: 'nn', groups: ['Multimodal projection'] },
 
   // Experimentation & causal ML

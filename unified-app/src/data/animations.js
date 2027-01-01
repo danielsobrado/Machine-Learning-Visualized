@@ -302,6 +302,7 @@ export const categories = [
       { id: 'vae', name: 'Variational Autoencoder', icon: Shuffle, description: 'ELBO identity, β rate–distortion, posterior collapse and prior holes, computed exactly' },
       { id: 'gans', name: 'GANs: Precision Is Not Coverage', icon: Scale, description: 'Real small generator and discriminator trained on eight planted modes: minimax value and Jensen-Shannon, saturating vs non-saturating loss measured, mode collapse to 4/8 modes at higher precision, WGAN-GP recovery at the same budget, and FID ranking the collapsed generator first' },
       { id: 'energy-based-models', name: 'Energy-Based Models: The Missing Normaliser', icon: Scale, description: 'Exact seeded three-mode mixture with grid ground truth: partition function and energy-shift invariance, 5.77-nat mode barrier trapping Langevin chains, step-size discretisation bias, contrastive divergence vs persistent chains collapsing when trapped, denoising score matching as the Z-free exit to diffusion' },
+      { id: 'normalizing-flows', name: 'Normalizing Flows: Exact Likelihood, Forced Bridge', icon: Shuffle, description: 'Real affine coupling flow trained on a planted two-mode mixture with exact quadrature truth: change-of-variables log-density verified against finite-difference Jacobians, topology bridge mass 5.05% at depth 2 thinning to 0.85% at depth 8 against 0.70% target, centre density still 3.2x too high at KL 0.0026, fixed-mask failure, coupling vs autoregressive sequential-pass pricing at D=64' },
       { id: 'rag', name: 'RAG', icon: Database, description: 'Retrieval-augmented generation' },
       { id: 'rag-chunking-context', name: 'RAG Chunking & Context Packing', icon: Scissors, description: 'Chunk size, overlap, top-k, and token budget tradeoffs' },
       { id: 'rag-vector-indexing', name: 'Vector Indexing: Recall Is Bought, Filters Starve', icon: Database, description: 'Exact scan cost, IVF and HNSW recall, quantization memory, filter starvation and index freshness' },
@@ -688,6 +689,7 @@ export const curriculumTracks = [
       'vae',
       'gans',
       'energy-based-models',
+      'normalizing-flows',
       'diffusion-basics',
       'diffusion-sampling',
       'classifier-free-guidance',
@@ -2438,6 +2440,19 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'Sharper samples and better FID mean a better generator: here discriminator-heavy training covers 4/8 modes at 86% precision with FID 0.0118, beating the full-coverage WGAN-GP run at 63% precision and FID 0.0183, while half the distribution is missing.',
   },
+  'normalizing-flows': {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['vae', 'energy-based-models', 'probability-distributions'],
+    learningObjectives: [
+      'Compute exact log-density by change of variables and state where the log-det comes from',
+      'Explain why coupling Jacobians are triangular and why masks must alternate or permute',
+      'Measure the topology bridge between modes and how depth and width trade against it',
+      'Diagnose likelihood/sample divergence: good KL with fat bridge and low-density samples',
+      'Price coupling against autoregressive flows in sequential passes for density and sampling',
+    ],
+    commonMisconception: 'Near-perfect likelihood means clean samples: here depth 8 reaches KL 0.0026 nats yet keeps centre density 3.2x too high and bridge mass 0.85% against a 0.70% target, and depth 2 at KL 0.067 leaves 5.05% of mass in a strip the target nearly empties, because a continuous invertible map cannot tear one connected base into two modes.',
+  },
   'diffusion-vae': {
     difficulty: 'advanced',
     estimatedMinutes: 20,
@@ -2866,7 +2881,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   diffusion: [
     'diffusion-language-models', 'diffusion-basics', 'diffusion-sampling',
     'classifier-free-guidance', 'unet-vs-dit', 'sd3-overview', 'flow-matching',
-    'consistency-models', 'dit', 'gans', 'energy-based-models',
+    'consistency-models', 'dit', 'gans', 'energy-based-models', 'normalizing-flows',
   ],
   ranking: [
     'recommender-systems-ranking-track', 'recommender-training', 'learning-to-rank', 'pagerank',

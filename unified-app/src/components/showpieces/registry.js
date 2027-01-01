@@ -95,6 +95,7 @@ export const SHOWPIECE_SIMS = {
   'learning-to-rank': () => import('./sims/ltrLists.js'),
   'meta-learning': () => import('./sims/metaAdapt.js'),
   'energy-based-models': () => import('./sims/energyField.js'),
+  'normalizing-flows': () => import('./sims/flowWarp.js'),
   'second-order-optimization': () => import('./sims/curvatureValley.js'),
   'detection-segmentation': () => import('./sims/crowdNms.js'),
   'masked-autoencoding': () => import('./sims/maskedPatches.js'),

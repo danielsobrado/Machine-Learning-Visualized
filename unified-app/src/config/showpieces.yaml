@@ -1625,3 +1625,12 @@ particle-filters:
     seed: 39
     aspect: 1.7
     seconds: 6
+normalizing-flows:
+  title: Exact likelihood, and the bridge it cannot remove
+  caption: "The lesson model's trained affine coupling flow (real RealNVP-style layers, seed 7, same base draws at every depth) warping a seeded Gaussian cloud and grid into two planted modes at +/-1.6, gold ellipses, with rose particles ending in the bridge strip |x| < 0.5 where the target keeps only 0.70% of its mass. At the shipped depth 2 the flow already scores KL 0.067 nats yet leaves 5.05% bridge mass and centre density 27.5x target; depth 8 thins the bridge to 0.85% at KL 0.0026, still above target -- a continuous invertible map cannot tear one connected base into two modes. Motion between layer states is playback easing, not a model process."
+  controls:
+    - { id: depth, type: choice, label: Coupling layers, value: 2, options: [{ id: 2, label: Depth 2 }, { id: 4, label: Depth 4 }, { id: 8, label: Depth 8 }] }
+  sim:
+    seed: 7
+    aspect: 1.7
+    seconds: 6
