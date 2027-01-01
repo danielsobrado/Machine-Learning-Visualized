@@ -75,14 +75,21 @@ test('PDP and ALE slopes agree; conditional curve is steeper by b*rho', () => {
   const lab = pdpAle({ rho: 0.9, interaction: 0.8 });
   assert.ok(close(lab.pdpSlope, lab.aleSlope));
   assert.ok(close(lab.conditionalSlope - lab.pdpSlope, 0.7 * 0.9));
-  assert.ok(lab.offManifoldShare > 0.7);
-  assert.ok(close(lab.iceSlopeSd, 0.8, 0.05));
+  // Exact Gaussian tail, not a simulation: centre 1.8, band 2*sqrt(1-0.81).
+  assert.ok(close(lab.offManifoldShare, 0.8271, 1e-3), `${lab.offManifoldShare}`);
+  assert.equal(lab.iceSlopeSd, 0.8);
+  // At rho = 0 the PDP pairs are on-manifold: only the 2-SD tail remains.
+  assert.ok(close(pdpAle({ rho: 0, interaction: 0.8 }).offManifoldShare, 0.0455, 1e-3));
+  // ALE is centred at the background mean, PDP is not.
+  const shifted = pdpAle({ rho: 0.9, interaction: 0.8, backgroundMean: 1 });
+  assert.ok(close(shifted.rows.find((r) => r.v === 1).ale, 0));
+  assert.ok(close(shifted.rows.find((r) => r.v === 2).ale, shifted.aleSlope));
 });
 
 test('LIME recovers the true gradient on average; fidelity falls as kernel widens', () => {
-  const narrow = limeLab({ rho: 0.9, interaction: 0.8, kernelWidth: 0.75 });
+  const narrow = limeLab({ interaction: 0.8, kernelWidth: 0.75 });
   narrow.mean.forEach((v, i) => assert.ok(Math.abs(v - narrow.truth[i]) < 0.05, `coef ${i}`));
-  const wide = limeLab({ rho: 0.9, interaction: 0.8, kernelWidth: 3 });
+  const wide = limeLab({ interaction: 0.8, kernelWidth: 3 });
   assert.ok(wide.fidelity < narrow.fidelity);
   assert.ok(narrow.sd[0] > 0, 'seed-to-seed instability is nonzero');
 });
@@ -108,4 +115,51 @@ test('deletion: conditional ranking wastes a step deleting the proxy', () => {
   assert.ok(close(b.curve[2], b.curve[3]));
   assert.ok(a.curve[3] < b.curve[3]);
   assert.ok(close(a.curve[4], 0) && close(b.curve[4], 0));
+});
+
+test('permutation expectations are exact and the block beats its parts', () => {
+  const lab = permutationImportance({ rho: 0.9, interaction: 0.8, sampleSize: 4000 });
+  // 2*(1+0.64), 2*0.49, 2*(0.36+0.64), 0; block 2*(1+0.49+1.26+0.64).
+  assert.deepEqual(lab.expectedPerFeature.map((v) => +v.toFixed(10)), [3.28, 0.98, 2, 0]);
+  assert.ok(close(lab.expectedGroupedCorrelated, 6.78));
+  assert.ok(close(lab.expectedOutputVariance, 3.75));
+  const blockParts = lab.expectedPerFeature[0] + lab.expectedPerFeature[1] + lab.expectedPerFeature[3];
+  assert.ok(lab.expectedGroupedCorrelated > blockParts + 2, 'joint block exceeds sum of its parts');
+  // Individual expectations are blind to rho; only the block carries it.
+  const lo = permutationImportance({ rho: 0, interaction: 0.8, sampleSize: 100 });
+  assert.deepEqual(lo.expectedPerFeature, lab.expectedPerFeature);
+  assert.ok(close(lo.expectedGroupedCorrelated, 4.26));
+  // Seeded values sit near the exact ones at the shipped sample size.
+  lab.perFeature.forEach((v, i) => assert.ok(Math.abs(v - lab.expectedPerFeature[i]) < 0.25, `feature ${i}`));
+});
+
+test('surrogate fidelity is held out, and narrow kernels flatter themselves', () => {
+  const narrow = limeLab({ interaction: 0.8, kernelWidth: 0.2 });
+  const mid = limeLab({ interaction: 0.8, kernelWidth: 0.75 });
+  const wide = limeLab({ interaction: 0.8, kernelWidth: 3 });
+  assert.ok(narrow.inSampleFidelity > narrow.fidelity + 0.003, 'in-sample score is optimistic');
+  assert.ok(narrow.fidelity > mid.fidelity && mid.fidelity > wide.fidelity);
+  // Yet coefficient instability is U-shaped: the highest-fidelity kernel is
+  // the least stable, and widening past the middle hurts both measures.
+  assert.ok(narrow.sd[0] > 2 * mid.sd[0], `${narrow.sd[0]} vs ${mid.sd[0]}`);
+  assert.ok(wide.sd[0] > mid.sd[0]);
+});
+
+test('degenerate and unknown inputs throw instead of returning NaN or a fallback', () => {
+  assert.throws(() => shapley({ rho: 1, interaction: 0.8, mode: 'conditional' }), RangeError);
+  assert.throws(() => shapley({ rho: -1, interaction: 0.8, mode: 'interventional' }), RangeError);
+  // A misspelled mode must not silently become the conditional value function.
+  assert.throws(() => coalitionValue([3], { rho: 0.9, interaction: 0.8, mode: 'conditonal' }), RangeError);
+  assert.throws(() => coalitionValue([0, 0], { rho: 0.9, interaction: 0.8, mode: 'conditional' }), RangeError);
+  assert.throws(() => coalitionValue([4], { rho: 0.9, interaction: 0.8, mode: 'conditional' }), RangeError);
+  assert.throws(() => permutationImportance({ rho: 0.9, interaction: 0.8, sampleSize: 1 }), RangeError);
+  assert.throws(() => limeLab({ interaction: 0.8, kernelWidth: 0 }), RangeError);
+  assert.throws(() => limeLab({ interaction: 0.8, kernelWidth: -1 }), RangeError);
+  assert.throws(() => limeLab({ interaction: 0.8, kernelWidth: 0.75, repetitions: 1 }), RangeError);
+  assert.throws(() => pdpAle({ rho: 1, interaction: 0.8 }), RangeError);
+  assert.throws(() => predict([1, 2, 3], 0.8), RangeError);
+  // On the decision boundary there is no sign-flipping move to report.
+  const boundary = counterfactuals({ rho: 0.9, interaction: -2.38 / 0.96 });
+  assert.ok(boundary.perFeature.every((v) => v === null));
+  assert.equal(boundary.manifoldDelta, null);
 });

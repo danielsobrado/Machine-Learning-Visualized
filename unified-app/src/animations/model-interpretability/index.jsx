@@ -69,8 +69,8 @@ export default function ModelInterpretability() {
   );
   const curves = useMemo(() => pdpAle({ rho, interaction }), [rho, interaction]);
   const lime = useMemo(
-    () => limeLab({ rho, interaction, kernelWidth, draws: Math.max(80, Math.round(sampleSize / 10)) }),
-    [rho, interaction, kernelWidth, sampleSize],
+    () => limeLab({ interaction, kernelWidth, draws: Math.max(80, Math.round(sampleSize / 10)) }),
+    [interaction, kernelWidth, sampleSize],
   );
   const cf = useMemo(() => counterfactuals({ rho, interaction }), [rho, interaction]);
   const deletion = useMemo(() => ({
@@ -107,8 +107,8 @@ export default function ModelInterpretability() {
         <Readouts
           items={[
             { label: 'f(x)', value: fmt(predict(INSTANCE, interaction)), detail: 'instance prediction' },
-            { label: 'Σφ interventional', value: fmt(modes[0].phi.reduce((s, v) => s + v, 0)), detail: 'efficiency holds' },
-            { label: 'Σφ conditional', value: fmt(modes[1].phi.reduce((s, v) => s + v, 0)), detail: 'efficiency also holds' },
+            { label: 'Σφ interventional', value: fmt(modes[0].phi.reduce((s, v) => s + v, 0)), detail: `= f(x) − v(∅), v(∅) = ${fmt(modes[0].empty)}` },
+            { label: 'Σφ conditional', value: fmt(modes[1].phi.reduce((s, v) => s + v, 0)), detail: `= f(x) − v(∅), v(∅) = ${fmt(modes[1].empty)}` },
             { label: 'φ₄ conditional', value: fmt(modes[1].phi[3]), detail: 'credit to a feature never read' },
           ]}
         />
@@ -122,17 +122,17 @@ export default function ModelInterpretability() {
       <Plate
         label="Permutation"
         title="Shuffling one correlated feature understates the block"
-        note={`Permutation importance as MSE increase on ${sampleSize} seeded rows (the model is the truth, so base MSE is 0; output variance is ${permutation.outputVariance.toFixed(2)}). The proxy scores exactly 0. Shuffling x₁ alone is blind to ρ — the marginal distribution never changes — while shuffling the correlated block {x₁, x₂, x₄} jointly grows with ρ. Individual importances of correlated features do not add up to the block's.`}
+        note={`Permutation importance as MSE increase on ${sampleSize} seeded rows (the model is the truth, so base MSE is 0; output variance ${permutation.outputVariance.toFixed(2)}, exact ${permutation.expectedOutputVariance.toFixed(2)}). Each readout shows the exact expectation beside the seeded value, so sampling noise is visible rather than mistaken for signal. The proxy scores exactly 0. Shuffling x₁ or x₂ alone is blind to ρ — the marginal never changes — while shuffling the correlated block {x₁, x₂, x₄} jointly grows with ρ and exceeds the sum of the block's own individual importances (x₃ is not in the block, so it is not in that sum).`}
       >
         <Readouts
           items={[
             ...FEATURE_NAMES.map((name, i) => ({
               label: `Permute ${name.split(' ')[0]}`,
               value: fmt(permutation.perFeature[i], 2),
-              detail: 'MSE increase',
+              detail: `MSE increase, exact ${fmt(permutation.expectedPerFeature[i], 2)}`,
             })),
-            { label: 'Permute {x₁,x₂,x₄} jointly', value: fmt(permutation.groupedCorrelated, 2), detail: 'the correlated block' },
-            { label: 'Σ individual', value: fmt(permutation.perFeature.reduce((s, v) => s + v, 0), 2), detail: 'does not equal the block' },
+            { label: 'Permute {x₁,x₂,x₄} jointly', value: fmt(permutation.groupedCorrelated, 2), detail: `exact ${fmt(permutation.expectedGroupedCorrelated, 2)}` },
+            { label: 'Σ block individual (x₁+x₂+x₄)', value: fmt(permutation.perFeature[0] + permutation.perFeature[1] + permutation.perFeature[3], 2), detail: 'exact sum stays below the block' },
           ]}
         />
       </Plate>
@@ -140,7 +140,7 @@ export default function ModelInterpretability() {
       <Plate
         label="PDP · ALE · ICE"
         title="Averaging over impossible rows"
-        note={`Partial dependence for x₁ averages f over the marginal of x₂, pairing x₁ = 2 with x₂ values drawn as if uncorrelated: ${(curves.offManifoldShare * 100).toFixed(0)}% of those pairs sit more than 2 residual SDs off the correlation manifold. PDP and ALE agree on slope here (${curves.pdpSlope.toFixed(2)}), because ALE only uses local differences. The conditional curve E[f|x₁] is steeper (${curves.conditionalSlope.toFixed(2)}) — it is not an effect of x₁, it also carries x₂ moving with it. ICE lines have slope SD ${curves.iceSlopeSd.toFixed(2)} from the interaction: the average curve hides that heterogeneity.`}
+        note={`Partial dependence for x₁ averages f over the marginal of x₂, pairing x₁ = 2 with x₂ values drawn as if uncorrelated: exactly ${(curves.offManifoldShare * 100).toFixed(0)}% of those pairs sit more than 2 residual SDs off the correlation manifold (a Gaussian tail, not a simulation; at ρ = 0 it is the plain 5% tail). PDP and ALE agree on slope here (${curves.pdpSlope.toFixed(2)}), because ALE only uses local differences inside the data; ALE is centred, so its level is arbitrary and only differences mean anything. The conditional curve E[f|x₁] is steeper (${curves.conditionalSlope.toFixed(2)}) — it is not an effect of x₁, it also carries x₂ moving with it. ICE lines have slope SD exactly ${curves.iceSlopeSd.toFixed(2)} (= |d|) from the interaction: the average curve hides that heterogeneity.`}
       >
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -169,7 +169,7 @@ export default function ModelInterpretability() {
       <Plate
         label="LIME"
         title="A local surrogate is only as stable as its kernel"
-        note={`Independent perturbations around the instance, kernel-weighted linear fit, repeated over 40 seeds. Mean coefficients recover the true gradient (${lime.truth.map((v) => v.toFixed(2)).join(', ')}) well, but each seed disagrees — the SD column is the instability a single LIME run hides. Widening the kernel trades fidelity (weighted R² ${lime.fidelity.toFixed(3)} here) for smoothness; there is no width at which the surrogate is the model.`}
+        note={`Independent perturbations around the instance — so ρ does not enter this plate — kernel-weighted linear fit, repeated over 40 seeds. Mean coefficients recover the true gradient (${lime.truth.map((v) => v.toFixed(2)).join(', ')}) well, but each seed disagrees: the SD is the instability a single LIME run hides. Fidelity is weighted R² on fresh perturbations the fit never saw (${lime.fidelity.toFixed(3)} held out, ${lime.inSampleFidelity.toFixed(3)} on its own training points — scoring a surrogate on its training points flatters narrow kernels). Narrowing the kernel raises fidelity while the coefficient SD explodes, and widening past the middle worsens both; the highest-fidelity surrogate here is the least stable one. There is no width at which the surrogate is the model.`}
       >
         <ControlBench label="Surrogate">
           <Slider label="Kernel width" value={kernelWidth} min={0.2} max={3} step={0.05} onChange={setKernelWidth} format={(v) => v.toFixed(2)} />

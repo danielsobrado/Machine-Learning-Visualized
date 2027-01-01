@@ -106,34 +106,35 @@ model-interpretability:
     - ["When do you prefer a simple model?", "When people must be able to check or contest a decision."]
     - ["How do you test an explanation?", "Change the feature that it names and see whether the prediction reacts."]
   path:
-    - ask: You shuffle one column and the error hardly changes. What does that suggest?
-      pick: The model makes little use of that column
+    - ask: The model never reads x4, yet conditional SHAP credits x4 heavily while interventional SHAP gives it exactly zero. What is going on?
+      pick: Credit depends on the value function chosen
       not:
-        - ['The column has no effect in the real world', 'You tested the model, not the world.']
-        - ['The column contains errors', 'Clean columns can be useless too.']
-      why: Another column may carry the same information, so check for twins.
-    - ask: The error is {a}. You shuffle one column twice, and the error becomes {b} and then {c}. What is the permutation importance of the column?
-      with: { a: [10, 8], b: [14, 13], c: [16, 19] }
-      answer: (b + c) / 2 - a
-      traps: { (b + c) / 2: 'Compare it with the error before shuffling.', 'max(b, c) - a': 'Shuffling is random. Average over the repeats.' }
-      steps: ['Average after shuffling: {= (b+c)/2}.', 'Before: {a}.', '{= (b+c)/2-a}. The two runs differ by {= abs(b-c)}, so repeat it more often.']
-    - ask: 'With no feature the model says {z}. With A alone {a}, with B alone {b}, with both {c}. What is the Shapley value of A?'
-      with: { z: [0, 10], a: [20, 30], b: [15], c: [50, 40] }
-      answer: ((a - z) + (c - b)) / 2
-      traps: { a - z: 'Also count what A adds when B is already there.', c - b: 'Also count what A adds on its own.' }
-      steps: ['A first: {a} − {z} = {= a-z}.', 'A after B: {c} − {b} = {= c-b}.', 'Average: {= ((a-z)+(c-b))/2}.']
-    - ask: The model rates "has a gym membership" as lowering heart risk. The boss wants to give memberships to everyone. What do you say?
-      pick: The model shows a link and not a cause
+        - ['x4 must secretly drive the prediction', 'The model never reads x4, so no edit to x4 can move its output.']
+        - ['One of the two runs has a broken sum', 'Both satisfy efficiency; they share out the same total differently.']
+      why: Conditional credit measures what knowing x4 tells you about the features the model does read. Interventional credit measures what changing x4 does, which is nothing.
+    - ask: For the coalition containing only x4, why is the conditional value large while the interventional value is near the background?
+      pick: Knowing x4 shifts what x1 and x2 probably are
       not:
-        - ['Good idea, since the feature has a high importance', 'Healthy people may simply join gyms more often.']
-        - ['The feature should be removed', 'It can still be useful for predictions.']
-      why: Explanations describe the model. To know what an action does you need an experiment.
-    - ask: A bank must give each customer a reason for a refusal. What is the safest choice?
-      pick: A model that is simple enough to read
+        - ['Fixing x4 forces x1 and x2 to their means', 'That is closer to the interventional reading, where the rest keeps its own distribution.']
+        - ['The coalition value ignores every other feature', 'It averages over them; the two readings differ in which distribution they average over.']
+      why: A conditional coalition value is an expectation given the known features, so correlated unknowns move with them. An interventional value sets the known features and lets the rest stay as they were.
+    - ask: 'A prediction is {f} and the empty-coalition value is {e}. Two features get {a} and {b}. What must the remaining feature get?'
+      with: { f: [50, 30, 12], e: [10, 6, 2], a: [18, 9, 4], b: [12, 7, 3] }
+      answer: f - e - a - b
+      traps: { f - a - b: 'The shares add up to the prediction minus the empty-coalition value, not to the prediction.', f - e: 'That is the total being shared out, before the other two shares are taken away.' }
+      steps: ['Total to share: {f} − {e} = {= f-e}.', 'Already given away: {a} + {b} = {= a+b}.', 'Remaining share: {= f-e} − {= a+b} = {= f-e-a-b}.']
+    - ask: A partial dependence curve pairs a high x1 with x2 values drawn from the whole population, although x1 and x2 are strongly correlated. What is wrong with reading it as the effect of x1?
+      pick: Most averaged rows are combinations that never occur
       not:
-        - ["The most accurate model, with a reason written afterwards", "The reason may have nothing to do with the decision."]
-        - ["A complex model with the average importance of each column", "Averages do not explain a single decision."]
-      why: Explaining a black box afterwards is only an approximation.
+        - ['The curve is too smooth to show any real effect', 'Smoothness is not the problem; the averaged rows themselves are implausible.']
+        - ['Averaging always removes the effect being measured', 'Averaging over plausible rows is fine, which is what local-difference methods do.']
+      why: 'The average mixes in off-manifold rows the model was never trained on, so its answers there are extrapolation. A conditional curve has the opposite flaw: it lets x2 move with x1 and overstates the effect.'
+    - ask: A team must give refused customers a change they can make, and defend the explanation to an auditor. Which setup serves both?
+      pick: Interventional credit, stated background, stability checked
+      not:
+        - ['Conditional ranking, so the top feature is the advice', 'The top conditional feature may be a proxy the model ignores, so editing it changes nothing.']
+        - ['One local surrogate run with the highest fidelity', 'Narrow kernels score best on fidelity while their coefficients swing most between seeds.']
+      why: Recourse needs credit for what changing a feature does, the background must be stated for the numbers to mean anything, and a surrogate needs held-out fidelity plus seed-to-seed stability, not one flattering run.
   build:
     title: Exact Shapley values
     task: 'value(present) returns the model output for a list of feature names. Return the Shapley value of every feature: average, over all orders of the features, what each one adds when it joins those before it.'
@@ -168,18 +169,18 @@ model-interpretability:
         solution: |
           return Object.fromEntries(Object.entries(after).map(([name, error]) => [name, error - before]));
         hint: "Keep each column name and turn its shuffled error into a rise over the error before."
-        learned: "A small negative value is noise. The model does not need the column."
-      - title: "Two equal columns look useless"
-        task: "Two columns carry the same information. Shuffling one hardly hurts, because the model uses the other. groupImportance should use the error after shuffling both together."
-        fn: "groupImportance({ before, afterFirst, afterSecond, afterBoth })"
-        example: [[{"before":10,"afterFirst":10.2,"afterSecond":10.3,"afterBoth":18}], 8]
-        more: [[{"before":1,"afterFirst":2,"afterSecond":3,"afterBoth":4}]]
+        learned: "A small negative value is noise. The model does not need the column, and a correlated twin may be hiding its use."
+      - title: "The shares must add up"
+        task: "phi holds the attribution of every feature, full is the prediction and empty is the value with no features known. Return how far the attributions are from adding up to what they must share out: zero means the check passes."
+        fn: "efficiencyGap(phi, full, empty)"
+        example: [[{"age":8,"income":6,"debt":4},28,10], 0]
+        more: [[[1,2],10,4], [[5],5,5]]
         broken: |
-          return Math.max(afterFirst, afterSecond) - before;
+          return Object.values(phi).reduce((sum, v) => sum + v, 0) - full;
         solution: |
-          return afterBoth - before;
-        hint: "Which number tells you what happens without this information?"
-        learned: "Before you delete a \"useless\" column, look for its twin."
+          return Object.values(phi).reduce((sum, v) => sum + v, 0) - (full - empty);
+        hint: "What total is being shared out, and is it the whole prediction?"
+        learned: "Attributions share out the prediction minus the empty-coalition value. Checking against the prediction alone fails every honest explanation with a non-zero background."
       - title: "Fair shares for two"
         task: "A model gives `none` without features, `a` or `b` with one of them, and `both` with both. Return the Shapley values { a, b }: for each one the average of what it adds when it comes first and when it comes second."
         fn: "fairShares({ none, a, b, both })"
@@ -190,7 +191,7 @@ model-interpretability:
             a: ((a - none) + (both - b)) / 2,
             b: ((b - none) + (both - a)) / 2,
           };
-        hint: "There are only two orders."
+        hint: "There are only two orders, and each feature is first in one of them."
         learned: "Together the shares always give both − none. Check it with the first example: 27.5 + 22.5 = 50."
 model-monitoring:
   recall:
