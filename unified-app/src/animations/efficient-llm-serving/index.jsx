@@ -6,6 +6,7 @@ import {
   batchSweep,
   buildServingLab,
   crossoverBatchApprox,
+  decodeIntensityLimit,
   decodeStep,
   kvBytesPerToken,
   kvCapacity,
@@ -35,9 +36,17 @@ function Slider({ label, value, min, max, step, onChange, format = (v) => v }) {
 }
 
 function formatBytes(bytes) {
-  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(2)} GB`;
-  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
-  return `${(bytes / 1024).toFixed(0)} KiB`;
+  // Sign-aware: a negative KV budget (weights alone exceed HBM) must read
+  // as negative GB, not as tens of millions of negative KiB.
+  const sign = bytes < 0 ? '-' : '';
+  const abs = Math.abs(bytes);
+  if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(2)} GB`;
+  if (abs >= 1024 ** 2) return `${sign}${(abs / 1024 ** 2).toFixed(1)} MiB`;
+  return `${sign}${(abs / 1024).toFixed(0)} KiB`;
+}
+
+function formatNullable(value, digits = 1) {
+  return value === null || value === undefined ? '—' : value.toFixed(digits);
 }
 
 const POLICY_LABELS = { static: 'Static batching', continuous: 'Continuous', chunked: 'Continuous + chunked prefill' };
@@ -96,7 +105,23 @@ export default function EfficientLlmServingAnimation() {
     weightBytes: quant.weightBytes,
     contextTokens,
     kvBytesPerToken: service.kvBytesPerToken,
-  }), [hbmGB, service, quant, contextTokens]);
+    blockSize,
+  }), [hbmGB, service, quant, contextTokens, blockSize]);
+  // Approximate KV capacity at the queue's typical sequence length, so the
+  // queue section can flag scheduler batches the memory could never hold.
+  const queueCapacity = useMemo(() => kvCapacity({
+    hbmBytes: hbmGB * 1e9,
+    params: service.params,
+    weightBytes: quant.weightBytes,
+    contextTokens: promptMedian + 200,
+    kvBytesPerToken: service.kvBytesPerToken,
+    blockSize,
+  }), [hbmGB, service, quant, promptMedian, blockSize]);
+  const decodeAt32 = useMemo(
+    () => decodeStep({ ...service, batch: 32, totalContextTokens: 32 * contextTokens }),
+    [service, contextTokens],
+  );
+  const intensityLimit = decodeIntensityLimit({ ...service, contextTokens });
   const queue = useMemo(() => {
     const requests = seededRequests({ arrivalRate, promptMedian });
     return ['static', 'continuous', 'chunked'].map((policy) => simulateServingQueue(requests, {
@@ -163,18 +188,21 @@ export default function EfficientLlmServingAnimation() {
       <div className="grid gap-3 md:grid-cols-5">
         <Metric label="Roofline ridge" value={`${ridge.toFixed(0)} FLOP/B`} detail="intensity where compute and memory time meet" />
         <Metric label="Decode bound" value={decode.bound} detail={`intensity ${decode.arithmeticIntensity.toFixed(1)} FLOP/B at batch ${batch}`} />
-        <Metric label="TPOT lower bound" value={`${decode.tpotMs.toFixed(1)} ms`} detail={`${Math.round(decode.tokensPerSecond).toLocaleString()} tok/s aggregate`} />
+        <Metric label="TPOT lower bound" value={`${decode.tpotMs.toFixed(1)} ms`} detail={`${Math.round(decode.tokensPerSecond).toLocaleString()} tok/s aggregate${capacity.fits && batch > capacity.maxSequences ? ' · batch exceeds KV capacity' : ''}${!capacity.fits ? ' · no sequence fits in KV at this context' : ''}`} />
         <Metric label="Prefill bound" value={prefill.bound} detail={`${(prefill.seconds * 1000).toFixed(0)} ms for ${promptTokens.toLocaleString()} tokens, intensity ${prefill.arithmeticIntensity.toFixed(0)}`} />
-        <Metric label="Max sequences in KV" value={capacity.fits ? capacity.maxSequences.toLocaleString() : 'does not fit'} detail={`${formatBytes(capacity.kvBudgetBytes)} KV budget after weights + 10% reserve`} />
+        <Metric label="Max sequences in KV" value={capacity.fits ? capacity.maxSequences.toLocaleString() : '0 fit'} detail={`${formatBytes(capacity.kvBudgetBytes)} KV budget after weights + 10% reserve`} />
       </div>
 
       <section className="rounded-lg border border-slate-200 bg-white p-5">
         <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><Gauge size={16} /> Batch sweep at {contextTokens.toLocaleString()} context tokens</h3>
         <p className="mt-2 text-sm leading-6 text-slate-700">
           Ignoring KV reads, decode would flip to compute-bound near batch {Math.round(crossover)} at this precision.
-          With KV reread every step, intensity saturates instead: throughput flattens while TPOT keeps rising.
+          With KV reread every step, intensity saturates near {intensityLimit.toFixed(0)} FLOP/B at this context —
+          {intensityLimit < ridge
+            ? ' below the ridge, so no batch size flips decode compute-bound here; throughput flattens against bandwidth while TPOT keeps rising.'
+            : ' above the ridge at this short context, so a large enough batch does flip decode compute-bound (watch the table); throughput still flattens, then against peak FLOPS.'}
           Bigger batch buys throughput with per-user latency, and only until KV capacity
-          ({capacity.fits ? ` ${capacity.maxSequences} sequences here` : ' — this model does not fit at all'}) stops it.
+          ({capacity.fits ? ` ${capacity.maxSequences} sequences here` : ' — no sequence fits at this context'}) stops it.
         </p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
@@ -202,9 +230,10 @@ export default function EfficientLlmServingAnimation() {
             KV per token is <span className="font-mono">2 × layers × KV heads × head_dim × bytes</span> = {lab.bytesPerToken.toLocaleString()} bytes
             ({lab.kibPerToken.toFixed(0)} KiB). GQA/MQA cut exactly this term; weight quantization does not.
             At {contextTokens.toLocaleString()} tokens a sequence holds {formatBytes(capacity.bytesPerSequence)} of KV.
-            Paged allocation wastes at most {blockSize - 1} tokens per live request ({lab.pagedWasteTokens} tokens on the
-            six-request fixture) against {lab.contiguousWasteTokens.toLocaleString()} for reserving {maxSequenceTokens.toLocaleString()} up front.
-            The fixture shares an {lab.prefix.sharedPrefixTokens}-token prefix; caching it once saves {lab.prefix.savedTokens.toLocaleString()} prefill token positions.
+            Paged allocation wastes at most {blockSize - 1} tokens per live request ({lab.pagedWasteTokens} tokens summed over the
+            six-request fixture at final lengths) against {lab.contiguousWasteTokens.toLocaleString()} for reserving {maxSequenceTokens.toLocaleString()} up front.
+            The fixture shares an {lab.prefix.sharedPrefixTokens}-token prefix, of which {lab.prefix.reusablePrefixTokens.toLocaleString()} tokens
+            fill whole {blockSize}-token blocks; only full blocks can hit in a prefix cache, so caching them once saves {lab.prefix.savedTokens.toLocaleString()} prefill token positions.
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <Slider label="Reserved max tokens" value={maxSequenceTokens} min={2048} max={16384} step={1024} onChange={setMaxSequenceTokens} />
@@ -221,8 +250,10 @@ export default function EfficientLlmServingAnimation() {
           <p className="mt-3 text-sm leading-6 text-slate-700">
             With independent per-token acceptance p, a {draftLength}-token draft yields {lab.expectedAcceptedDraftTokens.toFixed(2)} accepted
             tokens plus the bonus token: <strong>{lab.speculativeTokensPerPass.toFixed(2)} tokens per target pass</strong>.
-            If drafting costs {(draftCost * 100).toFixed(0)}% of a target pass, the idealised speedup is {speculativeSpeedup.toFixed(2)}× —
-            it breaks even only while draft cost stays under {((lab.speculativeTokensPerPass - 1) * 100).toFixed(0)}% of a pass,
+            If drafting all {draftLength} tokens costs {(draftCost * 100).toFixed(0)}% of a target pass in total, and verifying them
+            costs about one target pass (true while decode is memory-bound and weights are read once either way),
+            the idealised speedup is {speculativeSpeedup.toFixed(2)}× —
+            it breaks even only while total draft cost stays under {((lab.speculativeTokensPerPass - 1) * 100).toFixed(0)}% of a pass,
             and acceptance usually falls exactly where the target is uncertain.
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-3">
@@ -237,10 +268,17 @@ export default function EfficientLlmServingAnimation() {
         <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-600"><Server size={16} /> Seeded queue: static vs continuous vs chunked prefill</h3>
         <p className="mt-2 text-sm leading-6 text-slate-700">
           200 requests, Poisson arrivals, lognormal prompt/output lengths (output median 200), identical requests and
-          roofline service times for every policy. Unchunked prefill stalls running decodes; chunked prefill interleaves
-          {' '}{chunkTokens}-token pieces with decode steps, smoothing token gaps at the cost of slower first tokens.
-          Goodput counts requests meeting both SLOs. Push arrival rate until the queue saturates: throughput caps,
-          TTFT explodes, TPOT barely moves — queueing, not the model, becomes the latency.
+          roofline service times for every policy. TTFT is arrival to first token; TPOT is the mean gap between later
+          tokens, so it can look calm while the worst gap (shown beside it) stutters. Static batches pad finished
+          sequences until the longest output ends. Unchunked prefill stalls running decodes; chunked prefill fuses
+          {' '}{chunkTokens}-token pieces into the decode pass itself (one weight read for both, one request prefilling
+          at a time), smoothing token gaps. Chunk size is the knob: too large and gaps grow back, too small and prefill starves behind decode, so first tokens queue up. The queue enforces the scheduler batch
+          cap only, not KV capacity. Goodput counts requests meeting both SLOs. Push arrival rate until the queue
+          saturates: throughput caps, TTFT explodes, TPOT barely moves — queueing, not the model, becomes the latency.
+          {queueBatch > queueCapacity.maxSequences && (
+            <strong> At the current settings the queue batch ({queueBatch}) exceeds the roughly {queueCapacity.maxSequences} sequences
+            of prompt-median length whose KV would fit in HBM, so those rows describe a scheduler cap memory could not hold.</strong>
+          )}
         </p>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <Slider label="Arrival rate req/s" value={arrivalRate} min={0.5} max={20} step={0.5} onChange={setArrivalRate} />
@@ -261,7 +299,7 @@ export default function EfficientLlmServingAnimation() {
                   <td className="py-2 font-bold">{POLICY_LABELS[row.policy]}</td>
                   <td>{Math.round(row.outputTokensPerSecond).toLocaleString()}</td>
                   <td>{row.meanTtft.toFixed(2)}</td><td>{row.p95Ttft.toFixed(2)}</td>
-                  <td>{row.meanTpotMs.toFixed(1)}</td><td>{row.p95MaxGapMs.toFixed(0)}</td>
+                  <td>{formatNullable(row.meanTpotMs)}</td><td>{formatNullable(row.p95MaxGapMs, 0)}</td>
                   <td>{row.p95Latency.toFixed(1)}</td><td>{(row.sloFraction * 100).toFixed(0)}%</td>
                   <td>{row.goodputPerSecond.toFixed(2)}</td>
                 </tr>
@@ -272,9 +310,9 @@ export default function EfficientLlmServingAnimation() {
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm leading-6 text-orange-950"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-orange-700"><Boxes size={15} /> Quantization</strong> Halving weight bytes halves the dominant decode read and halves the crossover batch, since intensity reaches the ridge sooner; it does nothing for KV reads unless KV precision drops too. Peak FLOPS at the new precision is a separate, editable assumption above.</div>
+        <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm leading-6 text-orange-950"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-orange-700"><Boxes size={15} /> Quantization</strong> Halving weight bytes halves the weight read (the dominant term at small batch; KV reads take over as batch and context grow) and halves the crossover batch, since intensity reaches the ridge sooner; it does nothing for KV reads unless KV precision drops too. Peak FLOPS at the new precision is a separate, editable assumption above.</div>
         <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-500"><Database size={15} /> Paging &amp; prefix cache</strong> Block allocation caps internal KV waste at blockSize−1 tokens per request and lets sequences share prefix blocks; neither makes attention compute free, and eviction under memory pressure can force recompute.</div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-500"><Clock size={15} /> Fairness</strong> Chunked prefill is a fairness knob, not a throughput trick: it bounds how long running requests wait between tokens while delaying new arrivals' first token. Which side matters is an SLO decision.</div>
+        <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700"><strong className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-500"><Clock size={15} /> Fairness</strong> Chunked prefill is a fairness knob, not a throughput trick: it bounds how long running requests wait between tokens. Sized well it need not delay first tokens; sized too small it starves prefill and TTFT explodes. Which side matters is an SLO decision.</div>
       </section>
 
       <section className="rounded-lg border border-slate-200 bg-white p-5">
@@ -288,10 +326,10 @@ export default function EfficientLlmServingAnimation() {
         </button>
         {revealed && (
           <p className="mt-3 text-sm leading-6 text-slate-700">
-            Barely at all. At batch 32 the step above is {decode.bound}-bound at intensity {decode.arithmeticIntensity.toFixed(1)} FLOP/B
-            against a ridge of {ridge.toFixed(0)}: time is set by reading {formatBytes(decode.bytesMoved)} of weights and KV,
-            not by arithmetic. The FLOPS upgrade helps prefill and very large batches; bandwidth, quantization,
-            GQA and batching move decode. And raising batch to chase throughput raises TPOT for every user already in it.
+            {decodeAt32.bound === 'memory'
+              ? `Barely at all. At batch 32 with the model, precision, context and hardware set above, decode is memory-bound at intensity ${decodeAt32.arithmeticIntensity.toFixed(1)} FLOP/B against a ridge of ${ridge.toFixed(0)}: time is set by reading ${formatBytes(decodeAt32.bytesMoved)} of weights and KV, not by arithmetic. The FLOPS upgrade helps prefill and very large batches; bandwidth, quantization, GQA and batching move decode.`
+              : `At these settings, quite a lot: batch-32 decode here is compute-bound at intensity ${decodeAt32.arithmeticIntensity.toFixed(1)} FLOP/B against a ridge of ${ridge.toFixed(0)} (short context, small weights or slow arithmetic can do that), so peak FLOPS does set the step time. In the more common memory-bound regime it would barely move.`}
+            {' '}And raising batch to chase throughput raises TPOT for every user already in it.
           </p>
         )}
       </section>

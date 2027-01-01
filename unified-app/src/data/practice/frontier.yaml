@@ -1178,13 +1178,17 @@ diffusion-language-models:
 efficient-llm-serving:
   recall:
     - ["What are the two phases of a request?", "Prefill reads the prompt, and decode writes the answer."]
-    - ["What limits each phase?", "Prefill is limited by computation, decode by memory traffic."]
+    - ["What usually limits each phase?", "Prefill reuses weights over many tokens, so it is usually compute-bound; decode rereads weights and KV for one token per sequence, so it is usually memory-bound. Short prompts and huge batches can flip either."]
     - ["What is continuous batching?", "Requests join and leave a running batch at every step."]
-    - ["What does paged attention do?", "It stores the cache in small blocks, so no memory is wasted."]
+    - ["What does paged attention do?", "It stores the cache in small blocks allocated as needed, so internal waste is at most blockSize - 1 tokens per request instead of a whole reserved maximum length."]
     - ["What is chunked prefill for?", "Long prompts are read in pieces, so others do not have to wait."]
     - ["Which numbers matter to users?", "Time to the first token and time between tokens."]
     - ["Which one matters for costs?", "Tokens per second for the whole server."]
     - ["Why look at the slowest 1%?", "An average hides the users who wait longest."]
+    - ["What is the roofline ridge?", "Peak FLOPS divided by memory bandwidth, in FLOP per byte. Below that arithmetic intensity a step is memory-bound, above it compute-bound."]
+    - ["Can a bigger batch always make decode compute-bound?", "No. At fixed context, intensity saturates when KV rereads dominate; if that limit is below the ridge, decode stays memory-bound at every batch size."]
+    - ["When does a prefix cache hit?", "Only on whole shared blocks: the reusable part of a shared prefix is rounded down to a block boundary, and the first request still computes it."]
+    - ["TTFT is fine but TPOT stutters when long prompts arrive. Why?", "Unchunked prefill stalls running decodes, so the mean token gap can stay low while the worst gap spikes; chunked prefill bounds that gap."]
   path:
     - ask: What does continuous batching do?
       pick: New requests join as soon as others finish
@@ -1195,12 +1199,12 @@ efficient-llm-serving:
     - ask: Each pass takes {t} ms and serves {b} users with one token each. How many tokens per second does the server produce?
       with: { t: [20, 25, 50], b: [8, 32] }
       answer: 1000 * b / t
-      traps: { 1000 / t: 'That is the speed for a single user.' }
+      traps: { 1000 / t: 'That is the speed for a single user.', 'b * t / 1000': 'That multiplies by the pass time instead of dividing by it.' }
       steps: ['Passes per second: 1000 ÷ {t} = {= 1000/t}.', 'Tokens per pass: {b}.', '{= 1000*b/t} tokens per second.']
     - ask: A GPU has {g} GB. The model takes {m} GB and each user needs {u} GB of cache. How many users fit at the same time?
       with: { g: [80, 48], m: [16, 30], u: [2, 3] }
       answer: floor((g - m) / u)
-      traps: { floor(g / u): 'The model itself needs memory first.' }
+      traps: { floor(g / u): 'The model itself needs memory first.', 'ceil((g - m) / u)': 'Rounding up admits a user whose cache does not fit.', 'g - m': 'That is the free memory in GB, not a count of users.' }
       steps: ['Free memory: {g} − {m} = {= g-m} GB.', '{= g-m} ÷ {u} = {= (g-m)/u}.', 'Round down: {= floor((g-m)/u)}.']
     - ask: Throughput looks great, but users say that text stutters when someone sends a long document. Why?
       pick: Reading the long prompt blocks everyone's next token

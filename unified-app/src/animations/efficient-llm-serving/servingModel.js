@@ -3,7 +3,10 @@ function positiveInteger(value, name, allowZero = false) {
 }
 
 export function kvBytesPerToken({ layers, kvHeads, headDim, bytesPerElement }) {
-  [layers, kvHeads, headDim, bytesPerElement].forEach((value, index) => positiveInteger(value, ['layers', 'kvHeads', 'headDim', 'bytesPerElement'][index]));
+  [layers, kvHeads, headDim].forEach((value, index) => positiveInteger(value, ['layers', 'kvHeads', 'headDim'][index]));
+  // Fractional bytes are real: INT4 KV is 0.5 bytes per element. Requiring an
+  // integer here crashed the page when the KV-precision slider reached 0.5.
+  positiveNumber(bytesPerElement, 'bytesPerElement');
   return 2 * layers * kvHeads * headDim * bytesPerElement;
 }
 
@@ -22,16 +25,40 @@ export function contiguousReservation(tokens, maxSequenceTokens) {
   return { allocatedTokens: maxSequenceTokens, wastedTokens: maxSequenceTokens - tokens };
 }
 
-export function prefixCacheTokenSavings(requests) {
+// One common prefix, present in every request (sharedPrefixTokens is its
+// length in that request; the common part is the minimum). Only full blocks
+// are reusable: block-hash prefix caches cannot hit on a partial block, so
+// the tail of an unaligned shared prefix is recomputed by every request.
+// The first request computes the reusable blocks; each later one saves them.
+export function prefixCacheTokenSavings(requests, blockSize = 1) {
   if (!Array.isArray(requests) || requests.length === 0) throw new TypeError('requests must be non-empty');
-  const shared = Math.min(...requests.map((request) => request.sharedPrefixTokens || 0));
+  positiveInteger(blockSize, 'blockSize');
+  for (const request of requests) {
+    positiveInteger(request.promptTokens, 'promptTokens');
+    positiveInteger(request.sharedPrefixTokens ?? 0, 'sharedPrefixTokens', true);
+    if ((request.sharedPrefixTokens ?? 0) > request.promptTokens) {
+      throw new RangeError('sharedPrefixTokens cannot exceed promptTokens');
+    }
+  }
+  const shared = Math.min(...requests.map((request) => request.sharedPrefixTokens ?? 0));
+  const reusablePrefixTokens = Math.floor(shared / blockSize) * blockSize;
   const withoutCache = requests.reduce((sum, request) => sum + request.promptTokens, 0);
-  const uniqueSuffixes = requests.reduce((sum, request) => sum + Math.max(0, request.promptTokens - shared), 0);
-  const withCache = shared + uniqueSuffixes;
-  return { sharedPrefixTokens: shared, withoutCache, withCache, savedTokens: withoutCache - withCache };
+  const savedTokens = (requests.length - 1) * reusablePrefixTokens;
+  return {
+    sharedPrefixTokens: shared,
+    reusablePrefixTokens,
+    withoutCache,
+    withCache: withoutCache - savedTokens,
+    savedTokens,
+  };
 }
 
 function cloneRequests(requests) {
+  if (!Array.isArray(requests) || requests.length === 0) throw new TypeError('requests must be non-empty');
+  for (const request of requests) {
+    if (!Number.isFinite(request.arrival) || request.arrival < 0) throw new RangeError('arrival must be non-negative');
+    positiveInteger(request.outputTokens, 'outputTokens');
+  }
   return requests.map((request) => ({ ...request, remaining: request.outputTokens, completion: null }));
 }
 
@@ -131,12 +158,20 @@ export function ridgeIntensity(peakFlops, bandwidthBytesPerSecond) {
   return peakFlops / bandwidthBytesPerSecond; // FLOPs per byte where the roof bends
 }
 
+function validateService({ kvBytesPerToken: kvBpt, layers, kvHeads, headDim, peakFlops, bandwidthBytesPerSecond }) {
+  positiveNumber(kvBpt, 'kvBytesPerToken');
+  [layers, kvHeads, headDim].forEach((value, index) => positiveInteger(value, ['layers', 'kvHeads', 'headDim'][index]));
+  positiveNumber(peakFlops, 'peakFlops');
+  positiveNumber(bandwidthBytesPerSecond, 'bandwidthBytesPerSecond');
+}
+
 export function decodeStep({
   params, weightBytes, batch, totalContextTokens, kvBytesPerToken: kvBpt,
   layers, kvHeads, headDim, peakFlops, bandwidthBytesPerSecond,
 }) {
   positiveNumber(params, 'params');
   positiveNumber(weightBytes, 'weightBytes');
+  validateService({ kvBytesPerToken: kvBpt, layers, kvHeads, headDim, peakFlops, bandwidthBytesPerSecond });
   positiveInteger(batch, 'batch');
   positiveInteger(totalContextTokens, 'totalContextTokens', true);
   const weightBytesTotal = params * weightBytes;
@@ -165,19 +200,28 @@ export function decodeStep({
   };
 }
 
+// promptTokens is this pass's chunk; prefixTokens is already-prefilled
+// context the chunk attends to (chunked prefill). Attention pairs are
+// chunk x prefix plus the causal triangle inside the chunk, and the pass
+// rereads the prefix KV. Charging each chunk as a standalone prompt (the
+// old behaviour) dropped most attention work at long prompts and made
+// chunked prefill look cheaper than the same prompt prefilled whole.
 export function prefillPass({
-  params, weightBytes, promptTokens, kvBytesPerToken: kvBpt,
+  params, weightBytes, promptTokens, prefixTokens = 0, kvBytesPerToken: kvBpt,
   layers, kvHeads, headDim, peakFlops, bandwidthBytesPerSecond,
 }) {
   positiveNumber(params, 'params');
   positiveNumber(weightBytes, 'weightBytes');
+  validateService({ kvBytesPerToken: kvBpt, layers, kvHeads, headDim, peakFlops, bandwidthBytesPerSecond });
   positiveInteger(promptTokens, 'promptTokens');
+  positiveInteger(prefixTokens, 'prefixTokens', true);
   const weightBytesTotal = params * weightBytes;
   const kvWriteBytes = promptTokens * kvBpt;
-  const bytesMoved = weightBytesTotal + kvWriteBytes;
+  const prefixKvReadBytes = prefixTokens * kvBpt;
+  const bytesMoved = weightBytesTotal + kvWriteBytes + prefixKvReadBytes;
   const denseFlops = 2 * params * promptTokens;
-  // Causal attention: QK and AV over the triangle, ~2 * L * N^2 * kvWidth.
-  const attentionFlops = 2 * layers * kvHeads * headDim * promptTokens * promptTokens;
+  // Causal attention: QK and AV, ~2 * L * kvWidth * N * (2 * prefix + N).
+  const attentionFlops = 2 * layers * kvHeads * headDim * promptTokens * (2 * prefixTokens + promptTokens);
   const flops = denseFlops + attentionFlops;
   const computeSeconds = flops / peakFlops;
   const memorySeconds = bytesMoved / bandwidthBytesPerSecond;
@@ -187,6 +231,9 @@ export function prefillPass({
     denseFlops,
     attentionFlops,
     bytesMoved,
+    weightBytesTotal,
+    kvWriteBytes,
+    prefixKvReadBytes,
     arithmeticIntensity: flops / bytesMoved,
     computeSeconds,
     memorySeconds,
@@ -194,6 +241,42 @@ export function prefillPass({
     bound: computeSeconds >= memorySeconds ? 'compute' : 'memory',
     tokensPerSecond: promptTokens / seconds,
   };
+}
+
+// One fused forward pass holding decode tokens and a prefill chunk (how
+// chunked prefill actually runs): weights are read once for both, not once
+// per part. Summing a decode step and a chunk pass double-counts the
+// weight read and takes the roofline max twice.
+export function mixedDecodePrefillStep(args) {
+  const { batch, totalContextTokens, chunkTokens, prefixTokens = 0 } = args;
+  const decode = decodeStep({ ...args, batch, totalContextTokens });
+  const chunk = prefillPass({ ...args, promptTokens: chunkTokens, prefixTokens });
+  const flops = decode.flops + chunk.flops;
+  const bytesMoved = decode.bytesMoved + chunk.bytesMoved - decode.weightBytesTotal;
+  const computeSeconds = flops / args.peakFlops;
+  const memorySeconds = bytesMoved / args.bandwidthBytesPerSecond;
+  const seconds = Math.max(computeSeconds, memorySeconds);
+  return {
+    flops,
+    bytesMoved,
+    computeSeconds,
+    memorySeconds,
+    seconds,
+    bound: computeSeconds >= memorySeconds ? 'compute' : 'memory',
+    separatePassSeconds: decode.seconds + chunk.seconds,
+  };
+}
+
+// Decode intensity as batch grows at fixed context: weights amortise away
+// and each sequence's KV reread is left. Below the ridge, decode can never
+// flip compute-bound however large the batch; above it (short context) it
+// does flip, so "intensity saturates" alone does not settle the bound.
+export function decodeIntensityLimit({ params, contextTokens, kvBytesPerToken: kvBpt, layers, kvHeads, headDim }) {
+  positiveNumber(params, 'params');
+  positiveInteger(contextTokens, 'contextTokens');
+  positiveNumber(kvBpt, 'kvBytesPerToken');
+  const flopsPerSequence = 2 * params + 4 * layers * kvHeads * headDim * contextTokens;
+  return flopsPerSequence / (contextTokens * kvBpt);
 }
 
 // Batch where decode flips from memory- to compute-bound, ignoring KV reads
@@ -211,23 +294,32 @@ export function batchSweep(args, batches = [1, 2, 4, 8, 16, 32, 64, 128, 256, 51
   }));
 }
 
-export function kvCapacity({ hbmBytes, params, weightBytes, reserveFraction = 0.1, contextTokens, kvBytesPerToken: kvBpt }) {
+export function kvCapacity({ hbmBytes, params, weightBytes, reserveFraction = 0.1, contextTokens, kvBytesPerToken: kvBpt, blockSize = 1 }) {
   positiveNumber(hbmBytes, 'hbmBytes');
   positiveNumber(params, 'params');
   positiveNumber(weightBytes, 'weightBytes');
   if (!Number.isFinite(reserveFraction) || reserveFraction < 0 || reserveFraction >= 1) throw new RangeError('reserveFraction must be in [0,1)');
   positiveInteger(contextTokens, 'contextTokens');
+  positiveNumber(kvBpt, 'kvBytesPerToken');
+  positiveInteger(blockSize, 'blockSize');
   const weightBytesTotal = params * weightBytes;
   const reserveBytes = hbmBytes * reserveFraction;
   const kvBudgetBytes = hbmBytes - weightBytesTotal - reserveBytes;
-  const bytesPerSequence = contextTokens * kvBpt;
+  // Paged allocation rounds each sequence up to whole blocks.
+  const allocatedTokensPerSequence = Math.ceil(contextTokens / blockSize) * blockSize;
+  const bytesPerSequence = allocatedTokensPerSequence * kvBpt;
+  const maxSequences = kvBudgetBytes > 0 ? Math.floor(kvBudgetBytes / bytesPerSequence) : 0;
   return {
     weightBytesTotal,
     reserveBytes,
     kvBudgetBytes,
     bytesPerSequence,
-    fits: kvBudgetBytes > 0,
-    maxSequences: kvBudgetBytes > 0 ? Math.floor(kvBudgetBytes / bytesPerSequence) : 0,
+    allocatedTokensPerSequence,
+    // "Fits" means at least one sequence at this context fits. A positive
+    // KV budget smaller than one sequence is still zero usable sequences;
+    // reporting fits=true with maxSequences=0 hid exactly that case.
+    fits: maxSequences >= 1,
+    maxSequences,
     maxContextTokensTotal: kvBudgetBytes > 0 ? Math.floor(kvBudgetBytes / kvBpt) : 0,
   };
 }
@@ -260,6 +352,8 @@ export function mulberry32(seed) {
 export function seededRequests({ seed = 7, count = 200, arrivalRate, promptMedian = 1500, outputMedian = 200 }) {
   positiveNumber(arrivalRate, 'arrivalRate');
   positiveInteger(count, 'count');
+  positiveNumber(promptMedian, 'promptMedian');
+  positiveNumber(outputMedian, 'outputMedian');
   const random = mulberry32(seed);
   const gaussian = () => {
     const u = Math.max(random(), 1e-12);
@@ -281,7 +375,9 @@ export function seededRequests({ seed = 7, count = 200, arrivalRate, promptMedia
 }
 
 function percentile(sorted, q) {
-  if (sorted.length === 0) return 0;
+  // Undefined stays undefined: an empty sample has no percentile, and
+  // returning 0 dressed it up as an instant result.
+  if (sorted.length === 0) return null;
   const index = Math.min(sorted.length - 1, Math.floor(q * sorted.length));
   return sorted[index];
 }
@@ -290,6 +386,12 @@ export function simulateServingQueue(requests, { policy, maxBatch, chunkTokens =
   if (!['static', 'continuous', 'chunked'].includes(policy)) throw new RangeError(`unknown policy ${policy}`);
   positiveInteger(maxBatch, 'maxBatch');
   positiveInteger(chunkTokens, 'chunkTokens');
+  if (!Array.isArray(requests) || requests.length === 0) throw new TypeError('requests must be non-empty');
+  for (const request of requests) {
+    if (!Number.isFinite(request.arrival) || request.arrival < 0) throw new RangeError('arrival must be non-negative');
+    positiveInteger(request.promptTokens, 'promptTokens');
+    positiveInteger(request.outputTokens, 'outputTokens');
+  }
   const pending = requests
     .map((request) => ({ ...request, remaining: request.outputTokens, prefillLeft: request.promptTokens, firstTokenAt: null, completion: null, decodeSeconds: 0, maxGapSeconds: 0 }))
     .sort((a, b) => a.arrival - b.arrival);
@@ -298,7 +400,7 @@ export function simulateServingQueue(requests, { policy, maxBatch, chunkTokens =
     batch: Math.max(1, active.length),
     totalContextTokens: active.reduce((sum, r) => sum + r.promptTokens + (r.outputTokens - r.remaining), 0),
   }).seconds;
-  const prefillSecondsFor = (tokens) => prefillPass({ ...service, promptTokens: tokens }).seconds;
+  const prefillSecondsFor = (tokens, prefixTokens = 0) => prefillPass({ ...service, promptTokens: tokens, prefixTokens }).seconds;
 
   let time = 0;
   let guard = 0;
@@ -373,11 +475,24 @@ export function simulateServingQueue(requests, { policy, maxBatch, chunkTokens =
         continue;
       }
       let iterationSeconds = 0;
-      if (active.length > 0) iterationSeconds += decodeSecondsFor(active);
       let chunkDone = null;
+      const chunk = prefilling ? Math.min(chunkTokens, prefilling.prefillLeft) : 0;
+      const chunkPrefix = prefilling ? prefilling.promptTokens - prefilling.prefillLeft : 0;
+      if (active.length > 0 && prefilling) {
+        // Fused mixed batch: one forward pass, weights read once.
+        iterationSeconds = mixedDecodePrefillStep({
+          ...service,
+          batch: active.length,
+          totalContextTokens: active.reduce((sum, r) => sum + r.promptTokens + (r.outputTokens - r.remaining), 0),
+          chunkTokens: chunk,
+          prefixTokens: chunkPrefix,
+        }).seconds;
+      } else if (active.length > 0) {
+        iterationSeconds = decodeSecondsFor(active);
+      } else if (prefilling) {
+        iterationSeconds = prefillSecondsFor(chunk, chunkPrefix);
+      }
       if (prefilling) {
-        const chunk = Math.min(chunkTokens, prefilling.prefillLeft);
-        iterationSeconds += prefillSecondsFor(chunk);
         prefilling.prefillLeft -= chunk;
         if (prefilling.prefillLeft <= 0) chunkDone = prefilling;
       }
@@ -401,6 +516,11 @@ export function simulateServingQueue(requests, { policy, maxBatch, chunkTokens =
     }
   }
 
+  if (unfinished().length > 0) {
+    // The iteration guard is a safety net, not a result: never summarise a
+    // half-finished queue as if those requests had completed.
+    throw new Error(`queue simulation did not finish within ${guard} iterations (${unfinished().length} requests unfinished)`);
+  }
   const ttfts = pending.map((r) => r.firstTokenAt - r.arrival).sort((a, b) => a - b);
   const latencies = pending.map((r) => r.completion - r.arrival).sort((a, b) => a - b);
   const tpots = pending
@@ -419,7 +539,8 @@ export function simulateServingQueue(requests, { policy, maxBatch, chunkTokens =
     outputTokensPerSecond: pending.reduce((sum, r) => sum + r.outputTokens, 0) / makespan,
     meanTtft: ttfts.reduce((sum, v) => sum + v, 0) / ttfts.length,
     p95Ttft: percentile(ttfts, 0.95),
-    meanTpotMs: tpots.length ? tpots.reduce((sum, v) => sum + v, 0) / tpots.length : 0,
+    // TPOT is undefined when no request emits a second token; null, not 0.
+    meanTpotMs: tpots.length ? tpots.reduce((sum, v) => sum + v, 0) / tpots.length : null,
     p95TpotMs: percentile(tpots, 0.95),
     p95Latency: percentile(latencies, 0.95),
     p95MaxGapMs: percentile(pending.filter((r) => r.outputTokens > 1).map((r) => r.maxGapSeconds * 1000).sort((a, b) => a - b), 0.95),
@@ -436,7 +557,7 @@ export function buildServingLab({ model, blockSize, maxSequenceTokens, maxBatchS
   const contiguousWasteTokens = contiguous.reduce((sum, request) => sum + request.wastedTokens, 0);
   const staticBatch = simulateStaticBatching(requests, maxBatchSize);
   const continuousBatch = simulateContinuousBatching(requests, maxBatchSize);
-  const prefix = prefixCacheTokenSavings(requests);
+  const prefix = prefixCacheTokenSavings(requests, blockSize);
   return {
     bytesPerToken,
     kibPerToken: bytesPerToken / 1024,
