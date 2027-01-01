@@ -769,45 +769,47 @@ expected-value-variance:
         learned: "Risk falls whenever the correlation is below 1. That is the point of a mixed basket."
 entropy:
   recall:
-    - ["What does entropy measure?", "The average surprise, or how uncertain the outcome is."]
-    - ["When is it largest?", "When all outcomes are equally likely."]
-    - ["When is it 0?", "When the outcome is certain."]
-    - ["What is one bit?", "The uncertainty of a fair coin."]
-    - ["What does it say about compression?", "No code can use fewer bits per symbol on average than the entropy."]
-    - ["What is information gain in a tree?", "The fall in entropy after a split."]
-    - ["What is the entropy bonus in RL?", "A reward for staying undecided, so that the agent keeps exploring."]
-    - ["What does a low entropy in a language model mean?", "It is sure about the next token. That does not make it right."]
+    - ["What does entropy measure, in bits?", "Average surprise under the stated distribution, and the floor on average lossless code length per symbol."]
+    - ["When is discrete entropy largest, and when is it 0?", "Largest for the uniform distribution, at log2 of the alphabet size; 0 when one outcome is certain."]
+    - ["What is the 0 log 0 convention, and why?", "That term counts as 0, by the limit of x log x; impossible outcomes add nothing to entropy."]
+    - ["How do cross-entropy, entropy and KL fit together?", "H(P,Q) = H(P) + KL(P||Q): the unavoidable part plus the mismatch penalty, which is never negative."]
+    - ["Why is KL not a distance?", "It is asymmetric, and one direction can be infinite while the other stays finite, when a model rules out a possible event."]
+    - ["What does conditioning do to entropy?", "H(Y|X) is at most H(Y) on average; the drop is the mutual information, at most the smaller of the two entropies."]
+    - ["Why is plug-in entropy biased, and which way?", "Down: unseen symbols contribute nothing and entropy is concave. The bias grows with alphabet size relative to sample size."]
+    - ["What does Miller-Madow correct, and when does it fail?", "It adds back the first-order bias term using the observed support; it needs samples well beyond the alphabet size to work."]
+    - ["Can entropy be negative?", "Discrete entropy cannot, but differential entropy can: it is density- and unit-relative, and rescaling shifts it by log2 of the scale."]
+    - ["What is perplexity, and what does temperature change?", "Perplexity is 2 to the H, the equivalent uniform alphabet size. Temperature reshapes the distribution over its support, not the knowledge behind it."]
   path:
     - ask: What does entropy measure?
-      pick: How uncertain an outcome is
+      pick: Average surprise under a distribution
       not:
-        - ['How large the observed numbers are', 'Only probabilities matter.']
-        - ['How many values you observed', 'It belongs to the distribution, not to the sample size.']
-      why: It is the average surprise, or the average number of yes/no questions you need.
-    - ask: 'One outcome has probability 1/2, and the other half is split equally among {k} outcomes. What is the entropy in bits?'
-      with: { k: [2, 4, 8] }
-      answer: 1 + log2(k) / 2
-      digits: 2
-      traps: { log2(k + 1): 'That treats all outcomes as equally likely. One of them holds half the probability.', 'log2(k) / 2': 'The common outcome still contributes its own surprise.' }
-      steps: ['The common outcome: half the time, one bit of surprise, so it adds 0.5.', 'The rest together also hold half, spread over {k} outcomes, and add half of {= 1+log2(k)}.', 'Together {= 1+log2(k)/2} bits, less than the {= log2(k+1)} bits of {k} plus one equal outcomes.']
-    - ask: A coin shows heads with probability {p}. What is its entropy in bits?
-      with: { p: [0.9, 0.75, 0.99] }
-      answer: -(p * log2(p) + (1 - p) * log2(1 - p))
+        - ['How large the observed numbers are', 'Only the probabilities matter, not the values they label.']
+        - ['How many values you happened to observe', 'It belongs to the distribution, not to the sample size.']
+      why: It is the expected code length floor, in bits when the log is base 2.
+    - ask: 'The truth P allows an outcome that the model Q gives probability 0. What happens to the two KL directions?'
+      pick: 'KL(P||Q) is infinite; KL(Q||P) may stay finite'
+      not:
+        - ['Both directions become infinite at once', 'Only the direction whose truth allows the ruled-out outcome blows up.']
+        - ['Both stay finite, since 0 log 0 counts as zero', 'That convention covers a zero in the truth, not a zero in the model.']
+      why: Coding an event your code has no codeword for costs without limit; the reverse direction never has to code it.
+    - ask: 'The truth is a fair coin, but your model gives heads probability {q}. What is KL(truth||model) in bits?'
+      with: { q: [0.25, 0.2, 0.1] }
+      answer: -(log2(q) + log2(1 - q)) / 2 - 1
       digits: 3
-      traps: { 1: 'Only a fair coin has 1 bit.', -log2(p): 'That is the surprise of heads. Average over both sides.' }
-      steps: ['Heads: −{p} × log2({p}) = {= -p*log2(p)}.', 'Tails: −{= 1-p} × log2({= 1-p}) = {= -(1-p)*log2(1-p)}.', '{= -(p*log2(p)+(1-p)*log2(1-p))} bits.']
-    - ask: Your code returns NaN for the distribution [1, 0]. Why?
-      pick: '0 × log 0 needs special care'
+      traps: { '-(log2(q) + log2(1 - q)) / 2': 'That is the cross-entropy; KL is the excess over the entropy of the truth, 1 bit here.', 'q * log2(q / 0.5) + (1 - q) * log2((1 - q) / 0.5)': 'That is the reverse direction, model against truth. KL is not symmetric.' }
+      steps: ['Coding with the model costs half of {= -log2(q)} plus half of {= -log2(1-q)} bits on average.', 'That cross-entropy is {= -(log2(q)+log2(1-q))/2} bits.', 'Subtract the 1 bit of entropy in the fair coin itself: {= -(log2(q)+log2(1-q))/2-1} bits of pure mismatch.']
+    - ask: 'From n = 10 samples over a uniform alphabet of K = 200 symbols, plug-in entropy reads 3.28 bits against a truth of 7.64, and the bias formula predicts a bias of −14.35 bits. What is wrong?'
+      pick: 'The bias formula is asymptotic and needs n far above K'
       not:
-        - ['Entropy is undefined for sure events', 'It is 0. Nothing is uncertain.']
-        - ['The probabilities do not add up to 1', 'They do.']
-      why: Treat that term as 0.
-    - ask: A decision tree can split on "customer ID", which brings the entropy to 0. Is that a good split?
-      pick: 'No, it only memorises each row'
+        - ['The plug-in estimate must have a sign error in it', 'A downward bias this large is real when most symbols are never seen.']
+        - ['Miller-Madow would recover the full 7.64 bits here', 'With at most 10 distinct symbols observed, no correction invents the unseen 190.']
+      why: A bias below −7.64 is impossible since the estimate cannot go below 0; the first-order formula is simply out of its regime.
+    - ask: 'You must report the entropy of a continuous measurement, and a colleague reports h = −1.27 bits for a narrow Gaussian, then compares it with h from data recorded in different units. What is the sound response?'
+      pick: 'Negative h is fine; compare only after fixing units and transform'
       not:
-        - ['Yes, an entropy of zero is the ideal result', 'It says nothing about new customers.']
-        - ['Yes, if there are many customers', 'More customers make it no more useful.']
-      why: Purity alone rewards columns with many values.
+        - ['Negative entropy proves the density estimate is broken', 'A concentrated continuous variable legitimately has negative differential entropy.']
+        - ['Convert both to perplexity and compare those instead', 'Perplexity inherits the same unit dependence; rescaling still shifts the value.']
+      why: Differential entropy shifts by log2 of any rescaling, so it is only comparable in shared coordinates.
   build:
     title: Best question for a decision tree
     task: 'Return { column, gain }: the column with the highest information gain about `target` (first if tied). The gain is how much the entropy of the target, in bits, falls once you know the column: compare it with the average entropy left within each value of the column, weighted by group size.'
@@ -834,13 +836,16 @@ entropy:
   drills:
     steps:
       - title: "Average surprise"
-        task: "Return the entropy of a distribution in bits. A probability of 0 adds nothing."
+        task: "Return the entropy of a distribution in bits. A probability of 0 adds nothing. Throw a RangeError for a negative, non-finite, or unnormalised distribution instead of returning a plausible number."
         fn: "entropy(probabilities)"
         example: [[[0.5,0.5]], 1]
         more: [[[1,0]],[[0.5,0.25,0.25]]]
         solution: |
+          const total = probabilities.reduce((sum, p) => sum + p, 0);
+          if (!probabilities.length || probabilities.some((p) => !Number.isFinite(p) || p < 0)
+              || Math.abs(total - 1) > 1e-9) throw new RangeError('not a distribution');
           return probabilities.reduce((sum, p) => (p > 0 ? sum - p * Math.log2(p) : sum), 0);
-        hint: "Surprise grows as an outcome gets rarer, on a log scale. Average it over the outcomes, weighted by how often each happens."
+        hint: "Surprise grows as an outcome gets rarer, on a log scale. Average it over the outcomes, weighted by how often each happens, and check the input really is a distribution first."
         learned: "Each bit is one yes/no question that you need on average."
       - title: "Tiny groups count too much"
         task: "After a split, each group is a list of class counts. splitEntropy should return the entropy in bits that is left on average per example. One example in a pure group already halves the result."

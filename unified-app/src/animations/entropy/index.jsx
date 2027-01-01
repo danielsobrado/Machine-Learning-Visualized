@@ -7,6 +7,7 @@ import { ENTROPY_DEFAULTS, ENTROPY_PRESETS, MODEL_PRESETS } from './entropyConfi
 import {
   buildEntropyLab,
   codingLab,
+  differentialEntropyShift,
   entropy,
   estimatorLab,
   gaussianDifferentialEntropy,
@@ -87,7 +88,7 @@ export default function EntropyAnimation() {
       <Plate
         label="Information theory"
         title="Entropy is a coding limit, not a mood"
-        note="Surprise is −log₂ p(x); entropy H(P) is its probability-weighted average. That average is also the floor on how many bits per symbol any lossless code can average — and most of what follows is what happens when you try to reach, estimate, or misuse that floor."
+        note="Surprise is −log₂ p(x); entropy H(P) is its probability-weighted average, in bits (base 2; multiply by ln 2 for nats, the unit the cross-entropy lesson uses). The 0 log 0 term counts as 0, by the limit, so impossible outcomes add nothing to H. That average is also the floor on how many bits per symbol any lossless code can average — and most of what follows is what happens when you try to reach, estimate, or misuse that floor."
       >
         <Formula lines={['H(P) = −Σ p(x) log₂ p(x)   ·   perplexity = 2^H   ·   H ≤ L < H + 1 for Huffman']} />
       </Plate>
@@ -119,7 +120,7 @@ export default function EntropyAnimation() {
       <Plate
         label="Coding"
         title="Huffman pays integer lengths; entropy does not"
-        note="A prefix code must give each symbol a whole number of bits, so expected length L overshoots H. The overshoot is worst exactly when H is small: try the almost-certain preset, where H ≈ 0.24 bits but Huffman still averages 1.05. Coding symbol pairs shares the rounding across two symbols and claws most of it back; arithmetic coding over a long block approaches H itself."
+        note="A prefix code must give each symbol a whole number of bits, so expected length L overshoots H. The overshoot is worst exactly when H is small: try the almost-certain preset, where H ≈ 0.24 bits but Huffman still averages 1.05. Coding symbol pairs shares the rounding across two symbols and claws most of it back; arithmetic coding over a long block approaches H itself. A single live symbol is the degenerate end: H = L = 0 in this pure model, before any real framing or end-of-message marker."
       >
         <Readouts
           items={[
@@ -156,7 +157,7 @@ export default function EntropyAnimation() {
       <Plate
         label="Mismatch"
         title="Cross-entropy is H plus a penalty — and KL is not a distance"
-        note="Coding P with a code built for Q costs H(P,Q) = H(P) + KL(P‖Q). But KL(P‖Q) ≠ KL(Q‖P): swapping which distribution is truth and which is model changes the number, sometimes a lot. With the almost-certain preset against a uniform model it is 1.76 bits one way and 2.99 the other. A distance would not do that."
+        note="Coding P with a code built for Q costs H(P,Q) = H(P) + KL(P‖Q), and Gibbs' inequality says KL ≥ 0, with equality only when Q matches P wherever P allows an outcome — so a wrong model can never beat H(P). But KL(P‖Q) ≠ KL(Q‖P): swapping which distribution is truth and which is model changes the number, sometimes a lot. With the almost-certain preset against a uniform model it is 1.76 bits one way and 2.99 the other. A distance would not do that."
       >
         <ControlBench label="Model Q">
           <Choice label="Preset" options={MODEL_PRESETS} value={modelPresetId} onChange={setModelPresetId} />
@@ -179,13 +180,13 @@ export default function EntropyAnimation() {
       <Plate
         label="Two variables"
         title="Conditioning removes exactly the mutual information"
-        note="Two fair bits where Y copies X with probability (1+r)/2. Each alone is 1 bit. Together they are less than 2, and the shortfall is the mutual information: H(X,Y) = H(X) + H(Y|X), and I(X;Y) = H(Y) − H(Y|X). At r = 1, knowing X settles Y completely."
+        note="Two fair bits where Y copies X with probability (1+r)/2. Each alone is 1 bit. Together they are less than 2, and the shortfall is the mutual information: H(X,Y) = H(X) + H(Y|X), and I(X;Y) = H(Y) − H(Y|X), bounded by 0 ≤ I(X;Y) ≤ min(H(X), H(Y)) — conditioning never adds entropy on average. At r = 1 knowing X settles Y, and at r = −1 it settles Y just as completely, the other way: information depends on |r|."
       >
         <ControlBench label="Coupling">
           <Slider
             label="Correlation r"
             value={correlation}
-            min={0}
+            min={-1}
             max={1}
             step={0.05}
             onChange={setCorrelation}
@@ -205,7 +206,7 @@ export default function EntropyAnimation() {
       <Plate
         label="Estimation"
         title="Plug-in entropy is biased down, and alphabet size decides how much"
-        note={`Draw n samples from a uniform alphabet of K symbols and plug the frequencies into H. The estimate is systematically low — unseen symbols contribute nothing — by about (K−1)/(2n ln 2) bits. Miller–Madow adds that term back. With K = ${alphabet} and n = ${estimateN}, the naive estimate reads ${estimate.plugin.toFixed(2)} against a truth of ${estimate.truth.toFixed(2)}.`}
+        note={`Draw n samples from a uniform alphabet of K symbols (the planted truth here, so bias is measurable) and plug the frequencies into H. The estimate is systematically low — unseen symbols contribute nothing, and H is concave — by about (K−1)/(2n ln 2) bits, but only asymptotically, when n is much larger than K. Miller–Madow adds back a version of that term using the observed support (${estimate.observedSupport.toFixed(1)} of ${alphabet} symbols seen on average), not the true K. With K = ${alphabet} and n = ${estimateN}, the naive estimate reads ${estimate.plugin.toFixed(2)} against a truth of ${estimate.truth.toFixed(2)}.${estimate.asymptoticRegime ? '' : ' At this setting n is not much larger than K, so the asymptotic bias formula is out of its regime — try K = 200, n = 10, where it predicts a bias of −14.35 bits, impossible when the estimate itself cannot go below 0.'}` }
       >
         <ControlBench label="Estimator">
           <Slider label="Alphabet K" value={alphabet} min={2} max={200} step={1} onChange={setAlphabet} />
@@ -216,7 +217,13 @@ export default function EntropyAnimation() {
             { label: 'True H', value: bits(estimate.truth), detail: `log₂(${alphabet})` },
             { label: 'Plug-in mean', value: bits(estimate.plugin), detail: `${estimate.repetitions} seeded reps` },
             { label: 'Miller–Madow', value: bits(estimate.millerMadow), detail: 'bias-corrected' },
-            { label: 'Predicted bias', value: bits(estimate.predictedBias), detail: '−(K−1)/(2n ln 2)' },
+            {
+              label: 'Predicted bias',
+              value: estimate.asymptoticRegime ? bits(estimate.predictedBias) : 'out of regime',
+              detail: estimate.asymptoticRegime
+                ? '−(K−1)/(2n ln 2), asymptotic'
+                : `formula gives ${estimate.predictedBias.toFixed(2)} bits; needs n ≫ K`,
+            },
           ]}
         />
       </Plate>
@@ -224,7 +231,7 @@ export default function EntropyAnimation() {
       <Plate
         label="Temperature & continuous"
         title="Sharpening, flattening, and entropy below zero"
-        note="Temperature rescales a distribution as q ∝ p^(1/T): T → 0 collapses onto the mode (H → 0), T → ∞ flattens to uniform (H → log₂ K). It changes the distribution, not the model's knowledge. And differential entropy for a continuous variable is not bounded below by zero at all — a narrow Gaussian has negative h, and rescaling x by a shifts h by log₂|a|. It is a density-relative quantity, not a bit count."
+        note="Temperature rescales a distribution as q ∝ p^(1/T): T → 0 collapses onto the mode — onto all tied modes equally, so a fair coin stays at 1 bit — and T → ∞ flattens to uniform over the support only, since zero-probability symbols never revive (H → log₂ of the support size, not of K). It changes the distribution, not the model's knowledge. And differential entropy for a continuous variable is not bounded below by zero at all — a narrow Gaussian has negative h, and rescaling x by a (a change of units) shifts h by log₂|a|. It is a density- and coordinate-relative quantity, not a bit count, so comparing h across units or transforms without the Jacobian term is meaningless."
       >
         <ControlBench label="Transforms">
           <Slider
@@ -250,7 +257,7 @@ export default function EntropyAnimation() {
           items={[
             { label: 'H at temperature T', value: bits(temperedH), detail: `H(P) = ${lab.entropy.toFixed(3)} at T = 1` },
             { label: 'Differential h(σ)', value: bits(gaussianDifferentialEntropy(sigma)), detail: '½log₂(2πeσ²)' },
-            { label: 'h(2σ) − h(σ)', value: '1.000 bits', detail: 'doubling scale adds a bit' },
+            { label: 'h(2σ) − h(σ)', value: bits(gaussianDifferentialEntropy(2 * sigma) - gaussianDifferentialEntropy(sigma)), detail: `log₂|2| = ${differentialEntropyShift(2).toFixed(3)}: doubling scale adds a bit` },
           ]}
         />
       </Plate>
@@ -261,8 +268,8 @@ export default function EntropyAnimation() {
           contact with the numbers above. Entropy is an expected code length under a stated distribution —
           a perfectly ordered, deterministic-but-unknown-to-you source has whatever entropy your
           distribution assigns it, and a continuous variable can have negative differential entropy.
-          KL is an asymmetric expected log-ratio: KL(P‖Q) = 1.76 and KL(Q‖P) = 2.99 for the same pair
-          above, and one direction can be infinite while the other is finite. If a claim needs symmetry,
+          KL is an asymmetric expected log-ratio: for the almost-certain preset against a uniform model,
+          KL(P‖Q) = 1.76 bits and KL(Q‖P) = 2.99 bits, and one direction can be infinite while the other is finite. If a claim needs symmetry,
           KL is the wrong tool.
         </p>
         <p className="mt-3 text-sm text-slate-600">
@@ -281,7 +288,7 @@ export default function EntropyAnimation() {
           max={5000}
           step={50}
           onChange={setSampleSize}
-          help="Average observed surprise converges to H(P); finite samples wobble around it."
+          help="Average observed surprise converges to H(P) and is unbiased for it at any n, unlike the plug-in estimate above; finite samples wobble around it."
         />
         <button
           type="button"

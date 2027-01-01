@@ -148,3 +148,99 @@ test('plug-in estimator is biased down; Miller-Madow removes most of it', () => 
   const large = estimatorLab({ alphabet: 20, sampleSize: 5000 });
   assert.ok(Math.abs(large.plugin - large.truth) < 0.02);
 });
+
+import {
+  crossEntropy as ce2,
+  differentialEntropyShift,
+  entropy as entropy2,
+  jointInformation,
+  klDivergence as kl2,
+  maxEntropy as maxEntropy2,
+  simulateAverageSurprise as sim2,
+  tempered as tempered2,
+} from './entropyModel.js';
+
+test('invalid distributions and log bases throw instead of returning a number', () => {
+  for (const bad of [[0.5, 0.6], [-0.1, 1.1], [Number.NaN, 1], [Infinity, 0], []]) {
+    assert.throws(() => entropy2(bad), /probabilities/);
+  }
+  assert.throws(() => entropy2([0.5, 0.5], 1), RangeError);
+  assert.throws(() => entropy2([0.5, 0.5], 0.5), RangeError);
+  assert.throws(() => maxEntropy2(8, 1), RangeError);
+  assert.throws(() => maxEntropy2(8, -2), RangeError);
+  assert.throws(() => ce2([0.5, 0.5], [0.5, 0.4, 0.1]), RangeError);
+  assert.throws(() => sim2([0.5, 0.5], 10, 1.5), RangeError);
+  assert.throws(() => estimatorLab({ alphabet: 4, sampleSize: 10, repetitions: 0 }), RangeError);
+});
+
+test('0 log 0 convention, Gibbs, and KL equality condition', () => {
+  assert.equal(entropy2([1, 0]), 0);
+  assert.equal(ce2([1, 0], [0.5, 0.5]), 1); // zero target term contributes 0
+  assert.equal(kl2([0.6, 0.4], [0.6, 0.4]), 0);
+  // Equality also when Q differs only where P is zero.
+  assert.ok(Math.abs(kl2([1, 0], [1, 0])) < 1e-12);
+  for (const [p, q] of [[[0.9, 0.1], [0.5, 0.5]], [[0.2, 0.3, 0.5], [0.6, 0.3, 0.1]]]) {
+    assert.ok(kl2(p, q) >= -1e-12);
+    assert.ok(ce2(p, q) >= entropy2(p) - 1e-12);
+  }
+  // One direction infinite, the other finite.
+  assert.equal(kl2([0.5, 0.5], [1, 0]), Number.POSITIVE_INFINITY);
+  assert.ok(Number.isFinite(kl2([1, 0], [0.5, 0.5])));
+  // Bits vs nats: base e is smaller by exactly ln 2.
+  assert.ok(Math.abs(entropy2([0.5, 0.5], Math.E) - Math.LN2) < 1e-12);
+});
+
+test('general joint: chain rule, MI bounds, conditioning never adds entropy', () => {
+  const info = jointInformation([[0.4, 0.1], [0.2, 0.3]]);
+  assert.ok(Math.abs(info.chainResidual) < 1e-12);
+  assert.ok(Math.abs(info.mutualInformation - (info.hY - info.hYGivenX)) < 1e-12);
+  assert.ok(info.mutualInformation >= -1e-12);
+  assert.ok(info.mutualInformation <= info.mutualInformationUpperBound + 1e-12);
+  assert.ok(info.hYGivenX <= info.hY + 1e-12);
+  assert.throws(() => jointInformation([[0.5, 0.5], [0.5]]), TypeError);
+  assert.throws(() => jointInformation([[0.5, -0.1], [0.3, 0.3]]), RangeError);
+  // Perfect anti-correlation informs as much as perfect correlation.
+  assert.ok(Math.abs(jointLab(-1).mutualInformation - 1) < 1e-12);
+  assert.ok(Math.abs(jointLab(-0.9).mutualInformation - jointLab(0.9).mutualInformation) < 1e-12);
+  assert.throws(() => jointLab(1.5), RangeError);
+});
+
+test('differential entropy scaling and temperature support', () => {
+  assert.equal(differentialEntropyShift(2), 1);
+  assert.equal(differentialEntropyShift(-0.5), -1);
+  assert.throws(() => differentialEntropyShift(0), RangeError);
+  assert.ok(Math.abs(
+    gaussianDifferentialEntropy(0.5) + differentialEntropyShift(4)
+    - gaussianDifferentialEntropy(2),
+  ) < 1e-12);
+  // Zeros never revive: T -> infinity flattens over the support only.
+  assert.ok(Math.abs(entropy2(tempered2([0.5, 0.5, 0, 0], 1000)) - 1) < 0.01);
+  // Tied modes: T -> 0 keeps log2(#modes), not 0; no underflow to a throw.
+  assert.deepEqual(tempered2([0.5, 0.5], 0.0001), [0.5, 0.5]);
+  assert.ok(Math.abs(entropy2(tempered2([0.7, 0.1, 0.1, 0.1], 0.0001))) < 1e-9);
+});
+
+test('estimator asymptotic bias is flagged out of regime, exact numbers pinned', () => {
+  const bad = estimatorLab({ alphabet: 200, sampleSize: 10 });
+  assert.equal(bad.asymptoticRegime, false);
+  assert.ok(bad.predictedBias < -bad.truth); // impossible: plug-in >= 0
+  assert.ok(Math.abs(bad.plugin - 3.2779) < 0.001);
+  assert.ok(Math.abs(bad.truth - 7.6439) < 0.001);
+  assert.ok(bad.observedSupport <= 10);
+  const good = estimatorLab({ alphabet: 20, sampleSize: 5000 });
+  assert.equal(good.asymptoticRegime, true);
+  assert.ok(Math.abs(good.pluginBias - good.predictedBias) < 0.01);
+  const mid = estimatorLab({ alphabet: 20, sampleSize: 50 });
+  assert.ok(mid.observedSupport < 20);
+  assert.ok(Math.abs(mid.plugin - 4.0113) < 0.001);
+  assert.ok(Math.abs(mid.millerMadow - 4.2633) < 0.001);
+});
+
+test('degenerate single-symbol coding and normalised entropy are explicit', () => {
+  const lab = codingLab([1, 0, 0]);
+  assert.equal(lab.expectedLength, 0);
+  assert.equal(lab.fixedLength, 0);
+  assert.equal(lab.liveSymbols, 1);
+  const single = buildEntropyLab({ weights: [5], modelTransform: 'matched', sampleSize: 10, seed: 1 });
+  assert.equal(single.normalizedEntropy, null);
+});

@@ -87,7 +87,8 @@ export function crossEntropyFromLogits(target, logits) {
 export function klDivergence(target, prediction) {
   const ce = categoricalCrossEntropy(target, prediction);
   const h = entropy(target);
-  return Number.isFinite(ce) ? Math.max(0, ce - h) : ce;
+  // Gibbs: >= 0 for valid distributions; unclamped so bugs stay visible.
+  return Number.isFinite(ce) ? ce - h : ce;
 }
 
 export function softmaxCrossEntropyGradient(target, prediction) {

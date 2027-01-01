@@ -1,4 +1,12 @@
-const EPSILON = 1e-12;
+// Convention used throughout: log base 2 (bits) unless a base > 1 is
+// passed explicitly; nats = bits * ln(2). The 0 log 0 term is 0 by the
+// limit x log x -> 0, so zero-probability outcomes contribute nothing to
+// entropy, while coding an outcome the model calls impossible is infinite.
+function validateBase(base) {
+  if (!Number.isFinite(base) || base <= 1) {
+    throw new RangeError('log base must be finite and greater than one');
+  }
+}
 
 function validateProbabilities(probabilities) {
   if (!Array.isArray(probabilities) || probabilities.length === 0) {
@@ -25,9 +33,7 @@ export function selfInformation(probability, base = 2) {
   if (!Number.isFinite(probability) || probability < 0 || probability > 1) {
     throw new RangeError('probability must be between zero and one');
   }
-  if (!Number.isFinite(base) || base <= 0 || Math.abs(base - 1) < EPSILON) {
-    throw new RangeError('log base must be positive and different from one');
-  }
+  validateBase(base);
   if (probability === 0) return Number.POSITIVE_INFINITY;
   if (probability === 1) return 0;
   return -Math.log(probability) / Math.log(base);
@@ -35,6 +41,7 @@ export function selfInformation(probability, base = 2) {
 
 export function entropy(probabilities, base = 2) {
   validateProbabilities(probabilities);
+  validateBase(base);
   return probabilities.reduce((sum, probability) => {
     if (probability === 0) return sum;
     return sum + probability * selfInformation(probability, base);
@@ -42,6 +49,7 @@ export function entropy(probabilities, base = 2) {
 }
 
 export function crossEntropy(target, prediction, base = 2) {
+  validateBase(base);
   validateProbabilities(target);
   validateProbabilities(prediction);
   if (target.length !== prediction.length) throw new RangeError('target and prediction must have equal length');
@@ -58,11 +66,14 @@ export function crossEntropy(target, prediction, base = 2) {
 export function klDivergence(target, prediction, base = 2) {
   const h = entropy(target, base);
   const ce = crossEntropy(target, prediction, base);
-  return Number.isFinite(ce) ? Math.max(0, ce - h) : ce;
+  // Gibbs' inequality makes this >= 0 for valid distributions; no clamp,
+  // so a negative value would expose a bug instead of being masked.
+  return Number.isFinite(ce) ? ce - h : ce;
 }
 
 export function maxEntropy(outcomeCount, base = 2) {
   if (!Number.isInteger(outcomeCount) || outcomeCount <= 0) throw new RangeError('outcomeCount must be positive');
+  validateBase(base);
   return Math.log(outcomeCount) / Math.log(base);
 }
 
@@ -98,7 +109,7 @@ function sampleIndex(probabilities, random) {
   let cumulative = 0;
   for (let index = 0; index < probabilities.length; index += 1) {
     cumulative += probabilities[index];
-    if (draw <= cumulative || index === probabilities.length - 1) return index;
+    if (draw < cumulative) return index;
   }
   return probabilities.length - 1;
 }
@@ -106,6 +117,7 @@ function sampleIndex(probabilities, random) {
 export function simulateAverageSurprise(probabilities, sampleSize, seed) {
   validateProbabilities(probabilities);
   if (!Number.isInteger(sampleSize) || sampleSize <= 0) throw new RangeError('sampleSize must be positive');
+  if (!Number.isInteger(seed)) throw new RangeError('seed must be an integer');
   const random = mulberry32(seed);
   let sum = 0;
   const running = [];
@@ -135,7 +147,8 @@ export function buildEntropyLab({ weights, modelTransform, sampleSize, seed }) {
     prediction,
     entropy: value,
     maximum,
-    normalizedEntropy: maximum === 0 ? 0 : value / maximum,
+    // Undefined (0/0) for a single-symbol alphabet, not silently zero.
+    normalizedEntropy: maximum === 0 ? null : value / maximum,
     effectiveOutcomes: effectiveOutcomeCount(probabilities),
     crossEntropy: ce,
     klDivergence: kl,
@@ -198,7 +211,8 @@ export function codingLab(probabilities) {
     kraft,
     pairPerSymbol,
     pairRedundancy: pairPerSymbol - h,
-    fixedLength: Math.ceil(Math.log2(Math.max(2, live))),
+    fixedLength: live <= 1 ? 0 : Math.ceil(Math.log2(live)),
+    liveSymbols: live,
     perplexity: 2 ** h,
   };
 }
@@ -209,32 +223,46 @@ export function klAsymmetry(p, q) {
 }
 
 /**
+ * Information quantities of a general joint distribution (rows X, columns
+ * Y), in bits: chain rule H(X,Y) = H(X) + H(Y|X), I(X;Y) = H(X) + H(Y) -
+ * H(X,Y), with 0 <= I(X;Y) <= min(H(X), H(Y)) and H(Y|X) <= H(Y).
+ */
+export function jointInformation(joint) {
+  if (!Array.isArray(joint) || joint.length === 0
+      || joint.some((row) => !Array.isArray(row) || row.length === 0 || row.length !== joint[0].length)) {
+    throw new TypeError('joint must be a non-empty rectangular array');
+  }
+  const flat = joint.flat();
+  validateProbabilities(flat);
+  const rowMarginal = joint.map((row) => row.reduce((sum, v) => sum + v, 0));
+  const colMarginal = joint[0].map((_, j) => joint.reduce((sum, row) => sum + row[j], 0));
+  const hX = entropy(rowMarginal, 2);
+  const hY = entropy(colMarginal, 2);
+  const hJoint = entropy(flat, 2);
+  const hYGivenX = hJoint - hX;
+  const hXGivenY = hJoint - hY;
+  const mutualInformation = hX + hY - hJoint;
+  return {
+    joint, rowMarginal, colMarginal, hX, hY, hJoint, hYGivenX, hXGivenY,
+    mutualInformation,
+    mutualInformationUpperBound: Math.min(hX, hY),
+    chainResidual: hJoint - hX - hYGivenX,
+  };
+}
+
+/**
  * Two fair bits where Y copies X with probability (1+r)/2 and flips
- * otherwise. r = 0 is independence, r = 1 is Y = X exactly.
+ * otherwise. r = 0 is independence, r = 1 is Y = X, r = -1 is Y = not X;
+ * mutual information depends on |r|, so perfect anti-correlation informs
+ * exactly as much as perfect correlation.
  */
 export function jointLab(correlation) {
-  if (!Number.isFinite(correlation) || correlation < 0 || correlation > 1) {
-    throw new RangeError('correlation must be between zero and one');
+  if (!Number.isFinite(correlation) || correlation < -1 || correlation > 1) {
+    throw new RangeError('correlation must be between minus one and one');
   }
   const same = (1 + correlation) / 4;
   const different = (1 - correlation) / 4;
-  const joint = [[same, different], [different, same]];
-  const flat = joint.flat();
-  const hX = 1;
-  const hY = 1;
-  const hJoint = entropy(flat, 2);
-  const hYGivenX = hJoint - hX;
-  const mutualInformation = hX + hY - hJoint;
-  return {
-    joint,
-    hX,
-    hY,
-    hJoint,
-    hYGivenX,
-    hXGivenY: hJoint - hY,
-    mutualInformation,
-    chainResidual: hJoint - hX - hYGivenX,
-  };
+  return jointInformation([[same, different], [different, same]]);
 }
 
 /** Differential entropy of a Gaussian, in bits. It can go negative. */
@@ -243,40 +271,66 @@ export function gaussianDifferentialEntropy(sigma) {
   return 0.5 * Math.log2(2 * Math.PI * Math.E * sigma * sigma);
 }
 
+/** Rescaling a continuous variable x -> a*x shifts differential entropy
+ * by log2|a| bits: it is coordinate/unit dependent, unlike discrete H. */
+export function differentialEntropyShift(scale) {
+  if (!Number.isFinite(scale) || scale === 0) throw new RangeError('scale must be finite and non-zero');
+  return Math.log2(Math.abs(scale));
+}
+
 /** Temperature-sharpened (T<1) or flattened (T>1) distribution q ∝ p^(1/T). */
 export function tempered(probabilities, temperature) {
   validateProbabilities(probabilities);
   if (!Number.isFinite(temperature) || temperature <= 0) {
     throw new RangeError('temperature must be positive');
   }
-  return normalizeWeights(probabilities.map((p) => p ** (1 / temperature)));
+  // Log-shifted so tiny temperatures cannot underflow every weight to 0;
+  // zero-probability symbols stay zero at every temperature.
+  const logMax = Math.max(...probabilities.filter((p) => p > 0).map((p) => Math.log(p)));
+  return normalizeWeights(probabilities.map(
+    (p) => (p === 0 ? 0 : Math.exp((Math.log(p) - logMax) / temperature)),
+  ));
 }
 
 /**
  * Plug-in entropy estimator bias: draw n samples from a known uniform
  * alphabet of size K, many seeded repetitions, and compare the naive
- * plug-in estimate and the Miller-Madow correction against log2(K).
+ * plug-in estimate and the Miller-Madow correction (which uses the
+ * observed support, not the true K) against log2(K).
  */
 export function estimatorLab({ alphabet, sampleSize, repetitions = 400, seed = 7 }) {
   if (!Number.isInteger(alphabet) || alphabet < 2) throw new RangeError('alphabet must be at least 2');
   if (!Number.isInteger(sampleSize) || sampleSize <= 0) throw new RangeError('sampleSize must be positive');
+  if (!Number.isInteger(repetitions) || repetitions <= 0) throw new RangeError('repetitions must be positive');
+  if (!Number.isInteger(seed)) throw new RangeError('seed must be an integer');
   const random = mulberry32(seed);
   let pluginSum = 0;
   let correctedSum = 0;
+  let observedSum = 0;
   for (let rep = 0; rep < repetitions; rep += 1) {
     const counts = new Array(alphabet).fill(0);
     for (let i = 0; i < sampleSize; i += 1) counts[Math.floor(random() * alphabet)] += 1;
     const observed = counts.filter((c) => c > 0).length;
+    observedSum += observed;
     const plugin = entropy(counts.map((c) => c / sampleSize), 2);
     pluginSum += plugin;
     correctedSum += plugin + (observed - 1) / (2 * sampleSize * Math.LN2);
   }
   const truth = Math.log2(alphabet);
+  const plugin = pluginSum / repetitions;
+  const millerMadow = correctedSum / repetitions;
   return {
     truth,
-    plugin: pluginSum / repetitions,
-    millerMadow: correctedSum / repetitions,
+    plugin,
+    millerMadow,
+    pluginBias: plugin - truth,
+    millerMadowBias: millerMadow - truth,
+    observedSupport: observedSum / repetitions,
+    // First-order asymptotic bias -(K-1)/(2n ln 2) bits, valid only when
+    // n >> K. Outside that regime it can predict a bias below -truth,
+    // which is impossible since the plug-in estimate is never negative.
     predictedBias: -(alphabet - 1) / (2 * sampleSize * Math.LN2),
+    asymptoticRegime: sampleSize >= 10 * alphabet,
     repetitions,
   };
 }
