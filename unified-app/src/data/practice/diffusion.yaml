@@ -1,43 +1,47 @@
 diffusion-basics:
   recall:
-    - ["What is the forward process?", "Noise is added to a picture step by step until nothing is left of it."]
-    - ["What is the reverse process?", "A network removes the noise step by step."]
-    - ["What does the network predict?", "Usually the noise. The clean picture or a mix of both also works."]
-    - ["What is ᾱ?", "The share of the original signal that is left at a step."]
-    - ["Why can training pick any step at random?", "A formula gives the noisy picture for any step directly."]
-    - ["Why does the network need the step number?", "Heavy and light noise need different treatment."]
-    - ["How do GANs compare?", "They need one step but are harder to train and cover less variety."]
-    - ["Why does the result not copy a training picture?", "It starts from random noise and follows general patterns. Copies can still happen, mostly for repeated pictures."]
+    - ["Alpha or alpha-bar: which one goes in the closed form?", "Alpha-bar. alpha_t = 1 - beta_t is one step's signal-variance share; alpha-bar_t is the product over all steps to t, and x_t = sqrt(alpha-bar_t) x_0 + sqrt(1 - alpha-bar_t) eps. Using alpha_t at t = 500 on the linear schedule would claim almost all signal remains when alpha-bar is 0.079."]
+    - ["Is alpha-bar the signal weight in x_t?", "No, it is the signal variance share. The weights are square roots: alpha-bar = 0.079 means signal weight 0.28 and noise weight 0.96, whose squares sum to 1."]
+    - ["What does SNR add beyond alpha-bar?", "SNR = alpha-bar/(1 - alpha-bar) compares signal to noise variance, and log SNR is the axis schedules and solvers are spaced on. At t = 500 linear SNR is 0.085 (log SNR -2.46) against cosine 0.98 (log SNR -0.02): same t, very different difficulty."]
+    - ["The network predicts epsilon. Is epsilon-hat the denoised image?", "No. Epsilon-hat implies a clean image through x0-hat = (x_t - sqrt(1 - alpha-bar) eps-hat)/sqrt(alpha-bar), and at large t that division by a tiny sqrt(alpha-bar) amplifies every epsilon error. Predicting noise and predicting the image are the same information, differently conditioned."]
+    - ["Epsilon, x0 or v prediction: equivalent?", "Conversions are exact for alpha-bar in (0, 1), but losses are not: epsilon loss equals SNR times x0 loss, and v loss equals x0 loss over (1 - alpha-bar). Choosing a parameterisation chooses how errors at each noise level are weighted."]
+    - ["Why can the training loss never reach zero?", "Epsilon is not identifiable from x_t alone. Even the exact posterior-mean denoiser keeps a Bayes floor: on the lesson toy prior it is 0.987 at the sampled t = 29 (alpha-bar 0.997), because the noise is a tiny component of x_t there. Near t = T the floor falls toward 0."]
+    - ["Uniform t sampling: uniform difficulty?", "No. Epsilon loss weights x0 error by SNR(t), which spans orders of magnitude, so uniform t implicitly emphasises small-t accuracy. Reweightings such as Min-SNR exist precisely to change that implicit weighting."]
+    - ["Posterior mean or posterior sample in the reverse step?", "Different objects. q(x_{t-1} | x_t, x_0) has a mean and variance beta-tilde; ancestral DDPM samples mean + sqrt(beta-tilde) z with fresh noise (some code substitutes the larger beta_t), while DDIM eta = 0 adds no fresh noise. Taking the mean every step is a third, deterministic choice."]
+    - ["Linear vs cosine schedule, in numbers?", "Linear beta 0.0001 to 0.02 leaves alpha-bar 0.079 at t = 500 and spends 32.7% of steps below alpha-bar 0.01; cosine defines alpha-bar from a cosine curve, keeps 0.494 at t = 500, and spends 6.5% of steps that deep. Median SNR 0.085 against 0.98."]
+    - ["Why must the network receive t?", "The same grain can be mostly-noise at large t or real texture at small t, and the conversion from epsilon-hat to x0-hat divides by sqrt(alpha-bar_t). Without the noise level the denoiser cannot know how much to remove or how much to trust the result."]
   path:
-    - ask: What is a diffusion model trained to do?
-      pick: Find the noise in a noisy picture
+    - ask: 'At t = 500 on the linear schedule alpha-bar is 0.079, while alpha_500 = 1 - beta_500 is about 0.99. Which number belongs in the closed form for x_500, and why?'
+      pick: 'Alpha-bar: it accumulates all 500 steps'
       not:
-        - ['Draw a whole picture in one single stroke', 'It takes many small steps.']
-        - ['Store its training pictures in the weights', 'It learns how to clean, not which pictures exist.']
-      why: If you can remove a little noise, you can start from pure noise and repeat.
-    - ask: At one noise level the signal share ᾱ is {a}. How large is the signal weight compared with the noise weight?
-      with: { a: [0.64, 0.25, 0.81] }
-      answer: sqrt(a / (1 - a))
+        - ['Alpha_500: it is the step you are currently on', 'One step destroys little, but 500 of them compound: the product alpha-bar is 0.079, so signal weight is 0.28, not 0.995.']
+        - ['Either one: they differ only by indexing convention', 'They differ by a factor of twelve here. Alpha is per-step, alpha-bar is cumulative; swapping them is the classic diffusion bug.']
+      why: 'x_t = sqrt(alpha-bar_t) x_0 + sqrt(1 - alpha-bar_t) eps with alpha-bar the product of alpha_s for s = 1..t. At t = 500 linear, weights are 0.28 signal and 0.96 noise, SNR 0.085.'
+    - ask: 'A sampler replaces x_0 in the posterior q(x_{t-1} | x_t, x_0) with the model estimate and then steps to the posterior mean every time, adding no noise. What has it actually built?'
+      pick: 'A deterministic mean-step sampler, not DDPM'
+      not:
+        - ['Ancestral DDPM, since it uses the posterior formula', 'Ancestral sampling draws mean + sqrt(beta-tilde) z with fresh noise each step. The mean alone is not a sample from the posterior.']
+        - ['DDIM with eta = 1, since no noise is added', 'Eta = 1 is the stochastic end, matching the DDPM posterior variance. No fresh noise is eta = 0 territory, and even then the DDIM update is not the posterior mean step.']
+      why: 'Mean, sampled ancestral step, and DDIM eta = 0 are three different updates from the same x0 estimate. Beta-tilde is also smaller than beta_t; code that substitutes beta_t samples with a larger variance than the true posterior.'
+    - ask: 'At one noise level the signal share alpha-bar is {a}. The epsilon loss there equals what multiple of the x0 loss?'
+      with: { a: [0.8, 0.2, 0.5, 0.64, 0.36, 0.9] }
+      answer: a / (1 - a)
       digits: 2
-      traps: { a / (1 - a): 'That compares the variance shares. Weights are their roots.', sqrt(1 - a): 'That is the noise weight on its own.' }
-      steps: ['Signal weight √{a} = {= sqrt(a)}; noise weight √{= 1-a} = {= sqrt(1-a)}.', 'Divide the first by the second.', '{= sqrt(a)} ÷ {= sqrt(1-a)} = {= sqrt(a/(1-a))}.']
-    - ask: 'The noisy pixel is {n}, the model guesses the noise as {e}, and ᾱ = 0.64. What clean pixel does that imply?'
-      with: { n: [1, 0.2], e: [0.5, -1] }
-      answer: (n - 0.6 * e) / 0.8
-      traps: { n - 0.6 * e: 'Undo the shrinking as well. Divide by √ᾱ.' }
-      steps: ['Noise part: 0.6 × {e} = {= 0.6*e}.', 'Remove it: {= n-0.6*e}.', '÷ 0.8 = {= (n-0.6*e)/0.8}.']
-    - ask: The model never gets the noise level as an input. What suffers?
-      pick: It cannot tell how much to remove
+      traps: { 'sqrt(a / (1 - a))': 'That is the ratio of signal to noise weights. Squared errors pick up the square: the multiplier is SNR itself.', '1 - a': 'That is the noise variance share. Epsilon error maps to x0 error scaled by sqrt(alpha-bar)/sqrt(1 - alpha-bar), squared in the loss.' }
+      steps: ['Epsilon error and x0 error differ by the weight ratio sqrt({a})/sqrt({= 1-a}).', 'Square it for squared-error losses.', 'Multiplier: {a} / {= 1-a} = {= a/(1-a)}, which is SNR.']
+      why: 'Parameterisations convert exactly but weight errors differently: epsilon loss is SNR times x0 loss, so at alpha-bar 0.8 the same x0 error costs 4x more than at alpha-bar 0.5, and 16x more than at 0.2.'
+    - ask: 'Training samples t uniformly and the epsilon loss plateaus well above zero, worst at small t. A teammate calls it underfitting and doubles the model. What is the diagnosis?'
+      pick: 'Mostly the Bayes floor: epsilon is unidentifiable'
       not:
-        - ['It cannot see the picture', 'It gets the noisy picture.']
-        - ['It needs labels', 'Training needs none.']
-      why: The same grain can be a lot of noise or real texture. The level tells which.
-    - ask: You have a sharp picture in 1,000 steps and need it in 20. What do you try first?
-      pick: A better sampler with the same model
+        - ['Underfitting: a bigger network reaches zero loss', 'No network recovers the exact epsilon from x_t; the exact posterior mean keeps a floor near 1 at small t on the toy prior. Capacity cannot beat identifiability.']
+        - ['Schedule bug: alpha-bar must be wrong at small t', 'Small t is where alpha-bar is near 1 and the noise is a tiny component of x_t, so epsilon prediction is genuinely hardest there in loss terms. Check the floor before the schedule.']
+      why: 'Epsilon loss at small t is dominated by irreducible posterior variance, and uniform t plus SNR weighting makes those steps dominate the objective. Compare against the Bayes floor per t, and consider reweighting, before scaling the model.'
+    - ask: 'Your sampler must take 20 steps and training time is fixed. Which change earns its keep first?'
+      pick: 'A DDIM-style sampler on the existing model'
       not:
-        - ['Training a new and smaller model from scratch', 'That is expensive and may not be needed.']
-        - ['Stopping after 20 of the 1,000 steps', 'The picture would still be mostly noise.']
-      why: Samplers such as DDIM take larger steps along a similar path.
+        - ['Retraining with v-parameterisation for the sampler', 'Parameterisation changes loss weighting during training; it does not by itself give a 20-step sampler, and retraining spends the fixed budget.']
+        - ['Truncating the ancestral chain after 20 steps', 'Stopping at t = 980 leaves alpha-bar near zero: the output is still mostly noise. Large steps must jump between noise levels, not stop early.']
+      why: 'DDIM eta = 0 reuses the same epsilon model with jumps between alpha-bar levels, which is how the lesson reverse chain runs in 20 steps. Schedule and parameterisation choices matter at training time; step count at sampling time is the sampler knob.'
   build:
     title: Noise it, then clean it
     task: 'Return { noisy, recovered, loss } for pixels x, true noise, the predicted noise and ᾱ. noisy mixes x and the true noise at that signal share. recovered is the clean picture that the predicted noise implies. loss is the mean squared difference between the two noises.'
@@ -86,8 +90,8 @@ diffusion-basics:
             product *= 1 - beta;
             return product;
           });
-        hint: "Carry the product along."
-        learned: "ᾱ falls from 1 towards 0. It says how much of the picture is left."
+        hint: "Alpha-bar accumulates: each step multiplies what is left, it does not subtract from the original."
+        learned: "ᾱ is cumulative while each beta is one step: betas 0.1, 0.2, 0.5 leave 0.36, not 0.2. It is a variance share, so weights are its square root."
 diffusion-sampling:
   recall:
     - ["What does a sampler do?", "It decides how to walk from noise to a picture with the predictions of the model."]

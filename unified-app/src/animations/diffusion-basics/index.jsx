@@ -9,6 +9,7 @@ import {
   forwardSample,
   gaussianNoise,
   patternGrid,
+  posteriorStep,
   reverseChain,
   trainingExample,
 } from './diffusionBasicsModel';
@@ -79,11 +80,11 @@ function ScheduleCurve({ schedule, t }) {
 const CHECK = {
   question: 'At t = 500 with the linear schedule, ᾱ ≈ 0.079. How much of x₅₀₀ is signal?',
   options: [
-    { id: 'a', text: 'About 92% — most of the signal is still there', correct: false },
-    { id: 'b', text: 'Signal coefficient √ᾱ ≈ 0.28, noise coefficient ≈ 0.96', correct: true },
-    { id: 'c', text: 'Exactly half signal, half noise', correct: false },
+    { id: 'a', text: 'Signal weight ≈ 0.079, noise weight ≈ 0.921', correct: false },
+    { id: 'b', text: 'Signal weight ≈ 0.28, noise weight ≈ 0.96', correct: true },
+    { id: 'c', text: 'Signal weight ≈ 0.50, noise weight ≈ 0.50', correct: false },
   ],
-  explanation: 'Coefficients are square roots: √0.079 ≈ 0.28 and √(1−0.079) ≈ 0.96. SNR = ᾱ/(1−ᾱ) ≈ 0.085. The linear schedule destroys signal early; that is what the cosine schedule fixes.',
+  explanation: 'ᾱ is a variance share, not a weight: coefficients are square roots, √0.079 ≈ 0.28 and √(1−0.079) ≈ 0.96 (squares sum to 1). SNR = ᾱ/(1−ᾱ) ≈ 0.085, log SNR ≈ −2.46. At the same t the cosine schedule keeps ᾱ ≈ 0.494, SNR ≈ 0.98.',
 };
 
 export default function DiffusionBasicsAnimation() {
@@ -98,7 +99,7 @@ export default function DiffusionBasicsAnimation() {
 
   const bars = useMemo(() => alphaBars(schedule), [schedule]);
   const alphaBar = bars[t];
-  const { signal, noise, snr } = coefficients(alphaBar);
+  const { signal, noise, snr, logSnr } = coefficients(alphaBar);
   const xt = useMemo(() => forwardSample(X0, EPS, alphaBar), [alphaBar]);
 
   const frames = useMemo(
@@ -106,6 +107,10 @@ export default function DiffusionBasicsAnimation() {
     [schedule, reverseSteps],
   );
   const currentFrame = frames[Math.min(frame, frames.length - 1)];
+  const nextFrame = frames[Math.min(frame, frames.length - 1) + 1];
+  const posterior = nextFrame && bars[currentFrame.t] > 0 && bars[currentFrame.t] < 1
+    ? posteriorStep(bars[currentFrame.t], bars[nextFrame.t])
+    : null;
 
   const training = useMemo(
     () => trainingExample({ schedule, seed: trainSeed }),
@@ -138,12 +143,14 @@ export default function DiffusionBasicsAnimation() {
         <div className="text-xs font-black uppercase tracking-wide text-orange-300">Diffusion basics</div>
         <h2 className="mt-2 text-2xl font-black md:text-3xl">Add noise on a schedule. Learn to remove it.</h2>
         <p className="mt-2 max-w-4xl font-mono text-sm leading-6 text-slate-300">
-          x_t = √ᾱ_t · x_0 + √(1−ᾱ_t) · ε,&nbsp; ε ~ N(0, I),&nbsp; ᾱ_t = Π (1−β_s)
+          x_t = √ᾱ_t · x_0 + √(1−ᾱ_t) · ε,&nbsp; ε ~ N(0, I),&nbsp; α_t = 1−β_t,&nbsp; ᾱ_t = Π(s=1..t) α_s
         </p>
         <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-300">
           The forward process needs no network: any timestep can be sampled in closed form.
-          The network learns one job, predict the noise ε that was added. Generation runs that
-          prediction backwards, step by step, from pure noise.
+          ᾱ_t is the signal variance share left at t (α_t is one step's share — do not
+          confuse them); the weights in x_t are its square roots. The network learns one
+          job, predict the noise ε that was added — ε̂ is not the denoised image, it
+          implies one. Generation runs that prediction backwards from pure noise.
         </p>
       </section>
 
@@ -178,7 +185,7 @@ export default function DiffusionBasicsAnimation() {
             <ScheduleCurve schedule={schedule} t={t} />
             <div className="grid grid-cols-2 gap-3">
               <Stat label="ᾱ_t" value={alphaBar.toFixed(3)} note="Signal variance kept" />
-              <Stat label="SNR ᾱ/(1−ᾱ)" value={snr === Infinity ? '∞' : snr.toFixed(3)} note="Signal-to-noise ratio" />
+              <Stat label="SNR ᾱ/(1−ᾱ)" value={snr === Infinity ? '∞' : snr.toFixed(3)} note={`log SNR ${logSnr === Infinity ? '∞' : logSnr === -Infinity ? '−∞' : logSnr.toFixed(2)}`} />
               <Stat label="Signal √ᾱ" value={signal.toFixed(3)} />
               <Stat label="Noise √(1−ᾱ)" value={noise.toFixed(3)} />
             </div>
@@ -209,9 +216,13 @@ export default function DiffusionBasicsAnimation() {
           </label>
         </div>
         <p className="mt-3 text-sm leading-6 text-slate-600">
-          Switch schedules at t = 500: linear keeps ᾱ ≈ 0.079, cosine keeps ᾱ ≈ 0.494.
-          The linear schedule spends most steps on near-pure noise; cosine spreads the
-          difficulty evenly, so training sees useful signal at more timesteps.
+          Switch schedules at t = 500: linear keeps ᾱ ≈ 0.079 (SNR ≈ 0.085), cosine
+          keeps ᾱ ≈ 0.494 (SNR ≈ 0.98). Measured over t = 1..1000, the linear schedule
+          sits at ᾱ &lt; 0.01 for 32.7% of steps against cosine's 6.5%, and its median
+          SNR is 0.085 against 0.98 — most linear steps train on near-pure noise.
+          Conventions: linear defines β_t from 0.0001 to 0.02 and ᾱ follows by product;
+          cosine (Nichol &amp; Dhariwal) defines ᾱ_t directly from a cosine curve and
+          derives β_t = 1 − ᾱ_t/ᾱ_(t−1), capped at 0.999, which binds only at t = T.
         </p>
       </section>
 
@@ -264,6 +275,16 @@ export default function DiffusionBasicsAnimation() {
               </button>
             </div>
             <p>Step {Math.min(frame, frames.length - 1)} of {frames.length - 1}. Early x̂₀ is a blurry prior mean; detail commits only as t falls.</p>
+            {posterior ? (
+              <p>
+                Mean is not a sample: the forward posterior q(x_s | x_t, x₀) for this jump
+                has variance β̃ ≈ {posterior.betaTilde.toFixed(4)} around its mean
+                ({posterior.coefX0.toFixed(3)}·x₀ + {posterior.coefXt.toFixed(3)}·x_t).
+                Ancestral DDPM samples mean + √β̃·z with fresh noise z (some code uses the
+                larger β ≈ {posterior.beta.toFixed(4)} instead); DDIM with η = 0, used
+                here, adds no fresh noise at all. Same x̂₀, three different steps.
+              </p>
+            ) : null}
           </div>
         </div>
       </section>
@@ -277,13 +298,13 @@ export default function DiffusionBasicsAnimation() {
             L = E[ ‖ ε − ε_θ(x_t, t) ‖² ]
           </p>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-600">
-            <li>Sample a timestep: <strong className="text-slate-800">t = {training.t}</strong> (ᾱ = {training.alphaBar.toFixed(3)}).</li>
+            <li>Sample a timestep uniformly: <strong className="text-slate-800">t = {training.t}</strong> (ᾱ = {training.alphaBar.toFixed(3)}, SNR = {training.snr.toFixed(3)}). Uniform t is not uniform SNR.</li>
             <li>Sample noise ε ~ N(0, I) and build x_t in closed form, one step, no chain.</li>
             <li>Model predicts ε̂ from (x_t, t). Loss is mean squared error over all {X0.length} pixels.</li>
           </ol>
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <Stat label="Loss ‖ε−ε̂‖²" value={training.loss.toFixed(4)} note="Toy posterior model" />
-            <Stat label="Perfect model" value="0.0000" note="ε̂ = ε exactly" />
+            <Stat label="Loss, mean ‖ε−ε̂‖²" value={training.loss.toFixed(4)} note="Toy posterior model, per pixel" />
+            <Stat label="Bayes floor here" value={training.bayesFloor.toFixed(4)} note="Exact denoiser, toy prior" />
           </div>
           <button
             type="button"
@@ -293,8 +314,15 @@ export default function DiffusionBasicsAnimation() {
             Sample another training example
           </button>
           <p className="mt-3 text-sm leading-6 text-slate-600">
-            Predicting ε, x₀, or v are equivalent parameterisations; ε-prediction is the
-            original DDPM choice. The loss is simple because the forward process is known.
+            Zero loss is not attainable: ε cannot be read off x_t exactly, so even the
+            exact posterior-mean denoiser keeps the Bayes floor above (near 1 at small t,
+            where noise is a tiny part of x_t; near 0 at large t). The toy prior is also
+            centred on the true pattern, so this loss illustrates the maths, not a real
+            model's score. Predicting ε, x₀, or v = √ᾱ·ε − √(1−ᾱ)·x₀ converts exactly
+            between parameterisations, but the losses weight errors differently:
+            ‖ε−ε̂‖² = SNR·‖x₀−x̂₀‖², so uniform-t ε-training implicitly weights x₀ error
+            by SNR(t) — heavily at small t, barely at large t. Reweighting that (for
+            example Min-SNR) is a design choice, not a free equivalence.
           </p>
         </div>
 
