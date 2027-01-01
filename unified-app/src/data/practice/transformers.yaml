@@ -892,54 +892,59 @@ gpt2-comprehensive:
 
 moe:
   recall:
-    - ["What is a mixture of experts?", "A layer with many small networks, of which each token uses only a few."]
-    - ["What does the router do?", "It scores the experts for each token and picks the best ones."]
-    - ["What do you gain?", "More knowledge for the same computation per token."]
-    - ["What do you not save?", "Memory. All experts have to be loaded."]
-    - ["Why does load balance matter?", "Popular experts slow everything down, and the others learn nothing."]
-    - ["Do experts have clear topics?", "Rarely. They often specialise in word types or patterns."]
-    - ["Which part of the block is usually replaced?", "The MLP."]
-    - ["When would you choose a dense model?", "For small devices, or when memory is the limit and not computation."]
+    - ["What is a mixture of experts?", "An MLP layer replaced by many expert networks, of which each token uses only a few, so total parameters grow faster than compute per token."]
+    - ["What does the router decide, and what does it not decide?", "Which experts process each token and with what gate weights. It does not skip layers or remove tokens from the sequence."]
+    - ["Total versus active parameters: which is memory and which is compute?", "Total parameters must be stored or sharded somewhere, so they set weight memory; active parameters run per token, so they set FLOPs."]
+    - ["Are top-k gate weights always renormalised to sum to 1?", "No, it is a convention. Mixtral-style routing renormalises the chosen weights; Switch top-1 keeps the raw softmax probability, which is below 1."]
+    - ["In the Switch aux loss, what are f and P, and where does gradient flow?", "f is each expert's share of dispatched assignments and P its mean gate probability; f is a count, so gradient flows only through P, away from overloaded experts."]
+    - ["How does aux-loss-free bias correction balance load?", "It nudges only the selection scores of over- and under-loaded experts, leaving gate weights and the main loss untouched, so counts balance while probabilities stay skewed."]
+    - ["What does a capacity factor below 1 guarantee?", "Total expert capacity is below total demand, so at least that fraction of assignments must drop under any routing policy, rerouting included."]
+    - ["What happens to a dropped assignment?", "Nothing queues it: the token passes through the residual stream without that expert, and at top-1 the whole MoE layer did nothing for it."]
+    - ["What does a shared expert buy, and what does it cost?", "Every token gets one always-on expert, insuring dropped tokens against getting nothing; it adds to both total and active parameters, unlike a routed expert."]
+    - ["Why does load imbalance cost throughput under expert parallelism?", "The layer ends when the GPU with the most kept tokens ends, so the average GPU idles for a share 1 minus 1 over the straggler ratio of the step."]
+    - ["What does router z-loss penalise?", "The squared logsumexp of the router logits, keeping logits small so the softmax denominator cannot drift upward; a small coefficient scales it into the total loss."]
+    - ["Do experts become clean topic specialists?", "Rarely. Measured dominant-domain share of an expert's tokens is a soft partition of token space, well above the largest domain's base rate but far from a department."]
   path:
     - ask: What does the router in a mixture of experts decide?
       pick: Which few expert networks process each token
       not:
-        - ['Which tokens are dropped from the text to save time and memory', 'Every token is processed.']
-        - ['Which layers of the model are skipped', 'All layers run. Inside a layer only some experts do.']
-      why: Capacity grows with the number of experts while the work per token stays small.
-    - ask: A layer has {m} million always-active weights plus {n} experts of {w} million each, and uses {k} experts per token. What percentage of the layer's weights is active for one token?
-      with: { m: [20, 100], n: [8, 64], w: [10, 50], k: [2, 4] }
-      answer: 100 * (m + k * w) / (m + n * w)
-      unit: '%'
-      traps: { 100 * k / n: 'That counts only the experts. The always-active part runs for every token too.', (m + k * w) / (m + n * w): 'That is the fraction. Multiply by 100 for a percentage.' }
-      steps: ['Stored: {m} + {n} × {w} = {= m+n*w} million.', 'Active: {m} + {k} × {w} = {= m+k*w} million.', 'Share: {= 100*(m+k*w)/(m+n*w)}%.']
-    - ask: The router gives two chosen experts scores {a} and {b}. What weight does the first get after softmax over the two?
-      with: { a: [2, 1], b: [1, 0] }
-      answer: exp(a) / (exp(a) + exp(b))
-      traps: { a / (a + b): 'Softmax uses exponentials of the scores.' }
-      steps: ['e^{a} = {= exp(a)} and e^{b} = {= exp(b)}.', 'Sum: {= exp(a)+exp(b)}.', 'Weight: {= exp(a)/(exp(a)+exp(b))}.']
-    - ask: After a while one expert gets 90% of the tokens and the rest stay untrained. What is missing?
-      pick: A balancing term for the load
+        - ['Which few tokens survive to the next layer', 'Every token continues through the residual stream; only expert assignments can drop.']
+        - ['Which few layers run for this whole sequence', 'All layers run. Inside an MoE layer, only some experts process each token.']
+      why: Capacity grows with the number of experts while the work per token stays at the chosen few.
+    - ask: A team switches from an aux balance loss to DeepSeek-style bias correction. What changes in the routing?
+      pick: Selection scores get a balancing nudge; gate weights stay put
       not:
-        - ['More experts in the layer', 'They would stay just as unused.']
-        - ['A larger vocabulary', 'The router does not depend on it.']
-      why: Popular experts improve faster and attract more tokens. A balancing loss or bias stops the spiral.
-    - ask: A 400-billion-weight MoE activates 20 billion per token. What do you need to run it?
-      pick: Memory for 400 billion and compute for 20 billion
+        - ['Gate weights get renormalised until every expert load is equal', 'Renormalising weights does not move tokens between experts; selection does that.']
+        - ['Expert capacity rises until no assignment can ever be dropped', 'Capacity is a separate cap. Bias correction moves demand, it does not raise the cap.']
+      why: The bias steers which experts are chosen without entering the gate weights or the main loss, so counts can balance while gate probabilities stay skewed.
+    - ask: A layer routes {t} tokens to {e} experts, {k} experts per token, with capacity factor {c}. What is each expert's token capacity?
+      with: { t: [4096, 2048], e: [32, 16], k: [4, 2], c: [1.25, 0.75] }
+      answer: c * t * k / e
+      traps: { t * k / e: 'That is the mean load. The capacity factor scales the cap above or below it.', c * t / e: 'Each token makes k assignments, so demand is tokens times k, not tokens alone.' }
+      steps: ['Assignments: {t} × {k} = {= t*k}.', 'Mean load per expert: {= t*k} / {e} = {= t*k/e}.', 'Capacity: {c} × {= t*k/e} = {= c*t*k/e} tokens.']
+    - ask: Capacity factor is set to 0.5 and overflow is rerouted to the next-best expert with space, yet about half of all assignments still go unplaced. Why?
+      pick: Total capacity is half of total demand, so half cannot fit anywhere
       not:
-        - ['Enough memory and compute for the 20 billion active ones', 'Any expert may be needed next, so all must be available.']
-        - ['Memory and compute for 400 billion', 'Inactive experts cost no computation.']
-      why: MoE saves work, not storage.
+        - ['The router has collapsed onto a few popular experts again', 'Collapse decides who drops, but even perfect balance cannot fit demand into half the capacity.']
+        - ['Rerouted tokens are sent back to the expert that dropped them', 'Rerouting picks the next-best expert with a free slot; the limit is the number of slots, not the order.']
+      why: Below capacity factor 1 the caps sum to less than the assignments, so the shortfall is arithmetic, not a routing failure.
+    - ask: Dropped tokens getting nothing from the layer is hurting quality, and the team can afford a little more compute per token but no more routing complexity. What fits?
+      pick: Add a shared always-on expert every token uses, dropped or not
+      not:
+        - ['Add more routed experts so each token has more to choose from', 'More routed experts add memory and thinner load; a dropped token still reaches none of them.']
+        - ['Raise top-k so tokens pick more of the same routed experts', 'That also helps, but it adds routing and all-to-all traffic per token, which the budget ruled out.']
+      why: A shared expert insures every token against an empty layer at the price of its parameters being active for every token.
   build:
     title: A small MoE layer
-    task: 'Send the token to the k experts with the highest router scores. Weight their outputs with a softmax over only those k scores and return the sum. Expert e computes x × scale[e] + shift[e] for every number.'
+    task: 'Send the token to the k experts with the highest router scores. Weight their outputs with a softmax over only those k scores and return the sum. Expert e computes x × scale[e] + shift[e] for every number. Scores can be large, so the weights must stay finite.'
     fn: moe(x, routerScores, experts, k)
     example: [[[1, 2], [0, 0, -5], [{ scale: 2, shift: 0 }, { scale: 0, shift: 4 }, { scale: 9, shift: 9 }], 2], [3, 4]]
-    more: [[[1], [1, 3, 2], [{ scale: 1, shift: 0 }, { scale: 2, shift: 1 }, { scale: -1, shift: 0 }], 1], [[2, -1], [0.5, 1, 1.5], [{ scale: 1, shift: 1 }, { scale: 3, shift: 0 }, { scale: 0, shift: 2 }], 3]]
-    hints: [Sort expert indexes by their score., The softmax must ignore experts that were not chosen., Only run the chosen experts.]
+    more: [[[1], [1, 3, 2], [{ scale: 1, shift: 0 }, { scale: 2, shift: 1 }, { scale: -1, shift: 0 }], 1], [[2, -1], [0.5, 1, 1.5], [{ scale: 1, shift: 1 }, { scale: 3, shift: 0 }, { scale: 0, shift: 2 }], 3], [[1], [800, 801], [{ scale: 1, shift: 0 }, { scale: 2, shift: 0 }], 2]]
+    hints: [Sort expert indexes by their score., The softmax must ignore experts that were not chosen., Only run the chosen experts, and keep the exponentials in a safe range.]
     solution: |
       const chosen = routerScores.map((_, index) => index).sort((left, right) => routerScores[right] - routerScores[left]).slice(0, k);
-      const raised = chosen.map((index) => Math.exp(routerScores[index]));
+      const top = Math.max(...chosen.map((index) => routerScores[index]));
+      const raised = chosen.map((index) => Math.exp(routerScores[index] - top));
       const total = raised.reduce((sum, value) => sum + value, 0);
       return x.map((value) => chosen.reduce((sum, index, rank) => (
         sum + (raised[rank] / total) * (value * experts[index].scale + experts[index].shift)
@@ -960,22 +965,24 @@ moe:
           for (const expert of assignments) counts[expert] += 1;
           return { counts, worst: Math.max(...counts) / (assignments.length / experts) };
         hint: "Count first, then compare the busiest expert with the average load."
-        learned: "1 is perfect. With 2, the busiest GPU needs twice as long and all others wait for it."
+        learned: "1 is perfect balance. Above that, the busiest expert sets the step time while the others idle, which is the straggler cost in miniature."
       - title: "The output is too weak"
         task: "gateWeights should return the weights of the k best experts, best first, so that they add up to 1. The skipped experts still take their share."
         fn: "gateWeights(scores, k)"
         example: [[[2,1,0],2], [0.7311,0.2689]]
-        more: [[[1,1,1,1],2],[[3,0],1]]
+        more: [[[1,1,1,1],2],[[3,0],1],[[800,801,0],2]]
         broken: |
           const raised = scores.map((score) => Math.exp(score));
           const total = raised.reduce((sum, value) => sum + value, 0);
           return raised.map((value) => value / total).sort((a, b) => b - a).slice(0, k);
         solution: |
-          const raised = scores.map((score) => Math.exp(score)).sort((a, b) => b - a).slice(0, k);
+          const chosen = [...scores].sort((a, b) => b - a).slice(0, k);
+          const top = Math.max(...chosen);
+          const raised = chosen.map((score) => Math.exp(score - top));
           const total = raised.reduce((sum, value) => sum + value, 0);
           return raised.map((value) => value / total);
-        hint: "What do the weights add up to?"
-        learned: "First choose, then normalise. The other order loses the part of the experts that never run."
+        hint: "What do the weights add up to, and what happens with very large scores?"
+        learned: "First choose, then normalise over the chosen few. The other order loses the share of the experts that never run, and unshifted exponentials overflow on large scores."
       - title: "What do you pay for?"
         task: "A model has dense weights (always used) and `experts` experts of `size` weights each, and `active` of them run per token. Return { stored, used, share }, where share is the used part as a percentage of everything stored."
         fn: "moeCost({ dense, experts, size, active })"
