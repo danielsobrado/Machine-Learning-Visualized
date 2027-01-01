@@ -77,6 +77,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['meta-learning'],
   ['energy-based-models'],
   ['normalizing-flows'],
+  ['sparse-autoencoders'],
   ['second-order-optimization'],
 ]);
 

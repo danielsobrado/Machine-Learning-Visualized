@@ -38232,6 +38232,86 @@ CONCEPT_MAPS['normalizing-flows'] = makeTargetedConceptMap('normalizing-flows', 
   ],
 });
 
+
+CONCEPT_MAPS['sparse-autoencoders'] = makeTargetedConceptMap('sparse-autoencoders', {
+  short: 'Real SAE on 18 planted features superposed in 6D: dense control reconstructs without recovering, TopK recovers, L1 shrinks, width trades absorption for splitting and death.',
+  intuition: 'Name the notes in the chord, do not just replay the chord: FVU hears the replay, recovery grades the naming.',
+  formula: 'f = ReLU(W_enc(x - b_dec) + b_enc); x_hat = W_dec f + b_dec; loss ||x - x_hat||^2 + lambda sum(f) or TopK mask',
+  why: 'Superposed features are invisible to coordinates; an overcomplete sparse dictionary is the main tool for naming them before circuit claims.',
+  trap: 'Dense FVU 0.02% at L0 18.1 with recovery 0.792 vs TopK k=2 FVU 11.6% with recovery 0.946: reconstruction is not recovery.',
+  practice: 'Predict recovery, dead count and slope before dragging the variant slider.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('sparse-autoencoders', 'residual-prereq', 'Superposition is the problem', 'residual-stream', {
+      short: 'The residual stream packs more features than dimensions into interfering directions; the SAE is the dictionary built to unpack them.',
+      intuition: 'Interference is survivable because features are sparse; sparsity is the prior the decoder exploits.',
+      trap: 'Expecting a rotation or PCA to axis-align superposed features.',
+      practice: 'Count features against dimensions before choosing dictionary width.',
+    }),
+    linkedSimpleNode('sparse-autoencoders', 'circuits-prereq', 'Named features still need causal tests', 'mech-interp-circuits', {
+      short: 'A recovered latent is a representational claim; patching and ablation decide causal involvement, backups included.',
+      intuition: 'Dictionary first, intervention second, mechanism last.',
+      trap: 'Calling a clean latent a proven circuit component.',
+      practice: 'Pair every latent claim with an intervention that could falsify it.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('sparse-autoencoders', 'l1-mechanism', 'L1 charges magnitude, so it shrinks', {
+      short: 'Per-feature optimum f = max(a - lambda/2, 0): selection plus systematic under-reporting. At lambda=1 slope is 0.44 and FVU 33.7% at L0 4.0.',
+      intuition: 'Every unit of activation pays rent, so the code reports less than it found.',
+      formula: 'minimise (a - f)^2 + lambda f over f >= 0',
+      trap: 'Reading L1 activations as calibrated feature magnitudes.',
+      practice: 'Measure magnitude slope wherever a probe or ground truth exists.',
+    }),
+    simpleNode('sparse-autoencoders', 'topk-mechanism', 'TopK charges count, strands the rest', {
+      short: 'Keeping the k largest latents fixes L0 exactly and leaves magnitudes unshrunk (slope 0.81-0.86), but latents outside every TopK get zero gradient: 4/36 dead at k=3.',
+      intuition: 'A fixed-size shortlist with no consolation gradient for the unlisted.',
+      formula: 'f masked to top-k entries; L0 = k',
+      trap: 'Expecting dead latents to revive under plain TopK training.',
+      practice: 'Report dead share beside FVU and L0, every time.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('sparse-autoencoders', 'frontier-intuition', 'The frontier is the result', {
+      short: 'L1 and TopK trace different FVU-L0-recovery frontiers on identical data, seeds and budget; one operating point hides which charge you paid.',
+      intuition: 'Compare curves, not points, and attach L0 to every FVU.',
+      trap: 'Ranking SAEs by FVU at unmatched L0.',
+      practice: 'Sweep k or lambda before choosing an operating point.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('sparse-autoencoders', 'unit-decoder-code', 'Unit decoder or lambda means nothing', {
+      short: 'Renormalising decoder columns after every step blocks the scale degeneracy: shrink f, inflate W_dec, dodge the L1 penalty.',
+      intuition: 'Fix the ruler before charging for length.',
+      code: 'W_dec columns renormalised to unit norm each step',
+      trap: 'Tuning lambda while the decoder scale drifts underneath it.',
+      practice: 'Assert decoder norms in training tests.',
+    }),
+  ],
+  traps: [
+    simpleNode('sparse-autoencoders', 'width-trap', 'Width trades absorption for splitting', {
+      short: 'Width 12 absorbs: 8/18 features share a best latent, recovery 0.762. Width 72 splits 3.1 latents per feature and strands 19/72 dead, recovery 0.933.',
+      intuition: 'Too few names merge concepts; too many names duplicate them.',
+      trap: 'Widening to fix absorption without auditing splitting and death.',
+      practice: 'Check decoder-cosine duplicates at the width you ship.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('sparse-autoencoders', 'interp-link', 'Attribution without a dictionary', 'model-interpretability', {
+      short: 'Attribution assigns output credit to inputs or neurons; it cannot name a superposed feature no coordinate isolates, which is the gap the dictionary fills.',
+      intuition: 'Credit assignment and feature naming are different claims.',
+      trap: 'Substituting saliency for a feature dictionary in superposition.',
+      practice: 'State which claim -- representation, attribution, causation -- each audit supports.',
+    }),
+    linkedSimpleNode('sparse-autoencoders', 'residual-link', 'Back to the stream being read', 'residual-stream', {
+      short: 'SAEs are trained per residual-stream site; outlier dimensions and norm growth there shape what the dictionary can recover.',
+      intuition: 'The dictionary inherits the geometry of the stream it reads.',
+      trap: 'Training one SAE and assuming its features transfer across layers or sites.',
+      practice: 'Re-audit dead share and splitting at every site.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

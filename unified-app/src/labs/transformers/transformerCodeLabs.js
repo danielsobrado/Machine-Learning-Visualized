@@ -6626,4 +6626,121 @@ return results;`,
     hints: ['The honest answer is zero; make the audit return exactly that for a clean split.'],
     explanation: 'Leaked prototypes lifted 1-shot accuracy from 0.519 to 0.928 here, counterfeiting the learned metric.',
   },
+
+  {
+    id: 'sae-encode',
+    stepLabel: '52.1',
+    group: 'Sparse autoencoder step',
+    title: 'Encode one activation',
+    description: 'x is an activation array, wEnc an array of encoder rows, bEnc the encoder biases and bDec the decoder bias. Return the ReLU latent activations for every latent.',
+    concept: 'The encoder reads the centred activation: each latent is a direction detector with a threshold, which is why superposition interference can fire the wrong latent.',
+    objective: 'Centre, project onto every encoder row, add bias, clip at zero.',
+    difficulty: 'warmup',
+    starterCode: `function saeEncode(x, wEnc, bEnc, bDec) {
+  // TODO: centre x, project, bias, ReLU.
+  return bEnc.map(() => 0);
+}`,
+    solution: `function saeEncode(x, wEnc, bEnc, bDec) {
+  return wEnc.map((row, j) => {
+    let sum = bEnc[j];
+    row.forEach((w, k) => { sum += w * (x[k] - bDec[k]); });
+    return Math.max(sum, 0);
+  });
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = actual.length === expected.length
+    && actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9);
+  results.push({ name, actual, expected, passed });
+}
+check('one fires', saeEncode([2, 0], [[1, 0], [0, 1]], [0, -0.5], [0, 0]), [2, 0]);
+check('centred', saeEncode([1, 1], [[1, 1]], [0], [1, 1]), [0]);
+check('bias threshold', saeEncode([0.3], [[1]], [-0.5], [0]), [0]);
+return results;`,
+    hints: ['Subtract bDec from x before the dot product, not after.', 'The bias is the firing threshold: below it the ReLU returns exactly zero.'],
+    explanation: 'On the toy this encoder, trained TopK k=2, recovers 0.946 mean cosine to the planted features; untrained it names nothing.',
+  },
+  {
+    id: 'sae-l1-shrink',
+    stepLabel: '52.2',
+    group: 'Sparse autoencoder step',
+    title: 'L1 shrinkage of one feature',
+    description: 'a is a planted feature magnitude and lambda the L1 coefficient in a loss of squared error plus lambda times total activation, with a unit decoder direction. Return the optimal activation assigned to that feature.',
+    concept: 'L1 charges for magnitude, so the optimum under-reports by a constant offset and deletes weak features outright; TopK charging for count does neither.',
+    objective: 'Apply the soft-threshold the L1 optimum implies.',
+    difficulty: 'warmup',
+    starterCode: `function l1Shrink(a, lambda) {
+  // TODO: constant-offset shrinkage, clipped at zero.
+  return a;
+}`,
+    solution: `function l1Shrink(a, lambda) {
+  return Math.max(a - lambda / 2, 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('kept but shrunk', l1Shrink(1.2, 0.4), 1.0);
+check('weak feature deleted', l1Shrink(0.1, 0.4), 0);
+check('no penalty', l1Shrink(0.8, 0), 0.8);
+return results;`,
+    hints: ['Differentiate the per-feature loss; the squared term brings a factor of two.', 'The answer is an offset, not a proportion, and it never goes negative.'],
+    explanation: 'At lambda = 1 on the toy this offset halves reported magnitudes: measured slope 0.44 against TopK at 0.81-0.86.',
+  },
+  {
+    id: 'sae-dead-share',
+    stepLabel: '52.3',
+    group: 'Sparse autoencoder step',
+    title: 'Dead-latent share',
+    description: 'fireCounts is an array of how often each latent fired on an eval set. Return the share of latents that never fired, or null when there are no latents.',
+    concept: 'Dead latents are stranded capacity: under TopK they received exactly zero gradient and cannot revive without an explicit mechanism.',
+    objective: 'Count exact zeros over total, guarding the empty case.',
+    difficulty: 'core',
+    starterCode: `function deadShare(fireCounts) {
+  // TODO: share of exact zeros, null when empty.
+  return 0;
+}`,
+    solution: `function deadShare(fireCounts) {
+  if (fireCounts.length === 0) return null;
+  return fireCounts.filter((c) => c === 0).length / fireCounts.length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  const passed = expected === null ? actual === null : Math.abs(actual - expected) < 1e-9;
+  results.push({ name, actual, expected, passed });
+}
+check('width 72 toy share', deadShare([...Array(19).fill(0), ...Array(53).fill(3)]), 19 / 72);
+check('none dead', deadShare([5, 1, 9]), 0);
+check('empty', deadShare([]), null);
+return results;`,
+    hints: ['Dead means exactly zero firings on the eval set, not merely rare.', 'An empty dictionary returns null, not zero.'],
+    explanation: 'Width 72 on the toy strands 19/72 latents dead while posting the best recovery; FVU alone would never report the waste.',
+  },
+  {
+    id: 'sae-split-count',
+    stepLabel: '52.4',
+    group: 'Sparse autoencoder step',
+    title: 'Count split latents for one feature',
+    description: 'cosines is an array of decoder-to-feature cosines for one planted feature, one entry per latent. Return how many latents count as splits of that feature, using a cosine threshold of 0.7.',
+    concept: 'Feature splitting is near-duplicate latents sharing one concept; counting decoder cosines above threshold is the audit that sees it without ground-truth activations.',
+    objective: 'Count cosines strictly above the threshold.',
+    difficulty: 'core',
+    starterCode: `function splitCount(cosines) {
+  // TODO: count entries above the splitting threshold.
+  return cosines.length;
+}`,
+    solution: `function splitCount(cosines) {
+  return cosines.filter((c) => c > 0.7).length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('three-way split', splitCount([0.95, 0.88, 0.71, 0.4, -0.2]), 3);
+check('single clean latent', splitCount([0.97, 0.3, 0.1]), 1);
+check('at threshold is not above', splitCount([0.7, 0.69]), 0);
+return results;`,
+    hints: ['Strictly above 0.7; an entry exactly at the threshold does not count.', 'Negative cosines are anti-aligned latents, never splits of this feature.'],
+    explanation: 'Averaged over planted features this count is 3.1 at width 72 on the toy, against 0.7 at width 12 where absorption is the failure instead.',
+  },
 ];

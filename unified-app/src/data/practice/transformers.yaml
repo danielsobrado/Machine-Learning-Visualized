@@ -2523,3 +2523,118 @@ data-curation-synthetic-data:
           return (observed - skill) / (1 - skill);
         hint: "Inflation is the contaminated share of the headroom the clean score left unused."
         learned: "A jump from 0.60 to 0.72 is explained by 30% contamination; the same jump for a stronger model would imply far more leakage."
+sparse-autoencoders:
+  recall:
+    - ["What problem does an SAE solve that a rotation cannot?", "Superposition: more features than dimensions, packed into interfering directions (18 planted directions in 6D on the toy). No rotation axis-aligns 18 directions in 6D; an overcomplete dictionary plus a sparsity prior can still name the few features active in each sample."]
+    - ["Why is FVU alone not evidence that latents are features?", "The dense control (lambda = 0) reaches FVU 0.02% at L0 18.1 with recovery 0.792 and 1/18 planted features above cos 0.9. Reconstruction certifies information survived; only sparsity plus audits speak to whether latents mean things. Always attach L0 to FVU."]
+    - ["What does L1 do besides selecting features?", "It shrinks magnitudes: the per-feature optimum of (a - f)^2 + lambda f is f = max(a - lambda/2, 0), so weak features are deleted and kept ones under-reported. At lambda = 1 on the toy the projected-magnitude slope is 0.44 at FVU 33.7%."]
+    - ["What does TopK buy and what does it break?", "Exact L0 and unshrunk magnitudes (slope 0.81-0.86 on the toy; k = 2 recovers 0.946 mean cosine, 16/18 above 0.9). It breaks gradient flow to unselected latents: outside every TopK means exactly zero gradient, so dead latents (4/36 at k = 3) cannot revive without AuxK or resampling."]
+    - ["Why must decoder columns be unit-norm?", "Otherwise the L1 penalty is dodged by shrinking f and inflating the decoder, a scale degeneracy that makes lambda meaningless. Renormalising columns after every step fixes the ruler the penalty charges against."]
+    - ["What is feature absorption?", "One latent standing in for two features because the dictionary is too narrow: at width 12, 8/18 planted features share their best-matching latent and recovery is 0.762, while FVU 10.5% still looks passable. Downstream it reads as one latent firing for two unrelated concepts."]
+    - ["What is feature splitting?", "One feature represented by several near-duplicate latents, each firing on a slice of its contexts: at width 72 each planted feature has 3.1 latents above cos 0.7. Splitting costs no extra L1 when total activation is preserved, and width invites it."]
+    - ["How can TopK k=2 beat oracle truncation on FVU?", "The oracle (ground truth, eval only) keeps the true code's 2 largest entries: FVU 15.3%. SAE latents merge a little of a third feature and refit magnitudes: FVU 11.6%, better reconstruction, less pure features."]
+    - ["What do you audit when there is no ground truth?", "Dead-latent share, decoder-cosine duplicates (splitting), mixed top-activating examples (absorption), the FVU-L0 frontier across k or lambda rather than one point, magnitude calibration against any downstream probe, and loss recovered when the reconstruction replaces the activation in the model."]
+  path:
+    - ask: A residual stream packs more features than dimensions into interfering directions. Which tool is built to name those features?
+      pick: 'An overcomplete sparse dictionary (SAE)'
+      not:
+        - ['A rotation to principal components of the stream', 'PCA finds variance axes, not features: 18 directions in 6D cannot be axis-aligned by any rotation, and top PCs mix whatever features co-vary.']
+        - ['A wider MLP probe trained on downstream labels', 'A probe reads out one labelled quantity; it does not decompose the activation into a reusable dictionary of candidate features.']
+      why: 'Superposition needs more latents than dimensions plus a sparsity prior to choose which few explain each activation. On the toy, 18 planted directions in 6D are recovered at 0.946 mean cosine by a width-36 TopK SAE.'
+    - ask: In an L1 SAE, why do kept latents systematically under-report feature magnitude?
+      pick: 'Each unit of activation pays lambda rent'
+      not:
+        - ['The decoder columns are renormalised to unit norm', 'Unit decoder columns prevent dodging the penalty by rescaling; the shrinkage itself comes from the penalty term, not the constraint.']
+        - ['ReLU clips the top of large activations', 'ReLU clips below at zero, not above; large activations pass through, minus the shrinkage the L1 term imposes.']
+      why: 'Minimising (a - f)^2 + lambda f gives f = max(a - lambda/2, 0): selection and shrinkage in one term. At lambda = 1 on the toy the magnitude slope is 0.44, while TopK slopes stay 0.81-0.86.'
+    - ask: 'A planted feature fires with magnitude a = {a}. Under an L1 SAE with lambda = {lam} (loss ||x - x_hat||^2 + lambda sum f, unit decoder), what activation does the per-feature optimum assign it?'
+      with: { a: [1.2, 0.8], lam: [0.4, 0.2] }
+      answer: a - lam / 2
+      digits: 2
+      traps: { 'a - lam': 'That charges the full lambda; the squared-error derivative carries a factor of two, so the shrinkage is lambda/2.', 'a / (1 + lam)': 'That is ridge-style multiplicative shrinkage; L1 shrinks by a constant offset and deletes weak features outright.' }
+      steps: ['Write the per-feature loss in f and differentiate.', 'Set the derivative to zero, then clip at zero for the ReLU constraint.', 'Optimal activation: {= a - lam / 2}.']
+      why: 'Constant-offset shrinkage is why strong L1 deletes weak features and under-reports strong ones; on the toy lambda = 1 halves reported magnitudes (slope 0.44) while TopK, charging for count not magnitude, does not.'
+    - ask: 'Your SAE reports FVU 0.02% and the team calls the dictionary excellent. L0 is 18 of 36 latents. What is the diagnosis?'
+      pick: 'Dense reconstruction, features unnamed'
+      not:
+        - ['Excellent dictionary, ship the feature labels', 'That FVU at that L0 is the dense control: on the toy it recovers 0.792 mean cosine with 1/18 features above 0.9. Information survived; features were not named.']
+        - ['Undertrained SAE, train longer at this setting', 'Training longer polishes FVU further; without a sparsity charge nothing forces latents to correspond to features at any budget.']
+      why: 'Reconstruction is not recovery. Charge for sparsity (TopK k=2 on the toy: FVU 11.6%, recovery 0.946) and audit dead share, splitting and absorption before labelling any latent.'
+    - ask: 'Latents keep firing for two unrelated concepts and width can change once. Which move earns it?'
+      pick: 'Widen the dictionary, then audit splitting'
+      not:
+        - ['Raise k so each sample uses more latents', 'More slots per sample invites latents to absorb interference; on the toy recovery falls from k=2 to k=4 even as FVU improves. Absorption is a width shortage, not a slot shortage.']
+        - ['Raise lambda until the mixed latents switch off', 'Stronger L1 shrinks and deletes weak features (slope 0.44 at lambda = 1) without giving the merged concepts separate directions to move into.']
+      why: 'Mixed latents are absorption: at width 12, 8/18 features share a best latent. Widening to 72 lifts recovery to 0.933 but splits each feature 3.1 ways with 19/72 dead, so the widening must be paired with a splitting and dead-share audit.'
+  build:
+    title: Cheapest SAE design under audit budgets
+    task: 'rows is an array of candidate SAE designs with width, fvu, deadShare and recovery measured against ground truth. Return the design with the smallest width among those with fvu at or below maxFvu, deadShare at or below maxDeadShare and recovery at or above minRecovery, breaking ties toward higher recovery, or null when none qualifies.'
+    fn: designSae(rows, maxFvu, maxDeadShare, minRecovery)
+    example: [[[{ width: 12, fvu: 0.1045, deadShare: 0.083, recovery: 0.762 }, { width: 36, fvu: 0.0772, deadShare: 0.111, recovery: 0.884 }, { width: 72, fvu: 0.0637, deadShare: 0.264, recovery: 0.933 }], 0.08, 0.15, 0.85], { width: 36, fvu: 0.0772, deadShare: 0.111, recovery: 0.884 }]
+    more: [[[{ width: 72, fvu: 0.0637, deadShare: 0.264, recovery: 0.933 }], 0.08, 0.15, 0.85], [[{ width: 36, fvu: 0.07, deadShare: 0.1, recovery: 0.88 }, { width: 36, fvu: 0.0772, deadShare: 0.111, recovery: 0.9 }], 0.08, 0.15, 0.85]]
+    hints: ['Filter by all three budgets first; a design that fails dead share never wins on recovery.', 'Ties on width go to higher recovery, so replace the best only on smaller width, or equal width with higher recovery.']
+    solution: |
+      let best = null;
+      for (const row of rows) {
+        if (row.fvu > maxFvu || row.deadShare > maxDeadShare || row.recovery < minRecovery) continue;
+        if (best === null || row.width < best.width
+          || (row.width === best.width && row.recovery > best.recovery)) best = row;
+      }
+      return best;
+  drills:
+    warmups:
+      sae-encode:
+        task: "x is an activation array, wEnc is an array of encoder rows, bEnc the encoder biases and bDec the decoder bias. Return the ReLU latent activations for every latent."
+        hint: "Centre x by the decoder bias first, then each latent is a dot product plus its bias, clipped below at zero."
+      sae-l1-shrink:
+        task: "a is a planted feature magnitude and lambda the L1 coefficient in a loss of squared error plus lambda times total activation, with a unit decoder direction. Return the optimal activation assigned to that feature."
+        hint: "Weak features are deleted outright; kept ones lose a constant offset, not a proportion."
+      sae-dead-share:
+        task: "fireCounts is an array of how often each latent fired on an eval set. Return the share of latents that never fired, or null when there are no latents."
+        hint: "Dead means exactly zero firings; an empty dictionary has no share to report."
+      sae-split-count:
+        task: "cosines is an array of decoder-to-feature cosines for one planted feature, one entry per latent. Return how many latents count as splits of that feature, using a cosine threshold of 0.7."
+        hint: "Count entries strictly above the threshold; near-duplicate latents are the splitting signal."
+    steps:
+      - title: "TopK encode, then reconstruct"
+        task: "pre is an array of pre-activations, wDec an array of decoder columns (each an array), bDec the decoder bias and k the TopK budget. Keep the k largest positive pre-activations, zero the rest, and return the reconstruction."
+        fn: "topkReconstruct(pre, wDec, bDec, k)"
+        example: [[[0.5, 2, 0.1], [[1, 0], [0, 1], [1, 1]], [0, 0], 2], [0.5, 2]]
+        more: [[[1, 1], [[1, 0], [0, 1]], [0.5, -0.5], 1], [[-1, 0.25], [[2, 0], [0, 2]], [0, 0], 2]]
+        solution: |
+          const order = pre.map((v, j) => j).sort((p, q) => pre[q] - pre[p]);
+          const keep = new Set(order.slice(0, k));
+          const out = [...bDec];
+          pre.forEach((v, j) => {
+            const f = keep.has(j) && v > 0 ? v : 0;
+            wDec[j].forEach((w, d) => { out[d] += f * w; });
+          });
+          return out;
+        hint: "Rank latents before masking, and remember the ReLU: a kept latent with negative pre-activation still contributes nothing."
+        learned: "This is the whole TopK forward pass: exact L0, magnitudes untouched. On the toy k=2 recovers 0.946 mean cosine where the dense code recovers 0.792."
+      - title: "The broken dead-latent diagnosis"
+        task: "diagnoseSae should return 'dead' when deadShare exceeds 0.15, else 'dense' when l0 exceeds 10, else 'healthy'. It currently checks density first, so a wide sparse SAE full of dead latents is misreported. Find and fix the bug."
+        fn: "diagnoseSae(deadShare, l0)"
+        example: [[0.264, 12], 'dead']
+        more: [[0.05, 18.1], [0.056, 2]]
+        broken: |
+          if (l0 > 10) return 'dense';
+          if (deadShare > 0.15) return 'dead';
+          return 'healthy';
+        solution: |
+          if (deadShare > 0.15) return 'dead';
+          if (l0 > 10) return 'dense';
+          return 'healthy';
+        hint: "Order the checks so the failure that hides inside good FVU is reported before the one L0 already exposes; a case can only be both when something else is already wrong."
+        learned: "Toy signatures: width 72 is 'dead' at 19/72 dead despite the best recovery, the dense control is 'dense' at L0 18.1, TopK k=2 is 'healthy'."
+      - title: "Price the sparsity charge at matched L0"
+        task: "l1 and topk are measured rows with l0, fvu and slope. Return 'topk' when topk fvu is below l1 fvu and topk slope is above l1 slope, 'l1' when the reverse holds on both, else 'mixed'."
+        fn: "compareCharges(l1, topk)"
+        example: [[{ l0: 4.03, fvu: 0.3368, slope: 0.436 }, { l0: 4, fvu: 0.0515, slope: 0.863 }], 'topk']
+        more: [[{ l0: 8.73, fvu: 0.071, slope: 0.741 }, { l0: 3, fvu: 0.0772, slope: 0.845 }], [{ l0: 4, fvu: 0.05, slope: 0.9 }, { l0: 4, fvu: 0.1, slope: 0.8 }]]
+        solution: |
+          if (topk.fvu < l1.fvu && topk.slope > l1.slope) return 'topk';
+          if (l1.fvu < topk.fvu && l1.slope > topk.slope) return 'l1';
+          return 'mixed';
+        hint: "Both measurements must agree before either charge wins; a split decision is a frontier trade, not a verdict."
+        learned: "At matched L0 near 4 the toy verdict is 'topk' on both counts; at unmatched L0 the honest answer is 'mixed', which is why frontiers beat points."

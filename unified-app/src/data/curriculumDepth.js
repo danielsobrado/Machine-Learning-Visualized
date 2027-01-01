@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'dictionary-vs-circuit-vs-attribution',
+    lessonIds: ['sparse-autoencoders', 'mech-interp-circuits', 'model-interpretability'],
+    title: 'Dictionary vs circuit vs attribution: what each interpretability method can claim',
+    left: 'A sparse autoencoder learns an overcomplete dictionary of candidate feature directions from activations alone; its claim is representational -- these latents reconstruct sparsely -- and it is graded by recovery proxies: dead share, splitting, absorption, L0 at fixed FVU',
+    right: 'Circuit analysis makes causal claims by intervention (patching, ablation) on components, and attribution assigns output credit to inputs or neurons without learning new directions; neither needs a dictionary, and neither names superposed features the coordinates hide',
+    leftSummary: 'On the planted toy the dense control reconstructs at FVU 0.02% and L0 18.1 while recovering 0.792 mean cosine, and TopK k=2 recovers 0.946 at FVU 11.6%: the dictionary claim lives or dies on audits FVU cannot see, including 19/72 dead latents and 3.1-way splitting at width 72.',
+    rightSummary: 'The circuit neighbour shows why a named feature still needs intervention before causal claims: ablating the primary induction head left copying at 100% because a backup compensated, so involvement and necessity are different measurements.',
+    commonMistake: 'Treating a clean SAE latent as a proven mechanism, or a good FVU as a clean latent: representation, attribution and causation are three different claims with three different audits.',
+    diagnostic: 'Ask what would falsify the claim: a split sibling or absorbed partner for the dictionary, a backup component for the circuit, a baseline shift for the attribution.',
+    glossaryTerms: [],
+  },
+  {
     id: 'exact-density-vs-bound-vs-none',
     lessonIds: ['normalizing-flows', 'vae', 'gans'],
     title: 'Exact density vs bound vs none: what each generative family can report',

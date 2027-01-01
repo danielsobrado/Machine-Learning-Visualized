@@ -1634,3 +1634,12 @@ normalizing-flows:
     seed: 7
     aspect: 1.7
     seconds: 6
+sparse-autoencoders:
+  title: Reconstruction is not recovery
+  caption: "The lesson model's real SAE (18 planted feature directions superposed in 6 dimensions, gold rays, ground truth shown for grading only -- training sees activations alone; blue decoder directions ease from initialisation to trained, playback easing not a training trajectory; projection onto the planted set's top two principal components, short rays point out of the plane). At the shipped TopK k=2 the dictionary recovers 0.946 mean best cosine with 16/18 features above 0.9 at FVU 11.6% and exact L0 2, while the dense variant reconstructs at FVU 0.02% and L0 18.1 yet recovers only 0.792 -- switch variants and watch blue rays snap onto gold only when sparsity is charged. Width 72 splits each feature 3.1 ways and strands 19/72 dead latents (rose)."
+  controls:
+    - { id: variant, type: choice, label: Sparsity charge, value: topk2, options: [{ id: dense, label: Dense }, { id: l1, label: L1 λ=0.3 }, { id: topk2, label: TopK k=2 }, { id: wide, label: Width 72 TopK }] }
+  sim:
+    seed: 5
+    aspect: 1.7
+    seconds: 6

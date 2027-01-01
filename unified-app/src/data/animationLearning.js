@@ -183,6 +183,7 @@ const EQUATION_OVERRIDES = {
   'detection-segmentation': '\\mathrm{IoU}=|A\\cap B|/|A\\cup B|,\\quad \\mathrm{PQ}=\\mathrm{SQ}\\cdot\\mathrm{RQ},\\quad \\mathrm{RQ}=\\frac{TP}{TP+0.5FP+0.5FN}',
   '3d-vision-geometry': 'u=c_x+fX/Z,\\quad d=fB/Z,\\quad Z=fB/d,\\quad |\\Delta Z|\\approx Z^2|\\Delta d|/(fB)',
   'mech-interp-circuits': '\\text{recovery}=\\frac{\\text{patched}-\\text{corrupted}}{\\text{clean}-\\text{corrupted}},\\quad \\Delta\\text{logit}=\\text{logit}(B)-\\text{logit}(A)',
+  'sparse-autoencoders': 'f=\\operatorname{ReLU}(W_{enc}(x-b_{dec})+b_{enc}),\\quad \\hat{x}=W_{dec}f+b_{dec},\\quad \\mathcal{L}=\\|x-\\hat{x}\\|^2+\\lambda\\|f\\|_1\\ \\text{or TopK mask}',
   'speech-audio-models': '\\text{frames/s}=1000/\\text{hop}_{ms},\\quad \\text{tokens/s}=\\text{frames/s}/\\text{downsample},\\quad \\text{WER}=(S+D+I)/N_{ref}',
   'ml-security-robustness-track': 'x\\prime=x+\\varepsilon\\,\\mathrm{sign}(\\nabla_x\\mathcal{L}),\\quad R_{\\mathrm{cert}}=\\sigma\\Phi^{-1}(p_A)',
   'efficient-inference-compression-track': 'T_{decode}\\ge\\frac{W+B\\cdot C\\cdot kv/token}{BW},\\quad \\mathrm{RMS}_{quant}=\\frac{1}{2^{bits}-1}',
@@ -512,6 +513,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Switch the intervention to ablate-primary and watch the violet backup arcs thicken, then ablate both.',
     'Mistake to avoid: ranking head importance by single-head ablation drop, or reading a flat logit lens as an idle layer; the essential previous-token head is invisible to the lens here.',
     'Check understanding by predicting patching recovery direction for necessity versus sufficiency, and what a control site must show.',
+  ),
+  'sparse-autoencoders': cardSet(
+    'A sparse autoencoder learns an overcomplete dictionary of candidate feature directions plus a sparse code per activation, undoing superposition: 18 planted features in 6 dimensions here, graded against ground truth training never sees.',
+    'Think of each activation as a chord of about two notes from an 18-note instrument squeezed into 6 strings; the SAE must name the notes, not just replay the chord.',
+    'Dense control FVU 0.02% at L0 18.1 with recovery 0.792; TopK k=2 FVU 11.6% at L0 2 with recovery 0.946 and 16/18 features above cos 0.9; L1 lambda=1 slope 0.44; width 72 splits 3.1 latents per feature with 19/72 dead.',
+    'Drag the variant slider from dense to TopK and watch decoder rays snap onto the gold planted rays while FVU gets worse.',
+    'Mistake to avoid: quoting FVU without L0, dead share and a splitting/absorption audit; reconstruction certifies information, not that latents mean things.',
+    'Check understanding by predicting recovery, dead count and magnitude slope when moving from L1 lambda=1 to TopK k=2, before moving the slider.',
   ),
   'speech-audio-models': cardSet(
     'Speech models never read the waveform: a front end turns 16,000 samples a second into frames, mel bands and finally about 50 encoder tokens a second, and every later stage lives inside that budget.',

@@ -108,6 +108,7 @@ export const categories = [
       { id: 'quantization-aware-training', name: 'Quantization-Aware Training: Train on the Grid You Ship', icon: Binary, description: 'Seeded toy MLP: PTQ collapse at 2 bits, QAT recovery through the straight-through estimator, per-channel vs per-tensor scales under an outlier channel, percentile calibration trade-off' },
       { id: 'residual-stream', name: 'Residual Stream: A Sum With Interference', icon: GitMerge, description: 'Superposition capacity, frozen-norm logit attribution, outlier dimensions, ablation collateral' },
       { id: 'mech-interp-circuits', name: 'Mech-Interp Circuits: Ablate the Head, the Backup Takes Over', icon: Network, description: 'Constructed 3-head transformer with exact induction circuit: previous-token plus induction composition, activation patching necessity vs sufficiency, hydra-effect backup heads, logit lens limits' },
+      { id: 'sparse-autoencoders', name: 'Sparse Autoencoders: Reconstruction Is Not Recovery', icon: Layers, description: 'Real small SAE trained on 18 planted features superposed in 6 dimensions with ground-truth grading: dense control FVU 0.02% at L0 18.1 with recovery 0.79, TopK k=2 recovery 0.946 (16/18 above cos 0.9) at FVU 11.6%, L1 shrinkage slope 0.44 at lambda 1, dead latents, absorption at width 12, splitting 3.1 per feature and 19/72 dead at width 72' },
       { id: 'bert', name: 'BERT', icon: BookOpen, description: 'Bidirectional encoder: 15% selected, 12% masked, NSP shortcut, exact 110M/340M counts' },
       { id: 'gpt2-comprehensive', name: 'GPT-2 Comprehensive', icon: MessageSquare, description: 'Exact checkpoint counting, verified BPE ids, masked softmax, top-p renormalisation, KV-cache bytes' },
       { id: 'moe', name: 'Mixture of Experts', icon: GitBranch, description: 'Scaling models with conditional computation' },
@@ -648,6 +649,7 @@ export const curriculumTracks = [
       'rope',
       'residual-stream',
       'mech-interp-circuits',
+      'sparse-autoencoders',
       'kv-cache',
       'grouped-query-attention',
       'flash-attention',
@@ -1947,6 +1949,19 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'Ablating a head with no accuracy drop proves it was never involved: here ablating the primary induction head leaves copying at 100% while its direct contribution is 2.69 of logit difference, because the backup head sharpens from 44% to 93% attention on the source.',
   },
+  'sparse-autoencoders': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['residual-stream', 'mech-interp-circuits', 'relu'],
+    learningObjectives: [
+      'Explain superposition and why reading features out needs an overcomplete sparse dictionary',
+      'Distinguish reconstruction (FVU at an L0) from feature recovery against ground truth',
+      'Derive L1 shrinkage f = max(a - lambda/2, 0) and measure its magnitude slope',
+      'Diagnose dead latents, feature absorption and feature splitting from width and sparsity choices',
+      'Design an SAE audit that does not rely on FVU alone: dead share, duplicates, frontier, calibration',
+    ],
+    commonMisconception: 'Low FVU means the latents are the model features: here the dense control reaches FVU 0.02% at L0 18.1 with recovery 0.792 and 1/18 planted features above cos 0.9, while TopK k=2 at FVU 11.6% recovers 0.946 with 16/18 above 0.9, because reconstruction certifies information, not meaning.',
+  },
   'coconut-latent-reasoning': {
     difficulty: 'advanced',
     estimatedMinutes: 55,
@@ -2866,7 +2881,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   sequence: [
     'bag-of-words', 'tokenization', 'lstm', 'transformer-token-generation',
-    'coconut-latent-reasoning', 'residual-stream', 'tokenizer-bpe', 'markov-chains',
+    'coconut-latent-reasoning', 'residual-stream', 'sparse-autoencoders', 'tokenizer-bpe', 'markov-chains',
   ],
   'time-series': [
     'positional-encoding', 'rope', 'time-series-forecasting-track',

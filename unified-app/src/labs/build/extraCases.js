@@ -352,4 +352,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[[0, 0], [3, 0]], 0.5], 0.5],
     [[[], 0.5], null],
   ],
+  'sparse-autoencoders--sae-encode': [
+    [[[3, 1], [[1, 0], [0, 1]], [-1, 0], [1, 1]], [1, 0]],
+    [[[0, 0], [[1, 1]], [0.25], [0, 0]], [0.25]],
+  ],
+  'sparse-autoencoders--sae-l1-shrink': [
+    [[0.8, 0.2], 0.7],
+    [[0.05, 1], 0],
+  ],
+  'sparse-autoencoders--sae-dead-share': [
+    [[[0, 2, 0, 5]], 0.5],
+    [[[]], null],
+  ],
+  'sparse-autoencoders--sae-split-count': [
+    [[[0.9, 0.75, 0.2]], 2],
+    [[[]], 0],
+  ],
 });
