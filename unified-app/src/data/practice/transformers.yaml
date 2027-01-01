@@ -2400,3 +2400,119 @@ quantization-aware-training:
           return tensorScale / channelScale;
         hint: "Compare the step the outlier imposes with the step the quiet channel needed."
         learned: "A ratio near twelve at 4 bits is the planted outlier at work: 99.4% of quiet weights round to zero under the shared step."
+data-curation-synthetic-data:
+  recall:
+    - ["Why does MinHash estimate Jaccard similarity?", "For a random hash function, the probability that two sets share the same minimum hash equals their Jaccard similarity. The agreeing fraction over k seeded hashes is therefore an unbiased estimate with standard error sqrt(J(1-J)/k), 0.044 at J = 0.5 and k = 128 here."]
+    - ["What survives dedup at a Jaccard threshold of 0.8?", "Paraphrase copies: planted copies sharing 48 of 112 union shingles score J = 0.429 and all 20 survive, while exact copies and near copies at 0.818 are removed. Survivors teach their source content twice while counting as fresh tokens."]
+    - ["How much does benchmark contamination inflate a score?", "Expected score is c + (1-c) x skill, so inflation is c(1 - skill): 30% contamination turns skill 0.600 into 0.720. Inflation is largest for the weakest model, compressing real gaps between strong ones."]
+    - ["Why does decontamination not restore the true score?", "Overlap matching misses paraphrased leaks and removes clean items too: at 90% sensitivity and 5% false positives, 4.3% residual contamination remains, the expected score is 0.617 not 0.600, and the benchmark shrinks to 69.5% of its items."]
+    - ["Why does a quality filter delete rare-but-good data?", "Rarity looks like noise to a perplexity-style scorer, so tail data scores between junk and common data. At threshold 0.7 junk share is zero but only 10% of the tail survives and topic entropy falls to 2.85 bits."]
+    - ["When is mild filtering better than aggressive filtering?", "At threshold 0.3 here junk share falls to 16.7%, tail retention stays 90%, and topic entropy rises to 3.89 bits, above the unfiltered 3.81, because trimming concentrated junk unbalances topics less than deleting the diverse tail."]
+    - ["Why are repeated epochs worth less than fresh tokens?", "Returns saturate: with the disclosed decay 0.5 per extra epoch, four epochs give an effective multiplier of 1.875 against 4 for fresh data, approaching a ceiling of 2. Duplicates in the corpus are hidden epochs of the same kind."]
+    - ["What two mechanisms drive recursive synthetic-data collapse?", "Sharpening thins rare categories a little each generation (fit bias, truncation, selection), and finite sampling makes the loss permanent when a category is sampled zero times. Ten generations here cut support from 24 to 11 and tail mass from 15.2% to 2.7%."]
+    - ["What stops collapse, and what does the control show?", "Real data mixed back in reseeds the tail from outside the loop: 20% mix keeps all 24 categories with tail mass 10.4%. Pure resampling without sharpening keeps 21 categories, so collapse is not sampling noise alone."]
+  path:
+    - ask: A corpus reports 200 documents, but 30 are exact copies, 30 near copies and 20 paraphrase copies of others. After dedup at Jaccard 0.8, how many documents teach, and what is still double-taught?
+      pick: 140 documents teach, with paraphrase copies still double-teaching
+      not:
+        - ['120 documents teach, because dedup removes every copy of a document', 'Dedup at 0.8 only removes pairs at or above 0.8: paraphrase copies at J = 0.429 all survive, so 140 documents remain and 20 sources teach twice.']
+        - ['200 documents teach, because copies only matter above one epoch', 'A copy inside one epoch is a second gradient pass over the same content; duplicate weighting does not wait for epoch two.']
+      why: 'Exact copies (J = 1) and near copies (J = 0.818) die at threshold 0.8, paraphrase copies (J = 0.429) survive: 140 kept of 200, and token count overstates unique data by the 20 survivors.'
+    - ask: Two documents share 70 of 100 shingles each, exact Jaccard 0.538, yet their MinHash estimate over 128 hashes is 0.492 and dedup at 0.5 keeps both. What mechanism explains the miss?
+      pick: 'Estimation error: the standard error near J = 0.5 is about 0.044'
+      not:
+        - ['Hash collisions: identical shingles received different hash values', 'The same seeded hash family is applied to both documents, so identical shingles always hash identically; the miss is sampling error in which minima agree.']
+        - ['Band saturation: LSH bands agreed too often for the pair to compare', 'Band agreement makes a pair a candidate for comparison, not a rejection; the estimate itself fell below the threshold.']
+      why: 'MinHash minima agree with probability exactly J, so the estimate is unbiased but noisy: SE sqrt(0.538 x 0.462 / 128) = 0.044, and 0.492 is within one standard error of 0.538. Thresholds near the estimate need exact verification of candidate pairs.'
+    - ask: 'A benchmark has contaminated fraction {c} answered from memory and true skill {skill} on the rest. What expected score is reported?'
+      with: { c: [0.2, 0.3, 0.4], skill: [0.5, 0.6, 0.7] }
+      answer: c + (1 - c) * skill
+      digits: 3
+      traps: { 'c * skill': 'That prices only the contaminated share as if memorised items were answered at skill level; leaked items are answered from memory, near perfectly.', 'skill + c': 'That adds the full contaminated fraction on top of skill, double-counting the clean share those items replaced; inflation is c(1 - skill), not c.' }
+      steps: ['Contaminated items contribute their full share, answered from memory.', 'Clean items contribute the remaining share at true skill.', 'Add both parts: {= c + (1 - c) * skill}.']
+      why: 'At c = 0.3 and skill 0.6 the reported 0.720 carries 0.120 of inflation, and the same contamination inflates a weaker model more because inflation is c(1 - skill).'
+    - ask: 'Scores rise every synthetic generation while rare-topic performance falls, support shrinking from 24 categories to 11 in ten generations. A colleague blames sampling noise in each generation. What is the sharper diagnosis?'
+      pick: 'Sharpening thins the tail each generation; zero counts make it permanent'
+      not:
+        - ['Sampling noise alone: finite draws randomly delete rare categories', 'Pure resampling at the same sample size keeps 21 of 24 categories and 3.55 bits of entropy; noise alone does not produce support 11 and entropy 1.78.']
+        - ['Benchmark drift: rare topics became harder over the same period', 'The held-out distribution is fixed in this measurement; what moved is the training distribution, whose tail mass fell from 15.2% to 2.7%.']
+      why: 'Fit bias, truncation and selection sharpen the distribution each generation, moving mass to the head geometrically, and finite samples turn thinned categories extinct. Rising contaminated scores hide it; support, tail mass and entropy on real held-out data expose it.'
+    - ask: You must cut junk, keep rare-topic coverage, and generate synthetic data for the next run. Which curation design earns all three?
+      pick: Mild filter with tail audit, dedup by similarity distribution, real mix each generation
+      not:
+        - ['Aggressive filter to zero junk, then fully synthetic generations to save cost', 'Zero junk here costs 90% of the tail before generation starts, and unmixed recursion then extinguishes what remains: support 24 to 11.']
+        - ['No filter and no dedup, since more tokens always beat curated tokens', 'Unfiltered, 30% of the corpus is junk and 40% is copies teaching twice; token count rises while effective data does not.']
+      why: 'Each stage needs its tradeoff measured: junk share against tail retention, kept-pair similarity against paraphrase survival, and support and tail mass per generation with real data reseeding the tail from outside the loop.'
+  build:
+    title: Filter threshold design under junk and tail constraints
+    task: 'candidates is an array of objects with threshold, junkShare and tailRetained, in any order. Return the smallest threshold whose junkShare is at most maxJunk and whose tailRetained is at least minTail, or null when no candidate satisfies both.'
+    fn: designFilter(candidates, maxJunk, minTail)
+    example: [[[{ threshold: 0.3, junkShare: 0.167, tailRetained: 0.9 }, { threshold: 0.5, junkShare: 0.047, tailRetained: 0.5 }, { threshold: 0.7, junkShare: 0, tailRetained: 0.1 }], 0.05, 0.4], 0.5]
+    more: [[[{ threshold: 0.3, junkShare: 0.167, tailRetained: 0.9 }, { threshold: 0.5, junkShare: 0.047, tailRetained: 0.5 }], 0.01, 0.4], [[{ threshold: 0.7, junkShare: 0, tailRetained: 0.1 }, { threshold: 0.3, junkShare: 0.167, tailRetained: 0.9 }], 0.2, 0.8]]
+    hints: ['Both constraints must hold at once; a threshold that only minimises junk can still fail the tail.', 'Among satisfying candidates the smallest threshold is the mildest filter that earns both constraints.']
+    solution: |
+      let best = null;
+      for (const candidate of candidates) {
+        if (candidate.junkShare <= maxJunk && candidate.tailRetained >= minTail) {
+          if (best === null || candidate.threshold < best) best = candidate.threshold;
+        }
+      }
+      return best;
+  drills:
+    warmups:
+      curate-intersection-size:
+        task: "Return how many distinct values appear in both arrays."
+        hint: "Duplicates inside one array should not count twice."
+      curate-union-size:
+        task: "Return how many distinct values appear in either array."
+        hint: "Shared values belong to the union once, not twice."
+      curate-contaminated-score:
+        task: "Return the expected benchmark score given the contaminated fraction and true skill on clean items."
+        hint: "Memorised items contribute their full share; clean items contribute at skill."
+      curate-tail-retention:
+        task: "Return the fraction of tail documents kept, or null when there were no tail documents."
+        hint: "An empty tail has no retention rate to report."
+    steps:
+      - title: "Jaccard similarity of two shingle sets"
+        task: "a and b are arrays of shingle ids, possibly with repeats. Return their Jaccard similarity, or null when both are empty."
+        fn: "jaccardSets(a, b)"
+        example: [[[0, 1, 2, 3], [0, 1, 2, 4]], 0.6]
+        more: [[[1, 2], [3, 4]], [[], []], [[1, 1, 2], [1, 2, 2]]]
+        solution: |
+          const setA = new Set(a);
+          const setB = new Set(b);
+          if (setA.size === 0 && setB.size === 0) return null;
+          let intersection = 0;
+          for (const item of setA) if (setB.has(item)) intersection += 1;
+          return intersection / (setA.size + setB.size - intersection);
+        hint: "Shared shingles over distinct shingles in either document; the empty pair is undefined, not identical."
+        learned: "The planted paraphrase scores 70/130 = 0.538: similar enough to double-teach, far below a 0.8 dedup threshold."
+      - title: "The broken MinHash estimate that counts disagreements"
+        task: "minHashEstimate should return the fraction of positions where two equal-length signatures agree. It currently returns the fraction where they disagree. Find and fix the bug."
+        fn: "minHashEstimate(signatureA, signatureB)"
+        example: [[[3, 1, 4, 1, 5], [3, 9, 4, 1, 2]], 0.6]
+        more: [[[1, 2, 3], [1, 2, 3]], [[1, 2, 3], [4, 5, 6]]]
+        broken: |
+          let disagree = 0;
+          for (let i = 0; i < signatureA.length; i += 1) {
+            if (signatureA[i] !== signatureB[i]) disagree += 1;
+          }
+          return disagree / signatureA.length;
+        solution: |
+          let agree = 0;
+          for (let i = 0; i < signatureA.length; i += 1) {
+            if (signatureA[i] === signatureB[i]) agree += 1;
+          }
+          return agree / signatureA.length;
+        hint: "Identical documents must estimate similarity 1, not 0; check which positions are counted."
+        learned: "Agreement probability equals Jaccard exactly, so the agreeing fraction over 128 hashes estimates 0.818 as 0.836 for the planted near-duplicate."
+      - title: "Diagnose implied contamination from a suspicious score"
+        task: "observed is a reported benchmark score and skill the model's true skill on clean items. Contaminated items are answered from memory. Return the contaminated fraction that would explain the gap, or null when skill is 1 and the gap carries no information."
+        fn: "impliedContamination(observed, skill)"
+        example: [[0.72, 0.6], 0.3]
+        more: [[0.65, 0.5], [0.6, 0.6], [0.9, 1]]
+        solution: |
+          if (skill >= 1) return null;
+          return (observed - skill) / (1 - skill);
+        hint: "Inflation is the contaminated share of the headroom the clean score left unused."
+        learned: "A jump from 0.60 to 0.72 is explained by 30% contamination; the same jump for a stronger model would imply far more leakage."

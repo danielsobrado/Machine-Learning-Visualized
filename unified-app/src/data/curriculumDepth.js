@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'fresh-vs-repeated-vs-synthetic-data',
+    lessonIds: ['data-curation-synthetic-data', 'scaling-laws', 'data-leakage-deep-dive'],
+    title: 'Fresh vs repeated vs synthetic data: what a token is worth',
+    left: 'Fresh real tokens extend the training distribution: scaling-law budgets price them as data D, dedup keeps each document teaching once, and a real-data tail reseeds rare categories from outside any model loop',
+    right: 'Repeated and recursive synthetic tokens recycle a distribution the model already has: extra epochs saturate, duplicates weight content silently, and each synthetic generation sharpens the tail until finite sampling makes extinctions permanent',
+    leftSummary: 'On the planted corpus dedup at 0.4 recovers exactly the 120 unique documents from 200, and mixing 20% real data into the synthetic loop keeps all 24 categories alive at generation 10 with tail mass 10.4% and entropy 3.11 bits.',
+    rightSummary: 'Four epochs are worth an effective multiplier of 1.875 against 4 for fresh data, paraphrase copies survive dedup at 0.8 teaching twice, and ten unmixed synthetic generations cut support to 11 categories, tail mass to 2.7% and entropy to 1.78 bits while 30% contamination inflates a 0.600 skill score to 0.720.',
+    commonMistake: 'Counting tokens instead of unique, uncontaminated, tail-covering tokens: token count rises under duplication, repetition and recursion exactly when effective data saturates or shrinks.',
+    diagnostic: 'Ask what fraction of tokens are duplicates or repeats, what overlap the benchmark shares with training, and whether rare categories have a source outside the loop.',
+    glossaryTerms: [],
+  },
+  {
     id: 'nms-suppression-vs-set-prediction',
     lessonIds: ['detection-segmentation', 'conv2d', '3d-vision-geometry'],
     title: 'NMS suppression vs DETR set prediction: who removes the duplicate',

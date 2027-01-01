@@ -140,6 +140,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'active-learning': { source: 'core', groups: ['Active learning step'] },
   'graph-neural-networks': { source: 'nn', groups: ['Message passing step'] },
   'scaling-laws': { source: 'lm', groups: ['Scaling law step'] },
+  'data-curation-synthetic-data': { source: 'lm', groups: ['Data curation step'] },
   'contrastive-learning': { source: 'nn', groups: ['Contrastive step'] },
   'state-space-models': { source: 'lm', groups: ['State-space step'] },
   'distributed-training': { source: 'lm', groups: ['Distributed training step'] },

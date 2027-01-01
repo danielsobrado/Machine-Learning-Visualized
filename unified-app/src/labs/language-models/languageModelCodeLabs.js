@@ -1991,4 +1991,113 @@ return results;`,
     hints: ['Sort each coordinate independently; extremes differ per coordinate.'],
     explanation: 'Attack magnitude never enters the surviving coordinates, so damage is bounded where a plain mean breaks without bound.',
   },
+  {
+    id: 'curate-intersection-size',
+    stepLabel: '93.1',
+    group: 'Data curation step',
+    title: 'Shared shingles between two documents',
+    description: 'a and b are arrays of shingle ids, possibly with repeats. Return how many distinct values appear in both.',
+    concept: 'Intersection size is the Jaccard numerator; repeats inside one document must not count twice.',
+    objective: 'Count distinct shared shingles.',
+    difficulty: 'warmup',
+    starterCode: `function intersectionSize(a, b) {
+  // TODO: repeats in a currently count once per occurrence.
+  return a.filter((item) => b.includes(item)).length;
+}`,
+    solution: `function intersectionSize(a, b) {
+  const setB = new Set(b);
+  return [...new Set(a)].filter((item) => setB.has(item)).length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('paraphrase overlap scaled down', intersectionSize([0, 1, 2, 3], [0, 1, 2, 4]), 3);
+check('repeats count once', intersectionSize([1, 1, 2], [1, 2, 2]), 2);
+check('disjoint documents', intersectionSize([1, 2], [3, 4]), 0);
+return results;`,
+    hints: ['Deduplicate each side before counting what is shared.'],
+    explanation: 'The planted paraphrase shares 70 shingles with its source; that count over the union is the 0.538 Jaccard dedup at 0.8 misses.',
+  },
+  {
+    id: 'curate-union-size',
+    stepLabel: '93.2',
+    group: 'Data curation step',
+    title: 'Distinct shingles in either document',
+    description: 'a and b are arrays of shingle ids, possibly with repeats. Return how many distinct values appear in either.',
+    concept: 'Union size is the Jaccard denominator; shared shingles belong to it once, not twice.',
+    objective: 'Count distinct shingles across both documents.',
+    difficulty: 'warmup',
+    starterCode: `function unionSize(a, b) {
+  // TODO: shared shingles are currently counted in both documents.
+  return new Set(a).size + new Set(b).size;
+}`,
+    solution: `function unionSize(a, b) {
+  return new Set([...a, ...b]).size;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('overlap counted once', unionSize([0, 1, 2, 3], [0, 1, 2, 4]), 5);
+check('identical documents', unionSize([1, 2], [1, 2]), 2);
+check('both empty', unionSize([], []), 0);
+return results;`,
+    hints: ['Merge first, then count distinct values.'],
+    explanation: 'Near-duplicates sharing 90 of 100 shingles have union 110, so Jaccard is 90/110 = 0.818, not 0.9.',
+  },
+  {
+    id: 'curate-contaminated-score',
+    stepLabel: '93.3',
+    group: 'Data curation step',
+    title: 'Expected score under contamination',
+    description: 'fraction is the share of benchmark items leaked into training and answered from memory; skill is true accuracy on clean items. Return the expected reported score.',
+    concept: 'Memorised items contribute their full share; only the clean remainder is discounted by skill.',
+    objective: 'Compute the contamination-inflated expected score.',
+    difficulty: 'warmup',
+    starterCode: `function contaminatedScore(fraction, skill) {
+  // TODO: memorised items are currently discounted by skill as well.
+  return fraction * skill + (1 - fraction) * skill;
+}`,
+    solution: `function contaminatedScore(fraction, skill) {
+  return fraction + (1 - fraction) * skill;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('planted benchmark', contaminatedScore(0.3, 0.6), 0.72);
+check('no contamination', contaminatedScore(0, 0.6), 0.6);
+check('fully leaked', contaminatedScore(1, 0.6), 1);
+return results;`,
+    hints: ['Split the benchmark into memorised and clean shares before applying skill.'],
+    explanation: 'Thirty percent contamination inflates skill 0.600 to 0.720; inflation c(1 - skill) is largest for the weakest model.',
+  },
+  {
+    id: 'curate-tail-retention',
+    stepLabel: '93.4',
+    group: 'Data curation step',
+    title: 'Tail retention after filtering',
+    description: 'keptTail and totalTail are tail document counts after and before a quality filter. Return the fraction kept, or null when there were no tail documents.',
+    concept: 'Retention with an empty tail is undefined, not 0 or 1; a fabricated rate hides whether the tail existed.',
+    objective: 'Compute tail retention with the empty case honest.',
+    difficulty: 'core',
+    starterCode: `function tailRetention(keptTail, totalTail) {
+  // TODO: an empty tail currently reports a fabricated retention.
+  return keptTail / Math.max(1, totalTail);
+}`,
+    solution: `function tailRetention(keptTail, totalTail) {
+  return totalTail === 0 ? null : keptTail / totalTail;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: expected === null ? actual === null : Math.abs(actual - expected) < 1e-9 });
+}
+check('aggressive filter', tailRetention(20, 200), 0.1);
+check('mild filter', tailRetention(180, 200), 0.9);
+check('no tail documents', tailRetention(0, 0), null);
+return results;`,
+    hints: ['Check the denominator before dividing; empty means undefined.'],
+    explanation: 'Filter threshold 0.7 reaches zero junk by keeping 20 of 200 tail documents: purity bought with 90% of the rare data.',
+  },
 ];

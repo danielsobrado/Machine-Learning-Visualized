@@ -37836,6 +37836,86 @@ CONCEPT_MAPS['detection-segmentation'] = makeTargetedConceptMap('detection-segme
   ],
 });
 
+
+CONCEPT_MAPS['data-curation-synthetic-data'] = makeTargetedConceptMap('data-curation-synthetic-data', {
+  short: 'Exact planted corpus: MinHash dedup, contamination inflation, quality-filter tail loss, repeated-data saturation, recursive synthetic collapse.',
+  intuition: 'Curation sets the training distribution by hand: thresholds decide what teaches twice, what is graded from memory, and which rare cases survive.',
+  formula: 'J = |A and B|/|A or B|; score = c + (1-c) skill; effective repeats = sum of decay^epoch',
+  why: 'Token count is not data: duplicates, contamination, filtering and recursion each move effective data opposite to the headline count.',
+  trap: 'Dedup at 0.8, aggressive filtering and decontamination all look clean while paraphrases survive, 90% of the tail is deleted, and residual contamination still inflates the score.',
+  practice: 'Predict kept documents at dedup 0.8 vs 0.4, then support and tail mass after ten synthetic generations with 0% and 20% real mix.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('data-curation-synthetic-data', 'leakage-prereq', 'Contamination is leakage at corpus scale', 'data-leakage-deep-dive', {
+      short: 'Benchmark items inside training are answered from memory: 30% contamination turns true skill 0.600 into an expected 0.720, and decontamination leaves 4.3% residue scoring 0.617.',
+      intuition: 'A split leak inflates one evaluation; corpus contamination inflates every benchmark the corpus touched.',
+      trap: 'Reporting the decontaminated score without the residual overlap fraction.',
+      practice: 'Compute inflation c(1 - skill) for your weakest and strongest model.',
+    }),
+    linkedSimpleNode('data-curation-synthetic-data', 'scaling-prereq', 'Fresh tokens price differently', 'scaling-laws', {
+      short: 'Scaling budgets assume data D is fresh: four repeated epochs are worth an effective 1.875 multiplier here, not 4, with a ceiling of 2.',
+      intuition: 'A compute-optimal split computed on duplicated tokens overbuys parameters for data that is not there.',
+      trap: 'Feeding raw token count into a scaling law after dedup removed 40% of the corpus.',
+      practice: 'Recompute the budget with unique tokens only and compare the split.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('data-curation-synthetic-data', 'minhash-mechanism', 'MinHash estimates Jaccard, LSH shapes the curve', {
+      short: 'Near-duplicate exact J 0.818 estimates 0.836 at k=128; paraphrase 0.538 estimates 0.492; LSH 16x4 candidate probability is near 1, 0.755 and near 0 across the three planted pairs.',
+      intuition: 'Hash minima agree with probability exactly J; banding turns that estimate into a threshold S-curve.',
+      formula: 'SE = sqrt(J(1-J)/k); P(candidate) = 1 - (1 - J^r)^b',
+      trap: 'Treating a MinHash estimate below threshold as proof two documents differ.',
+      practice: 'State which planted pair sits on the LSH slope and what band shape moves it.',
+    }),
+    simpleNode('data-curation-synthetic-data', 'filter-mechanism', 'Quality filtering deletes tails with junk', {
+      short: 'Filter 0.5: junk share 4.7%, tail retention 50%. Filter 0.7: junk 0%, tail retention 10%, topic entropy 2.85 bits vs 3.89 at a mild 0.3.',
+      intuition: 'Rare-good data looks surprising to the scoring model, so rarity and junk share a score range.',
+      formula: 'report junk share against tail retention and topic entropy per threshold',
+      trap: 'Celebrating filter purity while the removed slice holds the rare topics.',
+      practice: 'Audit the removed slice before choosing the threshold.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('data-curation-synthetic-data', 'collapse-intuition', 'Sharpening plus extinction kills the tail', {
+      short: 'Ten synthetic generations: support 24 to 11, tail mass 15.2% to 2.7%, entropy 3.68 to 1.78 bits. Pure resampling keeps 21 categories; 20% real mix keeps all 24.',
+      intuition: 'Each generation thins rare categories a little; finite sampling then makes zero permanent.',
+      trap: 'Blaming sampling noise alone, or expecting later generations to reinvent extinct categories.',
+      practice: 'Track support, tail mass and entropy per generation on held-out real data.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('data-curation-synthetic-data', 'contamination-code', 'Inflation is c(1 - skill)', {
+      short: 'Expected contaminated score c + (1-c) skill: inflation is largest for the weakest model and compresses real gaps between strong ones.',
+      intuition: 'Memorised items are free points; the weaker the model, the more of its score they are.',
+      code: 'score = c + (1 - c) * skill; residue = c(1 - sens) / [c(1 - sens) + (1 - c)(1 - fpr)]',
+      trap: 'Comparing models on a contaminated benchmark and reading the compressed gap as capability.',
+      practice: 'Solve for the contamination fraction that would explain a suspicious jump.',
+    }),
+  ],
+  traps: [
+    simpleNode('data-curation-synthetic-data', 'token-count-trap', 'Token count is not effective data', {
+      short: 'The planted corpus reports 200 documents and teaches 120 unique ones; dedup at 0.8 still keeps 20 paraphrase copies, and 16 epochs approach an effective ceiling of 2.',
+      intuition: 'Duplication, repetition and recursion all raise the count while effective data saturates or shrinks.',
+      trap: 'Budgeting parameters or epochs from raw tokens after curation changed what they contain.',
+      practice: 'Report unique tokens, duplicate share and tail retention beside every token count.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('data-curation-synthetic-data', 'finetuning-link', 'Curated data meets the trained model', 'fine-tuning', {
+      short: 'Fine-tuning inherits curation failures directly: duplicates over-weight examples, filtered tails become capability gaps, and eval leakage inflates the reported gain.',
+      intuition: 'Small curated sets amplify every duplicate and every deleted tail.',
+      trap: 'Tuning hyperparameters on a fine-tune set whose duplicates and leaks were never measured.',
+      practice: 'Dedup and decontaminate the fine-tune set against its own evaluation first.',
+    }),
+    linkedSimpleNode('data-curation-synthetic-data', 'sampling-link', 'Decoding truncation sharpens too', 'sampling-strategies', {
+      short: 'Top-k and top-p truncation thin rare tokens at generation time, one of the sharpening mechanisms that compounds across synthetic generations.',
+      intuition: 'The same tail-thinning that cleans one sample starves the next training set.',
+      trap: 'Generating synthetic data with aggressive truncation and calling the result the model distribution.',
+      practice: 'Compare tail mass of synthetic data under two truncation settings.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

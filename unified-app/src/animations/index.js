@@ -140,6 +140,7 @@ const animationRegistry = {
   'em-gaussian-mixtures': lazy(() => import('./em-gaussian-mixtures')),
   'graph-neural-networks': lazy(() => import('./graph-neural-networks')),
   'scaling-laws': lazy(() => import('./scaling-laws')),
+  'data-curation-synthetic-data': lazy(() => import('./data-curation-synthetic-data')),
   'contrastive-learning': lazy(() => import('./contrastive-learning')),
   'state-space-models': lazy(() => import('./state-space-models')),
   'distributed-training': lazy(() => import('./distributed-training')),

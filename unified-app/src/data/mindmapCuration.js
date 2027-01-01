@@ -225,6 +225,7 @@ export const MINDMAP_CURATIONS = {
     'Long context is a strategy space, not just a bigger prompt.',
   ],
   'quantization-aware-training': ['Train on the grid you ship', 'Snap the planted channels per-tensor, then per-channel, and count the quiet weights rounded to zero.', 'Where does the PTQ cliff sit, and what does QAT recover there?', 'Granularity and calibration cap recovery; QAT at 8 bits buys nothing.'],
+  'data-curation-synthetic-data': ['Duplicates teach twice, tails vanish first', 'Sweep dedup, filter and contamination, then run ten synthetic generations with and without real mix.', 'What did each threshold delete besides what it targeted?', 'Support 24 to 11 and tail 15.2% to 2.7% while contaminated scores rise.'],
   'detection-segmentation': ['The crowd NMS deletes', 'Both people found at 0.96 and 0.92; drag NMS from 0.5 to 0.6 and watch the second return.', 'Which overlap is a duplicate, and which is a neighbour?', 'Semantic mIoU 1.000 can hide merged instances; PQ 0.811 cannot.'],
   '3d-vision-geometry': ['One image, a ray of answers', 'Triangulate the hero, then price one pixel of disparity error at four depths.', 'What buys depth back, and at what quadratic price?', 'Monocular scale is prior, not geometry; wide baselines lose the near field.'],
   'mech-interp-circuits': ['Ablate the head, backup takes over', 'Patch the previous-token output both ways and read necessity against sufficiency.', 'What covers for this head when it is gone?', 'Single-head ablation understates importance; the lens misses the index-writer.'],

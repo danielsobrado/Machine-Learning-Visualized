@@ -175,6 +175,7 @@ const EQUATION_OVERRIDES = {
   'recommender-training': 'P(\\text{click})=P(\\text{exposed}\\mid z_i)\\,\\sigma(p_u^Tq_i),\\quad \\text{logQ: } s_{ui}-\\log q_i',
   'learning-to-rank': '\\lambda_{ij}=-\\sigma(-(s_i-s_j))\\,|\\Delta\\text{NDCG}_{ij}|,\\quad \\text{IPS: } \\mathbb{E}[\\text{click}/\\theta(p)]=\\text{attractiveness}',
   'quantization-aware-training': 's=\\text{clip}/(2^{b-1}-1),\\quad \\hat{w}=s\\,\\mathrm{clamp}(\\mathrm{round}(w/s)),\\quad \\partial\\mathcal{L}/\\partial w=\\partial\\mathcal{L}/\\partial\\hat{w}\\;\\mathbf{1}[|w|\\le\\text{clip}]',
+  'data-curation-synthetic-data': 'J=|A\\cap B|/|A\\cup B|,\\quad P(\\text{MinHash agree})=J,\\quad \\text{score}=c+(1-c)\\,\\text{skill},\\quad D_{\\text{eff}}=\\sum_e \\rho^e',
   'detection-segmentation': '\\mathrm{IoU}=|A\\cap B|/|A\\cup B|,\\quad \\mathrm{PQ}=\\mathrm{SQ}\\cdot\\mathrm{RQ},\\quad \\mathrm{RQ}=\\frac{TP}{TP+0.5FP+0.5FN}',
   '3d-vision-geometry': 'u=c_x+fX/Z,\\quad d=fB/Z,\\quad Z=fB/d,\\quad |\\Delta Z|\\approx Z^2|\\Delta d|/(fB)',
   'mech-interp-circuits': '\\text{recovery}=\\frac{\\text{patched}-\\text{corrupted}}{\\text{clean}-\\text{corrupted}},\\quad \\Delta\\text{logit}=\\text{logit}(B)-\\text{logit}(A)',
@@ -459,6 +460,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Switch the bench from per-channel to per-tensor at 4 bits and watch 99.4% of quiet planted weights round to exactly zero.',
     'Mistake to avoid: reaching for QAT before fixing scale granularity and calibration, which cap what training can recover.',
     'Check understanding by predicting which bitwidth makes QAT worth its training run, and what a saturated activation gradient does.',
+  ),
+  'data-curation-synthetic-data': cardSet(
+    'The corpus teaches before the architecture does: duplicates weight content twice, contamination grades memory, filters delete tails with junk, and recursive synthetic data extinguishes rare categories.',
+    'Think of curation as setting the training distribution by hand: every threshold decides which parts of the world the model sees, and how often.',
+    'Dedup at 0.8 keeps all 20 paraphrase copies; 30% contamination inflates 0.600 skill to 0.720 and decontamination still leaves 0.617; filter 0.7 reaches zero junk with 10% tail retention; ten synthetic generations cut support 24 to 11, tail mass 15.2% to 2.7%.',
+    'Drag real data mixed back in from 0% to 20% and watch extinct categories return, then sweep the quality filter and price junk share against tail retention.',
+    'Mistake to avoid: reporting token count, filter purity or a decontaminated score without the duplicate share, tail retention and residual overlap behind it.',
+    'Check understanding by predicting contamination inflation for a weaker model, and why pure resampling collapses far slower than sharpened recursion.',
   ),
   'detection-segmentation': cardSet(
     'Detection evaluation is a claim on space: IoU matching decides who owns each object, AP prices the ranking, and NMS cannot tell a duplicate from a crowd partner.',

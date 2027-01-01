@@ -1589,3 +1589,12 @@ detection-segmentation:
     seed: 41
     aspect: 1.7
     seconds: 6
+data-curation-synthetic-data:
+  title: Train on your own output and the tails go first
+  caption: "The lesson model's exact seeded loop (planted 24-category Zipf distribution, 600 sampled items per generation, disclosed sharpening exponent 1.08 standing in for fit, truncation and selection; not a trained generator): gold outline is the original distribution, solid bars the current generation, rose bars the tail half. Playback steps generations 0 to 10; at the shipped 0% real mix support falls from 24 to 11 categories, tail mass from 15.2% to 2.7% and entropy from 3.68 to 1.78 bits, because categories sampled zero times are extinct. Drag real data mixed back in to 20% and all 24 categories survive with tail mass 10.4%."
+  controls:
+    - { id: realMix, type: range, label: Real data mixed back in, min: 0, max: 0.6, step: 0.01, value: 0, digits: 2 }
+  sim:
+    seed: 20270101
+    aspect: 1.7
+    seconds: 6

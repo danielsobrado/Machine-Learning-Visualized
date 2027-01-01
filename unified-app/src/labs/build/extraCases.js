@@ -256,6 +256,22 @@ export const EXTRA_CASES = Object.freeze({
     [[[4, -2, 1]], true],
     [[[4, 2, 1]], false],
   ],
+  'data-curation-synthetic-data--curate-intersection-size': [
+    [[[5, 5, 6], [5, 7]], 1],
+    [[[], [1, 2]], 0],
+  ],
+  'data-curation-synthetic-data--curate-union-size': [
+    [[[1, 1, 2], [2, 3]], 3],
+    [[[], []], 0],
+  ],
+  'data-curation-synthetic-data--curate-contaminated-score': [
+    [[0.5, 0.5], 0.75],
+    [[0.1, 0.9], 0.91],
+  ],
+  'data-curation-synthetic-data--curate-tail-retention': [
+    [[50, 200], 0.25],
+    [[0, 0], null],
+  ],
   'detection-segmentation--detect-intersection-area': [
     [[[0, 0, 10, 10], [5, 0, 15, 10]], 50],
     [[[0, 0, 10, 10], [10, 0, 20, 10]], 0],
