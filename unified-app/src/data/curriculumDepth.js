@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'dp-bound-vs-attack-testing-vs-anonymisation',
+    lessonIds: ['differential-privacy', 'ml-security-robustness-track', 'federated-learning'],
+    title: 'Worst-case bound vs attack testing vs anonymisation: what privacy claim survives?',
+    left: 'Differential privacy bounds every attacker at once: at epsilon=1 the odds multiplier is at most e, membership guessing succeeds 0.697 knowing everyone else, and differencing two releases at total epsilon=1 succeeds 0.557. The claim is compositional but only as good as its accounting: one 100-query Gaussian mechanism reads epsilon 10 basic, 5.99 advanced, 0.85 RDP at delta=1e-5',
+    right: 'Attack testing in ML security measures named attacks (membership inference, extraction) against a stated threat model, and anonymisation removes identifiers; here rounding counts to 5 leaked the target bit at 0.600 and name-dropping left 24.0% of records in homogeneous quasi-identifier groups, neither with a worst-case bound',
+    leftSummary: 'Report epsilon with delta, neighbour definition, sensitivity/clipping and accountant; budget every release including refreshes.',
+    rightSummary: 'A failed named attack is evidence about that attack, not a bound on the next one; identifier removal is not a privacy guarantee.',
+    commonMistake: 'Calling rounded or name-stripped data anonymous, or quoting epsilon=8, delta=0.01 as strong privacy.',
+    diagnostic: 'Ask what one record can do to the output distribution, what the total composed budget is, and which accountant produced the number.',
+    glossaryTerms: [],
+  },
+  {
     id: 'cutoff-vs-donor-vs-trend-counterfactuals',
     lessonIds: ['regression-discontinuity-synthetic-control', 'difference-in-differences', 'propensity-scores'],
     title: 'Cutoff vs donor blend vs trend: where the counterfactual is checked',

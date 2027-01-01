@@ -403,4 +403,21 @@ export const EXTRA_CASES = Object.freeze({
     [[3, []], 1],
   ],
 
+  'differential-privacy--dp-sensitivity-mean': [
+    [[100, 200], 0.5],
+    [[10, 4], 2.5],
+  ],
+  'differential-privacy--dp-laplace-scale': [
+    [[1, 0.5], 2],
+    [[0.5, 2], 0.25],
+  ],
+  'differential-privacy--dp-basic-composition': [
+    [[[0.1, 0.2, 0.3]], 0.6000000000000001],
+    [[[]], 0],
+  ],
+  'differential-privacy--dp-amplified-epsilon': [
+    [[1, 1], 1],
+    [[1, 0], 0],
+  ],
+
 });

@@ -409,6 +409,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'model-fairness': { source: 'eval', groups: ['Fairness audit'] },
   'uncertainty-estimation': { source: 'eval', groups: ['Uncertainty report'] },
   'ml-security-robustness-track': { source: 'eval', groups: ['Adversarial perturbation'] },
+  'differential-privacy': { source: 'eval', groups: ['Differential privacy step'] },
 };
 
 function resolveMapping(mapping) {

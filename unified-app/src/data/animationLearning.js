@@ -187,6 +187,7 @@ const EQUATION_OVERRIDES = {
   'mech-interp-circuits': '\\text{recovery}=\\frac{\\text{patched}-\\text{corrupted}}{\\text{clean}-\\text{corrupted}},\\quad \\Delta\\text{logit}=\\text{logit}(B)-\\text{logit}(A)',
   'sparse-autoencoders': 'f=\\operatorname{ReLU}(W_{enc}(x-b_{dec})+b_{enc}),\\quad \\hat{x}=W_{dec}f+b_{dec},\\quad \\mathcal{L}=\\|x-\\hat{x}\\|^2+\\lambda\\|f\\|_1\\ \\text{or TopK mask}',
   'speech-audio-models': '\\text{frames/s}=1000/\\text{hop}_{ms},\\quad \\text{tokens/s}=\\text{frames/s}/\\text{downsample},\\quad \\text{WER}=(S+D+I)/N_{ref}',
+  'differential-privacy': '\\Pr[M(D)\\in S]\\le e^{\\varepsilon}\\Pr[M(D\')\\in S],\\quad b=\\Delta f/\\varepsilon,\\quad \\rho(\\alpha)=\\frac{\\alpha\\Delta^2}{2\\sigma^2}',
   'ml-security-robustness-track': 'x\\prime=x+\\varepsilon\\,\\mathrm{sign}(\\nabla_x\\mathcal{L}),\\quad R_{\\mathrm{cert}}=\\sigma\\Phi^{-1}(p_A)',
   'efficient-inference-compression-track': 'T_{decode}\\ge\\frac{W+B\\cdot C\\cdot kv/token}{BW},\\quad \\mathrm{RMS}_{quant}=\\frac{1}{2^{bits}-1}',
   'data-engineering-for-ml-track': '\\text{event\\_time}\\in(t-24h,t],\\ \\text{available\\_at}\\le t',
@@ -547,6 +548,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag the hop slider and watch the burst thin out, then price the same clip in context minutes at each frame rate.',
     'Mistake to avoid: treating WER as a bounded percentage or greedy per-frame argmax as decoding; insertions push WER past 100% and repeats need a blank greedy never emits.',
     'Check understanding by pricing 10 minutes of audio in tokens at 50/s, and predicting what a 40 ms hop does to a 30 ms consonant.',
+  ),
+  'differential-privacy': cardSet(
+    'Differential privacy bounds what one record can do to the output distribution: neighbouring datasets must produce answers whose probabilities differ by at most e^epsilon, for every output and every attacker.',
+    'Think of epsilon as a budget of evidence about any one person, spent by every query and never refunded; sensitivity is the exchange rate between records and noise.',
+    'Count at epsilon=1: Laplace RMSE 1.41, neighbouring distributions 0.393 apart, membership guess 0.697; same 100-query Gaussian mechanism reads epsilon 10 basic, 5.99 advanced, 0.85 RDP; rounding to 5 leaks the bit at 0.600, DP at total epsilon=1 holds differencing to 0.557; DP-SGD clip optimum C=2 here.',
+    'Drag epsilon and watch the neighbouring curves separate, drain the budget across queries, then sweep the DP-SGD clip through its interior optimum.',
+    'Mistake to avoid: reporting epsilon without delta, neighbour definition and accountant, or calling rounded, name-stripped releases anonymous.',
+    'Check understanding by predicting the membership success at epsilon=0.1 and the per-query RMSE when 100 queries share epsilon=1, before touching the sliders.',
   ),
   'ml-security-robustness-track': cardSet(
     'ML security keeps a model reliable when an attacker chooses inputs, training data, or queries on purpose.',

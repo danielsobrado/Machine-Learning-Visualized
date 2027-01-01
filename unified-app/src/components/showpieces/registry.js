@@ -104,4 +104,5 @@ export const SHOWPIECE_SIMS = {
   'multi-agent-games': () => import('./sims/strategySimplex.js'),
   'regression-discontinuity-synthetic-control': () => import('./sims/cutoffDonors.js'),
   'data-curation-synthetic-data': () => import('./sims/tailCollapse.js'),
+  'differential-privacy': () => import('./sims/neighbourDistributions.js'),
 };

@@ -382,6 +382,7 @@ export const categories = [
       { id: 'model-fairness', name: 'Model Fairness', icon: ShieldCheck, description: 'Group metrics, threshold tradeoffs, proxy features, and mitigation strategies' },
       { id: 'uncertainty-estimation', name: 'Uncertainty Estimation', icon: Dice1, description: 'Confidence, calibration, prediction intervals, and out-of-distribution uncertainty' },
       { id: 'ml-security-robustness-track', name: 'ML Security & Robustness', icon: ShieldCheck, description: 'Threat models, FGSM/PGD evasion, gradient masking and adaptive evaluation, certified smoothing, poisoning, backdoors, extraction and membership inference' },
+      { id: 'differential-privacy', name: 'Differential Privacy: One Record Cannot Move the Answer Much', icon: ShieldCheck, description: 'Neighbouring counts priced exactly: sensitivity and clipping, Laplace vs Gaussian mechanisms, composition accountants disagreeing 10 vs 5.99 vs 0.85 on one mechanism, amplification, differencing and anonymisation failures measured, DP-SGD clip optimum' },
     ],
   },
   {
@@ -597,6 +598,7 @@ export const curriculumTracks = [
       'model-monitoring',
       'model-fairness',
       'ml-security-robustness-track',
+      'differential-privacy',
     ],
   },
   {
@@ -1538,6 +1540,19 @@ const CURRICULUM_OVERRIDES = {
       'Measure membership-inference advantage and model-extraction agreement against query budget',
     ],
     commonMisconception: 'A defense that reports 0% attack success against a naive attack has usually masked the gradient, not moved the boundary; adaptive attacks decide.',
+  },
+  'differential-privacy': {
+    difficulty: 'advanced',
+    estimatedMinutes: 24,
+    prerequisites: ['ml-security-robustness-track', 'probability-distributions', 'federated-learning'],
+    learningObjectives: [
+      'State epsilon-DP as a bound on output-distribution ratios between neighbouring datasets and read epsilon as a log odds-ratio budget',
+      'Compute sensitivity for counts, clipped means and unbounded sums, and calibrate Laplace and Gaussian noise to it',
+      'Account composition under basic, advanced and RDP accountants and state delta, neighbour definition and accountant beside any epsilon',
+      'Price amplification by subsampling and the local-versus-central trust trade-off',
+      'Measure differencing, rounding and anonymisation failures, and design DP-SGD clipping against its interior optimum',
+    ],
+    commonMisconception: 'Rounding counts and dropping names anonymises a release, and epsilon is a re-identification probability: here rounding to 5 still leaks the target bit with success 0.600, name-dropping left 24.0% of records in homogeneous groups, and epsilon=1 bounds the odds multiplier at e while membership guessing still succeeds 0.697.',
   },
   'efficient-inference-compression-track': {
     difficulty: 'advanced',
@@ -2867,7 +2882,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   'classification-boundary': [
     'logistic-regression', 'knn-naive-bayes-svm', 'classification-metrics',
-    'model-debugging', 'model-interpretability', 'ml-security-robustness-track',
+    'model-debugging', 'model-interpretability', 'ml-security-robustness-track', 'differential-privacy',
     'active-learning',
   ],
   distribution: [

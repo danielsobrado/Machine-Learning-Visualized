@@ -1663,3 +1663,13 @@ regression-discontinuity-synthetic-control:
     seed: 7
     aspect: 1.7
     seconds: 7
+differential-privacy:
+  title: One record cannot move the answer much
+  caption: "Exact Laplace arithmetic from the lesson model, no sampling. Two neighbouring counts, target out (centre 72) and target in (centre 73), release noisy counts at the chosen epsilon; the sweep marker reads the density ratio at each output against the e^epsilon bound it can never cross. At shipped epsilon=1 the distributions are 0.393 apart in total variation and an attacker who knows everyone else guesses the flipped bit with probability 0.697, against 0.5 for a coin flip and 1.0 for the exact count. Below, an epsilon=1 budget drains across the chosen number of queries under an even basic-composition split; RDP accounting for Gaussian queries drains far slower, as the lesson prices."
+  controls:
+    - { id: epsilon, type: range, label: Epsilon per count, min: 0.05, max: 4, step: 0.05, value: 1, digits: 2 }
+    - { id: queries, type: range, label: Queries sharing epsilon=1, min: 1, max: 100, step: 1, value: 10, digits: 0 }
+  sim:
+    seed: 11
+    aspect: 1.7
+    seconds: 7

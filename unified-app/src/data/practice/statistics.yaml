@@ -1814,3 +1814,103 @@ survival-analysis:
           return cif;
         hint: "Track overall survival alongside the incidence; competing deaths shrink survival without adding to cause 1."
         learned: "This weighting is exactly what 1-KM omits, which is why 1-KM overstates incidence when a competing cause removes subjects."
+differential-privacy:
+  recall:
+    - ["What does epsilon-differential privacy bound?", "The ratio of output probabilities between neighbouring datasets differing in one record: at most e^epsilon for every output set. Seeing the answer can multiply odds about any one person by at most e^epsilon, whatever else the attacker knows."]
+    - ["Why is sensitivity computed before any noise is chosen?", "Noise scale is sensitivity divided by epsilon. A count has sensitivity 1, a mean of [0,100] values sensitivity 100/n, and an unbounded sum infinite sensitivity, so clipping must come before mechanism choice."]
+    - ["How does Laplace error scale with epsilon for a count?", "Scale b=1/epsilon and sd sqrt(2)/epsilon: RMSE 14.14 at epsilon=0.1, 1.41 at epsilon=1, 0.35 at epsilon=4. Halving epsilon doubles the error."]
+    - ["What does delta add to the guarantee?", "A probability mass where the e^epsilon bound may fail outright, in exchange for Gaussian noise and better composition. Delta must be far below 1/n; delta=0.01 on a small dataset licenses exposing a record."]
+    - ["Why did three accountants price one mechanism at 10, 5.99 and 0.85?", "Basic composition sums worst-case per-query losses, advanced composition exploits partial cancellation, and RDP tracks exact Gaussian privacy-loss moments. Same 100-query mechanism, same delta=1e-5; the proof changed, not the noise."]
+    - ["How does subsampling amplify privacy?", "Poisson sampling at rate q turns epsilon into ln(1+q(e^epsilon-1)) under add/remove neighbours: epsilon=1 becomes 0.159 at q=0.1 and 0.017 at q=0.01, because the target probably was not sampled."]
+    - ["Why do rounding and name-dropping fail as anonymisation?", "Differencing rounded counts still recovered the target bit with success 0.600 at rounding to 5, and dropping names left 24.0% of records in homogeneous quasi-identifier groups. Neither has a worst-case bound."]
+    - ["What is the local-versus-central DP trade-off?", "Local DP randomises at the source and trusts no curator, paying variance: randomised response at epsilon=1.10 had sd 0.027 at n=1000 against central sd 0.0013, about 21 times larger."]
+    - ["How does DP-SGD bound one record's influence?", "Clip each per-example gradient to norm C so one record moves the lot sum by at most C, add Gaussian noise sd zC, and account composition with subsampling amplification over steps. The clip optimum here was C=2, between bias and noise."]
+  path:
+    - ask: A release is 1-differentially private. What exactly does that promise about one person in the data?
+      pick: 'Their presence can multiply output odds by at most e'
+      not:
+        - ['Their record is re-identified with probability at most 1/e', 'Epsilon is a log odds-ratio bound, not a re-identification probability; membership guessing at epsilon=1 still succeeded 0.697 here.']
+        - ['Their values are hidden inside groups of at least e people', 'That is a k-anonymity style promise about group size, which homogeneity attacks break; DP bounds distribution ratios between neighbours.']
+      why: 'The definition compares output distributions on datasets differing in that one record. Epsilon=1 caps the odds multiplier at e^1 for every output and every attacker, which is weaker and stronger than the alternatives: no anonymity set, but a worst-case bound.'
+    - ask: Why must contributions be clipped before privatising a sum of incomes?
+      pick: 'Unclipped, one income can move the sum without bound'
+      not:
+        - ['Clipping makes the income distribution closer to Gaussian', 'The mechanism does not need Gaussian data; clipping bounds sensitivity, and the bias it introduces is a cost, not a distributional repair.']
+        - ['Noise can only be added to values inside a known range', 'Noise can be added to anything; without a sensitivity bound no finite scale achieves a stated epsilon.']
+      why: 'Sensitivity of an unbounded sum is infinite, so b=sensitivity/epsilon has no finite value. Clipping to a stated range makes sensitivity finite and prices the bias explicitly.'
+    - ask: 'Values are clipped to a range of width {r}, the group has {n} people, and a mean is released with Laplace noise at epsilon={e}. What is the noise standard deviation?'
+      with: { r: [100, 50, 200], n: [200, 100, 400], e: [1, 0.5, 2] }
+      answer: sqrt(2) * (r / n) / e
+      digits: 3
+      traps: { 'sqrt(2) * r / e': 'That prices sensitivity of the sum, forgetting the mean divides one record influence by n.', '(r / n) / e': 'That is the Laplace scale b; the standard deviation is sqrt(2) times larger.', 'sqrt(2) * (r / n) * e': 'That makes a larger budget noisier; epsilon divides the scale, it does not multiply it.' }
+      steps: ['Sensitivity of the clipped mean is {r}/{n} = {= r / n}.', 'Laplace scale is sensitivity over epsilon: {= (r / n) / e}.', 'Standard deviation is sqrt(2) times the scale: {= sqrt(2) * (r / n) / e}.']
+      why: 'At range 100, n=200, epsilon=1 the sd is 0.707. Group size is the privacy subsidy: the same release at n=20 has sd 7.07.'
+    - ask: 'A team releases exact counts rounded to the nearest 10 every day, names removed, and reports no privacy incidents. What is the sound diagnosis?'
+      pick: 'No bound exists; differencing and composition leak freely'
+      not:
+        - ['Rounding to 10 is roughly epsilon=0.1 privacy in practice', 'Rounding has no epsilon: differencing rounded counts recovered the bit at success 0.550 here, and daily refreshes compose without any budget.']
+        - ['The risk is only from names, which were already removed', 'Quasi-identifiers remained: 24.0% of records sat in homogeneous groups in the seeded audit, so attribute disclosure needs no names.']
+      why: 'Absence of incidents is absence of detection. Aggregates are equations, refreshes are composition, and neither rounding nor identifier removal bounds what one record can do to the output.'
+    - ask: 'You must release 100 Gaussian count queries at delta=1e-5 and can choose the accounting and reporting. Which plan is defensible?'
+      pick: 'RDP accounting, epsilon reported with delta and neighbours'
+      not:
+        - ['Basic composition, epsilon reported alone as the headline', 'Basic composition is valid but read epsilon=10 here where RDP read 0.85 on the same mechanism; reporting epsilon alone also hides delta and the neighbour definition.']
+        - ['Per-query epsilon reported, since queries are independent releases', 'Queries on one dataset compose however independent they look; per-query reporting understates the total by the composition factor.']
+      why: 'Same mechanism, same delta: basic 10, advanced 5.99, RDP 0.85. Use the tightest correct accountant matched to the mechanism and sampling, and report epsilon with delta, neighbour definition and total budget.'
+  build:
+    title: Allocate a privacy budget across queries
+    task: 'queries holds objects with sensitivity and weight, and totalEpsilon is the budget to split. Return the epsilon allocation, one per query in order, summing to totalEpsilon, that minimises the weighted sum of Laplace noise variances, where each query variance grows with the square of sensitivity over its allocated epsilon.'
+    fn: allocateBudget(queries, totalEpsilon)
+    example: [[[{ sensitivity: 1, weight: 1 }, { sensitivity: 8, weight: 1 }], 1], [0.2, 0.8]]
+    more: [[[{ sensitivity: 1, weight: 1 }], 2], [[{ sensitivity: 1, weight: 8 }, { sensitivity: 1, weight: 1 }], 1]]
+    hints: ['At the optimum, moving a little budget between two queries cannot reduce total variance; equate the marginal gains.', 'The allocation share of a query grows slower than its sensitivity, because variance is quadratic in sensitivity over epsilon.']
+    solution: |
+      const scores = queries.map((q) => Math.cbrt(q.weight * q.sensitivity ** 2));
+      const total = scores.reduce((sum, s) => sum + s, 0);
+      return scores.map((s) => totalEpsilon * s / total);
+  drills:
+    warmups:
+      dp-sensitivity-mean:
+        task: "range is the width of the interval each value is clipped to and n is the group size. Return the replace-one sensitivity of the mean."
+        hint: "One record moves the sum by at most the clip width; the mean spreads that over the group."
+      dp-laplace-scale:
+        task: "sensitivity is how much one record can move the query and epsilon is the budget for this release. Return the Laplace noise scale."
+        hint: "A bigger budget means less noise; sensitivity is priced in units of epsilon."
+      dp-basic-composition:
+        task: "epsilons holds per-query budgets already spent on one dataset. Return the total under basic composition."
+        hint: "Every query spends, however small; there are no refunds."
+      dp-amplified-epsilon:
+        task: "epsilon is the mechanism budget on a Poisson subsample at rate q, add/remove neighbours. Return the amplified epsilon."
+        hint: "At q=1 the answer must be epsilon itself; what gets discounted by q is an exponential of epsilon."
+    steps:
+      - title: "Laplace RMSE from sensitivity and epsilon"
+        task: "sensitivity is how much one record can move the query and epsilon is the release budget. Return the root mean squared error of the Laplace mechanism."
+        fn: "laplaceRmse(sensitivity, epsilon)"
+        example: [[1, 1], 1.4142135623730951]
+        more: [[1, 0.1], [0.5, 1]]
+        solution: |
+          return Math.SQRT2 * sensitivity / epsilon;
+        hint: "First the noise scale, then the spread of a Laplace distribution around its centre."
+        learned: "A count at epsilon=0.1 has RMSE 14.14 and at epsilon=1 RMSE 1.41; error is exactly proportional to sensitivity over epsilon."
+      - title: "The budget check that takes the maximum"
+        task: "remainingBudget should return totalEpsilon minus everything spent so far under basic composition. It currently subtracts only the largest single spend, so the budget never drains. Find and fix the bug."
+        fn: "remainingBudget(spent, totalEpsilon)"
+        example: [[[0.1, 0.2, 0.3], 1], 0.4]
+        more: [[[0.5, 0.5], 1], [[], 2]]
+        broken: |
+          return totalEpsilon - Math.max(...spent, 0);
+        solution: |
+          return totalEpsilon - spent.reduce((sum, e) => sum + e, 0);
+        hint: "Under basic composition, what does the second query cost on top of the first?"
+        learned: "Taking the maximum is the accounting fraud behind per-query epsilon reporting; spends add, and refreshes spend again."
+      - title: "Normalise allocation scores into shares"
+        task: "scores holds non-negative allocation scores, one per query. Return shares proportional to the scores, summing to one, or null when every score is zero."
+        fn: "allocationShares(scores)"
+        example: [[[1, 4]], [0.2, 0.8]]
+        more: [[[2, 2]], [[0, 0]]]
+        solution: |
+          const total = scores.reduce((sum, s) => sum + s, 0);
+          if (total === 0) return null;
+          return scores.map((s) => s / total);
+        hint: "Shares are scores divided by their total; an all-zero score vector has no proportional split."
+        learned: "Budget allocation is score-then-normalise: the design work is choosing scores from sensitivity and weight, the shares are arithmetic."

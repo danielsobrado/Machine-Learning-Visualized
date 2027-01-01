@@ -106,6 +106,7 @@ const animationRegistry = {
   'model-fairness': lazy(() => import('./model-fairness')),
   'uncertainty-estimation': lazy(() => import('./uncertainty-estimation')),
   'ml-security-robustness-track': lazy(() => import('./ml-security-robustness-track')),
+  'differential-privacy': lazy(() => import('./differential-privacy')),
 
   // Linear Algebra & Math
   'matrix-multiplication': lazy(() => import('./matrix-multiplication')),

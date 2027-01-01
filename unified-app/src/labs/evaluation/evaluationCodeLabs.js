@@ -2357,4 +2357,112 @@ return results;`,
     hints: ['The total weight of one query should equal its traffic weight.'],
     explanation: 'Raw pair counts let pair-rich news queries dominate silently; this weight makes the choice explicit and auditable.',
   },
+  {
+    id: 'dp-sensitivity-mean',
+    stepLabel: '82.1',
+    group: 'Differential privacy step',
+    title: 'Sensitivity of a clipped mean',
+    description: 'range is the width of the interval each value is clipped to and n is the group size. Return the replace-one sensitivity of the mean.',
+    concept: 'One record can move a clipped mean by at most the clip width spread over the group.',
+    objective: 'Divide the clip range by the group size.',
+    difficulty: 'warmup',
+    starterCode: `function meanSensitivity(range, n) {
+  // TODO: one record is not the whole group.
+  return range;
+}`,
+    solution: `function meanSensitivity(range, n) {
+  return range / n;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('n=200', meanSensitivity(100, 200), 0.5);
+check('small group', meanSensitivity(10, 4), 2.5);
+check('single record', meanSensitivity(100, 1), 100);
+return results;`,
+    hints: ['At n=1 the mean is the record itself.', 'Sensitivity falls as the group grows.'],
+    explanation: 'Mean of [0,100] at epsilon=1 has RMSE 7.07 at n=20 but 0.071 at n=2000; group size is the privacy subsidy.',
+  },
+  {
+    id: 'dp-laplace-scale',
+    stepLabel: '82.2',
+    group: 'Differential privacy step',
+    title: 'Laplace noise scale',
+    description: 'sensitivity is how much one record can move the query and epsilon is the privacy budget for this release. Return the Laplace scale b.',
+    concept: 'Noise scale is sensitivity priced in units of epsilon.',
+    objective: 'Divide sensitivity by epsilon.',
+    difficulty: 'warmup',
+    starterCode: `function laplaceScale(sensitivity, epsilon) {
+  // TODO: a bigger budget means less noise, not more.
+  return sensitivity * epsilon;
+}`,
+    solution: `function laplaceScale(sensitivity, epsilon) {
+  return sensitivity / epsilon;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('count eps 0.5', laplaceScale(1, 0.5), 2);
+check('mean eps 2', laplaceScale(0.5, 2), 0.25);
+check('count eps 1', laplaceScale(1, 1), 1);
+return results;`,
+    hints: ['Halving epsilon must double the noise.', 'Sensitivity in the numerator, budget in the denominator.'],
+    explanation: 'The density ratio between neighbours is then at most e^epsilon at every output, exactly.',
+  },
+  {
+    id: 'dp-basic-composition',
+    stepLabel: '82.3',
+    group: 'Differential privacy step',
+    title: 'Basic composition total',
+    description: 'epsilons holds the per-query privacy budgets already spent on one dataset. Return the total epsilon under basic composition.',
+    concept: 'Under basic composition budgets add; there are no refunds.',
+    objective: 'Sum the per-query epsilons.',
+    difficulty: 'warmup',
+    starterCode: `function basicComposition(epsilons) {
+  // TODO: the total is not the largest single spend.
+  return Math.max(...epsilons, 0);
+}`,
+    solution: `function basicComposition(epsilons) {
+  return epsilons.reduce((sum, e) => sum + e, 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('three queries', basicComposition([0.1, 0.2, 0.3]), 0.6);
+check('no queries', basicComposition([]), 0);
+check('hundred small', basicComposition(new Array(100).fill(0.1)), 10);
+return results;`,
+    hints: ['Every query spends, however small.', 'An empty spend totals zero.'],
+    explanation: 'Basic composition priced the 100-query Gaussian mechanism at epsilon 10 where RDP accounting read 0.85; the sum is valid but loose.',
+  },
+  {
+    id: 'dp-amplified-epsilon',
+    stepLabel: '82.4',
+    group: 'Differential privacy step',
+    title: 'Amplification by subsampling',
+    description: 'epsilon is the mechanism budget on the subsample and q is the Poisson sampling rate under add/remove neighbours. Return the amplified epsilon.',
+    concept: 'Deniability about being sampled shrinks the effective budget.',
+    objective: 'Apply the subsampling amplification formula.',
+    difficulty: 'core',
+    starterCode: `function amplifiedEpsilon(epsilon, q) {
+  // TODO: amplification is not a plain multiplication by q.
+  return epsilon * q;
+}`,
+    solution: `function amplifiedEpsilon(epsilon, q) {
+  return Math.log(1 + q * (Math.exp(epsilon) - 1));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('full sample', amplifiedEpsilon(1, 1), 1);
+check('empty sample', amplifiedEpsilon(1, 0), 0);
+check('one percent', amplifiedEpsilon(1, 0.01), Math.log(1 + 0.01 * (Math.E - 1)));
+return results;`,
+    hints: ['At q=1 the answer must be epsilon itself.', 'The exponential of epsilon is what gets discounted by q.'],
+    explanation: 'At q=0.01 an epsilon=1 mechanism reads 0.017; this deniability is the engine inside DP-SGD accounting.',
+  },
 ];

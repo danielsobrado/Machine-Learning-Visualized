@@ -38471,6 +38471,85 @@ CONCEPT_MAPS['regression-discontinuity-synthetic-control'] = makeTargetedConcept
   ],
 });
 
+CONCEPT_MAPS['differential-privacy'] = makeTargetedConceptMap('differential-privacy', {
+  short: 'Epsilon-DP bounds output-probability ratios between neighbouring datasets differing in one record. Neighbouring counts 72 vs 73 priced exactly: membership guessing 0.697 at epsilon=1, 0.524 at epsilon=0.1, 1.0 for the exact count.',
+  intuition: 'Epsilon is a budget of evidence about any one person, spent by every query and never refunded; sensitivity is the exchange rate between records and noise.',
+  formula: 'P[M(D) in S] <= e^epsilon P[M(D-prime) in S]; Laplace b = sensitivity/epsilon; Gaussian RDP rho(alpha) = alpha sens^2/(2 sigma^2)',
+  why: 'Releases, dashboards and trained models all leak through aggregates; DP is the worst-case bound that survives auxiliary information and adaptive querying, where rounding and name-dropping do not.',
+  trap: 'Rounding counts to 5 still leaks the target bit at success 0.600, name-dropping left 24.0% of records in homogeneous groups, and epsilon without delta, neighbour definition and accountant is a number without units.',
+  practice: 'Predict membership success at epsilon=0.1 and per-query RMSE when 100 queries share epsilon=1, before touching the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('differential-privacy', 'security-prereq', 'Membership inference is the attack', 'ml-security-robustness-track', {
+      short: 'ML security measures named attacks against a threat model; DP bounds every membership attacker at once, including ones not yet invented.',
+      intuition: 'Attack testing samples the adversary space; the DP bound covers it.',
+      trap: 'Treating a failed named attack as a privacy guarantee.',
+      practice: 'State which attacker the bound covers and which the test covered.',
+    }),
+    linkedSimpleNode('differential-privacy', 'distributions-prereq', 'Output distributions, not outputs', 'probability-distributions', {
+      short: 'The guarantee compares two whole output distributions between neighbours: total variation 0.393 at epsilon=1 on the count toy, 0.049 at epsilon=0.1.',
+      intuition: 'Privacy lives in how much the distribution can move, not in whether one answer looks noisy.',
+      trap: 'Judging privacy from a single released number.',
+      practice: 'Read the overlap of the neighbouring curves at two epsilons.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('differential-privacy', 'sensitivity-mechanism', 'Sensitivity sets the noise scale', {
+      short: 'Count sensitivity 1; mean of [0,100] values sensitivity 100/n, so epsilon=1 RMSE is 7.07 at n=20, 0.707 at n=200, 0.071 at n=2000. An unbounded sum has infinite sensitivity until contributions are clipped.',
+      intuition: 'Noise is priced by the most one record can move the answer; large groups make privacy cheap.',
+      formula: 'Laplace b = sensitivity/epsilon, sd = sqrt(2) b; Gaussian sigma from sensitivity, epsilon and delta',
+      trap: 'Adding noise sized by eye, or privatising a maximum or unbounded sum without clipping.',
+      practice: 'Compute sensitivity before choosing any noise scale.',
+    }),
+    simpleNode('differential-privacy', 'composition-mechanism', 'Composition drains the budget', {
+      short: 'One 100-query Gaussian mechanism at delta=1e-5 reads epsilon 10 under basic composition, 5.99 advanced, 0.85 under RDP accounting. Same mechanism, same delta; the proof changed, not the noise.',
+      intuition: 'Privacy losses partially cancel like a random walk; better accountants track the loss distribution instead of the worst case per query.',
+      formula: 'basic: sum epsilons; RDP: rho(alpha)=alpha sens^2/(2 sigma^2), epsilon=rho+ln(1/delta)/(alpha-1)',
+      trap: 'Restarting the budget per analyst, per refresh or per dashboard.',
+      practice: 'Name the accountant beside every epsilon you report.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('differential-privacy', 'amplification-intuition', 'Subsampling buys deniability', {
+      short: 'Poisson subsampling at rate q turns epsilon=1 into ln(1+q(e-1)): 0.159 at q=0.1, 0.017 at q=0.01. This is the engine inside DP-SGD lots and shuffle DP.',
+      intuition: 'The target probably was not even in the sample, and that uncertainty is privacy.',
+      trap: 'Claiming amplification for a deterministic pass over the data, or applying it outside the accountant.',
+      practice: 'Match the accountant to the sampling scheme actually used.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('differential-privacy', 'dpsgd-code', 'Clip, noise, account: DP-SGD', {
+      short: 'Per-example gradients clipped to C, Gaussian noise sd zC on the lot sum. Planted toy optimum C=2 (MSE 0.015, 38% clipped) between bias at C=0.1 (MSE 0.160) and noise at C=8 (MSE 0.037); simplified accounting epsilon 1.57 at 1000 steps, q=0.01, illustration only.',
+      intuition: 'Clipping bounds one record influence on the sum; the clip norm is a bias-variance dial, not a constant of nature.',
+      code: 'clipped = g * min(1, C/||g||); update = (sum clipped + N(0, (zC)^2)) / lot',
+      trap: 'Clipping the averaged gradient instead of per-example gradients, which bounds nothing per record.',
+      practice: 'Sweep C and watch bias and noise trade places.',
+    }),
+  ],
+  traps: [
+    simpleNode('differential-privacy', 'anonymisation-trap', 'Rounding and name-dropping leak', {
+      short: 'Differencing exact counts recovers the target bit with success 1.0; rounding to 5 still gives 0.600 and to 10 gives 0.550. Dropping names left 0.45% of records unique on quasi-identifiers and 24.0% in homogeneous groups.',
+      intuition: 'Aggregates are equations; enough of them solve for individuals.',
+      trap: 'Calling a release anonymous because identifiers were removed or values rounded.',
+      practice: 'Run the differencing attack mentally before any aggregate release.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('differential-privacy', 'federated-link', 'Clip-and-noise at client granularity', 'federated-learning', {
+      short: 'Federated DP clips client updates and noises the aggregate; the same sensitivity, composition and amplification arithmetic applies, with client drift added.',
+      intuition: 'One record becomes one client; the budget logic is unchanged.',
+      trap: 'Assuming federation alone is private: updates leak without noise and accounting.',
+      practice: 'State the unit of privacy: record, user or client.',
+    }),
+    linkedSimpleNode('differential-privacy', 'uncertainty-link', 'Chosen noise versus suffered uncertainty', 'uncertainty-estimation', {
+      short: 'DP noise is calibrated, known-distribution error added on purpose; its variance belongs in downstream intervals beside sampling uncertainty.',
+      intuition: 'A DP release without its noise scale is an estimate without a standard error.',
+      trap: 'Treating DP outputs as exact inputs to the next analysis.',
+      practice: 'Propagate the mechanism variance into every downstream claim.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }
