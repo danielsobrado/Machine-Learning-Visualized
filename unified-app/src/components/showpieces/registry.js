@@ -106,4 +106,5 @@ export const SHOWPIECE_SIMS = {
   'data-curation-synthetic-data': () => import('./sims/tailCollapse.js'),
   'differential-privacy': () => import('./sims/neighbourDistributions.js'),
   'taylor-series': () => import('./sims/polynomialHug.js'),
+  'complex-fourier': () => import('./sims/phasorSpectrum.js'),
 };

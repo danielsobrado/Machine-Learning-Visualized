@@ -58,6 +58,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['federated-learning'],
   ['differential-privacy'],
   ['taylor-series'],
+  ['complex-fourier'],
   ['hyperparameter-search'],
   ['spectral-clustering'],
   ['anomaly-detection'],

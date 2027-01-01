@@ -38624,6 +38624,85 @@ CONCEPT_MAPS['taylor-series'] = makeTargetedConceptMap('taylor-series', {
   ],
 });
 
+CONCEPT_MAPS['complex-fourier'] = makeTargetedConceptMap('complex-fourier', {
+  short: 'Multiplying by e^{i theta} rotates; the DFT is coordinates in the orthogonal roots-of-unity basis. N=16, 3-cycle cosine: bins 3 and 13 at 8 = N/2, rest below 1e-14, Parseval exact.',
+  intuition: 'A change of basis where the basis vectors spin: a matching tone stands still and piles into one bin, a tone between bins leaks into all of them.',
+  formula: 'X[k] = sum_n x[n] e^{-2 pi i k n / N}; x[n] = (1/N) sum_k X[k] e^{2 pi i k n / N}; sum |x|^2 = (1/N) sum |X|^2',
+  why: 'RoPE rotation, speech STFT/mel features, spectral methods and FFT convolution all spend this one basis change.',
+  trap: 'A peak at 30 Hz at fs=100 may be 70 Hz aliased (identical samples, difference 3.4e-14); energy in every bin may be one clean tone between bins, not noise.',
+  practice: 'Predict the alias of 130 Hz at fs=100 and the spectrum of a half-integer tone before touching the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('complex-fourier', 'basis-prereq', 'Coordinates in an orthogonal basis', 'change-of-basis', {
+      short: 'The DFT basis phasors e_k[n] = e^{2 pi i k n / N} are orthogonal: inner product N on the diagonal, 0 off it (measured largest off-diagonal 2.9e-14 at N=16). Coordinates are projections, exactly as in real change of basis, with complex entries.',
+      intuition: 'Frequency bins are axes; the DFT reads off coordinates along spinning axes.',
+      trap: 'Treating bins as independent measurements of separate signals rather than coordinates of one signal.',
+      practice: 'State why orthogonality makes the inverse DFT a rescaled conjugate transpose.',
+    }),
+    linkedSimpleNode('complex-fourier', 'rotation-prereq', 'Rotation as multiplication', 'rope', {
+      short: 'z = 3+4i has |z| = 5 and argument 53.1 degrees; multiplying by e^{i theta} rotates it at fixed length, 90 degrees landing on (-4, 3). RoPE applies this rotation to query/key pairs at position-dependent angles.',
+      intuition: 'Angles add under multiplication, so relative position becomes a phase difference.',
+      trap: 'Adding a phase where the geometry wants a rotation, or forgetting modulus scales too.',
+      practice: 'Rotate (3, 4) by 180 degrees in your head and state the result.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('complex-fourier', 'aliasing-mechanism', 'Aliasing folds above Nyquist', {
+      short: 'Sampling at fs represents only [0, fs/2]. 70 Hz at fs=100 folds to 30 Hz with identical samples (max difference 3.4e-14 over 32 samples); 130 Hz folds to 30 too. No post-hoc algorithm can separate them.',
+      intuition: 'The sampler cannot see how many extra turns the phasor made between samples.',
+      formula: 'alias = fold(f mod fs) into [0, fs/2]',
+      trap: 'Filtering after sampling to remove an alias that is already indistinguishable from signal.',
+      practice: 'Fold 170 Hz at fs=100 and state the apparent frequency.',
+    }),
+    simpleNode('complex-fourier', 'leakage-mechanism', 'Leakage and the window trade', {
+      short: 'Integer cycles land on one bin (peak 64 at N=64); 8.5 cycles leak: peak 40.7, 14.4% of energy outside the main lobe, far sidelobe -14.0 dB rectangular. Hann: sidelobe -30.9 dB, outside-main-lobe 2.0%, but adjacent ratio 0.5 and coherent gain 0.5.',
+      intuition: 'Windowing softens the chop at the frame edge and pays in main-lobe width.',
+      formula: 'Hann w[n] = 0.5 - 0.5 cos(2 pi n / N)',
+      trap: 'Comparing Hann amplitudes without rescaling by coherent gain, or windowing to fix aliasing.',
+      practice: 'Choose rect or Hann for two close tones, then for a quiet tone beside a loud one.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('complex-fourier', 'symmetry-intuition', 'Real signals mirror; DC and Nyquist are real', {
+      short: 'For real x, X[N-k] = X[k]* (measured mirror error 1.8e-14), so half the spectrum is redundant; bins 0 and N/2 are their own mirrors and forced real. Bin 13 of 16 at fs=100 is -18.75 Hz, not 81.25 Hz of new content.',
+      intuition: 'A real cosine is half a forward phasor plus half a backward one.',
+      trap: 'Reading the upper half of an rfft-style plot as high positive frequencies.',
+      practice: 'State the signed frequency of bin 29 in N=32 at fs=100.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('complex-fourier', 'convolution-code', 'Convolution theorem and padding', {
+      short: 'DFT(x (*) h) = DFT(x) DFT(h) for circular convolution, verified to 4.0e-15 on the planted example; delay-by-7 wraps the tail to the front circularly. Pad to len(x)+len(h)-1 for the linear result. FFT cost (N/2) log2 N vs DFT N^2: 5,120 vs 1,048,576 at N=1024.',
+      intuition: 'The basis that diagonalises convolution is the spinning phasors, as eigenvectors diagonalise a matrix.',
+      code: 'pad x and h to N >= len(x)+len(h)-1; y = idft(dft(x) * dft(h))',
+      trap: 'FFT-convolving at the original length and eating wrap-around in the first samples.',
+      practice: 'State the padded length for lengths 100 and 30.',
+    }),
+  ],
+  traps: [
+    simpleNode('complex-fourier', 'scaling-trap', 'Scaling conventions move the numbers', {
+      short: 'Forward DFT unscaled, inverse 1/N here: integer cosine peaks at N/2, Parseval carries the 1/N, Hann halves peak height. Other libraries split 1/sqrt(N) both ways. Same transform, different bookkeeping.',
+      intuition: 'Energy and amplitude claims are meaningless until the convention is stated.',
+      trap: 'Comparing peak heights across window or library conventions as if they were signal amplitudes.',
+      practice: 'State the peak of a unit integer cosine at N=64 under this convention, rect and Hann.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('complex-fourier', 'speech-link', 'STFT frames and mel features', 'speech-audio-models', {
+      short: 'Speech models window short frames (Hann, for the sidelobe reasons measured here), DFT each frame, and pool magnitudes into mel bands. Frame length trades time resolution against the main-lobe width priced on this page.',
+      intuition: 'A spectrogram is leakage management repeated every hop.',
+      trap: 'Longer frames for finer bins while smearing the events the model must locate in time.',
+      practice: 'State what doubling frame length does to bin spacing and time resolution.',
+    }),
+    linkedSimpleNode('complex-fourier', 'conv-link', 'Convolution and stride aliasing', 'conv2d', {
+      short: 'Conv2D cross-correlation is convolution with a flipped kernel; the DFT product identity is its large-kernel accelerator, and stride without anti-alias filtering folds high spatial frequencies exactly as 70 Hz folded to 30.',
+      intuition: 'Downsampling is sampling, in space as in time.',
+      trap: 'Striding a feature map with energy above the new Nyquist and reading the fold as texture.',
+      practice: 'State the spatial Nyquist after stride 2 and what must happen before it.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

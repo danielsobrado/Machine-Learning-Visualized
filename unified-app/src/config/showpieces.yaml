@@ -1684,3 +1684,14 @@ taylor-series:
     seed: 5
     aspect: 1.7
     seconds: 7
+complex-fourier:
+  title: Rotation is multiplication, frequency is a basis
+  caption: "Exact arithmetic from the lesson model, no sampling. Left, z = 3+4i (sky) multiplied by the turning unit phasor e^{iθ} (rose) travels its |z| = 5 circle as the gold arrow: rotation is multiplication, length unchanged. Right, DFT magnitude bars for a cosine in N=32 samples. At shipped settings, 3 cycles with a rectangular window: two mirror bars at bins 3 and 29, each exactly 16 = N/2, every other bin at floating-point residue. Push cycles to 3.5 and the tone falls between bins: energy leaks across the spectrum, far sidelobe only -13.9 dB down. Switch to Hann and the far sidelobe drops to -30.9 dB while the main lobe widens, adjacent bins at half the peak even for an integer tone. Frequency is a basis; leakage is what a tone the basis cannot hold looks like."
+  controls:
+    - { id: cycles, type: range, label: Tone cycles per window, min: 0, max: 10, step: 0.5, value: 3, digits: 1 }
+    - { id: window, type: choice, label: Window, value: rect, options: [{ id: rect, label: Rectangular }, { id: hann, label: Hann }] }
+    - { id: angle, type: range, label: Rotation angle (degrees), min: -180, max: 180, step: 5, value: 90, digits: 0 }
+  sim:
+    seed: 3
+    aspect: 1.7
+    seconds: 7

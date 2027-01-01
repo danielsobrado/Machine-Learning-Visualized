@@ -5204,4 +5204,112 @@ return results;`,
     hints: ['The second term of the series carries a factorial denominator.', 'For f=1, g=-2, H=2 the model at h=1 must read 0, the Rosenbrock Newton prediction.'],
     explanation: 'On Rosenbrock at the origin this model predicts f=0 at the Newton step while the true f is 100: exact local curvature, trusted too far.',
   },
+  {
+    id: 'complex-multiply',
+    stepLabel: '27.1',
+    group: 'Complex Fourier step',
+    title: 'Multiply complex numbers',
+    description: 'a and b are the real and imaginary parts of one complex number, c and d of another. Return their product as [real, imaginary].',
+    concept: 'Multiplication adds arguments and multiplies moduli; algebraically the i^2 = -1 term flips one sign.',
+    objective: 'Combine the four pairwise products with the right signs.',
+    difficulty: 'warmup',
+    starterCode: `function multiplyComplex(a, b, c, d) {
+  // TODO: the cross terms are missing, and one sign is wrong.
+  return [a * c, b * d];
+}`,
+    solution: `function multiplyComplex(a, b, c, d) {
+  return [a * c - b * d, a * d + b * c];
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual[0] - expected[0]) < 1e-12 && Math.abs(actual[1] - expected[1]) < 1e-12 });
+}
+check('rotate 3+4i by i', multiplyComplex(3, 4, 0, 1), [-4, 3]);
+check('z times conjugate', multiplyComplex(3, 4, 3, -4), [25, 0]);
+check('identity', multiplyComplex(2, -1, 1, 0), [2, -1]);
+return results;`,
+    hints: ['Multiplying (3, 4) by (0, 1) must rotate it to (-4, 3).', 'The product of a number with its conjugate is purely real.'],
+    explanation: 'This is rotation plus scaling in coordinates: the same operation RoPE applies to query/key pairs and the DFT applies with turning phasors.',
+  },
+  {
+    id: 'complex-modulus',
+    stepLabel: '27.2',
+    group: 'Complex Fourier step',
+    title: 'Modulus of a complex number',
+    description: 'a and b are the real and imaginary parts of a complex number. Return its modulus.',
+    concept: 'Modulus is distance from the origin, unchanged by rotation.',
+    objective: 'Return the length of the vector (a, b).',
+    difficulty: 'warmup',
+    starterCode: `function modulus(a, b) {
+  // TODO: lengths do not add like coordinates.
+  return Math.abs(a) + Math.abs(b);
+}`,
+    solution: `function modulus(a, b) {
+  return Math.hypot(a, b);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('3-4-5 triangle', modulus(3, 4), 5);
+check('unit phasor', modulus(0.6, 0.8), 1);
+check('zero', modulus(0, 0), 0);
+return results;`,
+    hints: ['For (3, 4) the answer is 5, not 7.', 'Think of the right triangle with legs |a| and |b|.'],
+    explanation: 'DFT bin magnitudes are moduli of complex bin values; Parseval sums their squares.',
+  },
+  {
+    id: 'dft-dc-bin',
+    stepLabel: '27.3',
+    group: 'Complex Fourier step',
+    title: 'DFT DC bin',
+    description: 'x is an array of real samples. Return the DC bin of its DFT.',
+    concept: 'At zero frequency the phasor never turns, so the DC bin is the plain sum, N times the mean.',
+    objective: 'Add every sample with the same sign.',
+    difficulty: 'warmup',
+    starterCode: `function dcBin(x) {
+  // TODO: every sample contributes, not just the first.
+  return x[0];
+}`,
+    solution: `function dcBin(x) {
+  return x.reduce((sum, v) => sum + v, 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('constant signal', dcBin([2, 2, 2, 2]), 8);
+check('zero-mean tone', dcBin([1, 0, -1, 0]), 0);
+check('single sample', dcBin([5]), 5);
+return results;`,
+    hints: ['A constant signal of 2s over 4 samples has DC bin 8.', 'Zero-mean signals have DC bin zero.'],
+    explanation: 'DC is the self-mirror bin: always real for real signals, and it prices the mean the other bins ignore.',
+  },
+  {
+    id: 'hann-weight',
+    stepLabel: '27.4',
+    group: 'Complex Fourier step',
+    title: 'Periodic Hann window weight',
+    description: 'n is a sample index and N is the frame length. Return the periodic Hann window weight at that index.',
+    concept: 'Hann tapers frame edges to zero to cut leakage sidelobes, at coherent gain 0.5.',
+    objective: 'Evaluate the raised cosine that is 0 at the edge and 1 at the centre.',
+    difficulty: 'core',
+    starterCode: `function hannWeight(n, N) {
+  // TODO: a rectangular window is what leaks.
+  return 1;
+}`,
+    solution: `function hannWeight(n, N) {
+  return 0.5 - 0.5 * Math.cos(2 * Math.PI * n / N);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('frame edge', hannWeight(0, 64), 0);
+check('frame centre', hannWeight(32, 64), 1);
+check('quarter frame', hannWeight(16, 64), 0.5);
+return results;`,
+    hints: ['The weight is 0 at n=0 and 1 at n=N/2.', 'It follows a cosine raised so its minimum touches zero.'],
+    explanation: 'Measured in the lesson: Hann cuts far sidelobes from -14.0 dB to -30.9 dB for a between-bins tone, and widens the main lobe in exchange.',
+  },
 ];

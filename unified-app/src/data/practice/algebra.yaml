@@ -1597,3 +1597,114 @@ taylor-series:
           return actualReduction / predictedReduction;
         hint: "A model that promised no reduction cannot be graded by a ratio; say so instead of inventing a number."
         learned: "Rho near 1 expands the trust region, rho negative shrinks it; the full Newton step on Rosenbrock graded -99, the delta=0.05 step 0.994."
+complex-fourier:
+  recall:
+    - ["What does multiplying by e^{i theta} do to a complex number?", "It rotates it by theta without changing its modulus, because e^{i theta} has unit length. Multiplying by r e^{i theta} also scales by r. Angles add under multiplication, which is why rotations compose by adding angles and RoPE relative position becomes a phase difference."]
+    - ["What are modulus, argument and conjugate, geometrically?", "Modulus is distance from the origin, argument is the angle from the real axis, and the conjugate mirrors across the real axis. For z = 3+4i: modulus 5, argument 53.1 degrees, conjugate 3-4i, and z times its conjugate is 25 = |z|^2, purely real."]
+    - ["Why is the DFT a change of basis, and why is it lossless?", "The phasor vectors e_k[n] = e^{2 pi i k n / N} are orthogonal: inner product N on the diagonal, exactly 0 off it (largest measured off-diagonal 2.9e-14 at N=16). Coordinates in an orthogonal basis are recoverable exactly; round-trip error 5.7e-15, Parseval exact."]
+    - ["Where does a real integer-cycle cosine land in the DFT?", "On two mirror bins at N/2 each, because a cosine is half a forward phasor plus half a backward one. N=16, 3 cycles: bins 3 and 13 read 8, every other bin below 1e-14. Conjugate symmetry X[N-k] = X[k]*; DC and Nyquist bins are forced real."]
+    - ["What frequency is bin k, including the upper half?", "k fs/N for k up to N/2, and (k-N) fs/N above it: the upper half is negative frequencies. At N=16, fs=100, bin 3 is 18.75 Hz, bin 8 is Nyquist 50 Hz, and bin 13 is -18.75 Hz, the mirror of bin 3."]
+    - ["Why can aliasing not be undone from the samples?", "A tone above Nyquist produces samples identical to its fold into [0, fs/2]: 70 Hz at fs=100 matches 30 Hz to 3.4e-14 over 32 samples, and 130 Hz folds to 30 too. The distinguishing information never entered the data, so only filtering before sampling prevents it."]
+    - ["What is spectral leakage and when is it worst?", "A tone completing non-integer cycles in the frame cannot be held by the integer-cycle basis, so energy smears across bins. Worst at half-integer cycles: 8.5 cycles at N=64 leaked 14.4% of energy outside the main lobe, sidelobes -14.0 dB rectangular. Exact arithmetic, not noise."]
+    - ["What does a Hann window trade, in numbers?", "Lower sidelobes for a wider main lobe and lower peak. Same 8.5-cycle tone: far sidelobe -30.9 dB instead of -14.0 dB, outside-main-lobe energy 2.0% instead of 14.4%; but an integer tone spreads to adjacent bins at 0.5 of peak and coherent gain 0.5 halves amplitudes until rescaled."]
+    - ["State the convolution theorem and its padding rule.", "DFT of a circular convolution is the pointwise product of DFTs (verified to 4.0e-15). Circular wraps indices modulo N, so zero-pad to len(x)+len(h)-1 for the linear result. FFT (N/2) log2 N vs DFT N^2: 5,120 vs 1,048,576 at N=1024."]
+  path:
+    - ask: 'A point z = 3+4i is multiplied by e^{i theta} with theta = 90 degrees. What happens to it?'
+      pick: 'It rotates a quarter turn to (-4, 3), same length 5'
+      not:
+        - ['It reflects across the diagonal to (4, 3), same length 5', 'Swapping coordinates is a reflection, not a rotation. Multiplying by i sends (a, b) to (-b, a): the sign flip on one coordinate is what makes it a turn rather than a mirror.']
+        - ['It scales up by the phasor length and stays at (3, 4)', 'The phasor e^{i theta} has unit modulus, so nothing scales. Only the argument changes, by exactly theta; length 5 before and after.']
+      why: 'Multiplication adds arguments and multiplies moduli. A unit phasor adds its angle and multiplies length by 1: rotation is multiplication.'
+    - ask: 'A clean single tone shows energy in every DFT bin, peak split between two neighbouring bins. What mechanism explains it?'
+      pick: 'The tone completes non-integer cycles in the frame, so it leaks'
+      not:
+        - ['The recording must contain broadband noise under the tone', 'One clean half-integer tone does this alone: at 8.5 cycles, N=64, 14.4% of its energy lies outside the main lobe. Leakage is deterministic, not noise.']
+        - ['The DFT length is too short to resolve any single tone', 'An integer-cycle tone at the same length lands on exactly one bin (peak 64 at N=64). Length sets bin spacing; the smear comes from cycles per frame, not length alone.']
+      why: 'The basis holds only integer cycles per frame. A tone between bins is described by many basis phasors at once, worst halfway between bins.'
+    - ask: 'A direct DFT at length N={N} costs N^2 complex multiplications. A radix-2 FFT costs (N/2) log2 N, with log2 N = {l}. By what factor is the FFT cheaper?'
+      with: { N: [1024, 16, 256], l: [10, 4, 8] }
+      answer: 2 * N / l
+      digits: 4
+      traps: { 'N / l': 'That prices the FFT at N log2 N multiplications, forgetting each butterfly count is N/2 per stage. The factor is twice that.', 'N^2 / l': 'That divides the DFT cost by the stage count only, as if the FFT were free per stage. The FFT still does (N/2) log2 N multiplications.' }
+      steps: ['DFT multiplications: {N}^2.', 'FFT multiplications: ({N}/2) x {l}.', 'Ratio = {N}^2 / (({N}/2) x {l}) = {= 2 * N / l}.']
+      why: 'At N=1024: 1,048,576 against 5,120 multiplications, factor 204.8. At N=16 the factor is only 8, which is why small transforms are not worth optimising.'
+    - ask: 'Sampled at fs=100 Hz, a spectrum shows one clean peak at 30 Hz and nothing else. A colleague reports a 30 Hz tone in the source. What is the sound diagnosis?'
+      pick: 'Unproven: 70 Hz or 130 Hz would give identical samples'
+      not:
+        - ['Proven: a single clean peak can only be the true frequency', 'Cleanliness proves nothing about aliasing. 70 Hz at fs=100 matches 30 Hz samples to 3.4e-14; the fold is exact, so the peak looks perfect either way.']
+        - ['Unproven: leakage from 30 Hz is hiding the true peak nearby', 'Leakage smears energy across bins; it does not move a peak to a wrong frequency. The ambiguity here is the fold modulo fs, not window smear.']
+      why: 'A peak is a claim modulo fs. Without an anti-alias filter before sampling, every frequency folding to 30 Hz is equally consistent with the data.'
+    - ask: 'You must detect a quiet tone 40 dB below a loud tone several bins away, in frames where tones land between bins. Which design is defensible?'
+      pick: 'Hann window, accepting the wider main lobe and rescaling amplitudes'
+      not:
+        - ['Rectangular window, keeping the narrowest main lobe and full peak', 'Rectangular sidelobes reach only -14.0 dB for a between-bins tone, so a tone 40 dB down several bins away drowns in the loud tone leakage floor.']
+        - ['Rectangular window with a much longer frame to sharpen the bins', 'Longer frames narrow bins but the rectangular sidelobe level for a between-bins tone stays near -13 dB; the quiet tone still sits under the leakage floor.']
+      why: 'Hann far sidelobes reach -30.9 dB in the measured toy and fall faster with distance, at the price of adjacent bins at 0.5 of peak and coherent gain 0.5 to rescale.'
+  build:
+    title: 'Spectral plan: alias check and window choice'
+    task: 'freq is a tone frequency in Hz, sampleRate is the sampling rate in Hz, and dynamicRangeDb is how far below the loudest tone a quiet tone must still be detected. Return an object with alias (the frequency the tone appears at in the samples, folded into the representable band), aliased (true exactly when freq is above the Nyquist limit), and window: the string hann when dynamicRangeDb is above 20, otherwise rect.'
+    fn: spectralPlan(freq, sampleRate, dynamicRangeDb)
+    example: [[70, 100, 40], { alias: 30, aliased: true, window: 'hann' }]
+    more: [[30, 100, 10], [130, 100, 25], [170, 100, 5]]
+    hints: ['First reduce the frequency into one sampling period, then reflect anything past the halfway point.', 'The window choice depends only on how deep below a loud tone you must see, not on the alias.']
+    solution: |
+      const folded = freq % sampleRate;
+      const alias = folded <= sampleRate / 2 ? folded : sampleRate - folded;
+      return {
+        alias,
+        aliased: freq > sampleRate / 2,
+        window: dynamicRangeDb > 20 ? 'hann' : 'rect',
+      };
+  drills:
+    warmups:
+      complex-multiply:
+        task: "a and b are the real and imaginary parts of one complex number, c and d of another. Return their product as a two-element array [real, imaginary]."
+        hint: "The imaginary unit squared is negative one; that sign lands in exactly one component."
+      complex-modulus:
+        task: "a and b are the real and imaginary parts of a complex number. Return its modulus, its distance from the origin."
+        hint: "For the point (3, 4) the answer is 5; think of the right triangle."
+      dft-dc-bin:
+        task: "x is an array of real samples. Return the DC bin of its DFT, the bin at zero frequency."
+        hint: "At zero frequency the phasor never turns, so every sample contributes with the same sign."
+      hann-weight:
+        task: "n is a sample index and N is the frame length. Return the periodic Hann window weight at that index."
+        hint: "The weight is zero at the frame edge and one at the centre; it follows a raised cosine."
+    steps:
+      - title: "Magnitude of one DFT bin"
+        task: "x is an array of real samples and k is a bin index. Return the magnitude of DFT bin k, correlating the samples with the phasor turning at k cycles per frame."
+        fn: "dftBinMagnitude(x, k)"
+        example: [[[1, 0, -1, 0], 1], 2]
+        more: [[[1, 1, 1, 1], 0], [[1, 0, 0, 0], 2]]
+        solution: |
+          const N = x.length;
+          let re = 0;
+          let im = 0;
+          for (let n = 0; n < N; n++) {
+            const angle = -2 * Math.PI * k * n / N;
+            re += x[n] * Math.cos(angle);
+            im += x[n] * Math.sin(angle);
+          }
+          return Math.hypot(re, im);
+        hint: "Accumulate real and imaginary parts separately, then combine them as a distance from the origin."
+        learned: "An integer-cycle unit cosine peaks at N/2 in its bin and the mirror bin; between bins the same computation spreads magnitude across every bin, which is leakage."
+      - title: "The rotation that was a reflection"
+        task: "rotate90(x, y) should rotate the point (x, y) by 90 degrees counterclockwise, the same as multiplying by i. It currently rotates clockwise instead. Find and fix the bug."
+        fn: "rotate90(x, y)"
+        example: [[3, 4], [-4, 3]]
+        more: [[1, 0], [0, 1]]
+        broken: |
+          return [y, -x];
+        solution: |
+          return [-y, x];
+        hint: "Track where (1, 0) must land under a counterclockwise quarter turn, and check the sign pattern against it."
+        learned: "Multiplying by i sends (a, b) to (-b, a). The clockwise version is multiplication by -i; sign errors here turn RoPE-style rotations the wrong way."
+      - title: "Signed frequency of a bin"
+        task: "k is a DFT bin index, N is the transform length, and sampleRate is in Hz. Return the signed frequency of the bin in Hz, treating the upper half of the bins as negative frequencies."
+        fn: "binFrequency(k, N, sampleRate)"
+        example: [[13, 16, 100], -18.75]
+        more: [[3, 16, 100], [8, 16, 100]]
+        solution: |
+          const cycles = k <= N / 2 ? k : k - N;
+          return cycles * sampleRate / N;
+        hint: "Bins past the halfway point count backwards from the transform length; the Nyquist bin itself stays positive."
+        learned: "Bin 13 of 16 at fs=100 is -18.75 Hz, the mirror of bin 3. Reading the upper half as high positive frequencies double-counts real signals."

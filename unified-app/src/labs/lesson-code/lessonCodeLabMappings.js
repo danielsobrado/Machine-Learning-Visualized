@@ -82,6 +82,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'svd': { source: 'linear', groups: ['Low-rank approximation', 'Pseudoinverse bridge', 'Eigenvalues'] },
   'qr-decomposition': { source: 'linear', groups: ['Orthonormal bases', 'QR bridge'] },
   'taylor-series': { source: 'linear', groups: ['Taylor approximation step'] },
+  'complex-fourier': { source: 'linear', groups: ['Complex Fourier step'] },
   'gradient-descent': [
     { source: 'nn', groups: ['Derivative basics'] },
     { source: 'nn', groups: ['Gradient descent least squares'] },

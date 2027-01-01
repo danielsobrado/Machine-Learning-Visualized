@@ -63,6 +63,7 @@ const EQUATION_OVERRIDES = {
   svd: 'A=U\\Sigma V^T,\\quad \\sigma_1\\ge\\sigma_2\\ge\\cdots\\ge0',
   'qr-decomposition': 'A=QR,\\quad Q^TQ=I,\\quad R\\;\\text{upper triangular}',
   'taylor-series': 'f(a+h)\\approx f(a)+f\\prime(a)h+\\frac{f\\prime\\prime(a)}{2}h^2,\\quad |R_n|\\le \\frac{M|h|^{n+1}}{(n+1)!}',
+  'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
   'train-validation-test-split': 'D=D_{train}\\cup D_{val}\\cup D_{test}',
   'cross-validation': '\\operatorname{CV}_k=\\frac{1}{k}\\sum_{i=1}^{k} score_i',
@@ -309,6 +310,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag degree and probe across the radius wall for log(1+x), then sweep the trust-region delta and the finite-difference h through their floors.',
     'Mistake to avoid: adding terms outside the radius, trusting a Newton step at full length because the model predicts the minimum, or shrinking finite-difference h past the roundoff floor.',
     'Check understanding by predicting whether degree 20 helps log(1+x) at x=2 about 0, and what recentring fixes it, before touching the sliders.',
+  ),
+  'complex-fourier': cardSet(
+    'Multiplying by e^{i theta} rotates; the DFT is coordinates in the orthogonal basis of phasors turning at integer cycles per window, lossless by Parseval and conjugate symmetry for real signals.',
+    'Think change of basis where the basis vectors spin: a tone matching a basis phasor stands still and piles into one bin, a tone between bins leaks into all of them.',
+    'N=16, 3-cycle cosine: bins 3 and 13 at 8 = N/2, rest below 1e-14, round-trip 5.7e-15. 70 Hz at fs=100 aliases to 30 Hz with identical samples (difference 3.4e-14). N=64, 8.5 cycles: sidelobe -14.0 dB rect vs -30.9 dB Hann, Hann adjacent ratio 0.5 on an integer tone. FFT at N=1024: 5,120 vs 1,048,576 multiplications.',
+    'Drag cycles from 3 to 3.5 and toggle Hann, then push the tone frequency past Nyquist and watch the alias fold back.',
+    'Mistake to avoid: reading a peak as the true frequency without asking what aliases onto it, calling leakage noise, or FFT-convolving without zero-padding and eating the wrap-around.',
+    'Check understanding by predicting the alias of 130 Hz at fs=100 and the bin pattern of a half-integer tone before touching the sliders.',
   ),
   'qr-decomposition': cardSet(
     'QR builds an orthonormal basis for the columns of A, but how orthonormal Q stays in floating point depends on the algorithm that built it.',

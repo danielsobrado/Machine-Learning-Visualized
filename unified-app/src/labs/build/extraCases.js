@@ -438,4 +438,21 @@ export const EXTRA_CASES = Object.freeze({
     [[0, 0, 4, 0.5], 0.5],
   ],
 
+  'complex-fourier--complex-multiply': [
+    [[1, 2, 3, 4], [-5, 10]],
+    [[0, 1, 0, 1], [-1, 0]],
+  ],
+  'complex-fourier--complex-modulus': [
+    [[6, 8], 10],
+    [[0, -3], 3],
+  ],
+  'complex-fourier--dft-dc-bin': [
+    [[[1, 2, 3]], 6],
+    [[[-1, 1, -1, 1]], 0],
+  ],
+  'complex-fourier--hann-weight': [
+    [[0, 32], 0],
+    [[16, 32], 1],
+  ],
+
 });

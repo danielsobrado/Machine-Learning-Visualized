@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'rect-vs-hann-window-vs-aliasing',
+    lessonIds: ['complex-fourier', 'speech-audio-models', 'conv2d'],
+    title: 'Rectangular vs Hann window vs aliasing: which spectral error are you paying?',
+    left: 'A rectangular window keeps the narrowest main lobe and full peak height (integer tone on one bin, peak N), but a tone between bins leaks hard: at 8.5 cycles, N=64, 14.4% of energy sits outside the main lobe and far sidelobes reach only -14.0 dB below the peak, drowning quiet neighbours',
+    right: 'A Hann window tapers the chop: far sidelobe falls to -30.9 dB and outside-main-lobe energy to 2.0%, but the main lobe widens (adjacent bins at 0.5 of peak even for an integer tone, a third of energy off-peak) and coherent gain 0.5 halves amplitudes until rescaled. Neither window touches aliasing: 70 Hz at fs=100 is 30 Hz in the samples, identical to 3.4e-14, and only filtering before sampling or stride prevents it',
+    leftSummary: 'Rectangular: sharpest frequency resolution, worst leakage floor.',
+    rightSummary: 'Hann: lower leakage floor, wider main lobe, rescale amplitudes; aliasing is a sampling error no window repairs.',
+    commonMistake: 'Calling leakage noise, windowing to fix an aliased peak, or comparing windowed amplitudes without the coherent-gain correction.',
+    diagnostic: 'Ask whether the tone completes integer cycles in the frame, how close the nearest loud tone is, and whether anything above Nyquist reached the sampler.',
+    glossaryTerms: [],
+  },
+  {
     id: 'linear-vs-quadratic-model-vs-trust-region',
     lessonIds: ['taylor-series', 'gradient-descent', 'second-order-optimization'],
     title: 'Linear model vs quadratic model vs trust region: how far do you trust the Taylor expansion?',
