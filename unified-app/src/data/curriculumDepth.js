@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'cloning-vs-aggregation-vs-offline',
+    lessonIds: ['imitation-learning', 'offline-rl', 'rl-foundations'],
+    title: 'Cloning vs aggregation vs offline RL: who corrects the learner, and where',
+    left: 'Behavioral cloning and offline RL both learn from fixed data: cloning copies expert actions on expert states, offline RL revalues actions in a logged dataset; neither can query what to do in states the data never reached',
+    right: 'DAgger spends expert queries on states the current learner actually visits and aggregates them, converting the state distribution itself instead of only fitting it better',
+    leftSummary: 'On the planted lane, epsilon 0.023 cloning costs 21.74 at T=50 with 15.5% off-support time, and 3,000 extra demonstration labels only reach 20.75. Offline RL faces the sibling failure: extrapolation error on unseen actions that the bootstrap max selects.',
+    rightSummary: 'Six DAgger rounds (3,000 queries, same label budget) cut exact cost to 2.17 and off-support time to 3.2%, because labels land where cost accumulates. The price is an expert on demand and rolling out a half-trained learner.',
+    commonMistake: 'Comparing DAgger against BC with fewer labels, or buying more demonstrations for a coverage failure: volume on the expert distribution does not repair error on the learner distribution.',
+    diagnostic: 'Ask which state distribution each label came from, what off-support time is in closed loop, and what one expert query buys at the states the learner reaches.',
+    glossaryTerms: [],
+  },
+  {
     id: 'pixel-vs-latent-target',
     lessonIds: ['masked-autoencoding', 'contrastive-learning', 'bert'],
     title: 'Pixel target vs latent/prototype target: what must the representation ignore',

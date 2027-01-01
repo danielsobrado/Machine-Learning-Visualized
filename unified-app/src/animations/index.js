@@ -154,6 +154,7 @@ const animationRegistry = {
   'active-learning': lazy(() => import('./active-learning')),
   'model-based-rl-mcts': lazy(() => import('./model-based-rl-mcts')),
   'offline-rl': lazy(() => import('./offline-rl')),
+  'imitation-learning': lazy(() => import('./imitation-learning')),
   'reward-modelling': lazy(() => import('./reward-modelling')),
   'logistic-regression': lazy(() => import('./logistic-regression')),
   'classification-metrics': lazy(() => import('./classification-metrics')),

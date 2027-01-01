@@ -1607,3 +1607,12 @@ masked-autoencoding:
     seed: 20270101
     aspect: 1.7
     seconds: 6
+imitation-learning:
+  title: A 2% error rate drifts out of the lane
+  caption: "The lesson model's planted lane gridworld (seeded trajectories of a planted error model, exact DP costs, not a trained policy network): expert holds the centre lane, behavioral cloning drifts off the demo support and wanders, and the DAgger learner recovers. At the shipped 6 rounds DAgger spends 3,000 expert queries and exact cost falls from 21.74 to 2.17 at T=50, while BC given the same labels as extra demonstrations reaches only 20.75; drag rounds to 0 for plain BC. Trajectory reveal is playback, not a model process."
+  controls:
+    - { id: daggerRounds, type: range, label: DAgger rounds, min: 0, max: 10, step: 1, value: 6, digits: 0 }
+  sim:
+    seed: 20270101
+    aspect: 1.7
+    seconds: 6

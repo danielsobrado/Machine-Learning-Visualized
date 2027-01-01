@@ -304,4 +304,20 @@ export const EXTRA_CASES = Object.freeze({
     [[[[1, 0], [1, 0]]], 1],
     [[[]], null],
   ],
+  'imitation-learning--imitation-bc-loss': [
+    [[[0.5, 0.5]], 0.6931471805599453],
+    [[[]], null],
+  ],
+  'imitation-learning--imitation-compound-scales': [
+    [[0.01, 100], { linear: 1, quadratic: 100 }],
+    [[0.05, 10], { linear: 0.5, quadratic: 5 }],
+  ],
+  'imitation-learning--imitation-occupancy-tv': [
+    [[[0.25, 0.75], [0.75, 0.25]], 0.5],
+    [[[1], [1]], 0],
+  ],
+  'imitation-learning--imitation-off-support': [
+    [[[0.2, 0.3, 0.5], [2]], 0.5],
+    [[[0.5, 0.5], [0, 1]], 0],
+  ],
 });

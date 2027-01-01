@@ -37995,6 +37995,85 @@ CONCEPT_MAPS['masked-autoencoding'] = makeTargetedConceptMap('masked-autoencodin
   ],
 });
 
+CONCEPT_MAPS['imitation-learning'] = makeTargetedConceptMap('imitation-learning', {
+  short: 'Exact planted lane gridworld: BC compounding error vs horizon, covariate shift as occupancy TV, DAgger aggregation priced in expert queries, causal confusion under intervention.',
+  intuition: 'Copy a driver who never leaves the centre lane; the first drift puts you where no demonstration ever showed you what to do.',
+  formula: 'BC cost O(epsilon T^2), DAgger cost O(epsilon T), epsilon = error under expert occupancy',
+  why: 'Demonstrations are the cheapest way to specify behaviour and the easiest to deploy wrong: the state distribution, not the model class, is what breaks.',
+  trap: 'Epsilon 0.023 on held-out demos, yet 68% of 50-step rollouts leave demo support and exact cost is 21.74 against an epsilon T scale of 1.16.',
+  practice: 'Predict cost per step at T=10 and T=100 before dragging the horizon slider.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('imitation-learning', 'rl-foundations-prereq', 'The MDP the clone is deployed into', 'rl-foundations', {
+      short: 'States, actions, policies and returns: imitation replaces the reward with an expert, but deployment is still a closed loop through the MDP.',
+      intuition: 'Remove the reward and the loop remains; your actions still choose your next states.',
+      trap: 'Treating cloning as offline classification with no feedback loop.',
+      practice: 'Name the occupancy distribution your policy induces before evaluating it.',
+    }),
+    linkedSimpleNode('imitation-learning', 'offline-rl-prereq', 'The dataset cannot correct you', 'offline-rl', {
+      short: 'Offline RL revalues logged actions and suffers extrapolation error on unseen ones; BC copies expert actions and suffers compounding error on unseen states.',
+      intuition: 'Same root cause, different symptom: fixed data, deployment distribution elsewhere.',
+      trap: 'Buying more of the same data for a coverage failure in either method.',
+      practice: 'Audit coverage per state before choosing cloning, offline RL or aggregation.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('imitation-learning', 'compounding-mechanism', 'One error buys many more', {
+      short: 'Cost per step grows 0.10 at T=10 to 0.65 at T=100 at epsilon 0.023; measured cost sits between epsilon T and epsilon T^2 at every horizon, ratio to epsilon T growing in T.',
+      intuition: 'Mistakes move you to states where your error rate is 0.67, not epsilon.',
+      formula: 'err(d) decays with aggregated labels n_d; unlabelled states are uniform guesses',
+      trap: 'Reading epsilon T^2 as a prediction; at T=50 it exceeds the maximum possible cost and is vacuous as a guarantee.',
+      practice: 'Report both scales and the measured cost; never quote the bound alone.',
+    }),
+    simpleNode('imitation-learning', 'dagger-mechanism', 'Label the states you visit', {
+      short: 'Six rounds, 3,000 expert queries: exact cost 21.74 to 2.17, off-support time 15.5% to 3.2%. Same labels as extra demonstrations: 20.75.',
+      intuition: 'Aggregation converts the state distribution; more demos only refine the old one.',
+      formula: 'D <- D union {(s, expert(s)) : s visited by current learner}',
+      trap: 'Comparing DAgger against BC with fewer labels instead of the same budget spent elsewhere.',
+      practice: 'Price every round in queries and check diminishing returns.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('imitation-learning', 'covariate-shift-intuition', 'Demo accuracy averages the wrong states', {
+      short: 'Mean TV between learner and expert occupancy is 0.155 at T=50 and 0.207 at T=100; held-out demo accuracy averages over expert occupancy and sees none of it.',
+      intuition: 'You are graded on the expert road and drive on your own.',
+      trap: 'Selecting checkpoints by demo loss while closed-loop cost climbs.',
+      practice: 'Measure off-support time in shadow deployment before shipping a clone.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('imitation-learning', 'confusion-code', 'The signal that copies the expert', {
+      short: 'Turn signal matches expert action 98% in demos: BC clones it at 0.02 error vs 0.10 for the state feature. Under intervention it matches 10% and error is 0.90.',
+      intuition: 'An effect of intention leaks the answer until the intervention removes the leak.',
+      code: 'demo error signal 0.02 < state 0.10; shifted signal 0.90 > state 0.10',
+      trap: 'Expecting DAgger to fix a confound that aggregation data still contains.',
+      practice: 'Ablate or randomise suspect features; watch deployment error, not demo loss.',
+    }),
+  ],
+  traps: [
+    simpleNode('imitation-learning', 'more-demos-trap', 'More demonstrations, same support', {
+      short: '3,000 extra labels at the expert state move cost 21.74 to 20.75; the same budget aggregated on learner states reaches 2.17.',
+      intuition: 'Volume refines where the expert goes; cost accumulates where the learner goes.',
+      trap: 'Scaling demo collection when the binding constraint is coverage or expert access.',
+      practice: 'Spend the next label where closed-loop cost is generated.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('imitation-learning', 'reward-link', 'Learn the objective instead', 'reward-modelling', {
+      short: 'Reward modelling learns a proxy objective from preferences and optimises it with RL, trading cloning coverage problems for proxy overoptimization.',
+      intuition: 'Copy actions, or learn what actions are for; each has its own failure mode.',
+      trap: 'Assuming either route removes the need for closed-loop evaluation.',
+      practice: 'Compare compounding error against proxy overoptimization at your horizon.',
+    }),
+    linkedSimpleNode('imitation-learning', 'offline-link', 'No expert on demand', 'offline-rl', {
+      short: 'When nobody can label learner-visited states, offline RL on logged rewards or support-constrained deployment replaces aggregation.',
+      intuition: 'DAgger price is expert access; refuse it and another assumption pays.',
+      trap: 'Deploying unconstrained BC because queries were inconvenient.',
+      practice: 'State which assumption replaces expert access in your design.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

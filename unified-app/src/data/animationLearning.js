@@ -176,6 +176,7 @@ const EQUATION_OVERRIDES = {
   'learning-to-rank': '\\lambda_{ij}=-\\sigma(-(s_i-s_j))\\,|\\Delta\\text{NDCG}_{ij}|,\\quad \\text{IPS: } \\mathbb{E}[\\text{click}/\\theta(p)]=\\text{attractiveness}',
   'quantization-aware-training': 's=\\text{clip}/(2^{b-1}-1),\\quad \\hat{w}=s\\,\\mathrm{clamp}(\\mathrm{round}(w/s)),\\quad \\partial\\mathcal{L}/\\partial w=\\partial\\mathcal{L}/\\partial\\hat{w}\\;\\mathbf{1}[|w|\\le\\text{clip}]',
   'data-curation-synthetic-data': 'J=|A\\cap B|/|A\\cup B|,\\quad P(\\text{MinHash agree})=J,\\quad \\text{score}=c+(1-c)\\,\\text{skill},\\quad D_{\\text{eff}}=\\sum_e \\rho^e',
+  'imitation-learning': '\\text{BC cost}=O(\\epsilon T^2),\\quad \\text{DAgger cost}=O(\\epsilon T),\\quad \\epsilon=\\mathbb{E}_{s\\sim\\pi^*}[\\mathbf{1}\\{\\hat\\pi(s)\\ne\\pi^*(s)\\}]',
   'masked-autoencoding': '\\mathcal{L}_{\\mathrm{MAE}}=\\frac{1}{|M|}\\sum_{i\\in M}\\|\\hat{x}_i-x_i\\|^2,\\quad p_{\\mathrm{teacher}}=\\mathrm{softmax}\\left(\\frac{z-c}{\\tau}\\right)',
   'detection-segmentation': '\\mathrm{IoU}=|A\\cap B|/|A\\cup B|,\\quad \\mathrm{PQ}=\\mathrm{SQ}\\cdot\\mathrm{RQ},\\quad \\mathrm{RQ}=\\frac{TP}{TP+0.5FP+0.5FN}',
   '3d-vision-geometry': 'u=c_x+fX/Z,\\quad d=fB/Z,\\quad Z=fB/d,\\quad |\\Delta Z|\\approx Z^2|\\Delta d|/(fB)',
@@ -469,6 +470,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag real data mixed back in from 0% to 20% and watch extinct categories return, then sweep the quality filter and price junk share against tail retention.',
     'Mistake to avoid: reporting token count, filter purity or a decontaminated score without the duplicate share, tail retention and residual overlap behind it.',
     'Check understanding by predicting contamination inflation for a weaker model, and why pure resampling collapses far slower than sharpened recursion.',
+  ),
+  'imitation-learning': cardSet(
+    'Behavioral cloning trains on expert occupancy and deploys on learner occupancy; that covariate shift turns a small per-step error into horizon-compounding cost.',
+    'Think of copying a driver who never leaves the centre lane: the first drift puts you somewhere the demonstrations never showed, and every later decision is improvised.',
+    'Epsilon 0.023 under the expert distribution compounds to exact cost 21.74 at T=50 (epsilon T scale 1.16, off-support 15.5% of steps); DAgger with 3,000 expert queries cuts cost to 2.17, while the same labels as extra demonstrations reach only 20.75; a causal-confusion signal clones at 0.02 demo error and fails at 0.90 under intervention.',
+    'Drag horizon and error floor to watch cost per step grow, then add DAgger rounds and price each round in expert queries against the paired BC control.',
+    'Mistake to avoid: selecting a cloned policy by held-out demonstration accuracy, or buying more demonstrations to fix a coverage failure the demonstrations cannot reach.',
+    'Check understanding by predicting whether doubling demonstrations or one DAgger round helps more at T=100, and which feature a brake-light leak would make BC prefer.',
   ),
   'masked-autoencoding': cardSet(
     'Masking ratio decides whether reconstruction rewards copying neighbours or learning shape; the probe, not the loss, tells you which happened.',

@@ -440,6 +440,7 @@ export const categories = [
       { id: 'rl-exploration', name: 'Exploration vs Exploitation', icon: Shuffle, description: 'The exploration-exploitation tradeoff' },
       { id: 'model-based-rl-mcts', name: 'Model-Based RL / MCTS: Planning Amplifies the Model', icon: GitBranch, description: 'Dyna-Q, learned-model regret and UCT search priced against exact optimum on a cliff grid: error compounding, exploration constant scale, rollout bias and phantom-shortcut exploitation' },
       { id: 'offline-rl', name: 'Offline RL: The Dataset Cannot Correct You', icon: Brain, description: 'Fixed-dataset RL priced against exact optimum: extrapolation error on unseen actions, naive fitted Q vs CQL-style penalty vs behaviour constraint vs cloning, stitching and coverage gaps' },
+      { id: 'imitation-learning', name: 'Imitation Learning: Small Errors, New Roads', icon: Brain, description: 'Exact planted lane gridworld: behavioral cloning epsilon 0.023 compounds to cost 21.74 at T=50, covariate shift measured as occupancy TV, DAgger 3,000 queries cuts cost to 2.17 while same labels as demos reach only 20.75, causal confusion signal 0.02 demo error to 0.90 shifted' },
       { id: 'policy-gradients', name: 'Policy Gradients', icon: TrendingUp, description: 'Improve action probabilities using returns and log-probability gradients' },
       { id: 'actor-critic', name: 'Actor-Critic', icon: Users, description: 'Pair a policy actor with a value critic for lower-variance updates' },
       { id: 'ppo-clipped-policy-gradient', name: 'PPO: Clipped Policy Gradient', icon: ShieldCheck, description: 'Stabilize policy-gradient updates with probability ratios, clipping, KL checks, and minibatch diagnostics' },
@@ -2637,6 +2638,19 @@ const CURRICULUM_OVERRIDES = {
     ],
     commonMisconception: 'A bigger dataset fixes offline RL is false when coverage does not change: ten times more of the same behaviour still contains zero of the unseen action, and naive fitted Q still leaps off the cliff.',
   },
+  'imitation-learning': {
+    difficulty: 'advanced',
+    estimatedMinutes: 22,
+    prerequisites: ['rl-foundations', 'offline-rl'],
+    learningObjectives: [
+      'Explain covariate shift: BC trains on expert occupancy, deploys on learner occupancy',
+      'Price compounding error against epsilon T and epsilon T^2 scales as horizon grows',
+      'Measure occupancy divergence and off-support time instead of trusting demo accuracy',
+      'Design DAgger aggregation and price it in expert queries against a same-budget BC control',
+      'Diagnose causal confusion from effect-of-intention features and fix it interventionally',
+    ],
+    commonMisconception: 'High held-out demonstration accuracy means safe deployment is false: epsilon 0.023 under the expert distribution still leaves demo support in 68% of 50-step rollouts and costs 21.74 against an epsilon T scale of 1.16, because errors move the learner where its error is 0.67.',
+  },
   'policy-gradients': {
     difficulty: 'intermediate',
     estimatedMinutes: 20,
@@ -2831,7 +2845,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
   ],
   'rl-loop': [
     'rl-foundations', 'mdp-formalism', 'value-iteration', 'policy-iteration',
-    'q-learning', 'rl-exploration', 'model-based-rl-mcts', 'offline-rl', 'policy-gradients', 'actor-critic',
+    'q-learning', 'rl-exploration', 'model-based-rl-mcts', 'offline-rl', 'imitation-learning', 'policy-gradients', 'actor-critic',
     'ppo-clipped-policy-gradient', 'reward-modelling', 'reward-shaping', 'grpo-reasoning',
     'dapo-reasoning-rl', 'reasoning-rlvr-grpo',
   ],

@@ -2759,4 +2759,114 @@ return results;`,
     hints: ['Higher disagreement must lower the score the policy chases.'],
     explanation: 'In the lesson this rescued true reward at fixed pressure mostly by spending less KL; shared bias survives it.',
   },
+  {
+    id: 'imitation-bc-loss',
+    stepLabel: '93.1',
+    group: 'Imitation learning step',
+    title: 'Behavioral cloning loss',
+    description: 'probs holds the probability the learner assigned to the expert action on each demonstration. Return mean negative log probability, or null for an empty batch.',
+    concept: 'BC is supervised classification on expert states; the loss says nothing about learner-visited states.',
+    objective: 'Compute mean negative log likelihood with the empty case honest.',
+    difficulty: 'warmup',
+    starterCode: `function bcLoss(probs) {
+  // TODO: surprise per example, averaged; empty batch has no loss.
+  return probs.reduce((sum, p) => sum + p, 0) / probs.length;
+}`,
+    solution: `function bcLoss(probs) {
+  if (probs.length === 0) return null;
+  return probs.reduce((sum, p) => sum - Math.log(p), 0) / probs.length;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: expected === null ? actual === null : Math.abs(actual - expected) < 1e-9 });
+}
+check('confident and right', bcLoss([1, 1]), 0);
+check('uniform over three actions', bcLoss([1 / 3, 1 / 3]), Math.log(3));
+check('empty batch', bcLoss([]), null);
+return results;`,
+    hints: ['Each example contributes the negative log of the probability given to the expert action.'],
+    explanation: 'A signal-cloning learner reaches lower BC loss than the state feature (error 0.02 vs 0.10) precisely because the leaked feature predicts the label; the loss cannot tell cause from effect.',
+  },
+  {
+    id: 'imitation-compound-scales',
+    stepLabel: '93.2',
+    group: 'Imitation learning step',
+    title: 'Linear vs quadratic compounding scales',
+    description: 'epsilon is error under the expert distribution and horizon the number of steps. Return an object with linear and quadratic compounding cost scales.',
+    concept: 'Interactive aggregation scales like epsilon T; plain cloning like epsilon T squared.',
+    objective: 'Return both scales without swapping them.',
+    difficulty: 'warmup',
+    starterCode: `function compoundScales(epsilon, horizon) {
+  // TODO: which scale belongs to cloning, and which to aggregation?
+  return { linear: epsilon * horizon * horizon, quadratic: epsilon * horizon };
+}`,
+    solution: `function compoundScales(epsilon, horizon) {
+  return { linear: epsilon * horizon, quadratic: epsilon * horizon * horizon };
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual.linear - expected.linear) < 1e-9 && Math.abs(actual.quadratic - expected.quadratic) < 1e-9 });
+}
+check('toy settings', compoundScales(0.02, 50), { linear: 1, quadratic: 50 });
+check('single step', compoundScales(0.1, 1), { linear: 0.1, quadratic: 0.1 });
+check('no error', compoundScales(0, 100), { linear: 0, quadratic: 0 });
+return results;`,
+    hints: ['The quadratic scale counts pairs of steps an early error can spoil.'],
+    explanation: 'At epsilon 0.023 and T=50 the scales are 1.16 and 58, with measured BC cost 21.74 between them; the quadratic scale is a warning, not a prediction.',
+  },
+  {
+    id: 'imitation-occupancy-tv',
+    stepLabel: '93.3',
+    group: 'Imitation learning step',
+    title: 'Occupancy total-variation distance',
+    description: 'learner and expert are occupancy distributions over the same states. Return their total-variation distance.',
+    concept: 'TV between occupancies bounds how much bounded per-step cost can differ between training and deployment distributions.',
+    objective: 'Compute half the L1 distance between distributions.',
+    difficulty: 'warmup',
+    starterCode: `function occupancyTv(learner, expert) {
+  // TODO: absolute differences need the factor that makes this a distance.
+  return learner.reduce((sum, p, i) => sum + Math.abs(p - expert[i]), 0);
+}`,
+    solution: `function occupancyTv(learner, expert) {
+  return 0.5 * learner.reduce((sum, p, i) => sum + Math.abs(p - expert[i]), 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('identical occupancy', occupancyTv([0.5, 0.5], [0.5, 0.5]), 0);
+check('disjoint occupancy', occupancyTv([1, 0], [0, 1]), 1);
+check('toy-like shift', occupancyTv([0.845, 0.155], [1, 0]), 0.155);
+return results;`,
+    hints: ['Without the half, disjoint distributions would score two instead of one.'],
+    explanation: 'Expert occupancy on the toy is a point mass, so mean TV equals off-support time: 0.155 at T=50, growing to 0.207 at T=100.',
+  },
+  {
+    id: 'imitation-off-support',
+    stepLabel: '93.4',
+    group: 'Imitation learning step',
+    title: 'Off-support occupancy mass',
+    description: 'occupancy holds probability mass per state index and support lists demonstrated state indices. Return the mass outside the support.',
+    concept: 'Off-support time is where demo accuracy stops applying and compounding starts.',
+    objective: 'Sum occupancy mass outside the support set.',
+    difficulty: 'warmup',
+    starterCode: `function offSupport(occupancy, support) {
+  // TODO: mass inside the support is the complement, not the answer.
+  return support.reduce((sum, i) => sum + occupancy[i], 0);
+}`,
+    solution: `function offSupport(occupancy, support) {
+  const inside = new Set(support);
+  return occupancy.reduce((sum, p, i) => (inside.has(i) ? sum : sum + p), 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('all on support', offSupport([1, 0, 0], [0]), 0);
+check('toy centre lane', offSupport([0.077, 0.845, 0.078], [1]), 0.155);
+check('empty support', offSupport([0.5, 0.5], []), 1);
+return results;`,
+    hints: ['Add mass whose index is not demonstrated; demonstrated mass is what you subtract from one.'],
+    explanation: 'BC spends 15.5% of steps off-support at T=50 on the toy; DAgger aggregation cuts that to 3.2% by labelling exactly those states.',
+  },
 ];
