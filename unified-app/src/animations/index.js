@@ -123,6 +123,7 @@ const animationRegistry = {
   'eigenvalue': lazy(() => import('./eigenvalue')),
   'svd': lazy(() => import('./svd')),
   'qr-decomposition': lazy(() => import('./qr-decomposition')),
+  'taylor-series': lazy(() => import('./taylor-series')),
   'linear-regression': lazy(() => import('./linear-regression')),
   'gradient-descent': lazy(() => import('./gradient-descent')),
   'optimization': lazy(() => import('./optimization')),

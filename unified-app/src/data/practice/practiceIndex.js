@@ -5,7 +5,7 @@ export const PRACTICE_FILES = Object.freeze({
     lessons: [
       'matrix-multiplication', 'matrix-decompositions', 'fundamental-subspaces', 'least-squares-projection',
       'pseudoinverse', 'change-of-basis', 'condition-number', 'determinant-volume', 'projection-matrices',
-      'low-rank-approximation', 'pca', 'eigenvalue', 'svd', 'qr-decomposition',
+      'low-rank-approximation', 'pca', 'eigenvalue', 'svd', 'qr-decomposition', 'taylor-series',
     ],
   },
   attention: {

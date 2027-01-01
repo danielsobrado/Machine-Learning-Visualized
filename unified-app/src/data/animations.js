@@ -333,6 +333,7 @@ export const categories = [
       { id: 'eigenvalue', name: 'Eigenvalues', icon: Sigma, description: 'Matrix eigendecomposition' },
       { id: 'svd', name: 'SVD: Optimal, Not Unique', icon: ArrowRightLeft, description: 'Eckart-Young norms, sign and degeneracy, centering, randomized sketches, noise floor' },
       { id: 'qr-decomposition', name: 'QR Decomposition: Orthogonality Is Earned', icon: Boxes, description: 'Gram-Schmidt stability variants, Householder sign, pivoting, Kahan rank trap, least squares vs normal equations' },
+      { id: 'taylor-series', name: 'Taylor Series: Locally, Every Smooth Function Is a Polynomial', icon: Sigma, description: 'Exact exp/sin/log polynomials with Lagrange remainder bounds checked against true error, radius of convergence and divergence outside it (log degree-12 error 6.4e-6 at x=0.5 vs 221 at x=2), gradient/Hessian quadratic model with trust-region rho 0.994 to -99 on Rosenbrock, finite-difference U-curve floors' },
       { id: 'gradient-descent', name: 'Gradient Descent: Conditioning Sets the Budget', icon: TrendingUp, description: 'Stability limit 2/L, condition number, momentum square root, SGD noise floor' },
       { id: 'optimization', name: 'Optimization: Geometry Before Updates', icon: Target, description: 'Convexity, saddle odds and escape, Newton cost and failure modes, KKT constraints and penalty pricing' },
       { id: 'second-order-optimization', name: 'Second-Order Optimization: Rescale the Valley', icon: Target, description: 'Exact rotated quadratic, saddle and small-net toys: Newton in one step vs GD 376 steps to tolerance, diagonal preconditioning blind at 45 degrees, Adam fast then orbiting, damping as trust region, Gauss-Newton/Fisher residual term, KFAC/Shampoo Kronecker pricing' },
@@ -509,6 +510,7 @@ export const curriculumTracks = [
       'eigenvalue',
       'svd',
       'qr-decomposition',
+      'taylor-series',
       'probability-distributions',
       'conditional-probability',
       'bayes-rule-ml',
@@ -818,6 +820,19 @@ const CURRICULUM_OVERRIDES = {
       'Convert mean loss to perplexity and state which reduction (sum, token-mean, sequence-mean) a reported number used',
     ],
     commonMisconception: 'A model reporting 0.74 where the clean rate is 0.90 is not under-confident if 20% of its training labels were flipped: 0.74 is the exact optimum against those labels.',
+  },
+  'taylor-series': {
+    difficulty: 'beginner',
+    estimatedMinutes: 22,
+    prerequisites: ['qr-decomposition'],
+    learningObjectives: [
+      'Build a Taylor polynomial term by term and state what each degree matches at the centre',
+      'Bound the error with the Lagrange remainder before trusting an approximation, and say when the bound is valid but useless',
+      'Predict convergence or divergence from the radius set by the nearest singularity, and repair divergence by recentring',
+      'Read gradient descent as the linear Taylor model and Newton as the quadratic model, grading steps by trust-region rho',
+      'Choose a finite-difference step from the truncation-roundoff U-curve instead of making h as small as possible',
+    ],
+    commonMisconception: 'More terms always means more accuracy: log(1+x) about 0 at x=2 has error 0.90 at degree 1 and 221 at degree 12, because x=2 is outside the radius 1; and a full Newton step whose model predicts f=0 landed at f=100 on Rosenbrock, rho=-99.',
   },
   'gradient-descent': {
     difficulty: 'beginner',
@@ -2958,7 +2973,7 @@ const VISUAL_SIGNATURE_GROUPS = Object.freeze({
     'spearman-correlation',
   ],
   optimization: [
-    'gradient-descent', 'optimization', 'second-order-optimization', 'optimizers', 'gradient-problems',
+    'taylor-series', 'gradient-descent', 'optimization', 'second-order-optimization', 'optimizers', 'gradient-problems',
     'llm-training-objectives', 'fine-tuning', 'meta-learning', 'feature-scaling-preprocessing',
   ],
 });

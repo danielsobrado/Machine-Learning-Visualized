@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'linear-vs-quadratic-model-vs-trust-region',
+    lessonIds: ['taylor-series', 'gradient-descent', 'second-order-optimization'],
+    title: 'Linear model vs quadratic model vs trust region: how far do you trust the Taylor expansion?',
+    left: 'The linear Taylor model (gradient descent) is wrong by O(h^2) and the quadratic model (Newton) by O(h^3): halving h divided measured errors by 4.29 and 8.43 for exp at h=0.4. But order is not distance: the full Newton step on Rosenbrock at (0,0) predicted f=0 and landed at f=100, rho=-99, because the valley bends inside the step',
+    right: 'Trust regions keep the quadratic model and cap its jurisdiction: minimise inside ||s|| <= delta, grade by rho = actual/predicted reduction. Measured rho 0.994 at delta=0.05, 0.947 at 0.1, 0.107 at 0.25, -7.33 at 0.5; damping lambda is the price of the radius, falling 38 to 0 as delta grows to the Newton step',
+    leftSummary: 'Higher order buys a smaller error constant per step length, not permission to step arbitrarily far.',
+    rightSummary: 'Expand delta only when rho is near 1; shrink it when rho is small or negative, whatever the model promised.',
+    commonMistake: 'Taking the full Newton step because the quadratic model predicts the minimum, or adding Taylor terms outside the radius of convergence.',
+    diagnostic: 'Ask how far the step travels from where the model was built, what the remainder bound or rho says there, and whether the Hessian is even positive definite.',
+    glossaryTerms: [],
+  },
+  {
     id: 'dp-bound-vs-attack-testing-vs-anonymisation',
     lessonIds: ['differential-privacy', 'ml-security-robustness-track', 'federated-learning'],
     title: 'Worst-case bound vs attack testing vs anonymisation: what privacy claim survives?',

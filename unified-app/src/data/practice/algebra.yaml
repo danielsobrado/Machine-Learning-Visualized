@@ -1488,3 +1488,112 @@ qr-decomposition:
           return worst;
         hint: "Entry (i, j) of QᵀQ is the dot product of column i and column j."
         learned: "Run this on your own Gram-Schmidt with nearly equal columns and watch the error grow."
+taylor-series:
+  recall:
+    - ["What does a degree-n Taylor polynomial match at its centre?", "The function value and its first n derivatives at the centre: degree 1 matches value and slope, degree 2 also curvature. Nothing in the coefficients knows the function far from the centre, which is why agreement is local."]
+    - ["What does the Lagrange remainder bound, and what does it not tell you?", "It bounds error by M|x-a|^(n+1)/(n+1)!, M the largest next derivative on the interval. A guarantee, not an estimate: sin at 1.5 degree 5 bound 0.0158 vs error 0.00329; 1/(1-x) at x=0.5 bound 2 at every degree."]
+    - ["What sets the radius of convergence?", "The distance from the centre to the nearest singularity, even a complex one. log(1+x) and 1/(1-x) about 0 have radius 1; exp and sin are entire with infinite radius. Recentring moves the radius: log about a=3 has radius 4."]
+    - ["Why does adding terms diverge outside the radius?", "The terms themselves grow instead of shrinking, so each added term moves the partial sum further away. log(1+x) about 0 at x=2: error 0.90 at degree 1, 221 at degree 12, although log(3) is perfectly well defined."]
+    - ["How do gradient descent and Newton read as Taylor models?", "Gradient descent keeps the linear term f + g^T s, whose error is O(||s||^2); Newton keeps the quadratic term (1/2)s^T H s, error O(||s||^3), and minimises the model at s = -H^-1 g. Halving h divided measured errors by 4.29 (linear) and 8.43 (quadratic) for exp at h=0.4."]
+    - ["What is rho in a trust-region method?", "Actual reduction divided by predicted reduction. Near 1 the quadratic model told the truth and delta can grow; small or negative means shrink delta. On Rosenbrock at (0,0) rho was 0.994 at delta=0.05 and -99 for the full Newton step, which predicted f=0 and landed at f=100."]
+    - ["Why is damping (H + lambda I) the same idea as a trust region?", "Lambda is the price of the radius: solving (H + lambda I)s = -g with lambda chosen so ||s|| = delta gives the trust-region step. Measured lambda fell from 38 at delta=0.05 to 0 once the Newton step fit inside the ball."]
+    - ["Why does a smaller finite-difference h eventually make the derivative worse?", "Truncation error O(h) or O(h^2) falls with h but roundoff O(eps/h) rises, because subtracting nearly equal numbers discards digits. Forward difference floored at 6.6e-9 near h=1e-8, central at 3.3e-11 near h=3.2e-6, for exp at x=1."]
+    - ["What breaks when the Hessian is indefinite?", "The quadratic model has a saddle instead of a minimum, so its stationary point -H^-1 g carries no descent guarantee. It can still work when the step is short (rho 0.992 at Rosenbrock (-0.5,0.5), eigenvalues -54.9 and 356.9), which makes the failure intermittent; damping or eigenvalue flipping restores the guarantee."]
+  path:
+    - ask: A degree-2 Taylor polynomial is built about a centre a. What exactly does it match?
+      pick: 'Value, slope and curvature of f at the centre a'
+      not:
+        - ['Value, slope and curvature of f at the probe point', 'The coefficients come from derivatives at the centre only; matching at the probe would require knowing the answer there. Agreement decays with distance from a.']
+        - ['The best quadratic fit to f over the whole interval', 'That is least-squares approximation over a range. Taylor matching is pointwise at the centre, which is why it hugs near a and can be terrible far away.']
+      why: 'Each term fixes one more derivative at the centre: constant matches f(a), linear matches the first derivative, quadratic matches the second. Local by construction.'
+    - ask: 'log(1+x) about 0 at x=2 gets worse as the degree rises, error 0.90 at degree 1 and 221 at degree 12, although log(3) is well defined. Why?'
+      pick: 'x=2 is outside the radius 1 set by the singularity at x=-1'
+      not:
+        - ['The series needs far more terms before it starts converging', 'Outside the radius the terms grow rather than shrink, so no degree rescues it; degree 20 is worse than degree 12. The repair is recentring.']
+        - ['log(1+x) is not smooth enough at x=2 for a Taylor series', 'log is smooth at x=2. The obstruction is the singularity at x=-1 on the other side, which caps the radius at 1 however nice the probe point is.']
+      why: 'Convergence is decided by the nearest singularity to the centre, not by behaviour at the probe. About a=3 the radius is 4 and x=2 converges easily.'
+    - ask: 'A degree-n polynomial is used at distance h={h} from its centre. The next derivative is bounded by M={M} on the interval, the first omitted power is {k}, and its factorial denominator is {fact}. What is the Lagrange error bound?'
+      with: { M: [1, 2, 1], h: [1.5, 0.5, 2], k: [6, 4, 5], fact: [720, 24, 120] }
+      answer: M * h^k / fact
+      digits: 4
+      traps: { 'M * h^(k - 1) / fact': 'That prices the last kept term; the remainder lives in the first omitted term, power k here.', 'M * h^k': 'That drops the factorial denominator, the very thing that eventually beats the growing power inside the radius.' }
+      steps: ['First omitted term has power {k} and denominator {fact}.', 'Replace its derivative by the interval bound M={M}.', 'Bound = {M} x {h}^{k} / {fact} = {= M * h^k / fact}.']
+      why: 'For sin at x=1.5, degree 5 this gives 0.0158, covering the true error 0.00329. A bound computed before the step, valid but about five times loose here.'
+    - ask: 'A trust-region step inside delta=0.5 was predicted to reduce f but f rose instead, rho=-7.33, and the Hessian was positive definite. What is the sound diagnosis and move?'
+      pick: 'The model expired inside the step; shrink delta and retry'
+      not:
+        - ['The Hessian must be indefinite, so flip its negative eigenvalues', 'The Hessian here is positive definite (diag(2, 200) at the Rosenbrock origin). The failure is distance, not curvature sign: the valley bends inside a step of length 0.5.']
+        - ['Delta was too small to reach the valley floor; grow it', 'Rho negative means the model mispredicted even the sign of the change at this length. Growing delta trusts the same model further; measured rho at delta=0.05 was 0.994.']
+      why: 'Rho grades the model at the length actually taken. Negative rho with a positive-definite Hessian is the textbook shrink signal: the quadratic was exact locally and wrong 0.5 away.'
+    - ask: 'You must approximate log(1+x) accurately for every x in [0, 2] with Taylor polynomials. Which design is defensible?'
+      pick: 'Several centres, each probe inside its centre radius'
+      not:
+        - ['One degree-50 polynomial about 0, terms are cheap', 'x near 2 is outside the radius 1 about 0, so degree 50 diverges harder than degree 12 (error already 221 there). Cheap terms do not fix a radius.']
+        - ['One degree-3 polynomial about 0, low degree stays stable', 'Low degree avoids divergence by barely approximating: at x=2 the degree-3 error is already 1.57 against log(3)=1.10. Stability without accuracy is not a design.']
+      why: 'Piecewise centres keep every probe inside a radius where terms shrink: about a=1 the radius is 2, about a=3 it is 4. This is why real implementations range-reduce before series evaluation.'
+  build:
+    title: Trust-region step acceptance and radius update
+    task: 'fBefore is the function value before a step, fAfter after it, predictedReduction is what the quadratic model promised, and delta is the current trust-region radius. Return an object with rho (actual over predicted reduction, or null when the predicted reduction is zero), accepted (true exactly when rho is above 0.1), and nextDelta: double delta when rho is above 0.75, quarter delta when rho is below 0.25, otherwise keep delta. When rho is null, reject and quarter delta.'
+    fn: trustRegionUpdate(fBefore, fAfter, predictedReduction, delta)
+    example: [[1, 0.82, 0.19, 0.1], { rho: 0.9473684210526315, accepted: true, nextDelta: 0.2 }]
+    more: [[1, 6.5, 0.75, 0.5], [2, 1.9, 0, 0.4], [3, 2.8, 0.4, 0.8]]
+    hints: ['Grade the step before deciding anything: actual reduction over predicted reduction.', 'A zero predicted reduction has no ratio; treat it as a failed model, not as rho of zero or one.']
+    solution: |
+      if (predictedReduction === 0) return { rho: null, accepted: false, nextDelta: delta / 4 };
+      const rho = (fBefore - fAfter) / predictedReduction;
+      const nextDelta = rho > 0.75 ? delta * 2 : rho < 0.25 ? delta / 4 : delta;
+      return { rho, accepted: rho > 0.1, nextDelta };
+  drills:
+    warmups:
+      taylor-exp-coefficient:
+        task: "n is the term index. Return the coefficient of x^n in the Taylor series of exp(x) about 0."
+        hint: "The constant term is 1; each higher term divides by one more integer."
+      taylor-linear-model:
+        task: "f is the value at the centre, slope is the derivative there, and h is the step. Return the degree-1 Taylor prediction."
+        hint: "At zero step the prediction must be the centre value itself."
+      taylor-remainder-bound:
+        task: "M bounds the next derivative on the interval, h is the distance from the centre, and n is the degree. Return the Lagrange bound on the error."
+        hint: "Price the first term you did not keep, with its factorial denominator."
+      taylor-quadratic-model:
+        task: "f, g and H are value, gradient and second derivative at the centre, and h is the step. Return the degree-2 Taylor prediction."
+        hint: "Curvature enters scaled by the step squared and a series denominator."
+    steps:
+      - title: "Sum the sine series to a degree"
+        task: "x is the probe and degree is the highest power kept. Return the Taylor polynomial of sin(x) about 0 keeping terms up to that degree; only odd powers appear, with alternating signs."
+        fn: "taylorSin(x, degree)"
+        example: [[1.5, 5], 1.00078125]
+        more: [[0, 5], [1, 3]]
+        solution: |
+          let sum = 0;
+          for (let n = 1; n <= degree; n += 2) {
+            let factorial = 1;
+            for (let k = 2; k <= n; k++) factorial *= k;
+            const sign = ((n - 1) / 2) % 2 === 0 ? 1 : -1;
+            sum += sign * x ** n / factorial;
+          }
+          return sum;
+        hint: "Walk the odd powers only; the sign flips every two degrees and the denominator is a factorial."
+        learned: "At x=1.5 degree 5 this returns a value 0.00329 from sin(1.5), inside the Lagrange bound 0.0158; sin is entire, so raising the degree always eventually wins."
+      - title: "The bound that forgot the factorial"
+        task: "remainderBound(M, h, n) should return the Lagrange bound for a degree-n polynomial at distance h with next-derivative bound M. It currently omits the factorial denominator, so it overstates the bound and never shrinks with degree. Find and fix the bug."
+        fn: "remainderBound(M, h, n)"
+        example: [[1, 1.5, 5], 0.0158203125]
+        more: [[2, 0.5, 0], [1, 2, 3]]
+        broken: |
+          return M * Math.abs(h) ** (n + 1);
+        solution: |
+          let factorial = 1;
+          for (let k = 2; k <= n + 1; k++) factorial *= k;
+          return M * Math.abs(h) ** (n + 1) / factorial;
+        hint: "Which part of the first omitted term makes the bound shrink as degree grows inside the radius?"
+        learned: "Without the factorial the bound for sin at 1.5 degree 5 reads 11.39 instead of 0.0158; the factorial is the engine of convergence."
+      - title: "Grade a step by rho"
+        task: "actualReduction is what the function really fell by and predictedReduction is what the quadratic model promised. Return their ratio, or null when the predicted reduction is zero."
+        fn: "stepRho(actualReduction, predictedReduction)"
+        example: [[0.18, 0.19], 0.9473684210526315]
+        more: [[-99, 1], [1, 0]]
+        solution: |
+          if (predictedReduction === 0) return null;
+          return actualReduction / predictedReduction;
+        hint: "A model that promised no reduction cannot be graded by a ratio; say so instead of inventing a number."
+        learned: "Rho near 1 expands the trust region, rho negative shrinks it; the full Newton step on Rosenbrock graded -99, the delta=0.05 step 0.994."

@@ -38550,6 +38550,80 @@ CONCEPT_MAPS['differential-privacy'] = makeTargetedConceptMap('differential-priv
   ],
 });
 
+
+CONCEPT_MAPS['taylor-series'] = makeTargetedConceptMap('taylor-series', {
+  short: 'The degree-n Taylor polynomial matches f and its first n derivatives at the centre; the Lagrange remainder bounds the error and the radius of convergence decides where more terms help. Sin at x=1.5, degree 5: error 0.00329, bound 0.0158.',
+  intuition: 'A local model with an expiry distance: gradient descent spends the linear term, Newton the quadratic, trust regions grade how far the model told the truth.',
+  formula: 'f(a+h) approx f(a) + f-prime(a)h + f-double-prime(a)h^2/2; |error| <= M|h|^(n+1)/(n+1)!; multivariate f(x+s) approx f + g^T s + (1/2)s^T H s',
+  why: 'Every first- and second-order optimiser, every finite-difference gradient check and every linearisation in ML is this expansion with a step-length decision attached.',
+  trap: 'More terms outside the radius diverges faster: log(1+x) about 0 at x=2 has error 0.90 at degree 1 and 221 at degree 12. Recentring is the repair, not degree.',
+  practice: 'Predict whether degree 20 helps log(1+x) at x=2 about 0, and what centre fixes it, before touching the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('taylor-series', 'gradient-prereq', 'The linear term is the gradient', 'gradient-descent', {
+      short: 'Degree 1 keeps f + g^T s: decrease proportional to step length along -g, forever, which is false. The learning rate exists because the linear model expires; conditioning prices ignoring the quadratic term.',
+      intuition: 'Gradient descent is a tangent line plus a step-size apology.',
+      trap: 'Treating the linear model as global and blaming the optimiser when large steps diverge.',
+      practice: 'State the error order of the linear model and what halving the step does to it.',
+    }),
+    linkedSimpleNode('taylor-series', 'backprop-prereq', 'Exact gradients for the linear term', 'computation-graph-backprop', {
+      short: 'Backprop computes the exact gradient of the program, so the linear Taylor term needs no finite-difference h and suffers no truncation-roundoff U-curve (forward floor 6.6e-9, central 3.3e-11 here).',
+      intuition: 'Finite differences estimate the derivative; the graph differentiates itself.',
+      trap: 'Gradient-checking with h=1e-12 and calling the roundoff a bug in backprop.',
+      practice: 'Pick a central-difference h near eps^(1/3) for a gradient check.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('taylor-series', 'remainder-mechanism', 'Lagrange remainder: bound before you step', {
+      short: 'Error after degree n is at most M|x-a|^(n+1)/(n+1)! with M the largest next derivative on the interval. Sin at 1.5 degree 5: bound 0.0158, error 0.00329. For 1/(1-x) at x=0.5 the bound stays 2 at every degree while the error falls to 9.8e-4: valid and useless.',
+      intuition: 'A bound is a guarantee computed in advance, not an estimate of the error.',
+      formula: '|R_n| <= M|h|^(n+1)/(n+1)!',
+      trap: 'Reporting a bound as if it were the measured error, or an estimate as if it were a bound.',
+      practice: 'Bound the sin degree-5 error at x=1.5 before computing it.',
+    }),
+    simpleNode('taylor-series', 'radius-mechanism', 'Radius: the nearest singularity decides', {
+      short: 'log(1+x) and 1/(1-x) about 0 have radius 1; exp and sin are entire. Log degree 12: error 6.4e-6 at x=0.5, error 221 at x=2 where the function itself is fine. Recentring log about a=3 gives radius 4.',
+      intuition: 'The series knows about the singularity even when the probe is on the opposite side.',
+      formula: 'radius = distance from centre to nearest singularity',
+      trap: 'Adding terms to fix divergence outside the radius.',
+      practice: 'Choose a centre whose radius covers your probe.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('taylor-series', 'scaling-intuition', 'Halving h: error divides by 4, then 8', {
+      short: 'Linear model error is O(h^2), quadratic O(h^3): measured ratios 4.29 and 8.43 for exp at h=0.4, approaching 4 and 8 as h shrinks. Keeping curvature buys a whole order.',
+      intuition: 'Order is how fast the model improves as steps shrink, not how far it reaches.',
+      trap: 'Reading O(h^3) as permission for long Newton steps.',
+      practice: 'Predict the error change when a step halves under each model.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('taylor-series', 'trust-region-code', 'Trust region: grade the model by rho', {
+      short: 'Minimise f + g^T s + (1/2)s^T H s inside ||s|| <= delta; rho = actual/predicted reduction. Rosenbrock at (0,0): rho 0.994 at delta=0.05, 0.107 at 0.25, -7.33 at 0.5, -99 for full Newton (predicted f=0, landed f=100). Damping lambda falls 38 to 0 as delta grows.',
+      intuition: 'Believe the quadratic model exactly as far as rho says it told the truth last time.',
+      code: 'solve (H + lambda I)s = -g with lambda chosen so ||s|| = delta; rho = (f - f(x+s)) / (f - m(s))',
+      trap: 'Expanding delta after a step the model mispredicted, or taking full Newton on an indefinite Hessian.',
+      practice: 'Sweep delta and watch rho cross zero.',
+    }),
+  ],
+  traps: [
+    simpleNode('taylor-series', 'finite-difference-trap', 'Smaller h is not always better', {
+      short: 'Finite-difference error is truncation O(h) or O(h^2) plus roundoff O(eps/h): forward floors at 6.6e-9 near h=1e-8, central at 3.3e-11 near h=3.2e-6, and both worsen by h=1e-12.',
+      intuition: 'Subtracting nearly equal numbers throws away the digits the small h was meant to buy.',
+      trap: 'Gradient-checking at h=1e-12 and chasing roundoff as if it were a derivative bug.',
+      practice: 'Place h near sqrt(eps) forward, eps^(1/3) central.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('taylor-series', 'second-order-link', 'Newton, damping and saddles at scale', 'second-order-optimization', {
+      short: 'The quadratic model minimised, damped and eigenvalue-edited: preconditioning, Gauss-Newton, KFAC. Indefinite Hessians (eigenvalues -54.9 and 356.9 at Rosenbrock (-0.5,0.5)) make the model stationary point a saddle with no descent guarantee.',
+      intuition: 'Second-order methods are Taylor degree 2 with a trust policy attached.',
+      trap: 'Assuming Newton escapes saddles; undamped Newton is attracted to stationary points of every kind.',
+      practice: 'State what damping does to the model eigenvalues.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

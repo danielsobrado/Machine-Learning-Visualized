@@ -1673,3 +1673,14 @@ differential-privacy:
     seed: 11
     aspect: 1.7
     seconds: 7
+taylor-series:
+  title: Locally, every smooth function is a polynomial
+  caption: "Exact arithmetic from the lesson model, no sampling. The true curve (sky) against its Taylor polynomial about 0 (gold); the sweep marker grades the gap as it travels from the centre. At shipped settings, sin at x=1.5 with degree 5: error 0.00329 against a Lagrange bound of 0.0158. Switch to log(1+x) and push the probe past the rose radius wall at x=1: the error grows with degree instead of shrinking, reaching 221 by degree 12 at x=2, because the nearest singularity sets where the series can converge. Inside the radius each term matches one more derivative at the centre; outside it, more terms is not a repair, recentring is."
+  controls:
+    - { id: fn, type: choice, label: Function, value: sin, options: [{ id: sin, label: sin(x) }, { id: exp, label: exp(x) }, { id: log1p, label: log(1+x) }, { id: inv, label: 1/(1-x) }] }
+    - { id: degree, type: range, label: Degree, min: 0, max: 12, step: 1, value: 5, digits: 0 }
+    - { id: probe, type: range, label: Probe x, min: 0, max: 3, step: 0.05, value: 1.5, digits: 2 }
+  sim:
+    seed: 5
+    aspect: 1.7
+    seconds: 7

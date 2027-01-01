@@ -5092,4 +5092,116 @@ function solveWithPseudoinverse(Aplus, b) {
 }`,
     explanation: 'The pseudoinverse gives a least-squares or minimum-norm solution when an ordinary inverse is unavailable.',
   },
+  {
+    id: 'taylor-exp-coefficient',
+    stepLabel: '26.1',
+    group: 'Taylor approximation step',
+    title: 'Exponential series coefficient',
+    description: 'n is the term index. Return the coefficient of x^n in the Taylor series of exp(x) about 0.',
+    concept: 'Every derivative of exp at 0 is 1, so the coefficient is one over a factorial.',
+    objective: 'Divide 1 by n factorial, with the constant term equal to 1.',
+    difficulty: 'warmup',
+    starterCode: `function expCoefficient(n) {
+  // TODO: the denominator is not n itself.
+  return 1 / n;
+}`,
+    solution: `function expCoefficient(n) {
+  let factorial = 1;
+  for (let k = 2; k <= n; k++) factorial *= k;
+  return 1 / factorial;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('constant term', expCoefficient(0), 1);
+check('linear term', expCoefficient(1), 1);
+check('quartic term', expCoefficient(4), 1 / 24);
+return results;`,
+    hints: ['The constant term of exp is 1, not infinite.', 'Each step up in degree multiplies the denominator by the new index.'],
+    explanation: 'The factorial denominator is why exp converges for every x: terms eventually shrink faster than any power grows.',
+  },
+  {
+    id: 'taylor-linear-model',
+    stepLabel: '26.2',
+    group: 'Taylor approximation step',
+    title: 'Linear Taylor model',
+    description: 'f is the value at the centre, slope is the derivative there, and h is the step away from the centre. Return the degree-1 Taylor prediction.',
+    concept: 'The tangent line: value plus slope times step, exact at the centre and wrong by O(h^2) away from it.',
+    objective: 'Add the slope term scaled by the step.',
+    difficulty: 'warmup',
+    starterCode: `function linearModel(f, slope, h) {
+  // TODO: the slope must be scaled by how far you step.
+  return f + slope;
+}`,
+    solution: `function linearModel(f, slope, h) {
+  return f + slope * h;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('at centre', linearModel(2, 3, 0), 2);
+check('step right', linearModel(2, 3, 0.5), 3.5);
+check('step left', linearModel(2, 3, -1), -1);
+return results;`,
+    hints: ['At h=0 the prediction must be f itself.', 'Doubling the step doubles the predicted change.'],
+    explanation: 'Gradient descent is this model plus a step-size decision: the linear term promises decrease proportional to step length, forever, which is why the step must be capped.',
+  },
+  {
+    id: 'taylor-remainder-bound',
+    stepLabel: '26.3',
+    group: 'Taylor approximation step',
+    title: 'Lagrange remainder bound',
+    description: 'M bounds the next derivative on the interval, h is the distance from the centre, and n is the polynomial degree. Return the Lagrange bound on the error.',
+    concept: 'The first omitted term, with the derivative replaced by its worst case on the interval.',
+    objective: 'Combine M, the step power and the factorial denominator at the right index.',
+    difficulty: 'warmup',
+    starterCode: `function remainderBound(M, h, n) {
+  // TODO: the bound prices the first term you did not keep.
+  return M * Math.abs(h) ** n;
+}`,
+    solution: `function remainderBound(M, h, n) {
+  let factorial = 1;
+  for (let k = 2; k <= n + 1; k++) factorial *= k;
+  return M * Math.abs(h) ** (n + 1) / factorial;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('sin degree 5 at 1.5', remainderBound(1, 1.5, 5), 1.5 ** 6 / 720);
+check('degree 0', remainderBound(2, 0.5, 0), 1);
+check('at centre', remainderBound(5, 0, 3), 0);
+return results;`,
+    hints: ['Degree n keeps terms up to n; the error lives in term n+1.', 'For sin at x=1.5, degree 5, the bound is 0.0158 against a true error of 0.00329.'],
+    explanation: 'The bound is computed before the step and never violated in the lesson tests, but it can be loose: for 1/(1-x) at x=0.5 it stays at 2 while the error falls geometrically.',
+  },
+  {
+    id: 'taylor-quadratic-model',
+    stepLabel: '26.4',
+    group: 'Taylor approximation step',
+    title: 'Quadratic Taylor model',
+    description: 'f, g and H are the value, gradient and Hessian (second derivative) at the centre of a one-variable function, and h is the step. Return the degree-2 Taylor prediction.',
+    concept: 'Value plus linear term plus half the curvature term: the model Newton minimises.',
+    objective: 'Add the curvature term with its half factor.',
+    difficulty: 'core',
+    starterCode: `function quadraticModel(f, g, H, h) {
+  // TODO: curvature enters with a factor the starter is missing.
+  return f + g * h + H * h * h;
+}`,
+    solution: `function quadraticModel(f, g, H, h) {
+  return f + g * h + 0.5 * H * h * h;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('exact for a quadratic', quadraticModel(1, -2, 2, 1), 0);
+check('at centre', quadraticModel(3, 4, 5, 0), 3);
+check('curvature only', quadraticModel(0, 0, 4, 0.5), 0.5);
+return results;`,
+    hints: ['The second term of the series carries a factorial denominator.', 'For f=1, g=-2, H=2 the model at h=1 must read 0, the Rosenbrock Newton prediction.'],
+    explanation: 'On Rosenbrock at the origin this model predicts f=0 at the Newton step while the true f is 100: exact local curvature, trusted too far.',
+  },
 ];

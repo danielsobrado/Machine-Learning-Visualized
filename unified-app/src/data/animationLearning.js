@@ -62,6 +62,7 @@ const EQUATION_OVERRIDES = {
   eigenvalue: 'Av=\\lambda v',
   svd: 'A=U\\Sigma V^T,\\quad \\sigma_1\\ge\\sigma_2\\ge\\cdots\\ge0',
   'qr-decomposition': 'A=QR,\\quad Q^TQ=I,\\quad R\\;\\text{upper triangular}',
+  'taylor-series': 'f(a+h)\\approx f(a)+f\\prime(a)h+\\frac{f\\prime\\prime(a)}{2}h^2,\\quad |R_n|\\le \\frac{M|h|^{n+1}}{(n+1)!}',
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
   'train-validation-test-split': 'D=D_{train}\\cup D_{val}\\cup D_{test}',
   'cross-validation': '\\operatorname{CV}_k=\\frac{1}{k}\\sum_{i=1}^{k} score_i',
@@ -300,6 +301,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Switch presets and watch power iteration stall at gap ratio 0.99, flip sign under a negative dominant eigenvalue, and never settle under rotation.',
     'Mistake to avoid: eigenvalues below 1 do not mean repeated application only shrinks; a nonnormal matrix can amplify 27-fold before decaying.',
     'Check understanding by explaining why the largest stretch is sigma1, not lambda1, unless A is symmetric.',
+  ),
+  'taylor-series': cardSet(
+    'A Taylor polynomial matches a function and its derivatives at one centre; the Lagrange remainder bounds the error, and the radius of convergence, set by the nearest singularity, decides where adding terms helps at all.',
+    'Think local model with an expiry distance: gradient descent spends the linear term, Newton the quadratic, trust regions grade how far the model told the truth.',
+    'Sin at x=1.5 degree 5: error 0.00329, bound 0.0158. Log(1+x) degree 12: error 6.4e-6 at x=0.5, error 221 at x=2 outside radius 1. Rosenbrock Newton step predicts f=0, lands f=100, rho=-99; trust delta=0.05 gives rho=0.994. Finite differences floor at 6.6e-9 forward, 3.3e-11 central.',
+    'Drag degree and probe across the radius wall for log(1+x), then sweep the trust-region delta and the finite-difference h through their floors.',
+    'Mistake to avoid: adding terms outside the radius, trusting a Newton step at full length because the model predicts the minimum, or shrinking finite-difference h past the roundoff floor.',
+    'Check understanding by predicting whether degree 20 helps log(1+x) at x=2 about 0, and what recentring fixes it, before touching the sliders.',
   ),
   'qr-decomposition': cardSet(
     'QR builds an orthonormal basis for the columns of A, but how orthonormal Q stays in floating point depends on the algorithm that built it.',
