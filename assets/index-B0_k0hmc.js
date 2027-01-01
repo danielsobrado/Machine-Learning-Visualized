@@ -1,0 +1,1 @@
+import{k as r}from"./react-vendor-BeqvafmB.js";import t from"./QwenChapter-CWN7EK9P.js";import"./router-BOQIj1s7.js";import"./curriculum-depth-data-Brmk7cFL.js";function p(){return r.jsx(t,{chapterId:"qwen-ngram-embedding"})}export{p as default};
