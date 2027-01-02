@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a2a4a" />
+    <title>False Discovery Rate &amp; Benjamini-Hochberg: Control the Fraction, Not the Fear - Machine Learning Visualized</title>
+    <!-- Start Single Page Apps for GitHub Pages -->
+    <script type="text/javascript">
+      // Single Page Apps for GitHub Pages
+      // MIT License
+      // https://github.com/rafgraph/spa-github-pages
+      (function(l) {
+        if (l.search[1] === '/' ) {
+          var decoded = l.search.slice(1).split('&').map(function(s) { 
+            return s.replace(/~and~/g, '&')
+          }).join('?');
+          window.history.replaceState(null, null,
+              l.pathname.slice(0, -1) + decoded + l.hash
+          );
+        }
+      }(window.location))
+    </script>
+    <!-- Handle CSS and JS preload errors gracefully -->
+    <script type="text/javascript">
+      window.addEventListener('vite:preloadError', (event) => {
+        if (event.payload && typeof event.payload.message === 'string' && event.payload.message.includes('preload CSS')) {
+          event.preventDefault();
+          console.warn('Vite CSS preload error intercepted and ignored:', event.payload.message);
+        } else {
+          // For JS or other critical preload errors, reload the page to get the latest bundle
+          console.error('Vite JS/critical preload error, reloading page:', event.payload);
+          window.location.reload();
+        }
+      });
+    </script>
+    <!-- End Single Page Apps for GitHub Pages -->
+    <meta name="description" content="Planted toys with known truth: hand m = 20 step-up reaches back over ranks 4-5 to reject 6 at FDP 1/6, seeded m = 1000 (900 null, 100 signal) BH rejects 60 at FDP 0.100 and power 0.54 vs Bonferroni/Holm 25 at power 0.25, q-values with monotonicity, BY harmonic price H_1000 = 7.4855, exact arbitrary-dependence counterexample BH FDR = q H_m (0.1833 at m = 3, q = 0.1), Storey pi0 adaptive BH, FDP variability mean 0.0896 sd 0.045 large vs sd 0.234 few-rejection and p99 0.904 under dependence. Interactive visual lesson with worked examples and controls." />
+    <meta name="keywords" content="Machine Learning, Deep Learning, AI, https://danielsobrado.github.io/Machine-Learning-Visualized" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="False Discovery Rate &amp; Benjamini-Hochberg: Control the Fraction, Not the Fear - Machine Learning Visualized" />
+    <meta property="og:description" content="Planted toys with known truth: hand m = 20 step-up reaches back over ranks 4-5 to reject 6 at FDP 1/6, seeded m = 1000 (900 null, 100 signal) BH rejects 60 at FDP 0.100 and power 0.54 vs Bonferroni/Holm 25 at power 0.25, q-values with monotonicity, BY harmonic price H_1000 = 7.4855, exact arbitrary-dependence counterexample BH FDR = q H_m (0.1833 at m = 3, q = 0.1), Storey pi0 adaptive BH, FDP variability mean 0.0896 sd 0.045 large vs sd 0.234 few-rejection and p99 0.904 under dependence. Interactive visual lesson with worked examples and controls." />
+    <meta property="og:url" content="https://danielsobrado.github.io/Machine-Learning-Visualized/animation/fdr-benjamini-hochberg/" />
+    <meta property="og:site_name" content="Machine Learning Visualized" />
+    <meta property="og:image" content="https://danielsobrado.github.io/Machine-Learning-Visualized/favicon.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="False Discovery Rate &amp; Benjamini-Hochberg: Control the Fraction, Not the Fear - Machine Learning Visualized" />
+    <meta name="twitter:description" content="Planted toys with known truth: hand m = 20 step-up reaches back over ranks 4-5 to reject 6 at FDP 1/6, seeded m = 1000 (900 null, 100 signal) BH rejects 60 at FDP 0.100 and power 0.54 vs Bonferroni/Holm 25 at power 0.25, q-values with monotonicity, BY harmonic price H_1000 = 7.4855, exact arbitrary-dependence counterexample BH FDR = q H_m (0.1833 at m = 3, q = 0.1), Storey pi0 adaptive BH, FDP variability mean 0.0896 sd 0.045 large vs sd 0.234 few-rejection and p99 0.904 under dependence. Interactive visual lesson with worked examples and controls." />
+    <meta name="twitter:image" content="https://danielsobrado.github.io/Machine-Learning-Visualized/favicon.svg" />
+    <link rel="canonical" href="https://danielsobrado.github.io/Machine-Learning-Visualized/animation/fdr-benjamini-hochberg/" />
+    <link rel="icon" type="image/svg+xml" href="/Machine-Learning-Visualized/favicon.svg" />
+    <script type="module" crossorigin src="/Machine-Learning-Visualized/assets/index-VLBeB4Bs.js"></script>
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/react-vendor-BeqvafmB.js">
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/router-BOQIj1s7.js">
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/icons-N6DDHzpw.js">
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/curriculum-depth-data-C0kEALKa.js">
+    <link rel="modulepreload" crossorigin href="/Machine-Learning-Visualized/assets/concept-maps-data-BEPF9uy3.js">
+    <link rel="stylesheet" crossorigin href="/Machine-Learning-Visualized/assets/index-DYwKWb18.css">
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
+  </body>
+</html>
