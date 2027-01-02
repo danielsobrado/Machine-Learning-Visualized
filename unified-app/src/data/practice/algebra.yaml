@@ -1814,3 +1814,117 @@ lagrange-kkt:
           };
         hint: "The diagonal objective separates: each bound binds or not on its own, and y prices through its curvature."
         learned: "Each bound prices only when it binds: lambda_y = k(b - uy) = 2 here, and 0 when uy = 2 leaves y slack."
+
+graph-theory-basics:
+  recall:
+    - ["What does the adjacency matrix store, and what is a row sum?", "A[i][j] is 1 when i-j is an edge in a simple undirected graph, symmetric with zero diagonal. Row i sums to the degree of i; shipped degrees (2, 2, 3, 3, 2, 2) sum to 14 = 2m for m = 7 edges, the handshaking lemma."]
+    - ["What does (A^k)[i][j] count, exactly?", "Walks of length k from i to j, revisits allowed, because multiplication sums over intermediate vertices. Shipped: 82 walks of length 3, (A^3)[0][2] = 4 although 0-2 is a single edge; A^2 diagonal is the degree sequence and A^3 diagonal is twice the triangles per vertex."]
+    - ["When do BFS, Dijkstra and Bellman-Ford each apply?", "BFS for unweighted hops, O(n + m), distances (0, 1, 1, 2, 3, 3) shipped. Dijkstra for nonnegative weights, settling in distance order, cost 9 shipped against the 3-hop route at 11. Bellman-Ford when negative edges exist: the counterexample settles 2 under Dijkstra while the truth is 1."]
+    - ["What makes a tree, and what is unique about an MST?", "A tree is connected with n - 1 edges and a unique simple path between any two vertices. An MST minimises weight by the cut property; shipped weight 9 is unique, while a unit square has weight 3 with several optimal trees."]
+    - ["State the bipartite and Euler conditions.", "Bipartite iff no odd cycle, equivalently a symmetric adjacency spectrum: C6 spectrum (-2, -1, -1, 1, 1, 2) passes, shipped triangles fail. Euler trail iff edges lie in one component and 0 or 2 vertices are odd: shipped odd {2, 3} gives a trail; bridge removed is all-even yet disconnected, so no trail."]
+    - ["What do Laplacian eigenvalues say about connectivity?", "L = D - A, x^T L x sums squared disagreement across edges. Multiplicity of eigenvalue 0 counts components exactly; lambda2, algebraic connectivity, is 0.438 shipped with the bridge and 0 without, 0.268 for a 6-path and 6 for K6. Positive lambda2 iff connected."]
+    - ["What is the normalised Laplacian and Cheeger intuition?", "L_sym = I - D^{-1/2} A D^{-1/2} rescales by degree, edge 2-3 contributing -1/3 shipped, and is undefined at isolated vertices. Cheeger brackets normalised lambda2 by the best cut conductance: bridge h = 1/7, lambda2 0.205 inside [h^2/2, 2h] = [0.010, 0.286]."]
+    - ["Matrix, edge list or CSR: how do you choose?", "By density and access pattern. At n = 100,000 and m = 300,000 the matrix stores 10^10 numbers, edge list 600,000, CSR 700,001 with O(degree) neighbour scans. Dense wins for dense graphs, O(1) edge lookup and small spectral work; CSR wins traversal and sparse matvec."]
+    - ["How do you diagnose a graph claim that smells wrong?", "Ask walks or paths, hops or weights, negative edges or not, parity with or without connectivity, lambda2 zero or merely small, and dense or sparse storage. Each confusion has a shipped counterexample with a number attached."]
+  path:
+    - ask: 'Two triangles are joined by one bridge, giving degrees (2, 2, 3, 3, 2, 2). What does the degree sequence already tell you?'
+      pick: 'Seven edges, exactly two odd-degree vertices, so an Euler trail is possible in principle'
+      not:
+        - ['Fourteen edges, since the degrees sum to fourteen in total here', 'Each edge contributes 2 to the degree sum, one at each endpoint. Sum 14 means m = 7 edges, the handshaking lemma.']
+        - ['The graph is bipartite, since most vertices have even degree two', 'Bipartiteness is about odd cycles, not degree parity. Each triangle is an odd cycle, so two-colouring fails whatever the degrees say.']
+      why: 'Degree sum is 2m and odd-degree vertices come in pairs; here the odd pair is the bridge endpoints, which is exactly the Euler trail pattern.'
+    - ask: 'Vertex 0 and vertex 2 are joined by a single edge, yet (A^3)[0][2] equals 4. What is being counted?'
+      pick: 'Walks of length three from 0 to 2, with vertices allowed to repeat'
+      not:
+        - ['Four distinct simple paths of length three between the two vertices', 'Simple paths forbid repeats and there are not four of them here. Matrix powers sum over intermediates without any no-repeat rule.']
+        - ['The number of triangles that contain both vertices 0 and 2 together', 'Triangles show up on the diagonal: (A^3)[i][i] is twice the triangles at i. Off-diagonal entries count walks between distinct endpoints.']
+      why: 'Multiplication sums over the middle vertex, so A^k counts walks. Shortest paths are a search problem precisely because repeats must be excluded.'
+    - ask: 'A graph has degree sum {total} and average degree {avg}. How many vertices does it have?'
+      with: { total: [14, 30, 100], avg: [2, 3, 4] }
+      answer: total / avg
+      digits: 4
+      traps: { 'total / 2': 'That is the edge count m from the handshaking lemma, not the vertex count. Average degree divides the same sum by n.', 'total * avg': 'Multiplying inflates both quantities. The degree sum is shared among n vertices at avg each, so n divides it out.' }
+      steps: ['Degree sum counts each edge twice, but also equals n times average degree.', 'So n = degree sum divided by average degree.', 'Here n = {= total / avg}, while the edge count would be half the degree sum.']
+      why: 'Shipped graph: degree sum 14, average degree 14/6, giving n = 6 vertices and m = 7 edges from the same sum read two ways.'
+    - ask: 'The bridge is removed. Every vertex now has even degree and lambda2 is 0. A colleague claims an Euler circuit and a connected graph. Diagnosis?'
+      pick: 'Both claims fail: two components, so no single trail covers every edge'
+      not:
+        - ['Both claims hold, since even degrees are the whole Euler condition', 'Even degree is only half the condition; the edges must also lie in one component. Two separate triangles each have a circuit, neither covers all edges.']
+        - ['The circuit exists but connectivity fails, since lambda2 is only small', 'Lambda2 is exactly 0, not small, and zero multiplicity 2 counts the components. A trail covering both triangles would itself prove connectivity.']
+      why: 'Parity plus connectivity, never parity alone; the Laplacian zero multiplicity is the spectral statement of the same disconnection.'
+    - ask: 'You must store a graph with 100,000 vertices, 300,000 edges, and scan neighbours constantly for message passing. Which representation is defensible?'
+      pick: 'CSR: about 700,001 stored numbers and neighbour scans in O(degree)'
+      not:
+        - ['Dense adjacency matrix: 10^10 numbers but the simplest neighbour scan', 'That is over 14,000 times the CSR storage for average degree 6. Dense storage pays for every possible edge, present or not.']
+        - ['Edge list alone: 600,000 numbers and neighbour scans in O(degree)', 'The edge list is smallest but finding one vertex neighbours means scanning all edges. CSR row pointers are what buy the O(degree) scan.']
+      why: 'Density and access pattern decide: sparse plus traversal is CSR, which is why GNN libraries store graphs that way; dense is for dense graphs or small spectral work.'
+  build:
+    title: 'Representation design: price the storage'
+    task: 'n is the vertex count and m is the edge count of an undirected graph. Return an object with matrix (numbers stored by a dense adjacency matrix), csr (numbers stored by compressed sparse row, row pointers included), and choice, the string naming whichever stores fewer numbers, preferring csr on a tie.'
+    fn: representationDesign(n, m)
+    example: [[6, 7], { matrix: 36, csr: 21, choice: 'csr' }]
+    more: [[4, 6], [100000, 300000], [3, 3]]
+    hints: ['Price each representation from n and m separately before comparing anything.', 'CSR pays for row pointers as well as for both directions of every edge.']
+    solution: |
+      const matrix = n * n;
+      const csr = (n + 1) + 2 * m;
+      return { matrix, csr, choice: csr <= matrix ? 'csr' : 'matrix' };
+  drills:
+    warmups:
+      vertex-degree:
+        task: "row is one row of an adjacency matrix. Return the degree of that vertex."
+        hint: "Neighbours are the entries marking an edge; the diagonal of a simple graph contributes nothing."
+      edges-from-degree-sum:
+        task: "total is the sum of all vertex degrees in an undirected graph. Return the number of edges."
+        hint: "Every edge is counted once at each of its two endpoints."
+      closed-walks-two:
+        task: "degree is the degree of a vertex. Return the number of closed walks of length two starting and ending there."
+        hint: "Go to any neighbour, then there is exactly one way back along the same edge."
+      bridge-conductance:
+        task: "cut is the number of edges crossing a partition and vol is the smaller side volume. Return the conductance."
+        hint: "It is a ratio of crossing edges to the volume they escape from, here 1/7 for the shipped bridge."
+    steps:
+      - title: "BFS hop distances"
+        task: "adj is an adjacency list and source is a vertex index. Return an array of hop distances from source, with Infinity where a vertex is unreachable."
+        fn: "bfsDistances(adj, source)"
+        example: [[[[1, 2], [0, 2], [0, 1, 3], [2, 4, 5], [3, 5], [3, 4]], 0], [0, 1, 1, 2, 3, 3]]
+        more: [[[[1], [0], [3], [2]], 0], [[[1, 2], [0], [0]], 2]]
+        solution: |
+          const dist = new Array(adj.length).fill(Infinity);
+          dist[source] = 0;
+          const queue = [source];
+          while (queue.length) {
+            const u = queue.shift();
+            for (const v of adj[u]) {
+              if (dist[v] === Infinity) { dist[v] = dist[u] + 1; queue.push(v); }
+            }
+          }
+          return dist;
+        hint: "First arrival is along a shortest hop path; mark vertices when they are discovered, not when they are processed."
+        learned: "BFS from 0 on the shipped graph gives (0, 1, 1, 2, 3, 3); unreachable stays Infinity, never a large finite stand-in."
+      - title: "The degree counter that counts half"
+        task: "degreesFromEdges(n, edges) should return the degree of every vertex. It currently undercounts. Find and fix the bug."
+        fn: "degreesFromEdges(n, edges)"
+        example: [[3, [[0, 1], [1, 2], [2, 0]]], [2, 2, 2]]
+        more: [[4, [[0, 1], [2, 3]]], [2, [[0, 1]]]]
+        broken: |
+          const d = new Array(n).fill(0);
+          for (const [u, v] of edges) d[u] += 1;
+          return d;
+        solution: |
+          const d = new Array(n).fill(0);
+          for (const [u, v] of edges) { d[u] += 1; d[v] += 1; }
+          return d;
+        hint: "Check the handshaking sum of the returned degrees against twice the edge count."
+        learned: "Each undirected edge raises two degrees; counting one endpoint halves the degree sum and breaks every parity argument downstream."
+      - title: "CSR row pointers"
+        task: "deg is the degree of each vertex in order. Return the CSR row-pointer array, starting at zero, whose consecutive differences are the degrees."
+        fn: "csrOffsets(deg)"
+        example: [[[2, 2, 3, 3, 2, 2]], [0, 2, 4, 7, 10, 12, 14]]
+        more: [[[1, 1]], [[0, 0, 0]]]
+        solution: |
+          const offsets = [0];
+          for (const d of deg) offsets.push(offsets[offsets.length - 1] + d);
+          return offsets;
+        hint: "Each vertex neighbours occupy a contiguous block whose length is its degree; pointers mark block starts."
+        learned: "Shipped offsets end at 14 = 2m, the column-index count; with n + 1 pointers CSR stores 700,001 numbers at the sparse scale in the lesson."

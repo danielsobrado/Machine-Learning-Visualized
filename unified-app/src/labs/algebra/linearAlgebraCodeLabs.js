@@ -5420,4 +5420,112 @@ return results;`,
     hints: ['It must shrink as rho grows yet stay positive at every finite rho when excess is positive.', 'Solve mu = rho * violation together with the budget equation.'],
     explanation: 'Measured in the lesson: rho = 4 violates by 1/3, rho = 400 by 0.004. The augmented Lagrangian removes the bias with a multiplier estimate instead.',
   },
+  {
+    id: 'vertex-degree',
+    stepLabel: '29.1',
+    group: 'Graph theory step',
+    title: 'Degree from an adjacency row',
+    description: 'row is one row of an adjacency matrix. Return the degree of that vertex.',
+    concept: 'Row sum of A is degree; shipped degrees (2, 2, 3, 3, 2, 2) sum to 14 = 2m.',
+    objective: 'Count the neighbours marked in the row.',
+    difficulty: 'warmup',
+    starterCode: `function vertexDegree(row) {
+  // TODO: neighbours are marked entries.
+  return row.length;
+}`,
+    solution: `function vertexDegree(row) {
+  return row.reduce((s, v) => s + v, 0);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('bridge endpoint', vertexDegree([1, 1, 0, 1, 0, 0]), 3);
+check('triangle vertex', vertexDegree([0, 1, 1, 0, 0, 0]), 2);
+check('isolated', vertexDegree([0, 0, 0]), 0);
+return results;`,
+    hints: ['Neighbours are the entries marking an edge.', 'The diagonal of a simple graph contributes nothing.'],
+    explanation: 'Degree is a row sum, which is why A times the all-ones vector returns the degree sequence.',
+  },
+  {
+    id: 'edges-from-degree-sum',
+    stepLabel: '29.2',
+    group: 'Graph theory step',
+    title: 'Edges from the degree sum',
+    description: 'total is the sum of all vertex degrees in an undirected graph. Return the number of edges.',
+    concept: 'Handshaking lemma: degree sum = 2m, so odd-degree vertices come in pairs.',
+    objective: 'Undo the double counting of each edge.',
+    difficulty: 'warmup',
+    starterCode: `function edgesFromDegreeSum(total) {
+  // TODO: each edge was counted at both ends.
+  return total;
+}`,
+    solution: `function edgesFromDegreeSum(total) {
+  return total / 2;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped', edgesFromDegreeSum(14), 7);
+check('triangle', edgesFromDegreeSum(6), 3);
+check('empty', edgesFromDegreeSum(0), 0);
+return results;`,
+    hints: ['Every edge is counted once at each endpoint.', 'Shipped degree sum 14 must give 7 edges.'],
+    explanation: 'The same sum read two ways gives m = 7 edges and, divided by average degree, n = 6 vertices.',
+  },
+  {
+    id: 'closed-walks-two',
+    stepLabel: '29.3',
+    group: 'Graph theory step',
+    title: 'Closed walks of length two',
+    description: 'degree is the degree of a vertex. Return the number of closed walks of length two starting and ending there.',
+    concept: '(A^2)[i][i] equals the degree: out to a neighbour and straight back.',
+    objective: 'Count out-and-back walks.',
+    difficulty: 'core',
+    starterCode: `function closedWalksTwo(degree) {
+  // TODO: one choice out, then the way back is forced.
+  return degree * degree;
+}`,
+    solution: `function closedWalksTwo(degree) {
+  return degree;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('bridge endpoint', closedWalksTwo(3), 3);
+check('triangle vertex', closedWalksTwo(2), 2);
+check('isolated', closedWalksTwo(0), 0);
+return results;`,
+    hints: ['Go to any neighbour, then exactly one edge leads back.', 'Squaring counts pairs of neighbours, which is a different walk family.'],
+    explanation: 'A^2 diagonal is the degree sequence (2, 2, 3, 3, 2, 2); A^3 diagonal is 2 everywhere, twice the one triangle per vertex.',
+  },
+  {
+    id: 'bridge-conductance',
+    stepLabel: '29.4',
+    group: 'Graph theory step',
+    title: 'Conductance of a cut',
+    description: 'cut is the number of edges crossing a partition and vol is the smaller side volume. Return the conductance.',
+    concept: 'Conductance prices a bottleneck; shipped bridge h = 1/7 brackets normalised lambda2 via Cheeger.',
+    objective: 'Ratio of crossing edges to escaping volume.',
+    difficulty: 'core',
+    starterCode: `function bridgeConductance(cut, vol) {
+  // TODO: a ratio, small when the cut is a bottleneck.
+  return cut - vol;
+}`,
+    solution: `function bridgeConductance(cut, vol) {
+  return cut / vol;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped bridge', bridgeConductance(1, 7), 1 / 7);
+check('no cut', bridgeConductance(0, 7), 0);
+check('half escapes', bridgeConductance(3, 6), 0.5);
+return results;`,
+    hints: ['It is a ratio of crossing edges to volume.', 'The shipped bridge gives 1/7, inside the Cheeger bracket.'],
+    explanation: 'Conductance 1/7 with normalised lambda2 0.205 inside [h^2/2, 2h]: spectrum and cut price the same bottleneck.',
+  },
 ];

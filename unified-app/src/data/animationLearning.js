@@ -63,6 +63,7 @@ const EQUATION_OVERRIDES = {
   svd: 'A=U\\Sigma V^T,\\quad \\sigma_1\\ge\\sigma_2\\ge\\cdots\\ge0',
   'qr-decomposition': 'A=QR,\\quad Q^TQ=I,\\quad R\\;\\text{upper triangular}',
   'taylor-series': 'f(a+h)\\approx f(a)+f\\prime(a)h+\\frac{f\\prime\\prime(a)}{2}h^2,\\quad |R_n|\\le \\frac{M|h|^{n+1}}{(n+1)!}',
+  'graph-theory-basics': '(A^k)_{ij}=\\#\\text{walks }i\\to j,\\quad L=D-A,\\quad \\lambda_2>0\\iff\\text{connected}',
   'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
@@ -344,6 +345,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Manipulate base rate, hit rate, false alarm rate, cost ratio and feature correlation to see calibration break while accuracy survives.',
     'Mistake to avoid: sensitivity is P(evidence | class), a likelihood, not the probability of the class.',
     'Check understanding by computing the action threshold when a miss costs twenty false alarms.',
+  ),
+  'graph-theory-basics': cardSet(
+    'The adjacency matrix counts walks through its powers and the Laplacian counts components through its zero eigenvalues: degrees sum to 2m, A^k revisits vertices, and lambda2 is positive exactly when the graph is connected.',
+    'Think walks versus paths and parity plus connectivity: BFS/Dijkstra search for paths, matrix powers count walks; bipartite and Euler both fail on parity obstructions that connectivity clauses complete.',
+    'Shipped two triangles plus bridge: degrees (2,2,3,3,2,2), 82 walks of length 3, BFS hops (0,1,1,2,3,3), Dijkstra cost 9 vs 3-hop route 11, MST weight 9, lambda2 0.438 with bridge and 0 without, conductance 1/7.',
+    'Remove the bridge and watch lambda2 hit 0 while every degree stays even, then raise walk length k and watch counts grow while hops stay fixed.',
+    'Mistake to avoid: reading A^k as path counts, running Dijkstra on negative edges (settles 2, truth 1), or trusting parity without the connectivity clause.',
+    'Check understanding by diagnosing a disconnected even-degree graph and a negative-edge shortest path before touching the sliders.',
   ),
   'lagrange-kkt': cardSet(
     'A constrained optimum is a tangency: the objective gradient is parallel to the constraint gradient, and the multiplier lambda is the shadow price of the budget, df*/dc = -lambda under the L = f + lambda g, g <= 0 convention.',

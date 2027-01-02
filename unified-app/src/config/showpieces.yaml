@@ -1715,3 +1715,13 @@ lagrange-kkt:
     seed: 17
     aspect: 1.7
     seconds: 7
+graph-theory-basics:
+  title: The adjacency matrix counts walks, the Laplacian counts components
+  caption: "Exact planted graph from the lesson model; mint dots are seeded points drifting along edges and feed no readout. Two triangles joined by the gold bridge 2-3; node size and labels are row 0 of A^k, walks of length k from vertex 0 with revisits allowed. At shipped settings k = 3, bridge present: walks (2, 3, 4, 1, 1, 1), 82 walks in total, BFS hops (0, 1, 1, 2, 3, 3), and Laplacian lambda2 = 0.438, so the graph is connected through exactly one edge (bridge conductance 1/7). Vertex 2 is one hop away yet collects 4 walks of length 3: walks are not paths. Remove the bridge and far walks drop to zero, lambda2 hits exactly 0, and the zero multiplicity 2 counts the two components."
+  controls:
+    - { id: k, type: range, label: Walk length k, min: 0, max: 6, step: 1, value: 3, digits: 0 }
+    - { id: bridge, type: range, label: Bridge present, min: 0, max: 1, step: 1, value: 1, digits: 0 }
+  sim:
+    seed: 23
+    aspect: 1.7
+    seconds: 7

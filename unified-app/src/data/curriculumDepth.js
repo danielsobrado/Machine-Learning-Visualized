@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'walks-vs-paths-vs-cuts',
+    lessonIds: ['graph-theory-basics', 'graph-neural-networks', 'spectral-clustering'],
+    title: 'Walks vs paths vs cuts: what is the graph operation actually computing?',
+    left: 'Matrix powers and message passing count walks with revisits: shipped graph has 82 walks of length 3 and (A^3)[0][2] = 4 although 0-2 is a single edge. GNN layers and PageRank live here, which is why depth mixes neighbourhoods and oversmoothing follows',
+    right: 'Shortest paths and cuts forbid revisits and price structure: BFS hops (0,1,1,2,3,3), Dijkstra cost 9 against the 3-hop route at 11, MST weight 9 by the cut property, and Laplacian lambda2 = 0.438 (0 without the bridge) with conductance 1/7 bracketing the spectral cut',
+    leftSummary: 'Walks are linear algebra: A^k, diffusion, message passing.',
+    rightSummary: 'Paths and cuts are search and spectra: BFS, Dijkstra, MST, lambda2.',
+    commonMistake: 'Reading A^k entries as path counts, or hop distance as weighted cost.',
+    diagnostic: 'Ask whether revisits are allowed, whether weights are nonnegative, and whether lambda2 is zero or merely small.',
+    glossaryTerms: [],
+  },
+  {
     id: 'constraint-vs-penalty-vs-price',
     lessonIds: ['lagrange-kkt', 'optimization', 'regularization'],
     title: 'Hard constraint vs quadratic penalty vs multiplier price: what enforces the budget?',

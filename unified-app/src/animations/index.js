@@ -125,6 +125,7 @@ const animationRegistry = {
   'qr-decomposition': lazy(() => import('./qr-decomposition')),
   'taylor-series': lazy(() => import('./taylor-series')),
   'complex-fourier': lazy(() => import('./complex-fourier')),
+  'graph-theory-basics': lazy(() => import('./graph-theory-basics')),
   'linear-regression': lazy(() => import('./linear-regression')),
   'gradient-descent': lazy(() => import('./gradient-descent')),
   'optimization': lazy(() => import('./optimization')),

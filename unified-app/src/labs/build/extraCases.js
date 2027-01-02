@@ -489,4 +489,21 @@ export const EXTRA_CASES = Object.freeze({
     [[2, 1.25, 36], 2 / 46],
     [[0, 1.25, 4], 0],
   ],
+
+  'graph-theory-basics--vertex-degree': [
+    [[[1, 0, 1, 1]], 3],
+    [[[0, 0]], 0],
+  ],
+  'graph-theory-basics--edges-from-degree-sum': [
+    [[30], 15],
+    [[2], 1],
+  ],
+  'graph-theory-basics--closed-walks-two': [
+    [[5], 5],
+    [[1], 1],
+  ],
+  'graph-theory-basics--bridge-conductance': [
+    [[2, 8], 0.25],
+    [[1, 4], 0.25],
+  ],
 });

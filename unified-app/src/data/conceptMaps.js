@@ -38869,6 +38869,92 @@ CONCEPT_MAPS['lagrange-kkt'] = makeTargetedConceptMap('lagrange-kkt', {
   ],
 });
 
+CONCEPT_MAPS['graph-theory-basics'] = makeTargetedConceptMap('graph-theory-basics', {
+  short: 'Adjacency counts walks, Laplacian counts components: degrees (2,2,3,3,2,2) sum 14 = 2m, 82 walks of length 3, Dijkstra 9 vs BFS-route 11, MST weight 9, lambda2 0.438 with bridge and 0 without.',
+  intuition: 'Walks revisit, paths do not; parity decides colourings and trails only once connectivity is checked.',
+  formula: '(A^k)[i][j] = walks of length k; L = D - A, x^T L x = sum_edges (x_u - x_v)^2, lambda2 > 0 iff connected',
+  why: 'GNN message passing, PageRank diffusion and spectral clustering are walks and Laplacian eigenvectors with learned or damped weights.',
+  trap: 'Reading A^k as path counts, Dijkstra on negative edges (settles 2, truth 1), or even degrees as an Euler guarantee on a disconnected graph.',
+  practice: 'Diagnose the bridge-removed graph spectrally and by parity before touching the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('graph-theory-basics', 'matrix-prereq', 'Matrix multiplication sums over intermediates', 'matrix-multiplication', {
+      short: 'A^k counts walks because multiplication sums over the middle vertex: (A^2)[i][i] is the degree, (A^3)[i][i] twice the triangles at i, here 2 at every vertex.',
+      intuition: 'Each multiplication step extends every walk by one edge.',
+      trap: 'Expecting matrix powers to forbid revisiting vertices.',
+      practice: 'Predict the A^2 diagonal from the degree sequence.',
+    }),
+    linkedSimpleNode('graph-theory-basics', 'eigen-prereq', 'Eigenvalues of a symmetric matrix', 'eigenvalue', {
+      short: 'The Laplacian is symmetric, so its spectrum is real and ordered: shipped (0, 0.438, 3, 3, 3, 4.562). Zero multiplicity counts components; lambda2 prices the weakest connection.',
+      intuition: 'Small eigenvalues are smooth signals that barely disagree across edges.',
+      trap: 'Treating a small lambda2 as zero, or zero as merely small.',
+      practice: 'State lambda2 for a path, the shipped graph and K6 in order.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('graph-theory-basics', 'walks-mechanism', 'Walks are not paths', {
+      short: '82 walks of length 3; (A^3)[0][2] = 4 although 0-2 is one edge and BFS hops are (0,1,1,2,3,3). Diffusion, random walks and GNN layers count walks; shortest-path algorithms search for paths.',
+      intuition: 'Linear algebra counts with revisits; search forbids them.',
+      formula: '(A^k)[i][j] = number of walks i -> j of length k',
+      trap: 'Reporting walk counts as distinct routes.',
+      practice: 'Explain where the 4 walks from 0 to 2 go.',
+    }),
+    simpleNode('graph-theory-basics', 'cut-mechanism', 'Cut property builds the MST', {
+      short: 'Cheapest edge across any partition is in some MST: across the triangles the crossing costs are 3, 6, 10, so the bridge is forced. Kruskal and Prim both reach weight 9; a unit square shows weight unique, tree not.',
+      intuition: 'Prim grows one cut, Kruskal merges many; both spend the same property.',
+      formula: 'MST weight 9 on n - 1 = 5 edges',
+      trap: 'Expecting a unique tree from a unique weight.',
+      practice: 'Name the forced edge for a partition of your choice.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('graph-theory-basics', 'lambda2-intuition', 'Lambda2 prices the bridge', {
+      short: 'Algebraic connectivity 0.438 with the bridge, exactly 0 without; path on 6 vertices 0.268, K6 6. Bridge conductance h = 1/7 and normalised lambda2 0.205 sits inside Cheeger [h^2/2, 2h].',
+      intuition: 'One edge between connected and not, and lambda2 says how barely.',
+      formula: 'h^2/2 <= lambda2(L_sym) <= 2h',
+      trap: 'Calling a graph well connected because it is connected.',
+      practice: 'Rank path, shipped graph and K6 by lambda2.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('graph-theory-basics', 'representation-code', 'CSR beats dense when sparse', {
+      short: 'n = 100,000, m = 300,000: adjacency matrix 10^10 numbers, edge list 600,000, CSR 700,001 with O(degree) neighbour scans. Dense wins only for dense graphs or small spectral work.',
+      intuition: 'Pay per edge, not per possible edge.',
+      code: 'csr = (n + 1) + 2m stored numbers',
+      trap: 'Allocating n^2 for a graph of average degree 6.',
+      practice: 'Choose a representation from density and access pattern.',
+    }),
+  ],
+  traps: [
+    simpleNode('graph-theory-basics', 'dijkstra-trap', 'Dijkstra needs nonnegative weights', {
+      short: 'Directed 0->1 (2), 0->2 (3), 2->1 (-2): Dijkstra settles 1 at 2, truth is 1 via 2. Bellman-Ford relaxes all edges and returns (0, 1, 3); negative cycles make distances -Infinity, which the model throws on.',
+      intuition: 'Settling in distance order is only safe when detours cannot pay.',
+      trap: 'Running Dijkstra because weights are mostly positive.',
+      practice: 'Spot the precondition before choosing the algorithm.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('graph-theory-basics', 'gnn-link', 'Message passing is walks with weights', 'graph-neural-networks', {
+      short: 'A GNN layer sums neighbours through a normalised adjacency: k layers see k-hop walks, revisits included, which is why depth oversmooths. Degree normalisation is D^{-1/2} A D^{-1/2} from the normalised Laplacian.',
+      intuition: 'Learned weights on walk counting.',
+      trap: 'Reading receptive field as distinct paths.',
+      practice: 'State what 3 GNN layers can and cannot distinguish here.',
+    }),
+    linkedSimpleNode('graph-theory-basics', 'pagerank-link', 'Damped walks rank vertices', 'pagerank', {
+      short: 'PageRank iterates a damped random walk on a directed graph: walk counts with a restart probability, converging to a stationary distribution instead of growing like A^k.',
+      intuition: 'Walks plus teleportation, normalised to a distribution.',
+      trap: 'Confusing walk counts with visit probabilities.',
+      practice: 'Say what damping changes against raw A^k.',
+    }),
+    linkedSimpleNode('graph-theory-basics', 'spectral-link', 'Fiedler vector cuts the graph', 'spectral-clustering', {
+      short: 'The lambda2 eigenvector is the smoothest non-constant signal; thresholding it recovers the bridge cut here, conductance 1/7. Spectral clustering is this plus k-means in eigenvector coordinates.',
+      intuition: 'The cheapest disagreement direction names the communities.',
+      trap: 'Clustering eigenvectors of a disconnected graph without noticing multiplicity.',
+      practice: 'Predict the Fiedler sign pattern for the shipped graph.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }
