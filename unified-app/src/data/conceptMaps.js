@@ -39198,6 +39198,94 @@ CONCEPT_MAPS['matrix-calculus'] = makeTargetedConceptMap('matrix-calculus', {
   ],
 });
 
+
+CONCEPT_MAPS['combinatorics'] = makeTargetedConceptMap('combinatorics', {
+  short: 'P(20, 6) = 27,907,200 ordered vs C(20, 6) = 38,760 sets, ratio exactly 6! = 720; stars and bars 286 vs distinct 1,048,576; birthday exact 0.50730 at 23 people; 2^20 labelings priced n = 3,833 vs 1,060 single.',
+  intuition: 'Counting is deciding what counts as different: order, identity and overlap each change the count by an exact factor.',
+  formula: 'P(n, k) = n!/(n-k)!; C(n, k) = P(n, k)/k!; log2 C(n, k) ~ n H(k/n) - (1/2) log2(2 pi n p (1-p))',
+  why: 'Sample spaces, hypothesis classes, hash collisions, attention pairs and subset search are all counts before they are probabilities or costs.',
+  trap: 'Reporting the best of 2^20 subsets at single-model confidence, or quoting the birthday approximation 0.50000 as the exact 0.50730.',
+  practice: 'Count poker hands against ordered deals and name the factor, then price a 20-feature subset search.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('combinatorics', 'distributions-prereq', 'Counts normalised become distributions', 'probability-distributions', {
+      short: 'A Pascal row divided by 2^n is the binomial law: sum_k C(20, k) = 1,048,576 outcomes, each subset equally likely. Probability starts where counting gets a denominator.',
+      intuition: 'A probability is a count with the total divided out.',
+      trap: 'Assigning probabilities before checking the outcomes are equally likely.',
+      practice: 'Normalise row 4 of Pascal and read off P(k = 2).',
+    }),
+    linkedSimpleNode('combinatorics', 'conditional-prereq', 'Conditioning restricts the room you count in', 'conditional-probability', {
+      short: 'P(A|B) recounts inside B: the same inclusion-exclusion and overlap bookkeeping, with a smaller denominator. Overlap counts here are conditional counts there.',
+      intuition: 'Conditioning is counting with a restricted sample space.',
+      trap: 'Dividing by the original total after restricting to B.',
+      practice: 'Recount a union example as a conditional probability.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('combinatorics', 'order-mechanism', 'Order costs exactly k!', {
+      short: 'Each k-set has k! orderings, so P(n, k) = C(n, k) x k! exactly: 27,907,200 = 38,760 x 720 shipped, poker 311,875,200 = 2,598,960 x 120. The first counting question is whether order counts.',
+      intuition: 'Divide out exactly the symmetry you do not care about.',
+      formula: 'C(n, k) = P(n, k) / k!',
+      trap: 'Dividing by k instead of k!, or answering the order question twice.',
+      practice: 'Price podium finishes against committee choices at n = 20, k = 6.',
+    }),
+    simpleNode('combinatorics', 'inclusion-mechanism', 'Inclusion-exclusion alternates', {
+      short: 'Union = singles - pairs + triple (73 on sizes 40/35/30, overlaps 15/12/10, triple 5). Over stay-home events it counts derangements: !10 = 1,334,961, probability 0.36787946, within 2.4e-8 of 1/e.',
+      intuition: 'Every overlap subtracted once too often must be added back.',
+      formula: '|A or B or C| = singles - pairs + triple',
+      trap: 'Stopping after singles: that is the union bound, loose by the overlaps.',
+      practice: 'Compute a three-set union and name what each term repairs.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('combinatorics', 'pairs-intuition', 'Pairs grow quadratically', {
+      short: '23 people make C(23, 2) = 253 pairs; exact collision 0.50730, approximation 1 - exp(-253/365) = 0.50000 underestimates by 0.00730, and at 50 people exact 0.97037 vs approx 0.96513. Collisions arrive at sqrt scale.',
+      intuition: 'Count pairs, not people, when collisions are the event.',
+      formula: 'pairs = C(people, 2); exact = 1 - prod (365-i)/365',
+      trap: 'Linear intuition: expecting to need about 182 people for even odds.',
+      practice: 'Find the exact threshold crowd for a 0.99 collision chance.',
+    }),
+    simpleNode('combinatorics', 'entropy-intuition', 'Entropy is the exponent, sqrt is the remainder', {
+      short: 'log2 C(100, 50) is 96.35 bits exact; nH claims 100 bits, overcounting 12.56x. Restoring the sqrt(2 pi n p (1-p)) term lands at 1.0025x. Stirling similarly underestimates n! by 0.42% at n = 20, error ~1/(12n).',
+      intuition: 'Approximations have price tags; read them before spending.',
+      formula: 'log2 C(n, k) ~ n H(k/n) - (1/2) log2(2 pi n p (1-p))',
+      trap: 'Quoting nH bits as the count at finite n.',
+      practice: 'Compare raw and refined entropy forms at C(1000, 100).',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('combinatorics', 'stars-bars-code', 'Stars and bars vs distinct balls', {
+      short: '10 indistinguishable balls into 4 boxes: C(13, 3) = 286 count vectors. Distinct balls: 4^10 = 1,048,576 sequences, 3,666x more. Bag-of-words and histograms live on the 286 side.',
+      intuition: 'What the representation forgets collapses the count.',
+      code: 'starsAndBars = C(balls + boxes - 1, boxes - 1)',
+      trap: 'Counting sequences for a model that only sees counts.',
+      practice: 'Count count-vectors for 10 tokens over 4 words, then sequences.',
+    }),
+  ],
+  traps: [
+    simpleNode('combinatorics', 'search-trap', 'Searching a class you did not count', {
+      short: 'Every subset of 20 features is 2^20 = 1,048,576 hypotheses. Uniform price at eps = 0.05, delta = 0.01 is n = 3,833 against 1,060 for one fixed subset: exponential class, linear price, 138.6 samples per feature.',
+      intuition: 'Log |H| is the bill; the winner alone is not the receipt.',
+      trap: 'Best-subset scores reported at single-model confidence.',
+      practice: 'Price a 100-feature subset search before running it.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('combinatorics', 'concentration-link', 'Union bound prices the counted class', 'concentration-inequalities', {
+      short: 'Counting gives |H| = 2^20; concentration gives the per-hypothesis tail. Unioning them costs log |H| in the exponent, which is why large classes still concentrate and unpriced searches do not.',
+      intuition: 'Count first, then bound; the log is the bridge.',
+      trap: 'Paying no multiplicity price, or fearing a factor |H| in n.',
+      practice: 'Reprice the class at delta = 0.001 and compare the increase.',
+    }),
+    linkedSimpleNode('combinatorics', 'overfitting-link', 'Overfitting is the unpaid counting bill', 'overfitting', {
+      short: 'Selection overfitting is searching a counted class and reporting the winner: the gap grows with log of the number effectively compared, exactly the quantity the uniform bound prices at 138.6 samples per feature shipped.',
+      intuition: 'The search size is a model parameter whether declared or not.',
+      trap: 'Treating feature selection as free because the final model is small.',
+      practice: 'Count effective comparisons in a tuning run and price them.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

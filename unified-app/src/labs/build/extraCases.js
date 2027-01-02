@@ -556,4 +556,21 @@ export const EXTRA_CASES = Object.freeze({
     [[[0.25, 0.75], [1, 0]], [0.1875, -0.1875]],
     [[[1], [7]], [0]],
   ],
+
+  'combinatorics--ordered-selections': [
+    [[10, 3], 720],
+    [[5, 5], 120],
+  ],
+  'combinatorics--unordered-selections': [
+    [[10, 3], 120],
+    [[13, 3], 286],
+  ],
+  'combinatorics--birthday-pairs': [
+    [[10], 45],
+    [[60], 1770],
+  ],
+  'combinatorics--labelings-count': [
+    [[0], 1],
+    [[30], 1073741824],
+  ],
 });

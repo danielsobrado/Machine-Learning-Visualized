@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'counting-class-vs-concentration-vs-overfitting',
+    lessonIds: ['combinatorics', 'concentration-inequalities', 'overfitting'],
+    title: 'Counting the class vs bounding the tail vs seeing the gap: where is generalization priced?',
+    left: 'Combinatorics sizes the search: all labelings of 20 features are 2^20 = 1,048,576 hypotheses, and a union bound over them at eps = 0.05, delta = 0.01 costs n = 3,833 against 1,060 for one fixed hypothesis, about 138.6 samples per feature. The exponential class charges a linear price because the count enters through log |H|',
+    right: 'Concentration supplies the per-hypothesis tail being unioned (Hoeffding 0.3679 against exact 0.01633 shipped there), and overfitting shows the empirical symptom when the search is spent without paying: the winner of a million subsets looks better than any single subset deserves. Counting says how big the class is, concentration says what one member costs, overfitting is the unpaid bill arriving',
+    leftSummary: 'Counting: log |H| is the description length the data must pay for.',
+    rightSummary: 'Concentration and overfitting: the tail bound per hypothesis, and the gap when it goes unpaid.',
+    commonMistake: 'Reporting the best subset, feature set or hyperparameter at single-model confidence after searching an exponential class.',
+    diagnostic: 'Ask how many hypotheses were effectively compared, then price log of that count before quoting any score.',
+    glossaryTerms: [],
+  },
+  {
     id: 'forward-jvp-vs-reverse-vjp-vs-forming-jacobian',
     lessonIds: ['matrix-calculus', 'computation-graph-backprop', 'second-order-optimization'],
     title: 'Forward JVP vs reverse VJP vs forming the Jacobian: which product do you need?',

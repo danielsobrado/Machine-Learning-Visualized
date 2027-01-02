@@ -1891,4 +1891,119 @@ return results;`,
     hints: ['Ten times stricter delta adds a constant to n, it does not multiply it.', 'A fractional draw does not exist; rounding direction is part of the guarantee.'],
     explanation: '922 shipped against Chernoff 377 and exact stable 227: inverting turns looseness into a sample bill, itemised by assumption.',
   },
+  {
+    id: 'ordered-selections',
+    stepLabel: '94.1',
+    group: 'Combinatorics step',
+    title: 'Ordered selections',
+    description: 'n is a pool size and k a selection size. Return the number of ordered selections of k distinct items.',
+    concept: 'Order counts and items are distinct: choices shrink by one at each of the k steps, so the count is a falling product.',
+    objective: 'Multiply the shrinking choices.',
+    difficulty: 'warmup',
+    starterCode: `function orderedSelections(n, k) {
+  // TODO: choices shrink as items are used up.
+  return n ** k;
+}`,
+    solution: `function orderedSelections(n, k) {
+  let out = 1;
+  for (let i = 0; i < k; i += 1) out *= n - i;
+  return out;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('shipped', orderedSelections(20, 6), 27907200);
+check('poker ordered', orderedSelections(52, 5), 311875200);
+check('empty selection', orderedSelections(20, 0), 1);
+return results;`,
+    hints: ['At n = 20, k = 6 the answer is 27,907,200, not 20^6.', 'Replacement would keep choices constant; distinctness removes one each step.'],
+    explanation: 'P(20, 6) = 27,907,200 shipped. The n^k starter counts selections with replacement, a different question.',
+  },
+  {
+    id: 'unordered-selections',
+    stepLabel: '94.2',
+    group: 'Combinatorics step',
+    title: 'Unordered selections',
+    description: 'n is a pool size and k a selection size. Return the number of unordered subsets of size k.',
+    concept: 'Each subset has k! orderings, so the unordered count is the ordered count with that symmetry divided out exactly.',
+    objective: 'Divide ordered selections by the orderings per subset.',
+    difficulty: 'warmup',
+    starterCode: `function unorderedSelections(n, k) {
+  // TODO: each subset was counted once per ordering of its members.
+  let out = 1;
+  for (let i = 0; i < k; i += 1) out *= n - i;
+  return out / k;
+}`,
+    solution: `function unorderedSelections(n, k) {
+  const r = Math.min(k, n - k);
+  let out = 1;
+  for (let i = 1; i <= r; i += 1) out = (out * (n - r + i)) / i;
+  return out;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('shipped', unorderedSelections(20, 6), 38760);
+check('poker hands', unorderedSelections(52, 5), 2598960);
+check('symmetry', unorderedSelections(20, 14), 38760);
+return results;`,
+    hints: ['Dividing by k is the trap; the divisor counts orderings of k items.', 'C(20, 6) = 38,760 and C(20, 14) must match it.'],
+    explanation: 'C(20, 6) = 38,760 against P(20, 6) = 27,907,200: the factor is exactly 6! = 720, not 6.',
+  },
+  {
+    id: 'birthday-pairs',
+    stepLabel: '94.3',
+    group: 'Combinatorics step',
+    title: 'Birthday pairs',
+    description: 'people is a crowd size. Return the number of unordered pairs in the crowd.',
+    concept: 'Collisions live on pairs, and pairs grow quadratically: that is why 23 people already pass even odds of a shared birthday.',
+    objective: 'Count unordered pairs in the crowd.',
+    difficulty: 'warmup',
+    starterCode: `function birthdayPairs(people) {
+  // TODO: pairs, not people, and order within a pair does not count.
+  return people * (people - 1);
+}`,
+    solution: `function birthdayPairs(people) {
+  return (people * (people - 1)) / 2;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('shipped', birthdayPairs(23), 253);
+check('fifty people', birthdayPairs(50), 1225);
+check('one person', birthdayPairs(1), 0);
+return results;`,
+    hints: ['23 people give 253 pairs.', 'Counting each pair in both orders doubles the answer.'],
+    explanation: '253 pairs at 23 people drive the exact collision probability 0.50730; linear intuition expects to need about 182 people.',
+  },
+  {
+    id: 'labelings-count',
+    stepLabel: '94.4',
+    group: 'Combinatorics step',
+    title: 'Binary labelings',
+    description: 'features is a number of binary features. Return the number of binary labelings of them.',
+    concept: 'Each binary feature doubles the class: all labelings of d features number 2^d, the exponential class whose log sets the sample price.',
+    objective: 'Double once per feature.',
+    difficulty: 'core',
+    starterCode: `function labelingsCount(features) {
+  // TODO: each feature doubles the count, it does not add two.
+  return 2 * features;
+}`,
+    solution: `function labelingsCount(features) {
+  return 2 ** features;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('shipped', labelingsCount(20), 1048576);
+check('ten features', labelingsCount(10), 1024);
+check('no features', labelingsCount(0), 1);
+return results;`,
+    hints: ['20 features give 1,048,576, about a million.', 'Adding a feature multiplies the class by two.'],
+    explanation: '2^20 = 1,048,576 labelings shipped; the uniform sample price is only n = 3,833 because the count enters through its logarithm.',
+  },
 ];

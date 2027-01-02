@@ -66,6 +66,7 @@ const EQUATION_OVERRIDES = {
   'graph-theory-basics': '(A^k)_{ij}=\\#\\text{walks }i\\to j,\\quad L=D-A,\\quad \\lambda_2>0\\iff\\text{connected}',
   'floating-point': '\\text{spacing in }[2^e,2^{e+1})=2^{e-m},\\quad \\epsilon=2^{-m},\\quad \\text{LSE}=\\max z+\\log\\sum e^{z-\\max z}',
   'matrix-calculus': 'J_{ij}=\\frac{\\partial y_i}{\\partial x_j},\\quad \\text{JVP}=Jv,\\quad \\text{VJP}=J^Tu,\\quad dW=X^T\\Delta',
+  'combinatorics': 'P(n,k)=\\frac{n!}{(n-k)!},\\quad C(n,k)=\\frac{P(n,k)}{k!},\\quad \\log_2 C(n,k)\\approx nH(k/n)',
   'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
@@ -372,6 +373,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag n, hidden and m and watch forward/reverse pass counts flip, then sweep gradcheck h across the U-curve floor.',
     'Mistake to avoid: copying a denominator-layout formula into numerator-layout code, using 2Ax for non-symmetric A, A^-1 for the logdet gradient, or forming a softmax Jacobian.',
     'Check understanding by computing dW, dX and db shapes for X 4x3, W 3x2 before touching the sliders.',
+  ),
+  'combinatorics': cardSet(
+    'Counting starts with two questions: does order count, and what does the representation forget? Permutations against combinations differ by exactly k!, stars and bars collapses indistinguishable balls, inclusion-exclusion repairs double counting, and pigeonhole turns a count into a guarantee.',
+    'Think pairs and logs: collisions scale with C(n, 2) pairs, class sizes enter sample prices through log |H|, and entropy nH gives the exponent of a binomial coefficient while the sqrt term carries the finite-n remainder.',
+    'Shipped P(20, 6) = 27,907,200 vs C(20, 6) = 38,760 (720x); stars and bars 286 vs distinct 1,048,576; derangement probability 0.36787946 at n = 10; birthday exact 0.50730 at 23 people vs approximation 0.50000; Stirling -0.42% at n = 20; entropy overcounts C(100, 50) 12.56x; 2^20 labelings priced n = 3,833 vs 1,060.',
+    'Drag k and watch the factorial gap, then drag features d and watch an exponential class charge a linear sample price.',
+    'Mistake to avoid: reporting the best of 2^20 subsets at single-model confidence, using the birthday approximation as the exact value, or quoting nH bits as the count without the sqrt term.',
+    'Check understanding by counting poker hands against ordered deals and naming the factor between them, before touching the sliders.',
   ),
   'lagrange-kkt': cardSet(
     'A constrained optimum is a tangency: the objective gradient is parallel to the constraint gradient, and the multiplier lambda is the shadow price of the budget, df*/dc = -lambda under the L = f + lambda g, g <= 0 convention.',

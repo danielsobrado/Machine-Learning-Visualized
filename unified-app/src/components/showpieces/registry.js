@@ -113,4 +113,5 @@ export const SHOWPIECE_SIMS = {
   'concentration-inequalities': () => import('./sims/tailCurves.js'),
   'floating-point': () => import('./sims/numberLineGaps.js'),
   'matrix-calculus': () => import('./sims/gradientFlow.js'),
+  'combinatorics': () => import('./sims/countingTree.js'),
 };

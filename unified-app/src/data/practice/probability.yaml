@@ -2348,3 +2348,112 @@ concentration-inequalities:
           return Math.ceil(Math.log(1 / delta) / rate);
         hint: "Invert the exponential at the budget; the rate is the divergence from the first drill, evaluated at the deviated rate."
         learned: "377 against Hoeffding 922 and exact stable 227 shipped: variance knowledge halves the sample bill, the guarantee still overpays the truth."
+combinatorics:
+  recall:
+    - ["Permutations against combinations: what exactly differs?", "Whether order counts. P(n, k) = n!/(n-k)! counts ordered selections; each k-set has k! orderings, so C(n, k) = P(n, k)/k!. Shipped P(20, 6) = 27,907,200 against C(20, 6) = 38,760, ratio exactly 720."]
+    - ["State Pascal's recurrence and the row sum.", "C(n, k) = C(n-1, k-1) + C(n-1, k), by whether item n is in the set. Summing a row counts all subsets by size: sum_k C(n, k) = 2^n, so row 20 sums to 1,048,576, also the number of binary labelings of 20 items."]
+    - ["What does stars and bars count, and what collapses?", "Indistinguishable balls into distinguishable boxes: C(balls + boxes - 1, boxes - 1). Ten balls into four boxes give C(13, 3) = 286 count vectors against 4^10 = 1,048,576 distinct-ball sequences; ball identity is what the representation forgets."]
+    - ["State inclusion-exclusion for three sets.", "|A or B or C| = singles - pairwise overlaps + triple overlap. Sizes 40, 35, 30 with overlaps 15, 12, 10 and triple 5 give 73, not 105. Stopping after singles is the union bound, loose by exactly the overlaps."]
+    - ["How many derangements, and what probability?", "!n = sum_j (-1)^j C(n, j)(n-j)! by inclusion-exclusion over stay-home events. !10 = 1,334,961 of 3,628,800 permutations, probability 0.36787946, within 2.4e-8 of 1/e already at n = 10."]
+    - ["State the pigeonhole guarantee with thresholds.", "Some box holds at least ceil(items/boxes); load L is forced at (L-1) x boxes + 1 items. So 366 people force a shared birthday among 365 days and 731 force a triple. It is a guarantee, not an estimate."]
+    - ["Birthday problem: exact value, approximation, error.", "23 people make 253 pairs; exact product 1 - prod (365-i)/365 = 0.50730 crosses one half (22 gives 0.47570). The approximation 1 - exp(-253/365) = 0.50000 underestimates by 0.00730, and still underestimates at 50 people, 0.96513 against exact 0.97037."]
+    - ["How accurate is Stirling, and in which direction?", "n! ~ sqrt(2 pi n)(n/e)^n underestimates: ratio 0.9917 at n = 10, 0.995842 at n = 20 (-0.42%), 0.999167 at n = 100. Relative error falls like 1/(12n), so it is a priced approximation."]
+    - ["Entropy form for a binomial coefficient: what is missing?", "log2 C(n, k) ~ n H(k/n) gives the exponent but overcounts: at C(100, 50) it claims 100 bits against exact 96.35, a factor 12.56. Restoring the sqrt(2 pi n p (1-p)) term lands at 1.0025x."]
+    - ["Why does an exponential hypothesis class cost linearly?", "All labelings of d features number 2^d, but a union bound prices log |H|: uniform n at eps = 0.05, delta = 0.01 is 3,833 for d = 20 against 1,060 single, about 138.6 samples per feature, and 14,923 at d = 100."]
+  path:
+    - ask: 'A pipeline tries every 6-feature subset of 20 features and keeps the best. A colleague counts the candidate models as ordered selections because the features enter the model in a sequence. What is the sound count?'
+      pick: 'Unordered subsets: each set is one model'
+      not:
+        - ['Ordered selections: listing order makes each arrangement a separate new model', 'The model sees a set of features, not a sequence: each subset was counted 6! = 720 times by ordering, inflating 38,760 subsets to 27,907,200 phantom models.']
+        - ['All labelings: each feature is either in or out of the chosen final model', 'That counts subsets of every size, 2^20 = 1,048,576. The pipeline fixes the size at 6, so only the size-6 slice of the Pascal row was searched.']
+      why: 'Order is a choice about what counts as different. Here the set is the model, so C(20, 6) = 38,760 candidates were compared, and that count, not one, is what selection honesty must price.'
+    - ask: 'From {n} candidate features you choose an unordered subset of size 3. How many subsets are there?'
+      with: { n: [20, 10, 52] }
+      answer: n * (n - 1) * (n - 2) / 6
+      digits: 0
+      traps: { 'n * (n - 1) * (n - 2)': 'That counts ordered triples: each subset appears once per ordering of its three members, 3! = 6 times. Forgetting the division is the classic overcount.', 'n ^ 3 / 6': 'That allows choosing the same feature repeatedly, counting selections with replacement that a subset cannot contain. Distinctness removes one choice at each step.' }
+      steps: ['Count ordered triples first: choices shrink as features are used up.', 'Each unordered subset was counted once per ordering of its members.', 'Subsets = {= n * (n - 1) * (n - 2) / 6} at n = {n}.']
+      why: 'Shipped at size 6 the same division is by 720: P(20, 6) = 27,907,200 ordered against C(20, 6) = 38,760 subsets. The divisor is the symmetry you do not care about.'
+    - ask: 'A room holds {people} people with birthdays uniform over 365 days. Using the exponential approximation, what is the collision probability?'
+      with: { people: [23, 50, 10] }
+      answer: 1 - exp(-(people * (people - 1) / 2) / 365)
+      digits: 4
+      traps: { 'people / 365': 'That scales linearly in people, but collisions live on pairs: 23 people make 253 pairs, not 23 chances. Linear intuition is why the answer surprises.', '(people * (people - 1) / 2) / 365': 'That is the union bound over pairs treated as a probability: it double counts rooms with two collisions and can exceed 1, while a probability cannot.' }
+      steps: ['Count the pairs first; each pair is a collision chance.', 'The approximation exponentiates the pair count over the number of days.', 'Approximation = {= 1 - exp(-(people * (people - 1) / 2) / 365)} at {people} people.']
+      why: 'At 23 people the approximation reads 0.50000 against the exact product 0.50730: it underestimates by 0.00730, a measured error, so quote it as an approximation or compute the product.'
+    - ask: 'A team searches all subsets of 20 features, reports the winning subset validation score with a single-model confidence interval, and calls the search free because the final model uses only 6 features. What is the sound diagnosis?'
+      pick: 'Overcounted confidence: a million subsets were compared'
+      not:
+        - ['Sound practice: only the final 6-feature model was ever really evaluated', 'Every subset was scored to find the winner; selection over 2^20 candidates is exactly the multiplicity the interval refused to price.']
+        - ['Mild optimism: the correction is just a factor of 20 for the 20 features', 'The class is exponential in features, 2^20, though its sample price is logarithmic: n = 3,833 uniform against 1,060 single at eps = 0.05, delta = 0.01.']
+      why: 'Count the class first. The union-bound repair is about 138.6 samples per feature searched, not ruinous, but reporting the winner at one-model confidence spends it without paying.'
+    - ask: 'You must search subsets of 100 features and guarantee uniform error eps = 0.05 at delta = 0.01, or shrink the search. Which plan is defensible?'
+      pick: 'Pay the logarithmic price: about 14,923 samples cover the class'
+      not:
+        - ['Abandon the search: an exponential class needs exponential samples to cover', 'The count enters through its logarithm, so 100 features cost about 138.6 samples each, 14,923 total, not 2^100 samples.']
+        - ['Search freely and validate the winner once on the very same data used', 'That is selection over 2^100 hypotheses reported at single-model confidence; the winner score is biased by exactly the unpriced search.']
+      why: 'Exponential class, linear price: log |H| is the description length the data pays for. Shrink the class before looking, or pay per feature searched.'
+  build:
+    title: 'Subset search price: counting a class and paying for it'
+    task: 'features is a number of binary features, eps a uniform error tolerance and delta a failure budget. Return an object with labelingsLog2 (the base-2 logarithm of the number of binary labelings), singleN (samples for one fixed hypothesis under a two-sided Hoeffding guarantee) and uniformN (samples for the whole class under a union bound).'
+    fn: subsetSearchPrice(features, eps, delta)
+    example: [[20, 0.05, 0.01], { labelingsLog2: 20, singleN: 1060, uniformN: 3833 }]
+    more: [[100, 0.05, 0.01], [0, 0.05, 0.01]]
+    hints: ['The class size is exponential in features, but its logarithm is just the feature count; keep everything in log space.', 'Both sample sizes invert the same exponential guarantee; the uniform one adds the log class size to the log budget term, and both round up.']
+    solution: |
+      const logBudget = Math.log(2 / delta);
+      const denom = 2 * eps * eps;
+      return {
+        labelingsLog2: features,
+        singleN: Math.ceil(logBudget / denom),
+        uniformN: Math.ceil((logBudget + features * Math.log(2)) / denom),
+      };
+  drills:
+    warmups:
+      ordered-selections:
+        task: "n is a pool size and k a selection size. Return the number of ordered selections of k distinct items."
+        hint: "Choices shrink by one at each step; at n = 20, k = 6 the answer is in the tens of millions."
+      unordered-selections:
+        task: "n is a pool size and k a selection size. Return the number of unordered subsets of size k."
+        hint: "Start from ordered selections and divide out the orderings of the chosen items."
+      birthday-pairs:
+        task: "people is a crowd size. Return the number of unordered pairs in the crowd."
+        hint: "23 people should give 253; pairs, not people, drive collisions."
+      labelings-count:
+        task: "features is a number of binary features. Return the number of binary labelings of them."
+        hint: "Each feature doubles the count; 20 features give about a million."
+    steps:
+      - title: "Stars and bars"
+        task: "balls indistinguishable balls go into boxes distinguishable boxes, empties allowed. Return the number of distributions."
+        fn: "starsAndBars(balls, boxes)"
+        example: [[10, 4], 286]
+        more: [[5, 3], [0, 4]]
+        solution: |
+          const n = balls + boxes - 1;
+          const k = Math.min(boxes - 1, balls);
+          let out = 1;
+          for (let i = 1; i <= k; i += 1) out = (out * (n - k + i)) / i;
+          return out;
+        hint: "Line up balls and dividers; choosing divider positions among the total slots counts every distribution once."
+        learned: "286 count vectors against 1,048,576 distinct-ball sequences shipped: what the representation forgets collapses the count."
+      - title: "The union that forgot the triple overlap"
+        task: "unionThree(a, b, c, ab, ac, bc, abc) should return the size of a union from set sizes and overlap sizes. It currently subtracts the pairwise overlaps and stops. Find and fix the bug."
+        fn: "unionThree(a, b, c, ab, ac, bc, abc)"
+        example: [[40, 35, 30, 15, 12, 10, 5], 73]
+        more: [[10, 10, 10, 0, 0, 0, 0], [10, 10, 10, 10, 10, 10, 10]]
+        broken: |
+          return a + b + c - ab - ac - bc;
+        solution: |
+          return a + b + c - ab - ac - bc + abc;
+        hint: "The triple overlap was added three times and subtracted three times; check what its net count should be."
+        learned: "Inclusion-exclusion alternates: stopping early is the union bound, loose by exactly the overlaps it refused to repair."
+      - title: "Uniform sample price for a counted class"
+        task: "features, eps and delta describe a binary labeling class, a uniform error tolerance and a failure budget. Return the smallest integer sample size whose union-bound guarantee covers the whole class."
+        fn: "uniformSampleSize(features, eps, delta)"
+        example: [[20, 0.05, 0.01], 3833]
+        more: [[100, 0.05, 0.01], [0, 0.05, 0.01]]
+        solution: |
+          const logTerm = Math.log(2 / delta) + features * Math.log(2);
+          return Math.ceil(logTerm / (2 * eps * eps));
+        hint: "The class enters through its logarithm, so features add a constant each; fractional samples do not exist."
+        learned: "3,833 against 1,060 single shipped: exponential class, linear price, about 138.6 samples per feature."

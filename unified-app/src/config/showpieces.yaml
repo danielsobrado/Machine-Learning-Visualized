@@ -1757,3 +1757,14 @@ matrix-calculus:
     seed: 37
     aspect: 1.7
     seconds: 7
+combinatorics:
+  title: Order is a choice, overcounting is a bug
+  caption: "Counting tree for ordered selections from the lesson model: each level multiplies the leaf count by the choices remaining, gold leaves are ordered selections, and grouping leaves by their underlying set divides by exactly k factorial. The drawn tree is truncated for legibility (at most 7 children per node, 4 levels, labelled on the plate); seeded mint dots are decoration only and every readout is the exact count. At shipped settings n = 20, k = 6, people = 23: P(20, 6) = 27,907,200 ordered against C(20, 6) = 38,760 sets, ratio exactly 720; 23 people make 253 pairs and exact birthday collision 0.50730 against approximation 0.50000. Drag k and watch the factorial gap; the failure mode is counting a class (2^20 = 1,048,576 labelings) and reporting its winner at single-hypothesis confidence."
+  controls:
+    - { id: n, type: range, label: Items n, min: 5, max: 50, step: 1, value: 20, digits: 0 }
+    - { id: k, type: range, label: Chosen k, min: 1, max: 10, step: 1, value: 6, digits: 0 }
+    - { id: people, type: range, label: People (birthday), min: 2, max: 60, step: 1, value: 23, digits: 0 }
+  sim:
+    seed: 41
+    aspect: 1.7
+    seconds: 7
