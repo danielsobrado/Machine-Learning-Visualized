@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Floating Point &amp; Numerical Stability: The Gaps Grow With the Number</title>
+    <meta name="description" content="fp16, bf16, fp32 and fp64 simulated exactly: ULP spacing at 1024 is fp16 1, bf16 8, fp32 1.2e-4; naive fp32 variance returns -131072 against exact 8.25, Kahan summation recovers a thousand lost 1s, stable softmax survives logits of 1000, and fp16 loss scaling rescues subnormal gradients." />
+    <meta name="keywords" content="floating point, numerical stability, fp16, bf16, fp32, machine epsilon, ULP, catastrophic cancellation, Kahan summation, Welford, log-sum-exp, stable softmax, loss scaling, mixed precision, machine learning visualization, Machine Learning Visualized" />
+    <meta name="robots" content="index, follow" />
+    <meta http-equiv="refresh" content="0; url=/Machine-Learning-Visualized/animation/floating-point" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Floating Point &amp; Numerical Stability: The Gaps Grow With the Number | Machine Learning Visualized" />
+    <meta property="og:description" content="ULP spacing, exact integer limits, cancellation, Kahan and pairwise summation, Welford variance, stable softmax and log-sum-exp, fp16 loss scaling and the bf16 range-versus-precision trade-off, all computed exactly." />
+    <meta property="og:url" content="https://danielsobrado.github.io/Machine-Learning-Visualized/floating-point-animation/" />
+    <meta property="og:site_name" content="Machine Learning Visualized" />
+    <meta property="og:image" content="https://danielsobrado.github.io/Machine-Learning-Visualized/favicon.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Floating Point &amp; Numerical Stability: The Gaps Grow With the Number | Machine Learning Visualized" />
+    <meta name="twitter:description" content="ULP spacing, exact integer limits, cancellation, Kahan and pairwise summation, Welford variance, stable softmax and log-sum-exp, fp16 loss scaling and the bf16 range-versus-precision trade-off, all computed exactly." />
+    <meta name="twitter:image" content="https://danielsobrado.github.io/Machine-Learning-Visualized/favicon.svg" />
+    <link rel="canonical" href="https://danielsobrado.github.io/Machine-Learning-Visualized/floating-point-animation/" />
+    <link rel="icon" type="image/svg+xml" href="/Machine-Learning-Visualized/favicon.svg" />
+</head>
+<body>
+    <main>
+        <h1>Floating Point &amp; Numerical Stability: The Gaps Grow With the Number</h1>
+        <p>fp16, bf16, fp32 and fp64 simulated exactly: ULP spacing at 1024 is fp16 1, bf16 8, fp32 1.2e-4; naive fp32 variance returns -131072 against exact 8.25, Kahan summation recovers a thousand lost 1s, stable softmax survives logits of 1000, and fp16 loss scaling rescues subnormal gradients.</p>
+        <p><a href="/Machine-Learning-Visualized/animation/floating-point">Open Floating Point &amp; Numerical Stability</a></p>
+    </main>
+    <script>
+        window.location.replace('/Machine-Learning-Visualized/animation/floating-point');
+    </script>
+</body>
+</html>

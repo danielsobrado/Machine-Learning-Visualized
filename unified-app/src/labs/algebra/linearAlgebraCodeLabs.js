@@ -5528,4 +5528,113 @@ return results;`,
     hints: ['It is a ratio of crossing edges to volume.', 'The shipped bridge gives 1/7, inside the Cheeger bracket.'],
     explanation: 'Conductance 1/7 with normalised lambda2 0.205 inside [h^2/2, 2h]: spectrum and cut price the same bottleneck.',
   },
+  {
+    id: 'spacing-at-exponent',
+    stepLabel: '30.1',
+    group: 'Floating point step',
+    title: 'Spacing at a magnitude',
+    description: 'exponent names a magnitude that is a power of two and mantissaBits is a format mantissa count. Return the spacing between neighbouring floats at that magnitude.',
+    concept: 'Spacing doubles with every binade and halves with every mantissa bit: at 1024 it is fp16 1, bf16 8, fp32 1.2e-4.',
+    objective: 'Scale epsilon by the magnitude.',
+    difficulty: 'warmup',
+    starterCode: `function spacingAtExponent(exponent, mantissaBits) {
+  // TODO: epsilon is the spacing at magnitude 1 only.
+  return 2 ** -mantissaBits;
+}`,
+    solution: `function spacingAtExponent(exponent, mantissaBits) {
+  return 2 ** (exponent - mantissaBits);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-15 });
+}
+check('bf16 at 1024', spacingAtExponent(10, 7), 8);
+check('fp16 at 1024', spacingAtExponent(10, 10), 1);
+check('fp32 at 1', spacingAtExponent(0, 23), 2 ** -23);
+return results;`,
+    hints: ['At magnitude 1024 with 7 mantissa bits the answer is 8.', 'Each extra mantissa bit halves the gap; each binade doubles it.'],
+    explanation: 'Adding 1 at 1024 survives in fp16 and fp32 and vanishes in bf16, because survival is decided by absolute spacing at the magnitude, not epsilon alone.',
+  },
+  {
+    id: 'exact-integer-limit',
+    stepLabel: '30.2',
+    group: 'Floating point step',
+    title: 'Exact integer limit',
+    description: 'mantissaBits is a format mantissa count. Return the largest integer up to which every integer is represented exactly.',
+    concept: 'Integers are exact while spacing stays at or below 1: bf16 256, fp16 2048, fp32 16777216, fp64 2^53.',
+    objective: 'Count the implicit leading bit as integer precision.',
+    difficulty: 'warmup',
+    starterCode: `function exactIntegerLimit(mantissaBits) {
+  // TODO: the implicit leading 1 is also a bit of precision.
+  return 2 ** mantissaBits;
+}`,
+    solution: `function exactIntegerLimit(mantissaBits) {
+  return 2 ** (mantissaBits + 1);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('bf16', exactIntegerLimit(7), 256);
+check('fp16', exactIntegerLimit(10), 2048);
+check('fp32', exactIntegerLimit(23), 16777216);
+return results;`,
+    hints: ['Seven mantissa bits give 256, not 128.', 'Past the limit, spacing exceeds 1 and consecutive integers merge.'],
+    explanation: 'Counters, ids and token counts stored in bf16 merge past 256; the limit is set by mantissa bits alone, not by range.',
+  },
+  {
+    id: 'log-sum-exp',
+    stepLabel: '30.3',
+    group: 'Floating point step',
+    title: 'Log-sum-exp without overflow',
+    description: 'logits is a non-empty array of finite numbers, possibly near 1000 or -1000. Return the log of the sum of their exponentials, without overflowing or underflowing.',
+    concept: 'Shift by the max logit so every exp argument is at most 0, then add the shift back outside the log.',
+    objective: 'Move the computation into the representable window.',
+    difficulty: 'core',
+    starterCode: `function logSumExp(logits) {
+  // TODO: exp(1000) is Infinity; shift before exponentiating.
+  return Math.log(logits.reduce((s, z) => s + Math.exp(z), 0));
+}`,
+    solution: `function logSumExp(logits) {
+  const max = Math.max(...logits);
+  return max + Math.log(logits.reduce((s, z) => s + Math.exp(z - max), 0));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('overflow logits', logSumExp([1000, 999, 998]), 1000.4076059644444);
+check('underflow logits', logSumExp([-1000, -999, -998]), -997.5923940355556);
+check('pair of zeros', logSumExp([0, 0]), Math.log(2));
+return results;`,
+    hints: ['Shift by the largest logit first, then add the shift back at the end.', 'Cross-entropy is this value minus the target logit, with no probability formed.'],
+    explanation: 'LSE([1000, 999, 998]) = 1000.4076 and target-0 cross-entropy is 0.4076, finite where naive exp gives NaN in both directions.',
+  },
+  {
+    id: 'loss-scale-headroom',
+    stepLabel: '30.4',
+    group: 'Floating point step',
+    title: 'Loss scale headroom',
+    description: 'scale is an fp16 loss scale. Return the largest gradient magnitude that still stores finitely after scaling, given fp16 max 65504.',
+    concept: 'Loss scaling rents range: scale 8192 rescues gradients near 2e-7 and overflows any gradient above about 8.',
+    objective: 'Divide the format maximum by the scale.',
+    difficulty: 'core',
+    starterCode: `function lossScaleHeadroom(scale) {
+  // TODO: scaling up shrinks the largest safe gradient.
+  return 65504 * scale;
+}`,
+    solution: `function lossScaleHeadroom(scale) {
+  return 65504 / scale;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped scale', lossScaleHeadroom(8192), 7.99609375);
+check('no scaling', lossScaleHeadroom(1), 65504);
+check('double scale', lossScaleHeadroom(16384), 3.998046875);
+return results;`,
+    hints: ['At scale 8192 the answer is just under 8.', 'Doubling the scale halves the headroom; dynamic scaling moves it for you.'],
+    explanation: 'Dynamic loss scaling halves the scale and skips the step when a spike overflows, then doubles after a clean streak: range rented, resolution unchanged.',
+  },
 ];

@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'fp16-range-vs-bf16-resolution-vs-fp32-accumulation',
+    lessonIds: ['floating-point', 'quantization-aware-training', 'softmax'],
+    title: 'fp16 range vs bf16 resolution vs fp32 accumulation: which budget is starved?',
+    left: 'fp16 keeps 10 mantissa bits (epsilon 9.8e-4, spacing 1 at 1024) but only 5 exponent bits: max 65504, exp overflows at 11.09, and gradients of 2e-7 store subnormal with 10.6% error while -2e-8 underflows to signed zero until loss scaling by 8192 rescues both, at the price of overflowing any gradient above 8.0. Quantization-aware training chooses such a grid deliberately and trains through it; floating point imposes the grid whether you chose it or not',
+    right: 'bf16 keeps fp32 range (max 3.39e38, no loss scaling needed) with 7 mantissa bits: spacing 8 at 1024, exact integers only to 256, and 100 updates of -0.001 leave a weight at exactly 1. fp32 accumulation is the repair both formats share: master weights, Welford variance (exact 8.25 where naive fp32 already returns -131072 at offset 1e6) and stable softmax with log-sum-exp keep small quantities on a grid fine enough to hold them',
+    leftSummary: 'fp16: resolution without range; scale the loss or lose the gradient.',
+    rightSummary: 'bf16: range without resolution; accumulate in fp32 or lose the update.',
+    commonMistake: 'Prescribing loss scaling for a bf16 stall, or more mantissa bits for a cancellation that rearrangement removes.',
+    diagnostic: 'Compare the small quantity with the spacing at its magnitude, and the large quantity with the format maximum.',
+    glossaryTerms: [],
+  },
+  {
     id: 'tail-bound-vs-normal-approximation-vs-exact-tail',
     lessonIds: ['concentration-inequalities', 'central-limit-theorem', 'sampling-confidence-intervals'],
     title: 'Tail bound vs normal approximation vs exact tail: guarantee, estimate, or truth?',

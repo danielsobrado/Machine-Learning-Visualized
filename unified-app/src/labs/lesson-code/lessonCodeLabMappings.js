@@ -85,6 +85,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'complex-fourier': { source: 'linear', groups: ['Complex Fourier step'] },
   'lagrange-kkt': { source: 'linear', groups: ['Lagrange KKT step'] },
   'graph-theory-basics': { source: 'linear', groups: ['Graph theory step'] },
+  'floating-point': { source: 'linear', groups: ['Floating point step'] },
   'gradient-descent': [
     { source: 'nn', groups: ['Derivative basics'] },
     { source: 'nn', groups: ['Gradient descent least squares'] },

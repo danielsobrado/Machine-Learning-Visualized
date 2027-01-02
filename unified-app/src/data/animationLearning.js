@@ -64,6 +64,7 @@ const EQUATION_OVERRIDES = {
   'qr-decomposition': 'A=QR,\\quad Q^TQ=I,\\quad R\\;\\text{upper triangular}',
   'taylor-series': 'f(a+h)\\approx f(a)+f\\prime(a)h+\\frac{f\\prime\\prime(a)}{2}h^2,\\quad |R_n|\\le \\frac{M|h|^{n+1}}{(n+1)!}',
   'graph-theory-basics': '(A^k)_{ij}=\\#\\text{walks }i\\to j,\\quad L=D-A,\\quad \\lambda_2>0\\iff\\text{connected}',
+  'floating-point': '\\text{spacing in }[2^e,2^{e+1})=2^{e-m},\\quad \\epsilon=2^{-m},\\quad \\text{LSE}=\\max z+\\log\\sum e^{z-\\max z}',
   'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
@@ -354,6 +355,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Remove the bridge and watch lambda2 hit 0 while every degree stays even, then raise walk length k and watch counts grow while hops stay fixed.',
     'Mistake to avoid: reading A^k as path counts, running Dijkstra on negative edges (settles 2, truth 1), or trusting parity without the connectivity clause.',
     'Check understanding by diagnosing a disconnected even-degree graph and a negative-edge shortest path before touching the sliders.',
+  ),
+  'floating-point': cardSet(
+    'A float splits its bits between exponent range and mantissa resolution; spacing doubles with magnitude, so algorithms must be rearranged, centred, compensated or accumulated wider before small quantities are rounded away.',
+    'Think gaps, not digits: relative spacing is epsilon in every binade, but the absolute gap at your magnitude decides whether an increment, a gradient or a variance survives.',
+    'Spacing at 1024: fp16 1, bf16 8, fp32 1.2e-4, so adding 1 vanishes in bf16. Exact integers end at 256/2048/16777216. Naive fp32 variance at offset 1e6 is -131072 against exact 8.25; two-pass and Welford are exact. Kahan recovers a thousand 1s naive summation loses at 2^24.',
+    'Drag magnitude and increment across the half-spacing cliff, then push the variance offset until the naive formula goes negative.',
+    'Mistake to avoid: loss scaling for bf16 stalls (range is fine, resolution is not), naive E[x^2]-(E x)^2 variance, or exponentiating unshifted logits.',
+    'Check understanding by predicting whether adding 0.5 at magnitude 1024 survives in fp16, bf16 and fp32 before touching the sliders.',
   ),
   'lagrange-kkt': cardSet(
     'A constrained optimum is a tangency: the objective gradient is parallel to the constraint gradient, and the multiplier lambda is the shadow price of the budget, df*/dc = -lambda under the L = f + lambda g, g <= 0 convention.',

@@ -1736,3 +1736,13 @@ concentration-inequalities:
     seed: 29
     aspect: 1.7
     seconds: 7
+floating-point:
+  title: The gaps grow with the number
+  caption: "Representable floats near a magnitude from the lesson model, simulated fp16/bf16/fp32 with round-to-nearest-even (JavaScript numbers are fp64): mint fp16 ticks, gold bf16 ticks, sky fp32 band denser than pixels, rose marker where magnitude + increment lands after rounding, seeded mint dots decoration only. Watch the tick rows thin as magnitude grows and the rose marker collapse onto the centre tick when the increment falls below half a spacing. At shipped settings magnitude 1024, increment 1: fp16 spacing 1 so the increment survives exactly, bf16 spacing 8 so it vanishes, fp32 spacing 1.2e-4. Range against resolution: fp16 max 65504, bf16 and fp32 max about 3.4e38, exact integers end at bf16 256, fp16 2048, fp32 16777216, and 100 updates of -0.001 move a bf16 weight from 1 to exactly 1 while an fp32 master reaches 0.900001."
+  controls:
+    - { id: exponent, type: range, label: Magnitude (log2), min: 0, max: 16, step: 1, value: 10, digits: 0 }
+    - { id: incrementExponent, type: range, label: Increment (log2), min: -10, max: 6, step: 1, value: 0, digits: 0 }
+  sim:
+    seed: 31
+    aspect: 1.7
+    seconds: 7

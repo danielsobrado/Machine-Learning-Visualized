@@ -1928,3 +1928,120 @@ graph-theory-basics:
           return offsets;
         hint: "Each vertex neighbours occupy a contiguous block whose length is its degree; pointers mark block starts."
         learned: "Shipped offsets end at 14 = 2m, the column-index count; with n + 1 pointers CSR stores 700,001 numbers at the sparse scale in the lesson."
+floating-point:
+  recall:
+    - ["State machine epsilon and ULP spacing for fp16, bf16 and fp32.", "Epsilon, the gap at 1, is 2^-10 = 9.8e-4 for fp16, 2^-7 = 0.0078125 for bf16 and 2^-23 = 1.19e-7 for fp32. Spacing in [2^e, 2^(e+1)) is 2^(e-mantissaBits), doubling per binade: at 1024 it is fp16 1, bf16 8, fp32 1.2e-4, so adding 1 vanishes in bf16."]
+    - ["Where do exact integers end in each format, and why?", "At 2^(mantissaBits+1): bf16 256, fp16 2048, fp32 16777216, fp64 2^53. Past that the spacing exceeds 1, so consecutive integers share a float and counters or ids stored there silently merge."]
+    - ["Compare fp16 and bf16 range against resolution.", "fp16 (5 exponent, 10 mantissa bits) maxes at 65504 and exp overflows at 11.09, but epsilon is 9.8e-4. bf16 (8 exponent, 7 mantissa) keeps fp32 range near 3.39e38 with epsilon 0.0078125. fp16 starves range, bf16 starves resolution, and their repairs differ."]
+    - ["What is catastrophic cancellation, with the shipped example?", "Subtracting near-equal rounded quantities so the significant bits cancel: sqrt(1e8+1) - sqrt(1e8) in fp32 is exactly 0 against exact 5.0e-5 because both roots round to 10000. Rearranging to 1/(sqrt(x+1)+sqrt(x)) restores relative error 2.3e-8."]
+    - ["Why can the textbook variance formula return a negative number?", "E[x^2] - (E x)^2 subtracts two huge near-equal numbers to recover a small variance. At offset 1e6 in fp32 it returns -131072 against exact 8.25. Two-pass centring and Welford's online update both return 8.25 because they never square the offset."]
+    - ["How do Kahan and pairwise summation differ from naive order?", "Naive left-to-right at 2^24 in fp32 loses each of a thousand added 1s below half the spacing 2, error -1000. Kahan carries the lost low bits as compensation, pairwise splits the reduction so small terms accumulate together, and sorting ascending does the same; all three are exact here."]
+    - ["State stable softmax and log-sum-exp and what they prevent.", "Subtract the max logit before exp: shift invariance keeps probabilities [0.665, 0.245, 0.090] for logits [1000, 999, 998], where naive exp gives NaN and [-1000, -999, -998] underflows to 0/0. LSE = max + log(sum exp(z-max)) = 1000.4076; cross-entropy is LSE minus target logit."]
+    - ["What does loss scaling fix, what does it cost, and when is it pointless?", "It rescues fp16 gradients: 2e-7 stores with 10.6% error, -2e-8 as signed zero, both recovered at scale 8192. Cost: gradients above 8.0 overflow, so dynamic scaling halves and skips. For bf16 it fixes nothing; stalls there are resolution, repaired by fp32 masters."]
+    - ["Why accumulate in fp32 when storing bf16?", "Near weight 1, bf16 spacing is 0.0078125, so 100 updates of -0.001 leave a bf16 weight at exactly 1 while an fp32 master reaches 0.900001 against exact 0.9. Small updates need a finer grid to accumulate on than the storage format provides."]
+  path:
+    - ask: 'A bf16 weight sits at exactly 1024 and an update adds 1. What does the stored weight become, and why?'
+      pick: 'It stays 1024, because bf16 spacing there is 8'
+      not:
+        - ['It becomes 1025, because bf16 spacing there is 1', 'Spacing 1 at 1024 is fp16, with 10 mantissa bits. bf16 has 7, so its spacing at 1024 is 8 and an increment of 1 is below half a spacing.']
+        - ['It becomes 1024.0078, one bf16 epsilon higher', 'Epsilon 0.0078125 is the spacing at magnitude 1, not everywhere. Spacing scales with magnitude: at 1024 it is 1024 times epsilon, which is 8.']
+      why: 'Relative spacing is epsilon in every binade; absolute spacing is epsilon times magnitude. At 1024 fp16 spacing is 1 and the increment survives exactly, fp32 spacing is 1.2e-4, bf16 spacing is 8 and the increment vanishes.'
+    - ask: 'Logits are [1000, 999, 998] and a custom softmax returns NaN, although the same code works on [2, 1, 0]. What is the sound repair and why does it not change the answer?'
+      pick: 'Subtract the max logit before exp; softmax is shift-invariant'
+      not:
+        - ['Clip every logit to 80 before exp; large logits saturate anyway', 'Clipping changes the differences between logits, which are the only thing softmax sees. [80, 80, 80] is uniform, not [0.665, 0.245, 0.090]. Shifting preserves every difference exactly.']
+        - ['Switch the whole model to fp64; more bits remove the overflow', 'fp64 exp still overflows, just past 709.8 instead of 88.7 for fp32 or 11.09 for fp16. More bits move the cliff; subtracting the max removes it at any precision.']
+      why: 'Naive exp(1000) is Infinity and Infinity/Infinity is NaN; shifted exp gives [1, 0.368, 0.135] and probabilities [0.665, 0.245, 0.090]. Log-sum-exp keeps the shift so cross-entropy stays finite too.'
+    - ask: 'fp16 has 10 mantissa bits. At magnitude 2^{e}, what is the spacing between neighbouring fp16 floats?'
+      with: { e: [10, 4, 14] }
+      answer: 2 ^ (e - 10)
+      digits: 6
+      traps: { '2 ^ (e - 11)': 'That is the unit roundoff scaled to this magnitude, half the spacing. It is the largest rounding error, not the gap between floats; increments below it vanish, increments between it and the spacing round to a full step.', '2 ^ -10': 'That is epsilon, the spacing at magnitude 1 only. Spacing doubles with every binade, so at 2^e it is epsilon scaled by the magnitude.' }
+      steps: ['The binade starting at 2^e is divided into 2^10 equal mantissa steps.', 'Each step is the binade width 2^e shared among those steps.', 'Spacing = {= 2 ^ (e - 10)} at magnitude 2^{e}.']
+      why: 'Shipped e = 10 gives spacing 1 at 1024 for fp16, against bf16 spacing 8 with 7 mantissa bits and fp32 spacing 1.2e-4 with 23. Same magnitude, three grids.'
+    - ask: 'A normalisation layer computes variance in fp32 as E[x^2] - (E x)^2 on activations near 1e6 with true variance 8.25, and reports -131072, then NaN after a square root. What is the sound diagnosis?'
+      pick: 'Cancellation: centre first or use Welford, the data are fine'
+      not:
+        - ['The activations really have negative variance from a bad batch', 'Variance of real data cannot be negative. The formula subtracted two numbers near 1e12 on a grid too coarse to hold their difference of 8.25; the sign is numerical damage.']
+        - ['fp32 is simply too coarse; rerun the layer in fp64 unchanged', 'fp64 moves the cliff to a larger offset but keeps the same cancellation structure. Two-pass centring and Welford return exactly 8.25 in fp32 here because they never square the offset.']
+      why: 'This is catastrophic cancellation inside a textbook formula. Centre before squaring, or update mean and M2 online with Welford, and accumulate in fp32 even when activations are bf16.'
+    - ask: 'You train in fp16. Gradients near 2e-7 matter, occasional gradients reach 10, and weights near 1 receive updates near 0.001. Which design is defensible?'
+      pick: 'Dynamic loss scaling plus fp32 master weights and accumulation'
+      not:
+        - ['A fixed loss scale of 8192 and fp16 master weights throughout', 'At scale 8192 a gradient of 10 stores as Infinity, so the scale must adapt and skip overflow steps. And fp16 master weights still round small updates onto a coarse grid instead of accumulating them.']
+        - ['Switch to bf16 and add loss scaling to protect the small gradients', 'bf16 range already matches fp32, so loss scaling protects nothing there. Its 7 mantissa bits are the risk: updates of 0.001 near weight 1 vanish without an fp32 master copy.']
+      why: 'Each repair matches a starved budget: dynamic scaling rents fp16 range for small gradients and pays with skipped overflow steps, fp32 masters give small updates a grid fine enough to accumulate on.'
+  build:
+    title: 'Format report: range, resolution and spacing'
+    task: 'mantissaBits and exponentBits describe a binary floating-point format with one sign bit, and magnitudeExponent names a magnitude that is a power of two. Return an object with epsilon (the gap at 1), maxFinite (the largest finite value), exactIntegerLimit (the largest integer up to which every integer is exact) and spacingAtMagnitude (the gap between neighbouring floats at that magnitude).'
+    fn: formatReport(mantissaBits, exponentBits, magnitudeExponent)
+    example: [[10, 5, 10], { epsilon: 0.0009765625, maxFinite: 65504, exactIntegerLimit: 2048, spacingAtMagnitude: 1 }]
+    more: [[7, 8, 10], [23, 8, 24]]
+    hints: ['Resolution quantities depend only on the mantissa count; range quantities only on the exponent count and its bias.', 'Spacing at a power of two is epsilon scaled by that magnitude, and the largest finite value sits one spacing below the next power of two above the top binade.']
+    solution: |
+      const bias = 2 ** (exponentBits - 1) - 1;
+      const epsilon = 2 ** -mantissaBits;
+      return {
+        epsilon,
+        maxFinite: (2 - epsilon) * 2 ** bias,
+        exactIntegerLimit: 2 ** (mantissaBits + 1),
+        spacingAtMagnitude: 2 ** (magnitudeExponent - mantissaBits),
+      };
+  drills:
+    warmups:
+      spacing-at-exponent:
+        task: "exponent names a magnitude that is a power of two and mantissaBits is a format mantissa count. Return the spacing between neighbouring floats at that magnitude."
+        hint: "At magnitude 1024 with 7 mantissa bits the answer is 8; each extra mantissa bit halves the gap."
+      exact-integer-limit:
+        task: "mantissaBits is a format mantissa count. Return the largest integer up to which every integer is represented exactly."
+        hint: "Seven mantissa bits give 256; the implicit leading bit counts as one more bit of integer precision."
+      log-sum-exp:
+        task: "logits is a non-empty array of finite numbers, possibly near 1000 or -1000. Return the log of the sum of their exponentials, without overflowing or underflowing."
+        hint: "Shift by the largest logit first, then remember to add the shift back at the end."
+      loss-scale-headroom:
+        task: "scale is an fp16 loss scale. Return the largest gradient magnitude that still stores finitely after scaling, given fp16 max 65504."
+        hint: "At scale 8192 the answer is just under 8; doubling the scale halves the headroom."
+    steps:
+      - title: "Stable softmax probabilities"
+        task: "logits is a non-empty array of finite numbers, possibly near 1000 or -1000. Return the softmax probabilities as an array, finite and summing to 1."
+        fn: "stableSoftmax(logits)"
+        example: [[[1000, 999, 998]], [0.6652409557748218, 0.24472847105479764, 0.09003057317038046]]
+        more: [[[2, 1, 0]], [[-1000, -999, -998]]]
+        solution: |
+          const max = Math.max(...logits);
+          const shifted = logits.map((z) => Math.exp(z - max));
+          const total = shifted.reduce((s, v) => s + v, 0);
+          return shifted.map((v) => v / total);
+        hint: "Only differences between logits matter, so move them all into a range where exp is tame before normalising."
+        learned: "Logits [1000, 999, 998] give [0.665, 0.245, 0.090] where naive exp returns NaN, and the shifted computation is identical to logits [2, 1, 0]."
+      - title: "The variance formula that cancels itself"
+        task: "populationVariance(values) should return the population variance. It currently uses the one-pass textbook identity, which catastrophically cancels at large offsets. Find and fix the bug."
+        fn: "populationVariance(values)"
+        example: [[[1000000001, 1000000002, 1000000003, 1000000004, 1000000005, 1000000006, 1000000007, 1000000008, 1000000009, 1000000010]], 8.25]
+        more: [[[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]], [[5, 5, 5]]]
+        broken: |
+          const mean = values.reduce((s, v) => s + v, 0) / values.length;
+          const meanSquare = values.reduce((s, v) => s + v * v, 0) / values.length;
+          return meanSquare - mean * mean;
+        solution: |
+          const mean = values.reduce((s, v) => s + v, 0) / values.length;
+          return values.reduce((s, v) => s + (v - mean) * (v - mean), 0) / values.length;
+        hint: "Square deviations from the centre, not the raw values: the offset should leave before anything is squared."
+        learned: "At offset 1e6 in fp32 the textbook identity returns -131072 against exact 8.25; centring first, or Welford online, returns 8.25."
+      - title: "Kahan compensated summation"
+        task: "values is an array of numbers where a large term can swallow many small ones. Return their sum using compensated summation so the lost low bits are carried along."
+        fn: "kahanSum(values)"
+        example: [[[10000000000000000, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -10000000000000000]], 10]
+        more: [[[1, 2, 3]], [[10000000000000000, 1, 1, -10000000000000000]]]
+        solution: |
+          let sum = 0;
+          let compensation = 0;
+          for (const value of values) {
+            const y = value - compensation;
+            const t = sum + y;
+            compensation = (t - sum) - y;
+            sum = t;
+          }
+          return sum;
+        hint: "Keep a second variable for what each addition rounded away, and subtract it from the next term before adding."
+        learned: "A thousand 1s added to 2^24 in fp32 are all lost naively, error -1000; compensation, pairwise splitting and sorting each recover the exact sum."

@@ -39036,6 +39036,87 @@ CONCEPT_MAPS['concentration-inequalities'] = makeTargetedConceptMap('concentrati
   ],
 });
 
+
+CONCEPT_MAPS['floating-point'] = makeTargetedConceptMap('floating-point', {
+  short: 'Spacing at 1024: fp16 1, bf16 8, fp32 1.2e-4, so adding 1 vanishes in bf16; exact integers end at 256/2048/16777216; naive fp32 variance -131072 vs exact 8.25; stable softmax survives logits of 1000.',
+  intuition: 'Exponent bits buy range, mantissa bits buy resolution, and the absolute gap at your magnitude decides what survives.',
+  formula: 'spacing in [2^e, 2^(e+1)) = 2^(e-m); epsilon = 2^-m; LSE = max z + log sum exp(z - max z)',
+  why: 'Mixed precision, loss scaling, stable losses, normalisation statistics and every last-bit kernel difference are this trade.',
+  trap: 'Loss scaling prescribed for a bf16 stall: range was fine, resolution was not, and the weight never moved.',
+  practice: 'Predict whether adding 0.5 at 1024 survives in fp16, bf16 and fp32 before touching the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('floating-point', 'softmax-prereq', 'Shift invariance is the licence to stabilise', 'softmax', {
+      short: 'Softmax probabilities depend only on logit differences, so subtracting the max changes nothing mathematically and everything numerically: logits [1000, 999, 998] give naive Infinity/Infinity = NaN and stable [0.665, 0.245, 0.090].',
+      intuition: 'Move the computation into the representable window; the answer does not move.',
+      trap: 'Exponentiating raw logits because the formula says exp.',
+      practice: 'State the fp16 exp overflow point and which shift avoids it.',
+    }),
+    linkedSimpleNode('floating-point', 'cross-entropy-prereq', 'Loss without forming the probability', 'cross-entropy', {
+      short: 'Cross-entropy for target t is log-sum-exp minus z_t: shipped 1000.4076 - 1000 = 0.4076, finite where forming p first risks rounding to 0 or 1 and then log of it.',
+      intuition: 'Keep the loss in log space, where the grid is relative.',
+      trap: 'Computing softmax then log as two rounded steps.',
+      practice: 'Compute the loss for logits [-1000, -999, -998], target 0.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('floating-point', 'gap-mechanism', 'Gaps double with every binade', {
+      short: 'Spacing in [2^e, 2^(e+1)) is 2^(e-m): at 1000, fp16 0.5, bf16 4, fp32 6.1e-5; at 1024, 1, 8 and 1.2e-4. Relative spacing stays epsilon; absolute spacing swallows increments below half a gap.',
+      intuition: 'Precision is relative; survival is absolute.',
+      formula: 'ulp(x) = 2^(floor(log2|x|) - m)',
+      trap: 'Quoting epsilon as an absolute error bound at any magnitude.',
+      practice: 'Find the smallest increment that survives at 1e6 in fp32.',
+    }),
+    simpleNode('floating-point', 'cancellation-mechanism', 'Cancellation deletes the answer', {
+      short: 'sqrt(1e8+1) - sqrt(1e8) in fp32 is exactly 0 against exact 5.0e-5, because both roots round to 10000. The rearranged 1/(sqrt(x+1)+sqrt(x)) has relative error 2.3e-8. Naive variance at offset 1e6 returns -131072 against exact 8.25.',
+      intuition: 'Subtracting near-equals spends every significant bit on the part that cancels.',
+      formula: 'sqrt(x+1) - sqrt(x) = 1 / (sqrt(x+1) + sqrt(x))',
+      trap: 'Buying more bits for a formula that rearrangement fixes outright.',
+      practice: 'Name the cancellation inside E[x^2] - (E x)^2 at large offset.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('floating-point', 'budget-intuition', 'Range and resolution are separate budgets', {
+      short: 'fp16: max 65504, epsilon 9.8e-4. bf16: max 3.39e38, epsilon 0.0078125. fp32: max 3.40e38, epsilon 1.19e-7. Same 16 bits, opposite starvation, opposite failure: overflow and underflow against vanished updates.',
+      intuition: 'Ask which budget is starved before prescribing the repair.',
+      formula: 'exact integers to 2^(m+1): bf16 256, fp16 2048, fp32 16777216',
+      trap: 'Calling bf16 a smaller fp32; it is fp32 range with a coarse grid.',
+      practice: 'Choose a format for gradients near 1e-7 and for weights near 1.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('floating-point', 'accumulation-code', 'Compensate, split, or accumulate wider', {
+      short: '2^24 plus a thousand 1s in fp32: naive returns 16777216, error -1000; sorted, pairwise and Kahan all return exact 16778216. One hundred updates of -0.001 leave a bf16 weight at 1 and move an fp32 master to 0.900001.',
+      intuition: 'Small terms need somewhere finer to accumulate than the storage grid.',
+      code: 'y = x - c; t = sum + y; c = (t - sum) - y; sum = t',
+      trap: 'Assuming addition is associative: (1e16 + 1) - 1e16 = 0, grouped the other way 1.',
+      practice: 'Explain why reduction order changes parallel sums in the last bits.',
+    }),
+  ],
+  traps: [
+    simpleNode('floating-point', 'scaling-trap', 'Loss scaling rents range, not resolution', {
+      short: 'fp16 gradients [2e-7, -2e-8] store with 10.6% error and as signed zero; scaled by 8192 both recover, but any gradient above 8.0 then overflows, so dynamic scaling halves on overflow and skips the step. bf16 needs none of it and gains nothing from it.',
+      intuition: 'Scaling moves the window; it does not widen it.',
+      trap: 'Scaling a bf16 loss to fix updates below the bf16 spacing.',
+      practice: 'Price the largest safe gradient at scale 16384.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('floating-point', 'qat-link', 'Grids chosen on purpose', 'quantization-aware-training', {
+      short: 'Quantization imposes a grid like floating point does, but chosen per tensor or channel and trained through with a straight-through estimator. The spacing-versus-magnitude question is the same; who chose the grid differs.',
+      intuition: 'Floating point is quantization with a logarithmic grid you did not pick.',
+      trap: 'Treating a chosen int grid and an imposed float grid as unrelated.',
+      practice: 'Compare per-channel scales with per-binade float spacing.',
+    }),
+    linkedSimpleNode('floating-point', 'condition-link', 'When small errors get amplified', 'condition-number', {
+      short: 'Rounding injects errors near epsilon; conditioning decides whether they stay near epsilon or grow. Cancellation is the scalar case: relative error -100% from inputs rounded at 1e-7 relative spacing.',
+      intuition: 'Precision sets the seed error; the problem sets the multiplier.',
+      trap: 'Blaming the format for amplification the formulation caused.',
+      practice: 'Separate seed error from amplification in the variance example.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

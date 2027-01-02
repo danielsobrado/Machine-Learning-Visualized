@@ -523,4 +523,21 @@ export const EXTRA_CASES = Object.freeze({
     [[0.1, 0.01], 231],
     [[0.02, 0.05], 3745],
   ],
+
+  'floating-point--spacing-at-exponent': [
+    [[10, 23], 2 ** -13],
+    [[4, 10], 2 ** -6],
+  ],
+  'floating-point--exact-integer-limit': [
+    [[52], 2 ** 53],
+    [[10], 2048],
+  ],
+  'floating-point--log-sum-exp': [
+    [[[0, 0]], Math.log(2)],
+    [[[2, 1, 0]], 2.4076059644443804],
+  ],
+  'floating-point--loss-scale-headroom': [
+    [[1], 65504],
+    [[16384], 3.998046875],
+  ],
 });

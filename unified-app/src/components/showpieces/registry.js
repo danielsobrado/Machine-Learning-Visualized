@@ -111,4 +111,5 @@ export const SHOWPIECE_SIMS = {
   'lagrange-kkt': () => import('./sims/constraintTangency.js'),
   'graph-theory-basics': () => import('./sims/graphWalks.js'),
   'concentration-inequalities': () => import('./sims/tailCurves.js'),
+  'floating-point': () => import('./sims/numberLineGaps.js'),
 };
