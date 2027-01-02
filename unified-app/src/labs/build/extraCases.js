@@ -506,4 +506,21 @@ export const EXTRA_CASES = Object.freeze({
     [[2, 8], 0.25],
     [[1, 4], 0.25],
   ],
+
+  'concentration-inequalities--markov-bound': [
+    [[0.2, 0.2], 0.5],
+    [[0.05, 0.15], 0.25],
+  ],
+  'concentration-inequalities--hoeffding-bound': [
+    [[100, 0.1], Math.exp(-2)],
+    [[50, 0.2], Math.exp(-4)],
+  ],
+  'concentration-inequalities--union-bound': [
+    [[1000, 0.0005], 0.5],
+    [[10, 0.2], 2],
+  ],
+  'concentration-inequalities--hoeffding-sample-size': [
+    [[0.1, 0.01], 231],
+    [[0.02, 0.05], 3745],
+  ],
 });

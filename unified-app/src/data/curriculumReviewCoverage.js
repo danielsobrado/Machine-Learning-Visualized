@@ -62,6 +62,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['central-limit-theorem'],
   ['lagrange-kkt'],
   ['graph-theory-basics'],
+  ['concentration-inequalities'],
   ['hyperparameter-search'],
   ['spectral-clustering'],
   ['anomaly-detection'],

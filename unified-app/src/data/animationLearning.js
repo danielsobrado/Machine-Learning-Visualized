@@ -163,6 +163,7 @@ const EQUATION_OVERRIDES = {
   'k-means': '\\min_C\\sum_i \\lVert x_i-c_{a_i}\\rVert^2',
   'conditional-probability': 'P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}',
   'bayes-rule-ml': '\\log\\frac{P(y\\mid x)}{1-P(y\\mid x)}=\\log\\frac{P(y)}{1-P(y)}+\\log\\frac{P(x\\mid y)}{P(x\\mid \\neg y)}',
+  'concentration-inequalities': 'P(\\bar{X}-p\\ge\\epsilon)\\le e^{-nD(p+\\epsilon\\|p)},\\quad P\\le e^{-2n\\epsilon^2},\\quad n\\ge\\frac{\\log(1/\\delta)}{2\\epsilon^2}',
   'central-limit-theorem': 'Z=\\frac{\\bar{X}-\\mu}{\\sigma/\\sqrt{n}}\\to N(0,1),\\quad \\sup|F_Z-\\Phi|\\le 0.4748\\frac{\\rho}{\\sigma^3\\sqrt{n}}',
   'sampling-confidence-intervals': '\\hat{p}\\pm z\\sqrt{\\frac{\\hat{p}(1-\\hat{p})}{n}}',
   'probability-distributions': 'p(x)\\ge 0,\\quad \\sum_x p(x)=1\\quad or\\quad \\int p(x)\\,dx=1',
@@ -369,6 +370,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Switch distributions and drag n, then push rho up and watch effective n collapse while n stands still.',
     'Mistake to avoid: citing n >= 30 as a theorem, quoting a symmetric interval for a skewed mean, or counting correlated rows as independent evidence.',
     'Check understanding by predicting which direction a payout t interval misses and why, before touching the sliders.',
+  ),
+  'concentration-inequalities': cardSet(
+    'A concentration bound is a guarantee over a class of distributions, priced by what it may assume: mean only (Markov), variance (Chebyshev), boundedness plus independence (Hoeffding, McDiarmid), variance plus bound (Bernstein), or the full law (Chernoff).',
+    'Think exponent against information: polynomial decay for moment bounds, exponential once independence is spent, and the exponent improves exactly as variance knowledge improves.',
+    'Shipped n = 200, p = 0.1, eps = 0.05: exact tail 0.01633; Chernoff 0.0866 (5.3x), Bernstein 0.0925, Chebyshev 0.180, Hoeffding = McDiarmid 0.3679 (22.5x), Markov 0.667. Inverted at delta = 0.01: exact stable n 227, Chernoff 377, Hoeffding 922, Chebyshev 3600, Markov infeasible.',
+    'Drag p toward 0.5 and watch Hoeffding become honest, then raise correlation rho and watch the true tail floor at rho p while the bound keeps decaying.',
+    'Mistake to avoid: quoting Hoeffding for correlated or clustered rows (perfect correlation makes it false by 298x), capping a vacuous bound at 1, or substituting true variance as a sub-Gaussian proxy.',
+    'Check understanding by computing the union bound over 100 events and the sample cost of delta = 0.01 before touching the sliders.',
   ),
   'sampling-confidence-intervals': cardSet(
     'Confidence intervals solve the problem of reporting sample estimates with their sampling uncertainty, and of choosing a procedure whose coverage claim survives audit.',

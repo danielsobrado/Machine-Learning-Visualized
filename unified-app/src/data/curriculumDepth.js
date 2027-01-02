@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'tail-bound-vs-normal-approximation-vs-exact-tail',
+    lessonIds: ['concentration-inequalities', 'central-limit-theorem', 'sampling-confidence-intervals'],
+    title: 'Tail bound vs normal approximation vs exact tail: guarantee, estimate, or truth?',
+    left: 'A concentration bound guarantees over a class: at n = 200, p = 0.1, eps = 0.05 the exact tail is 0.01633, Chernoff guarantees 0.0866 (5.3x), Hoeffding and McDiarmid 0.3679 (22.5x), Chebyshev 0.180, Markov 0.667. Inverted at delta = 0.01 that is n = 377 to 3600 against an exact stable 227, and the guarantee survives any distribution in the class, which is what uniform convergence and sample-complexity proofs spend',
+    right: 'The CLT approximates shape for one law and intervals invert an approximate or exact tail into coverage: faster to the truth when skewness, estimated sigma and dependence cooperate, silent when they do not. Dependence voids both stories at once: correlation rho = 0.1 floors the exact tail at 0.01 and perfect correlation makes Hoeffding false by 298x, while the CLT lesson prices the same failure as effective sample size',
+    leftSummary: 'Bounds: worst-case guarantee, looseness is the price of assumptions.',
+    rightSummary: 'CLT and intervals: sharper for one law, conditional on shape and independence.',
+    commonMistake: 'Reading a bound as a predicted probability, or a normal approximation as a guarantee.',
+    diagnostic: 'Ask whether the number must hold for every law in a class or describe this law, and whether independence was checked.',
+    glossaryTerms: [],
+  },
+  {
     id: 'walks-vs-paths-vs-cuts',
     lessonIds: ['graph-theory-basics', 'graph-neural-networks', 'spectral-clustering'],
     title: 'Walks vs paths vs cuts: what is the graph operation actually computing?',

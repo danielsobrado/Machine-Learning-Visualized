@@ -2240,3 +2240,111 @@ central-limit-theorem:
           return 0.4748 * beRatio / Math.sqrt(n);
         hint: "The bound falls at the same square-root rate as the error it bounds."
         learned: "Payout beRatio about 4.00 gives bound 0.600 at n = 10 against exact KS 0.258: a guarantee, not a prediction, and vacuous when it exceeds 1."
+concentration-inequalities:
+  recall:
+    - ["State Markov and Chebyshev for a sample mean, with decay rates.", "Markov: P(mean >= p + eps) <= p/(p + eps), using mean and nonnegativity only, no decay in n (0.667 shipped). Chebyshev: P(|mean - p| >= eps) <= p(1-p)/(n eps^2), using variance, decaying as 1/n (0.180 shipped, 0.036 at n = 1000 against exact 4.49e-7)."]
+    - ["State Hoeffding and when it is loose.", "For independent [0, 1] terms, P(mean - p >= eps) <= exp(-2 n eps^2); two-sided costs a factor 2. It prices worst-case variance 1/4, so at p = 0.1, n = 200, eps = 0.05 it gives 0.3679 against exact 0.01633 (22.5x), while at p = 0.5 it nearly matches Chernoff."]
+    - ["What is the Chernoff exponent for Bernoulli means?", "exp(-n D(p + eps || p)) with binary KL D(q || p) = q log(q/p) + (1-q) log((1-q)/(1-p)). Shipped D(0.15 || 0.1) = 0.01224 against Hoeffding rate 2 eps^2 = 0.005, giving 0.0866 (5.3x loose) instead of 0.3679."]
+    - ["How does Bernstein interpolate between Gaussian and exponential tails?", "exp(-n eps^2 / (2 sigma^2 + 2M eps/3)): variance sigma^2 = p(1-p) dominates at small eps (Gaussian regime), centred bound M = 1 - p at large eps (exponential regime). Shipped terms 0.180 and 0.030, bound 0.0925, near Chernoff without the full law."]
+    - ["State McDiarmid and its effective sample size.", "If changing coordinate i moves f by at most c_i, P(f - E f >= eps) <= exp(-2 eps^2 / sum c_i^2). Plain mean c_i = 1/n reproduces Hoeffding exactly. One weight 1/2 among 100 rows gives sum c_i^2 = 0.2525, effective n 3.96, bound 0.980 against 0.607 equal-weight."]
+    - ["What does the union bound cost in samples?", "P(any of m events) <= m q with no independence assumption; vacuous when m q > 1 (1.633 at m = 100, q = 0.01633, exact independent union 0.807). Guaranteeing total delta means per-event delta/m, so log(1/delta) becomes log(m/delta): Hoeffding n 922 to 1843 at m = 100, delta = 0.01."]
+    - ["Invert the bounds: n(eps, delta) at eps = 0.05, delta = 0.01, p = 0.1.", "Exact stable n = 227 (first lattice dip 207 fails again at 209), Chernoff 377, Bernstein 387, Hoeffding and McDiarmid 922, Chebyshev 3600, Markov infeasible at every n. Log(1/delta) pricing beats 1/delta pricing; no decay is fatal."]
+    - ["Why is true variance not a sub-Gaussian proxy?", "Centred [0, 1] variables have proxy variance 1/4 by Hoeffding's lemma, which is Hoeffding's exponent. Substituting p(1-p) = 0.09 claims a 2.78x larger exponent and undershoots the exact far tail (2.3e-10 against 2.45e-8 at n = 100, eps = 0.2), so it bounds nothing. Bernstein is the legal repair."]
+    - ["How does dependence break concentration, exactly?", "Mixture correlation rho gives tail rho p + (1 - rho) x independent tail: a floor rho p no n removes. Perfect correlation tail is 0.1 at n = 100, eps = 0.2 against Hoeffding 0.00034, false by 298x."]
+  path:
+    - ask: 'At n = 10, p = 0.5, eps = 0.05, Chebyshev returns 10 and Hoeffding returns 0.951. A report caps Chebyshev at 1.00 and calls Hoeffding the tighter guarantee. What is the sound reading?'
+      pick: 'Chebyshev is vacuous here and Hoeffding barely says anything either'
+      not:
+        - ['Chebyshev capped at 1.00 is a valid probability statement to quote', 'Capping hides that the bound carried no information: 10 flagged vacuous is the honest report, and 1.00 looks like a measured certainty it never was.']
+        - ['Hoeffding at 0.951 is a strong guarantee because it is exponential', 'Exponential decay is asymptotic comfort; at this n and eps the exact tail is 0.377 and 0.951 excludes almost nothing. Rate and value are different claims.']
+      why: 'A bound above 1 is vacuous and must be flagged, not capped. Shipped at n = 200 the same bounds read Chebyshev 0.180 and Hoeffding 0.3679 against exact 0.01633: assumptions and n together set the value.'
+    - ask: 'Independent [0, 1] draws, n = {n}, deviation eps = {eps}. What does the Hoeffding bound on P(mean - p >= eps) equal?'
+      with: { n: [200, 100, 400], eps: [0.05, 0.1, 0.05] }
+      answer: exp(-2 * n * eps ^ 2)
+      digits: 4
+      traps: { 'exp(-n * eps ^ 2)': 'That drops the factor 2, which is the sub-Gaussian proxy 1/4 speaking: exponent n eps^2/(2 x 1/4) = 2n eps^2. The dropped factor overstates the bound.', 'exp(-2 * eps ^ 2)': 'That drops n entirely, Markov-style. Independence is what makes the exponent grow with sample size; without n there is no concentration.' }
+      steps: ['Bounded independent terms give an exponent proportional to n and to eps squared.', 'The constant comes from the [0, 1] range through the proxy variance.', 'Bound = {= exp(-2 * n * eps ^ 2)} at n = {n}, eps = {eps}.']
+      why: 'Shipped n = 200, eps = 0.05 gives exp(-1) = 0.3679 against exact 0.01633 at p = 0.1: valid, and 22.5x loose because it prices worst-case variance. Chernoff on the same event gives 0.0866.'
+    - ask: 'You need P(mean - p >= {eps}) <= {delta} guaranteed by Hoeffding for independent [0, 1] draws. What is the smallest sample size that delivers it?'
+      with: { eps: [0.05, 0.1, 0.02], delta: [0.01, 0.001, 0.05] }
+      answer: ceil(ln(1 / delta) / (2 * eps ^ 2))
+      digits: 0
+      traps: { 'ceil(ln(1 / delta) / eps ^ 2)': 'That inverts the exponent without its factor 2 and buys roughly twice the samples the guarantee needs.', 'ceil(1 / (delta * eps ^ 2))': 'That is Chebyshev-style 1/delta pricing. Exponential bounds invert to log(1/delta), which is why strict delta is cheap.' }
+      steps: ['Set the bound equal to the failure budget and solve for n.', 'The logarithm of the budget, not its reciprocal, enters the numerator.', 'n = {= ceil(ln(1 / delta) / (2 * eps ^ 2))} at eps = {eps}, delta = {delta}, rounded up to whole draws.']
+      why: 'Shipped eps = 0.05, delta = 0.01 gives n = 922, against Chernoff 377 and exact stable 227. Inverting is where looseness turns into a sample bill.'
+    - ask: 'A metric averages 100 rows that all copy one shared upstream signal. The mean lands 0.2 above a baseline rate of 0.1 and the dashboard quotes Hoeffding exp(-8) = 0.00034 as proof. What is the sound diagnosis?'
+      pick: 'The claim is false: copied draws give tail 0.1, about 298 times larger'
+      not:
+        - ['The claim is conservative because Hoeffding bounds are always loose', 'Loose means above the truth. Here the truth 0.1 sits far above the claim 0.00034, so the bound is violated, not conservative: its independence hypothesis failed.']
+        - ['The claim holds once n grows, since concentration always improves', 'Perfectly correlated draws never concentrate: the mean is the single shared draw at every n, and partial correlation rho floors the tail at rho p however large n grows.']
+      why: 'Independence does the work in every exponential bound. Count independent units, price influence, and only then quote an exponent.'
+    - ask: 'You screen m = 100 candidate rates, each estimated from independent bounded draws, and need all 100 within eps = 0.05 of truth with total failure at most delta = 0.01, true rates near 0.1. Which plan is defensible?'
+      pick: 'Pay the union price per event and size n by Chernoff: about 753 draws'
+      not:
+        - ['Size each estimate for delta = 0.01 alone and report the screen as covered', 'That spends the whole budget 100 times: per-event delta must be delta/m = 0.0001, moving Hoeffding n from 922 to 1843 and Chernoff from 377 to 753.']
+        - ['Multiply the single-estimate n by m = 100 to cover the screen safely', 'The union price is log m in the exponent, not a factor m in n. Multiplying by 100 buys far more than the guarantee needs and misprices the design.']
+      why: 'Union bound plus a variance-aware exponent: per-event delta/m, log(m/delta) in the numerator. That additive log m is why large screens still concentrate.'
+  build:
+    title: 'Screening plan: union-priced sample sizes'
+    task: 'p is a true Bernoulli rate, eps a deviation, delta a total failure budget and m a number of events screened together. Return an object with perEventDelta (the equal share of the budget), hoeffdingN (smallest n whose Hoeffding guarantee covers all m events) and chernoffN (the same using the Chernoff guarantee at rate p).'
+    fn: screeningPlan(p, eps, delta, m)
+    example: [[0.1, 0.05, 0.01, 100], { perEventDelta: 0.0001, hoeffdingN: 1843, chernoffN: 753 }]
+    more: [[0.5, 0.05, 0.01, 1], [0.1, 0.1, 0.001, 1000]]
+    hints: ['Split the failure budget equally across events first; every later step spends only that share.', 'Both sample sizes invert an exponential bound at the per-event budget, differing only in the exponent rate each bound may use, and both round up to whole draws.']
+    solution: |
+      const perEventDelta = delta / m;
+      const q = p + eps;
+      const rate = q * Math.log(q / p) + (1 - q) * Math.log((1 - q) / (1 - p));
+      const logBudget = Math.log(1 / perEventDelta);
+      return {
+        perEventDelta,
+        hoeffdingN: Math.ceil(logBudget / (2 * eps * eps)),
+        chernoffN: Math.ceil(logBudget / rate),
+      };
+  drills:
+    warmups:
+      markov-bound:
+        task: "p is a true rate and eps is a deviation above it. Return the Markov bound on the probability that a sample mean reaches p + eps."
+        hint: "It uses the mean alone, so sample size never enters; at p = 0.1, eps = 0.05 the answer is two thirds."
+      hoeffding-bound:
+        task: "n is a sample size and eps is a deviation. Return the Hoeffding bound for independent terms in [0, 1]."
+        hint: "At n = 200, eps = 0.05 the answer is exp(-1); doubling n squares the bound."
+      union-bound:
+        task: "m is a number of events and q is an upper bound on each event probability. Return the union bound on the probability that any event occurs, uncapped."
+        hint: "Above 1 is a legitimate return value here; it flags vacuity instead of hiding it."
+      hoeffding-sample-size:
+        task: "eps is a deviation and delta is a failure budget. Return the smallest integer sample size whose Hoeffding guarantee fits the budget."
+        hint: "Strict budgets are cheap: the budget enters through its logarithm, and fractional draws do not exist."
+    steps:
+      - title: "Binary KL divergence"
+        task: "q and p are probabilities in (0, 1). Return the binary KL divergence D(q || p) in nats, the Chernoff exponent rate for Bernoulli means."
+        fn: "binaryKL(q, p)"
+        example: [[0.15, 0.1], 0.01223511445226829]
+        more: [[0.6, 0.5], [0.1, 0.1]]
+        solution: |
+          return q * Math.log(q / p) + (1 - q) * Math.log((1 - q) / (1 - p));
+        hint: "Both outcomes contribute: the success term and the failure term, each weighted by its q probability."
+        learned: "D(0.15 || 0.1) = 0.01224 against Hoeffding rate 0.005 is the entire reason Chernoff reads 0.0866 where Hoeffding reads 0.3679 shipped."
+      - title: "The Bernstein bound that forgot the bound term"
+        task: "bernsteinBound(n, p, eps) should return the Bernstein bound for Bernoulli means. It currently uses variance alone in the exponent, which is not a valid bound. Find and fix the bug."
+        fn: "bernsteinBound(n, p, eps)"
+        example: [[200, 0.1, 0.05], 0.09246247606291999]
+        more: [[100, 0.5, 0.1], [400, 0.1, 0.05]]
+        broken: |
+          return Math.exp(-n * eps * eps / (2 * p * (1 - p)));
+        solution: |
+          const variance = p * (1 - p);
+          return Math.exp(-n * eps * eps / (2 * variance + 2 * (1 - p) * eps / 3));
+        hint: "The denominator needs a second term pricing how far a centred term can reach, scaled by eps itself."
+        learned: "Variance alone as a sub-Gaussian proxy undershoots the exact far tail (2.3e-10 vs 2.45e-8); the bound term is what makes Bernstein a guarantee."
+      - title: "Chernoff sample size"
+        task: "p is a true rate, eps a deviation and delta a failure budget. Return the smallest integer sample size whose Chernoff guarantee fits the budget."
+        fn: "chernoffSampleSize(p, eps, delta)"
+        example: [[0.1, 0.05, 0.01], 377]
+        more: [[0.5, 0.05, 0.01], [0.1, 0.1, 0.001]]
+        solution: |
+          const q = p + eps;
+          const rate = q * Math.log(q / p) + (1 - q) * Math.log((1 - q) / (1 - p));
+          return Math.ceil(Math.log(1 / delta) / rate);
+        hint: "Invert the exponential at the budget; the rate is the divergence from the first drill, evaluated at the deviated rate."
+        learned: "377 against Hoeffding 922 and exact stable 227 shipped: variance knowledge halves the sample bill, the guarantee still overpays the truth."

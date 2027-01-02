@@ -1783,4 +1783,112 @@ return results;`,
     hints: ['Halving the margin quadruples the required n.', 'A fractional draw does not exist; the ceiling is part of the answer.'],
     explanation: 'The payout law needs n = 455 independent draws for a 0.2 margin at sigma = 2.1743; the build task prices what correlation does to that plan.',
   },
+  {
+    id: 'markov-bound',
+    stepLabel: '93.1',
+    group: 'Concentration step',
+    title: 'Markov bound',
+    description: 'p is a true rate and eps is a deviation above it. Return the Markov bound on the probability that a sample mean reaches p + eps.',
+    concept: 'Markov spends the mean and nonnegativity only: the bound is p/(p + eps) and sample size never enters, so it cannot decay in n.',
+    objective: 'Divide the mean by the threshold it must reach.',
+    difficulty: 'warmup',
+    starterCode: `function markovBound(p, eps) {
+  // TODO: mean only; n is not available to this bound.
+  return eps / (p + eps);
+}`,
+    solution: `function markovBound(p, eps) {
+  return p / (p + eps);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped', markovBound(0.1, 0.05), 2 / 3);
+check('fair coin', markovBound(0.5, 0.5), 0.5);
+check('rare event', markovBound(0.01, 0.09), 0.1);
+return results;`,
+    hints: ['At p = 0.1, eps = 0.05 the answer is two thirds.', 'The numerator is what the mean contributes; the denominator is the threshold.'],
+    explanation: 'Shipped Markov reads 0.667 against exact tail 0.01633, 40.8x loose, and stays 0.667 at every n. Weak assumptions, weak conclusion, no lies.',
+  },
+  {
+    id: 'hoeffding-bound',
+    stepLabel: '93.2',
+    group: 'Concentration step',
+    title: 'Hoeffding bound',
+    description: 'n is a sample size and eps is a deviation. Return the Hoeffding bound for independent terms in [0, 1].',
+    concept: 'Independence plus boundedness buys exponential decay: the exponent is proportional to n and to eps squared, with the constant set by the [0, 1] range.',
+    objective: 'Exponentiate the negative rate times sample size.',
+    difficulty: 'warmup',
+    starterCode: `function hoeffdingBound(n, eps) {
+  // TODO: doubling n must square the bound.
+  return Math.exp(-n * eps);
+}`,
+    solution: `function hoeffdingBound(n, eps) {
+  return Math.exp(-2 * n * eps * eps);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped', hoeffdingBound(200, 0.05), Math.exp(-1));
+check('doubling n squares', hoeffdingBound(400, 0.05), Math.exp(-2));
+check('large deviation', hoeffdingBound(100, 0.2), Math.exp(-8));
+return results;`,
+    hints: ['At n = 200, eps = 0.05 the answer is exp(-1).', 'Deviation enters squared; sample size enters linearly in the exponent.'],
+    explanation: 'Shipped Hoeffding 0.3679 against exact 0.01633: exponential decay at a worst-case-variance price. At p = 0.5 the same bound is nearly honest.',
+  },
+  {
+    id: 'union-bound',
+    stepLabel: '93.3',
+    group: 'Concentration step',
+    title: 'Union bound, uncapped',
+    description: 'm is a number of events and q is an upper bound on each event probability. Return the union bound on the probability that any event occurs, uncapped.',
+    concept: 'The union bound needs no independence: probabilities simply add, and a result above 1 is vacuous information to flag, not a number to clip.',
+    objective: 'Add the per-event budgets without capping the total.',
+    difficulty: 'core',
+    starterCode: `function unionBound(m, q) {
+  // TODO: above 1 must survive as a vacuity flag.
+  return Math.min(1, m * q);
+}`,
+    solution: `function unionBound(m, q) {
+  return m * q;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('rare events', unionBound(100, 0.0001), 0.01);
+check('vacuous stays visible', unionBound(100, 0.0163265659), 1.63265659);
+check('single event', unionBound(1, 0.3), 0.3);
+return results;`,
+    hints: ['At m = 100, q = 0.01633 the answer exceeds 1 and must say so.', 'Capping at 1 would manufacture certainty the bound never claimed.'],
+    explanation: 'Shipped union bound 1.633 vacuous against exact independent union 0.807; at q = 0.0001 it reads 0.0100 against exact 0.00995. Rarity is the licence.',
+  },
+  {
+    id: 'hoeffding-sample-size',
+    stepLabel: '93.4',
+    group: 'Concentration step',
+    title: 'Invert Hoeffding for sample size',
+    description: 'eps is a deviation and delta is a failure budget. Return the smallest integer sample size whose Hoeffding guarantee fits the budget.',
+    concept: 'Inverting an exponential bound puts log(1/delta) in the numerator: strict failure budgets are cheap, unlike Chebyshev 1/delta pricing.',
+    objective: 'Solve the bound inequality for n and round up.',
+    difficulty: 'core',
+    starterCode: `function hoeffdingSampleSize(eps, delta) {
+  // TODO: the budget enters through its logarithm.
+  return Math.ceil(1 / (delta * eps * eps));
+}`,
+    solution: `function hoeffdingSampleSize(eps, delta) {
+  return Math.ceil(Math.log(1 / delta) / (2 * eps * eps));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('shipped', hoeffdingSampleSize(0.05, 0.01), 922);
+check('strict budget', hoeffdingSampleSize(0.1, 0.001), 346);
+check('wide deviation', hoeffdingSampleSize(0.2, 0.05), 38);
+return results;`,
+    hints: ['Ten times stricter delta adds a constant to n, it does not multiply it.', 'A fractional draw does not exist; rounding direction is part of the guarantee.'],
+    explanation: '922 shipped against Chernoff 377 and exact stable 227: inverting turns looseness into a sample bill, itemised by assumption.',
+  },
 ];

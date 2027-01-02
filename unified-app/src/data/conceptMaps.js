@@ -38955,6 +38955,87 @@ CONCEPT_MAPS['graph-theory-basics'] = makeTargetedConceptMap('graph-theory-basic
   ],
 });
 
+
+CONCEPT_MAPS['concentration-inequalities'] = makeTargetedConceptMap('concentration-inequalities', {
+  short: 'Exact binomial tail 0.01633 at n=200, p=0.1, eps=0.05 against Chernoff 0.0866 (5.3x), Bernstein 0.0925, Chebyshev 0.180, Hoeffding = McDiarmid 0.3679 (22.5x), Markov 0.667; inverted n at delta=0.01 runs exact stable 227 to Chebyshev 3600.',
+  intuition: 'Each bound may spend only part of the truth; looseness against the exact tail is the price of the part it was not allowed to use.',
+  formula: 'P(mean - p >= eps) <= exp(-n D(p+eps || p)) <= exp(-2n eps^2) tier; n >= log(1/delta) / exponent rate',
+  why: 'Sample complexity, uniform convergence, bandits, privacy and every high-probability guarantee in ML is one of these bounds inverted.',
+  trap: 'Hoeffding quoted for correlated rows: perfect correlation tail 0.1 against a claim of 0.00034, false by 298x.',
+  practice: 'Price the union bound over 100 events and predict which bound wins at p = 0.5 before touching the sliders.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('concentration-inequalities', 'moments-prereq', 'Mean and variance are the first currencies', 'expected-value-variance', {
+      short: 'Markov spends E[Xbar] = p, Chebyshev adds Var(Xbar) = p(1-p)/n = 0.00045 shipped. Each extra moment or structural fact buys a faster decay rate: none, 1/n, then exponential.',
+      intuition: 'Assumptions are currency; decay rate is what they buy.',
+      trap: 'Expecting exponential decay from a variance alone.',
+      practice: 'State which bound survives if only the mean is known.',
+    }),
+    linkedSimpleNode('concentration-inequalities', 'clt-prereq', 'Typical wobble versus tail guarantee', 'central-limit-theorem', {
+      short: 'The CLT describes the standardised mean near its centre; concentration bounds the far tail for every law in a class. Dependence prices both: effective n there, tail floor rho p here.',
+      intuition: 'Shape at the centre and mass in the tail are different claims.',
+      trap: 'Reading a normal approximation as a high-probability guarantee.',
+      practice: 'Say which tool certifies delta = 0.001 and which estimates it.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('concentration-inequalities', 'exponential-mechanism', 'Exponential Markov, optimised', {
+      short: 'Chernoff applies Markov to exp(t sum X_i) and optimises t, landing on exp(-n D(p+eps || p)) with D(0.15 || 0.1) = 0.01224 against Hoeffding rate 2 eps^2 = 0.005. That exponent gap is the whole 0.0866 vs 0.3679 difference.',
+      intuition: 'Tilt the measure until the rare event is typical; KL is the toll.',
+      formula: 'bound = exp(-n D(p + eps || p))',
+      trap: 'Using the quadratic exponent 2 eps^2 when p is far from 1/2.',
+      practice: 'Compare D(p+eps || p) with 2 eps^2 at p = 0.5 and p = 0.05.',
+    }),
+    simpleNode('concentration-inequalities', 'inversion-mechanism', 'Inverting a bound into samples', {
+      short: 'Bound <= delta solves to n >= log(1/delta)/rate: Chernoff 377, Hoeffding 922, Chebyshev 3600 (1/delta, not log), Markov infeasible. Exact stable n is 227; first lattice dip 207 fails again at 209.',
+      intuition: 'Log(1/delta) is cheap; 1/delta is not; no decay is fatal.',
+      formula: 'n(eps, delta) = log(1/delta) / rate(eps)',
+      trap: 'Designing n from the first exact dip under delta.',
+      practice: 'Price delta 0.01 to 0.001 under Hoeffding and Chebyshev.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('concentration-inequalities', 'proxy-intuition', 'Sub-Gaussian proxy is worst-case variance', {
+      short: 'Centred [0, 1] variables are sub-Gaussian with proxy 1/4 whatever p is; that is Hoeffding. True variance 0.09 as proxy claims an exponent 2.78x larger and undershoots the exact far tail (2.3e-10 vs 2.45e-8), so it is not a bound. Bernstein adds the 2M eps/3 repair.',
+      intuition: 'Gaussian tails must be paid for; Bernstein itemises the bill.',
+      formula: 'exp(-n eps^2 / (2 sigma^2 + 2M eps/3))',
+      trap: 'Substituting sample variance into a Hoeffding-shaped exponent.',
+      practice: 'State which Bernstein term dominates at small and large eps.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('concentration-inequalities', 'union-code', 'Union bound and its log m price', {
+      short: 'm = 100 events at q = 0.01633: bound 1.633 vacuous, exact union 0.807 independent and 0.01633 identical. At q = 0.0001 the bound 0.0100 nearly equals exact 0.00995. In samples, log(1/delta) becomes log(m/delta): Hoeffding 922 to 1843.',
+      intuition: 'Many events cost log m in the exponent, if each is rare enough.',
+      code: 'perEvent = delta / m; n = log(m / delta) / rate',
+      trap: 'Paying no multiplicity price, or fearing a factor m in n.',
+      practice: 'Compute the Hoeffding n for m = 10000 at delta = 0.01.',
+    }),
+  ],
+  traps: [
+    simpleNode('concentration-inequalities', 'dependence-trap', 'Dependence voids the exponential', {
+      short: 'Exact mixture with pairwise correlation rho: tail = rho p + (1 - rho) x independent tail, floor rho p at every n. Rho = 0.1 floors at 0.01; perfect correlation tail 0.1 vs Hoeffding 0.00034 at n = 100, eps = 0.2. One weight 1/2 among 100 rows: McDiarmid effective n 3.96.',
+      intuition: 'Independence and small influence are the load-bearing assumptions.',
+      trap: 'Counting clustered, copied or dominant rows as independent evidence.',
+      practice: 'Find the n where Hoeffding crosses under the rho = 0.1 floor.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('concentration-inequalities', 'intervals-link', 'Bounds inverted into intervals', 'sampling-confidence-intervals', {
+      short: 'A confidence interval is a tail statement inverted over the parameter. Hoeffding inversion gives distribution-free width sqrt(log(2/delta)/(2n)); exact binomial inversion (Clopper-Pearson) is sharper for the same reason Chernoff beats Hoeffding here.',
+      intuition: 'Coverage is a tail bound read backwards.',
+      trap: 'Quoting nominal coverage from a bound whose assumptions failed.',
+      practice: 'Compare Hoeffding width with exact width at p = 0.1, n = 200.',
+    }),
+    linkedSimpleNode('concentration-inequalities', 'power-link', 'Bounds inverted into designs', 'power-sample-size', {
+      short: 'Sample-size formulas are inverted tail bounds with a normal exponent. The guarantee versions here cost more (Hoeffding 922 vs exact stable 227 at delta = 0.01) and say exactly what the extra samples buy: validity over a class.',
+      intuition: 'Design n is a tail budget spent in advance.',
+      trap: 'Powering on n while dependence delivers effective n.',
+      practice: 'Reprice a design at rho = 0.1 using the tail floor.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

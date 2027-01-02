@@ -110,4 +110,5 @@ export const SHOWPIECE_SIMS = {
   'central-limit-theorem': () => import('./sims/samplingDistribution.js'),
   'lagrange-kkt': () => import('./sims/constraintTangency.js'),
   'graph-theory-basics': () => import('./sims/graphWalks.js'),
+  'concentration-inequalities': () => import('./sims/tailCurves.js'),
 };
