@@ -1,0 +1,1 @@
+import{k as r}from"./react-vendor-BeqvafmB.js";import t from"./QwenChapter-Ltz-13_t.js";import"./router-BOQIj1s7.js";import"./curriculum-depth-data-B_ygyJKJ.js";function p(){return r.jsx(t,{chapterId:"qwen-training-recipe"})}export{p as default};

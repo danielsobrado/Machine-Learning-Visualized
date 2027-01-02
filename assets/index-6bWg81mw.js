@@ -1,0 +1,1 @@
+import{k as r}from"./react-vendor-BeqvafmB.js";import o from"./QwenChapter-Ltz-13_t.js";import"./router-BOQIj1s7.js";import"./curriculum-depth-data-B_ygyJKJ.js";function s(){return r.jsx(o,{chapterId:"qwen-reasoning-control"})}export{s as default};

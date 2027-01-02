@@ -1,0 +1,1 @@
+import{k as r}from"./react-vendor-BeqvafmB.js";import t from"./QwenChapter-Ltz-13_t.js";import"./router-BOQIj1s7.js";import"./curriculum-depth-data-B_ygyJKJ.js";function i(){return r.jsx(t,{chapterId:"qwen-hybrid-qsa"})}export{i as default};
