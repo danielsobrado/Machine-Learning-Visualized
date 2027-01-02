@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Floating Point &amp; Numerical Stability: The Gaps Grow With the Number | Machine Learning Visualized</title>
+    <meta name="description" content="Simulated fp16/bf16/fp32/fp64 exactly: ULP spacing at 1024 is fp16 1, bf16 8, fp32 1.2e-4 and adding 1 vanishes in bf16; exact integers end at 256/2048/16777216, cancellation zeroes sqrt(x+1)-sqrt(x) at x=1e8, naive fp32 variance -131072 vs exact 8.25 (two-pass and Welford exact), Kahan/pairwise recover a thousand 1s naive summation loses, stable softmax and log-sum-exp survive logits of 1000, fp16 loss scaling rescues subnormal gradients, bf16 weight never moves under 100 updates of -0.001" />
+    <meta name="keywords" content="Floating Point &amp; Numerical Stability: The Gaps Grow With the Number, machine learning visualization, Machine Learning Visualized" />
+    <meta name="robots" content="index, follow" />
+    <meta http-equiv="refresh" content="0; url=/Machine-Learning-Visualized/animation/floating-point" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Floating Point &amp; Numerical Stability: The Gaps Grow With the Number | Machine Learning Visualized" />
+    <meta property="og:description" content="Simulated fp16/bf16/fp32/fp64 exactly: ULP spacing at 1024 is fp16 1, bf16 8, fp32 1.2e-4 and adding 1 vanishes in bf16; exact integers end at 256/2048/16777216, cancellation zeroes sqrt(x+1)-sqrt(x) at x=1e8, naive fp32 variance -131072 vs exact 8.25 (two-pass and Welford exact), Kahan/pairwise recover a thousand 1s naive summation loses, stable softmax and log-sum-exp survive logits of 1000, fp16 loss scaling rescues subnormal gradients, bf16 weight never moves under 100 updates of -0.001" />
+    <meta property="og:url" content="https://danielsobrado.github.io/Machine-Learning-Visualized/floating-point-animation/" />
+    <meta property="og:site_name" content="Machine Learning Visualized" />
+    <meta property="og:image" content="https://danielsobrado.github.io/Machine-Learning-Visualized/favicon.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Floating Point &amp; Numerical Stability: The Gaps Grow With the Number | Machine Learning Visualized" />
+    <meta name="twitter:description" content="Simulated fp16/bf16/fp32/fp64 exactly: ULP spacing at 1024 is fp16 1, bf16 8, fp32 1.2e-4 and adding 1 vanishes in bf16; exact integers end at 256/2048/16777216, cancellation zeroes sqrt(x+1)-sqrt(x) at x=1e8, naive fp32 variance -131072 vs exact 8.25 (two-pass and Welford exact), Kahan/pairwise recover a thousand 1s naive summation loses, stable softmax and log-sum-exp survive logits of 1000, fp16 loss scaling rescues subnormal gradients, bf16 weight never moves under 100 updates of -0.001" />
+    <meta name="twitter:image" content="https://danielsobrado.github.io/Machine-Learning-Visualized/favicon.svg" />
+    <link rel="canonical" href="https://danielsobrado.github.io/Machine-Learning-Visualized/floating-point-animation/" />
+    <link rel="icon" type="image/svg+xml" href="/Machine-Learning-Visualized/favicon.svg" />
+</head>
+<body>
+    <main>
+        <h1>Floating Point &amp; Numerical Stability: The Gaps Grow With the Number</h1>
+        <p>Simulated fp16/bf16/fp32/fp64 exactly: ULP spacing at 1024 is fp16 1, bf16 8, fp32 1.2e-4 and adding 1 vanishes in bf16; exact integers end at 256/2048/16777216, cancellation zeroes sqrt(x+1)-sqrt(x) at x=1e8, naive fp32 variance -131072 vs exact 8.25 (two-pass and Welford exact), Kahan/pairwise recover a thousand 1s naive summation loses, stable softmax and log-sum-exp survive logits of 1000, fp16 loss scaling rescues subnormal gradients, bf16 weight never moves under 100 updates of -0.001</p>
+        <p><a href="/Machine-Learning-Visualized/animation/floating-point">Open Floating Point &amp; Numerical Stability: The Gaps Grow With the Number</a></p>
+    </main>
+    <script>
+        window.location.replace('/Machine-Learning-Visualized/animation/floating-point');
+    </script>
+</body>
+</html>
