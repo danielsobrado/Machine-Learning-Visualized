@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'manifolds-vs-pca-vs-tsne',
+    lessonIds: ['manifolds', 'pca', 'tsne-umap'],
+    title: 'Manifolds vs PCA vs t-SNE/UMAP: flatten, project, or preserve neighbours?',
+    left: 'The manifold view prices geometry first: the shipped Swiss roll is intrinsically 2D (exact unrolling to a 33.0985 x 3 sheet, zero error by construction) inside 3D, adjacent layers sit 0.5027 apart in ambient space but 11.0321 apart geodesically, and chart distortion sec(phi) reaches 57.2987 at latitude 89 before the singular pole. Curvature sign decides what flattening can even exist: sphere +0.25 never flattens, cylinder and roll K = 0 unroll exactly, saddle -0.25 spreads.',
+    right: 'PCA projects linearly and cannot unroll: seeded n = 600 variance 42.40/39.13/18.47%, 2-PC RMSE 0.8515, corr(PC1, true s) = -0.1488. t-SNE/UMAP preserve neighbourhoods instead of distances, but inherit the shortcut problem: only 68.9% of 10 Euclidean nearest neighbours are geodesic neighbours at n = 600, 45.9% at n = 150, so sparse sampling wires folds together before any embedding runs.',
+    leftSummary: 'Manifolds: intrinsic dimension, geodesics, curvature and chart distortion priced exactly.',
+    rightSummary: 'PCA/t-SNE: linear projection vs neighbour preservation, both blind to folds in different ways.',
+    commonMistake: 'Reading ambient proximity or a flat embedding distance as manifold distance across a fold or near a chart singularity.',
+    diagnostic: 'Ask for intrinsic dimension, layer/fold gap versus neighbour spacing, and curvature sign before choosing projection, embedding or geodesic methods.',
+    glossaryTerms: [],
+  },
+  {
     id: 'order-statistics-vs-fisher-vs-intervals',
     lessonIds: ['order-statistics', 'fisher-information', 'sampling-confidence-intervals'],
     title: 'Order statistics vs Fisher vs intervals: rank, curvature, or coverage?',

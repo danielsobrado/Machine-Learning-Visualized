@@ -70,6 +70,7 @@ const EQUATION_OVERRIDES = {
   'fisher-information': 'I(\\theta)=\\mathrm{Var}(\\partial_\\theta\\log f)=E[-\\partial_\\theta^2\\log f],\\quad \\mathrm{Var}(\\hat\\theta)\\ge\\frac{1}{nI(\\theta)}',
   'generating-functions': 'G(z)=E[z^X],\\quad G_{X+Y}=G_XG_Y,\\quad G\'(1)=E[X],\\quad \\phi(t)=E[e^{itX}]',
   'order-statistics': 'X_{(k)}\\sim\\mathrm{Beta}(k,n+1-k),\\quad E[X_{(k)}]=\\frac{k}{n+1},\\quad \\mathrm{Var}(\\hat q_p)\\approx\\frac{p(1-p)}{n f(q_p)^2}',
+  'manifolds': 'd_{geo}=R\\theta\\ge 2R\\sin(\\theta/2)=d_{chord},\\quad K=k_1k_2,\\quad ds^2=(r^2+b^2)d\\theta^2+dh^2',
   'fdr-benjamini-hochberg': 'k^*=\\max\\{k:p_{(k)}\\le kq/m\\},\\quad \\mathrm{FDR}=E[\\mathrm{FDP}]\\le\\pi_0 q,\\quad q_{(i)}=\\min_{k\\ge i} m p_{(k)}/k',
   'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
@@ -409,6 +410,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag n, rank k and tank sample size and watch Beta mean, spacing bars and max bias move together.',
     'Mistake to avoid: k/n instead of k/(n+1), reporting the max as the endpoint, or quoting quantile precision from n alone without the density at the quantile.',
     'Check understanding by computing E[X_(3)] and the spacing mean at n = 9, and the German tank estimate for m = 910, n = 10, before touching sliders.',
+  ),
+  'manifolds': cardSet(
+    'Data on a curved low-dimensional surface: charts flatten patches with distortion, tangent spaces linearise locally, geodesic distance along the surface exceeds the Euclidean chord, and curvature sign decides whether exact flattening exists.',
+    'Think sheet, not cloud: intrinsic dimension counts generating coordinates, ambient dimension counts embedding coordinates; folds put geodesic strangers in ambient proximity.',
+    'Shipped R = 2: geodesic pi vs chord 2.8284 at 90 degrees, K +0.25/0/-0.25 sphere/cylinder/saddle, chart distortion 2 at latitude 60 and 57.2987 at 89; roll unrolls exactly to 33.0985 x 3 while PCA variance is 42.40/39.13/18.47% with 2-PC RMSE 0.8515; layer gap 0.5027 vs geodesic 11.0321; 10NN overlap 68.9% n=600, 45.9% n=150; Fisher geodesic pi/3 vs 0.5.',
+    'Drag central angle, latitude and patch noise and watch geodesic/chord ratio, sec(phi) distortion and local PCA third eigenvalue move.',
+    'Mistake to avoid: trusting ambient neighbours across a fold, calling a cylinder intrinsically curved, or reporting a chart distance near its singularity as a data distance.',
+    'Check understanding by computing geodesic and chord at R = 2, theta = 90 degrees and chart distortion at latitude 60 before touching sliders.',
   ),
   'fdr-benjamini-hochberg': cardSet(
     'FDR control budgets the expected false fraction of a discovery list: BH rejects ranks 1..k* where the sorted p-value staircase last touches the line rank q/m, so the threshold adapts to how many discoveries are being claimed.',

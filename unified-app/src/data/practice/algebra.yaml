@@ -2147,3 +2147,116 @@ matrix-calculus:
           return Delta[0].map((_, j) => Delta.reduce((s, row) => s + row[j], 0));
         hint: "Every row used the same b, so every row contribution to db adds."
         learned: "db = [4,1] shipped is unbroadcast over the batch axis, the special case the build generalises to either axis."
+manifolds:
+  recall:
+    - ["Intrinsic vs ambient dimension?", "Intrinsic counts generating coordinates, ambient counts embedding coordinates. Shipped Swiss roll: intrinsic 2 (theta, h) inside ambient 3D, unrolling exactly to a 33.0985 by 3 sheet while global PCA needs three components (42.40/39.13/18.47%)."]
+    - ["Geodesic vs chord distance on a sphere?", "Geodesic R theta along the surface, chord 2R sin(theta/2) through the bulk. R=2, theta=90 degrees: pi = 3.1416 vs 2.8284, ratio 1.1107; antipodal 6.2832 vs 4. Ambient Euclidean distance is always the chord."]
+    - ["Gaussian curvature of sphere, cylinder, saddle?", "K = k1 k2, intrinsic by Theorema Egregium. At R=2: sphere +0.25, cylinder exactly 0 (principal curvatures 1/2 and 0, unrolls without stretching), saddle -0.25. Sign decides flattening: positive closes, zero is flat, negative spreads."]
+    - ["What is a tangent space and where does it expire?", "The flat plane touching the manifold at a point; for a sphere, vectors orthogonal to the radius, projection v - ((p.v)/(p.p)) p. Walking R theta along the tangent at R=2, theta=0.5 ends 0.2361 above the surface: linearisation expires with distance, exponential map walks the geodesic."]
+    - ["Why can no single chart cover the sphere?", "Longitude/latitude area distortion is sec(phi): 2 at latitude 60, 5.7588 at 80, 57.2987 at 89, infinite at the poles where longitude is undefined. Every chart parks distortion or a singularity somewhere; atlases glue several charts on overlaps."]
+    - ["Why does PCA fail on a Swiss roll?", "PCA projects linearly onto a flat subspace, but the 2D sheet bends through all 3 ambient directions: seeded n=600 variance 42.40/39.13/18.47%, 2-PC reconstruction RMSE 0.8515, corr(PC1, true arc-length coordinate) = -0.1488. Exact unrolling error is zero only because generating coordinates are known."]
+    - ["Euclidean shortcut across roll layers, priced?", "Adjacent layers at same angle: Euclidean gap 2 pi b = 0.5027 at b=0.08, geodesic along the sheet 11.0321, ratio 21.95. Ambient closeness wires geodesic strangers together in kNN graphs."]
+    - ["Neighbour overlap measurement and density effect?", "Only 68.9% of 10 Euclidean nearest neighbours are among the 10 geodesic nearest neighbours at n=600, falling to 45.9% at n=150 on the same seed stream. Sparser sampling lets the fixed layer gap beat true-neighbour spacing; density relative to the gap decides graph quality."]
+    - ["Intrinsic dimension from local PCA?", "Small patch on the sheet: lambda3/(lambda1+lambda2) = 0.00699 clean (curvature leakage), 0.02108 with noise sigma=0.05 filling the normal direction, against global third share 18.47%. It is a scale-and-noise-dependent estimate, not an exact invariant."]
+    - ["Fisher metric as manifold geometry?", "Bernoulli distributions form a 1D manifold with metric g(p) = 1/(p(1-p)); geodesic distance 2|asin(sqrt(p)) - asin(sqrt(q))|, p=0.25 to 0.75 gives pi/3 = 1.0472 vs Euclidean 0.5. Natural gradient is descent in this geometry; boundary blow-up is chart distortion in statistical clothing."]
+    - ["Manifold hypothesis, stated carefully?", "Real data concentrates near a low-dimensional surface in ambient space, so distances, neighbours and coordinates should be read on that surface. It is a modelling claim at a scale: noise, folds and chart singularities each break naive flat readings in priced ways."]
+  path:
+    - ask: 'Two points on a sphere of radius R = {R} sit at central angle theta = {theta} radians. What is their geodesic distance along the surface?'
+      with: { R: [2, 3, 1], theta: [1.5708, 1.0472, 3.1416] }
+      answer: R * theta
+      digits: 4
+      traps: { '2 * R * sin(theta / 2)': 'That is the chord through the interior, the ambient Euclidean shortcut. At R=2, theta=90 degrees it gives 2.8284 against geodesic pi; the surface path is always longer.', 'R * sin(theta)': 'That is a projected coordinate difference, not a path length on the surface; it even shrinks past 90 degrees while the geodesic keeps growing to pi R.' }
+      steps: ['Arc length on a circle scales with radius and angle together.', 'Check the shipped case: R = 2, theta = pi/2 gives exactly pi.', 'Geodesic = {= R * theta} at R = {R}, theta = {theta}.']
+      why: 'Shipped R=2, 90 degrees: geodesic 3.1416 vs chord 2.8284 ratio 1.1107; antipodal 6.2832 vs 4.'
+    - ask: 'A gradient step is computed in ambient 3D for a point constrained to a sphere. What does projecting it onto the tangent space do?'
+      pick: 'Removes the radial component, keeping surface motion'
+      not:
+        - ['Scales the step down to unit length on the surface', 'Projection subtracts the normal component exactly, v - ((p.v)/(p.p)) p; it does not renormalise. At (2,0,0) the vector (1,3,4) projects to (0,3,4), length 5, not 1.']
+        - ['Moves the point along the geodesic by the step size', 'That is the exponential map, not projection. A tangent step of length R theta at theta=0.5, R=2 ends 0.2361 above the sphere; projection only chooses the direction plane.']
+      why: 'Tangent spaces are where linear methods live; the exponential map or a retraction turns tangent vectors back into surface motion, priced by tangent-walk error.'
+    - ask: 'A longitude/latitude chart is used at latitude phi = {phi} degrees. By what factor are areas inflated in the chart?'
+      with: { phi: [60, 45, 80] }
+      answer: 1 / cos(phi * 3.141592653589793 / 180)
+      digits: 4
+      traps: { 'cos(phi * 3.141592653589793 / 180)': 'That is the true area element factor, the reciprocal of the inflation. At latitude 60 true patches shrink by cos = 0.5 on the sphere, so the flat chart inflates them by 2.', '1 / cos(phi * 3.141592653589793 / 180) ^ 2': 'Squaring double-counts: only the longitude direction compresses by cos(phi); latitude spacing is undistorted in this chart, so area distortion is sec(phi) once.' }
+      steps: ['True area element carries one compression factor from converging meridians.', 'The chart draws both coordinates flat, so it divides by that factor.', 'Distortion = {= 1 / cos(phi * 3.141592653589793 / 180)} at phi = {phi} degrees.']
+      why: 'sec(phi): 1 at equator, 2 at 60, 5.7588 at 80, 57.2987 at 89, infinite at the singular pole.'
+    - ask: 'A dashboard plots roll data in longitude/latitude-style coordinates and points near the pole appear as a wide scattered band. Diagnosis?'
+      pick: 'Chart singularity: distortion sec(phi) explodes at the pole'
+      not:
+        - ['The data truly spreads out near the pole of the manifold', 'The sphere is homogeneous; nothing spreads at the pole. Distortion is 57.2987 already at latitude 89 and infinite at 90, where longitude is undefined: the chart confesses, the data does not change.']
+        - ['More samples near the pole would fix the scattered band', 'Density cannot repair a singularity: sec(phi) diverges regardless of n. The fix is a different chart there, which is why atlases glue several charts instead of stretching one.']
+      why: 'No single chart covers the sphere; distortion is parked somewhere in every flat representation, and near a singularity chart distance is not data distance.'
+    - ask: 'You must embed roll-like data for neighbour search. Sampling is sparse relative to the fold gap. Best design?'
+      pick: 'Densify or use geodesic-aware graph; distrust raw ambient kNN'
+      not:
+        - ['Run PCA to 2D first, then exact neighbour search there', 'PCA cannot unroll: variance 42.40/39.13/18.47%, 2-PC RMSE 0.8515, corr(PC1, true s) = -0.1488. Neighbours in PC space inherit fold wiring plus projection collapse.']
+        - ['Trust ambient kNN: close in space means close on the sheet', 'Adjacent layers sit 0.5027 apart in 3D but 11.0321 apart geodesically, ratio 21.95; 10NN overlap is 68.9% at n=600 and 45.9% at n=150. Sparse ambient kNN wires strangers together.']
+      why: 'Neighbour methods inherit the graph: density relative to the fold gap, or geodesic estimation on a trusted graph, decides whether embedding preserves the sheet.'
+  build:
+    title: 'Neighbour overlap: Euclidean vs geodesic lists'
+    task: 'ambient and unrolled are matching arrays of 2D points (ambient coordinates and true unrolled coordinates of the same points), and k is a neighbour count. Return the fraction of each point k Euclidean nearest neighbours in ambient space that are also among its k nearest neighbours in unrolled space, averaged over points. Exclude the point itself.'
+    fn: neighbourOverlap(ambient, unrolled, k)
+    example: [[[[0, 0], [0, 1], [10, 0]], [[0, 0], [10, 0], [0, 1]], 1], 0.6666666666666666]
+    more: [[[[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [1, 0], [2, 0], [3, 0]], 2], [[[0, 0], [0, 2], [5, 5]], [[0, 0], [5, 5], [0, 2]], 1]]
+    hints: ['Build both neighbour lists per point, then count the intersection size over k.', 'Identical coordinates in both spaces must return exactly 1.']
+    solution: |
+      const nearest = (points, i) => points
+        .map((p, j) => [Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), j])
+        .filter(([, j]) => j !== i)
+        .sort((a, b) => a[0] - b[0])
+        .slice(0, k)
+        .map(([, j]) => j);
+      let total = 0;
+      for (let i = 0; i < ambient.length; i += 1) {
+        const geo = new Set(nearest(unrolled, i));
+        total += nearest(ambient, i).filter((j) => geo.has(j)).length / k;
+      }
+      return total / ambient.length;
+  drills:
+    warmups:
+      geodesic-distance:
+        task: "R and theta describe two points on a sphere at central angle theta radians. Return the geodesic distance along the surface."
+        hint: "R = 2, theta = pi/2 gives pi; arc length scales with both."
+      chord-distance:
+        task: "R and theta describe two points on a sphere at central angle theta radians. Return the straight-line chord distance through the interior."
+        hint: "R = 2, theta = pi/2 gives 2.8284; antipodal theta = pi gives exactly 2R."
+      chart-distortion:
+        task: "phi is a latitude in degrees, strictly between -90 and 90. Return the longitude/latitude chart area inflation factor there."
+        hint: "phi = 60 gives exactly 2; phi = 0 gives 1; it explodes toward the poles."
+      layer-gap:
+        task: "b is the growth rate of an Archimedean roll r = r0 + b theta. Return the ambient distance between adjacent layers at the same angle and height."
+        hint: "b = 0.08 gives 0.5027; one full turn of theta grows the radius by that much."
+    steps:
+      - title: "Embed a roll point"
+        task: "theta, h and b describe a point on the roll r = 1 + b theta at height h. Return its ambient 3D coordinates as [x, y, z] with height as the middle coordinate."
+        fn: "rollPoint(theta, h, b)"
+        example: [[0, 1.5, 0.08], [1, 1.5, 0]]
+        more: [[3.141592653589793, 0, 0.08], [6.283185307179586, 3, 0.16]]
+        solution: |
+          const r = 1 + b * theta;
+          return [r * Math.cos(theta), h, r * Math.sin(theta)];
+        hint: "Radius grows linearly with theta; angle places it in the x-z plane, height is y."
+        learned: "Theta = 2 pi and 4 pi at b=0.08 sit 0.5027 apart in ambient space, the shortcut the geodesic refuses."
+      - title: "The chord-as-geodesic bug"
+        task: "geodesicSphere(R, theta) should return surface distance. It currently returns the chord. Find and fix the bug."
+        fn: "geodesicSphere(R, theta)"
+        example: [[2, 1.5707963267948966], 3.141592653589793]
+        more: [[2, 3.141592653589793], [1, 1]]
+        broken: |
+          return 2 * R * Math.sin(theta / 2);
+        solution: |
+          return R * theta;
+        hint: "Surface arc length needs no sine; the sine version tunnels through the bulk."
+        learned: "At R=2, 90 degrees the bug reports 2.8284 for a true geodesic of pi, ratio 1.1107, growing to 1.5708 antipodally."
+      - title: "Tangent projection of one vector"
+        task: "point is a nonzero 3-vector and vector is a 3-vector. Return vector projected onto the tangent plane at point, as a 3-array."
+        fn: "tangentProjection(point, vector)"
+        example: [[[2, 0, 0], [1, 3, 4]], [0, 3, 4]]
+        more: [[[0, 3, 0], [1, 1, 1]], [[1, 1, 0], [2, 0, 5]]]
+        solution: |
+          const normSq = point.reduce((s, v) => s + v * v, 0);
+          const radial = point.reduce((s, v, i) => s + v * vector[i], 0) / normSq;
+          return vector.map((v, i) => v - radial * point[i]);
+        hint: "Subtract the component along point itself; the remainder is orthogonal to point."
+        learned: "Projection is exact and cheap; the expiry price is paid when a tangent step is read as surface motion, 0.2361 above the sphere at theta=0.5."

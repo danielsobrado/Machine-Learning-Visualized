@@ -39654,6 +39654,100 @@ CONCEPT_MAPS['order-statistics'] = makeTargetedConceptMap('order-statistics', {
 });
 
 
+CONCEPT_MAPS['manifolds'] = makeTargetedConceptMap('manifolds', {
+  short: 'R=2: geodesic pi vs chord 2.8284 at 90deg; K +0.25/0/-0.25; chart sec(phi)=2 at 60deg, 57.2987 at 89deg; roll unrolls exactly 33.0985x3, PCA 42.40/39.13/18.47%; layer gap 0.5027 vs geodesic 11.0321; 10NN overlap 68.9%.',
+  intuition: 'Think sheet, not cloud: intrinsic dimension counts generating coordinates; folds put geodesic strangers in ambient proximity, and charts park distortion somewhere.',
+  formula: 'geodesic R theta >= chord 2R sin(theta/2); K = k1 k2; chart distortion sec(phi)',
+  why: 'PCA, t-SNE/UMAP, embeddings, natural gradient and manifold optimisation all assume a geometry; this prices which one.',
+  trap: 'Ambient closeness read as manifold closeness, cylinder called intrinsically curved, chart distance near a singularity read as data distance.',
+  practice: 'Compute geodesic and chord at R=2, theta=90deg; chart distortion at latitude 60; layer geodesic/Euclidean ratio on the shipped roll.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('manifolds', 'pca-prereq', 'Linear flattening', 'pca', {
+      short: 'PCA projects onto a flat subspace: on the seeded roll variance is 42.40/39.13/18.47% with 2-PC RMSE 0.8515 and corr(PC1, true s) = -0.1488, because the 2D sheet bends through all 3 ambient directions.',
+      intuition: 'A plane cannot unroll a sheet; it can only slice through it.',
+      trap: 'Reading three substantial PCs as intrinsic dimension 3.',
+      practice: 'State PCA variance shares on the roll against its true intrinsic dimension.',
+    }),
+    linkedSimpleNode('manifolds', 'matrix-calculus-prereq', 'Jacobians and tangent maps', 'matrix-calculus', {
+      short: 'Chart transitions and embeddings act through Jacobians; tangent spaces are where those linear maps live, and metric tensors are J^T J pullbacks of ambient distance.',
+      intuition: 'Locally every smooth map is its Jacobian; globally the Jacobians rotate.',
+      trap: 'Extending a tangent-space linearisation past its expiry distance.',
+      practice: 'Price tangent-walk height error 0.2361 at R=2, theta=0.5.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('manifolds', 'geodesic-mechanism', 'Geodesic vs chord', {
+      short: 'Sphere R=2, theta=90deg: geodesic pi = 3.1416 along the surface, chord 2.8284 through the bulk, ratio 1.1107; antipodal 6.2832 vs 4, ratio 1.5708. Ambient Euclidean distance is always the chord.',
+      intuition: 'Locally ratio 1 + theta^2/24; globally the shortcut leaves the data.',
+      formula: 'geodesic = R theta; chord = 2R sin(theta/2)',
+      trap: 'Using ambient Euclidean distance as data distance across folds.',
+      practice: 'Compute both distances at R=2, theta=60deg and their ratio.',
+    }),
+    simpleNode('manifolds', 'curvature-mechanism', 'Curvature sign decides flattening', {
+      short: 'Gaussian curvature K = k1 k2 is intrinsic: sphere +0.25, cylinder 0, saddle -0.25 at R=2. K=0 surfaces (cylinder, Swiss roll) unroll exactly; K>0 closes up, K<0 spreads out.',
+      intuition: 'Looking curved from outside is extrinsic; K is what inhabitants measure.',
+      formula: 'K = k1 k2; sphere 1/R^2, cylinder 0, saddle -1/R^2',
+      trap: 'Calling a cylinder intrinsically curved because it bends in 3D.',
+      practice: 'Give principal curvatures and K for sphere, cylinder, saddle at R=2.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('manifolds', 'chart-intuition', 'Charts distort, singularities confess', {
+      short: 'Longitude/latitude area distortion sec(phi): 2 at latitude 60, 5.7588 at 80, 57.2987 at 89, infinite at the pole where longitude is undefined. No single chart covers the sphere; atlases glue patches.',
+      intuition: 'Every flat representation parks distortion somewhere; ask where.',
+      formula: 'area distortion = sec(phi)',
+      trap: 'Reading map distances near a singularity as ground distances.',
+      practice: 'Compute distortion at latitude 60 and state what happens at 90.',
+    }),
+    simpleNode('manifolds', 'tangent-intuition', 'Tangent space has an expiry distance', {
+      short: 'Tangent projection subtracts the radial component exactly ((2,0,0), (1,3,4) -> (0,3,4)). Walking R theta = 1 along the tangent at theta=0.5 ends 0.2361 above the sphere; exponential map walks the geodesic instead.',
+      intuition: 'Linear methods live in tangent spaces and expire with distance.',
+      formula: 'project: v - ((p.v)/(p.p)) p',
+      trap: 'Treating a tangent step as a surface step at large angles.',
+      practice: 'Project (1,3,4) onto the tangent plane at (2,0,0).',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('manifolds', 'unroll-code', 'Exact roll unrolling', {
+      short: 'Roll r = 1 + 0.08 theta, metric ds^2 = (r^2 + 0.08^2) dtheta^2 + dh^2, so (s(theta), h) is an isometric unrolling: s(6pi) = 33.0985, sheet 33.0985 x 3, zero error by construction.',
+      intuition: 'Known generating coordinates are the answer key real methods estimate.',
+      code: 'unrolled = [rollArcLength(theta, b), h]',
+      trap: 'Reporting oracle unrolling accuracy as a learned embedding result.',
+      practice: 'State intrinsic and ambient dimension of the shipped roll.',
+    }),
+  ],
+  traps: [
+    simpleNode('manifolds', 'shortcut-trap', 'Euclidean neighbours, geodesic strangers', {
+      short: 'Adjacent roll layers: Euclidean gap 0.5027, geodesic 11.0321, ratio 21.95. Measured 10NN Euclidean/geodesic overlap 68.9% at n=600, 45.9% at n=150: sparsity lets shortcuts win.',
+      intuition: 'Neighbour graphs respect the sheet only when true neighbours beat the fold gap.',
+      trap: 'Wiring kNN edges across folds and short-circuiting the manifold.',
+      practice: 'Compare layer gap with neighbour spacing before trusting a kNN graph.',
+    }),
+    simpleNode('manifolds', 'dimension-trap', 'Dimension is a scale statement', {
+      short: 'Local PCA patch lambda3/(lambda1+lambda2) = 0.00699 clean, 0.02108 at noise sigma=0.05, against global third share 18.47%. Intrinsic-dimension estimates depend on patch size, curvature and noise floor.',
+      intuition: 'Zoom in and the sheet is flat; zoom out and it fills the bulk.',
+      trap: 'Quoting an intrinsic dimension without the scale and noise it was measured at.',
+      practice: 'Explain why local and global PCA disagree on the roll.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('manifolds', 'tsne-link', 'Neighbourhood preservation', 'tsne-umap', {
+      short: 't-SNE/UMAP preserve neighbour structure rather than distances, but inherit shortcut contamination: 10NN overlap 68.9% at n=600 on the shipped roll caps what affinities can know.',
+      intuition: 'Embeddings can only preserve the graph they are handed.',
+      trap: 'Blaming the embedding for fold wiring baked into the neighbour graph.',
+      practice: 'State the overlap number and what sparser sampling does to it.',
+    }),
+    linkedSimpleNode('manifolds', 'fisher-link', 'Fisher metric geometry', 'fisher-information', {
+      short: 'Bernoulli distributions form a 1D manifold with Fisher metric g(p) = 1/(p(1-p)); geodesic p=0.25 to 0.75 is pi/3 = 1.0472 against Euclidean 0.5. Natural gradient descends in this geometry.',
+      intuition: 'Distributions are points; distinguishability is distance.',
+      trap: 'Treating equal parameter steps as equal statistical steps near a boundary.',
+      practice: 'Compute the Fisher geodesic between p=0.25 and p=0.75.',
+    }),
+  ],
+});
+
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

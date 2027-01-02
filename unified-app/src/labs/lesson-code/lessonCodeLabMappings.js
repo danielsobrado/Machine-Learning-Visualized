@@ -118,6 +118,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'fdr-benjamini-hochberg': { source: 'prob', groups: ['FDR step'] },
   'generating-functions': { source: 'prob', groups: ['Generating functions step'] },
   'order-statistics': { source: 'prob', groups: ['Order statistics step'] },
+  'manifolds': { source: 'linear', groups: ['Manifolds step'] },
   'sampling-confidence-intervals': {
     source: 'exp',
     groups: ['Standard error and confidence intervals'],

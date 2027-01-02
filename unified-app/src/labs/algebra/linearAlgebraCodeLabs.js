@@ -5747,4 +5747,113 @@ return results;`,
     hints: ['Each entry scales by its own probability after subtracting a shared weighted average.', 'Entries sum to zero: shifting all logits changes nothing.'],
     explanation: 'Shipped VJP [0.283,-0.141,-0.142] sums to 0, the shift-invariance of softmax in gradient form.',
   },
+
+  {
+    id: 'geodesic-distance',
+    stepLabel: '32.1',
+    group: 'Manifolds step',
+    title: 'Geodesic distance on a sphere',
+    description: 'R and theta describe two points on a sphere at central angle theta radians. Return the geodesic distance along the surface.',
+    concept: 'Geodesic distance is arc length R theta; the chord through the bulk is the ambient shortcut.',
+    objective: 'Measure along the surface, not through it.',
+    difficulty: 'warmup',
+    starterCode: `function geodesicDistance(R, theta) {
+  // TODO: this tunnels through the interior; walk the surface instead.
+  return 2 * R * Math.sin(theta / 2);
+}`,
+    solution: `function geodesicDistance(R, theta) {
+  return R * theta;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped quarter turn', geodesicDistance(2, Math.PI / 2), Math.PI);
+check('antipodal', geodesicDistance(2, Math.PI), 2 * Math.PI);
+check('unit sphere', geodesicDistance(1, 1), 1);
+return results;`,
+    hints: ['R = 2, theta = pi/2 gives pi, not 2.8284.', 'Arc length scales with radius and angle together; no sine.'],
+    explanation: 'Geodesic pi vs chord 2.8284 at shipped settings, ratio 1.1107 rising to 1.5708 antipodally.',
+  },
+  {
+    id: 'chord-distance',
+    stepLabel: '32.2',
+    group: 'Manifolds step',
+    title: 'Chord distance through the bulk',
+    description: 'R and theta describe two points on a sphere at central angle theta radians. Return the straight-line chord distance through the interior.',
+    concept: 'Chord 2R sin(theta/2) is what ambient Euclidean distance measures; it always understates the geodesic.',
+    objective: 'Price the shortcut explicitly.',
+    difficulty: 'warmup',
+    starterCode: `function chordDistance(R, theta) {
+  // TODO: this walks the surface; the chord cuts through the interior.
+  return R * theta;
+}`,
+    solution: `function chordDistance(R, theta) {
+  return 2 * R * Math.sin(theta / 2);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped quarter turn', chordDistance(2, Math.PI / 2), 2.8284271247461903);
+check('antipodal diameter', chordDistance(2, Math.PI), 4);
+check('same point', chordDistance(3, 0), 0);
+return results;`,
+    hints: ['R = 2, theta = pi/2 gives 2.8284; theta = pi gives the diameter 2R.', 'Half-angle sine times diameter.'],
+    explanation: 'Ambient neighbours are chord neighbours: on the roll the layer chord is 0.5027 against geodesic 11.0321.',
+  },
+  {
+    id: 'chart-distortion',
+    stepLabel: '32.3',
+    group: 'Manifolds step',
+    title: 'Longitude/latitude chart distortion',
+    description: 'phi is a latitude in degrees, strictly between -90 and 90. Return the longitude/latitude chart area inflation factor there.',
+    concept: 'True area element carries cos(phi) from converging meridians; the flat chart divides by it, giving sec(phi).',
+    objective: 'Invert the compression, once.',
+    difficulty: 'warmup',
+    starterCode: `function chartDistortion(phi) {
+  // TODO: this is the true area factor; the chart inflates by its reciprocal.
+  return Math.cos(phi * Math.PI / 180);
+}`,
+    solution: `function chartDistortion(phi) {
+  return 1 / Math.cos(phi * Math.PI / 180);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-9 });
+}
+check('equator', chartDistortion(0), 1);
+check('shipped latitude', chartDistortion(60), 2);
+check('near pole', chartDistortion(89), 57.29868849855063);
+return results;`,
+    hints: ['phi = 60 gives exactly 2; phi = 0 gives 1.', 'Only longitude compresses, so the reciprocal appears once, not squared.'],
+    explanation: 'Distortion sec(phi) reaches 57.2987 at latitude 89 and is singular at the pole: no single chart covers the sphere.',
+  },
+  {
+    id: 'layer-gap',
+    stepLabel: '32.4',
+    group: 'Manifolds step',
+    title: 'Adjacent-layer gap of a roll',
+    description: 'b is the growth rate of an Archimedean roll r = r0 + b theta. Return the ambient distance between adjacent layers at the same angle and height.',
+    concept: 'One full turn grows the radius by 2 pi b; that gap is the Euclidean shortcut across the fold.',
+    objective: 'Turn growth rate into fold gap.',
+    difficulty: 'warmup',
+    starterCode: `function layerGap(b) {
+  // TODO: a full turn is 2 pi of theta, not one radian.
+  return b;
+}`,
+    solution: `function layerGap(b) {
+  return 2 * Math.PI * b;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped roll', layerGap(0.08), 0.5026548245743669);
+check('tighter roll', layerGap(0.04), 0.25132741228718347);
+check('looser roll', layerGap(0.16), 1.0053096491487339);
+return results;`,
+    hints: ['b = 0.08 gives 0.5027.', 'Radius gain over one full turn of theta.'],
+    explanation: 'Gap 0.5027 against geodesic 11.0321 is the shortcut ratio 21.95 that contaminates neighbour lists.',
+  },
 ];

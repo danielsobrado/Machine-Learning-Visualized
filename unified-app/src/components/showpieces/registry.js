@@ -118,4 +118,5 @@ export const SHOWPIECE_SIMS = {
   'fdr-benjamini-hochberg': () => import('./sims/pValueStaircase.js'),
   'generating-functions': () => import('./sims/coefficientBars.js'),
   'order-statistics': () => import('./sims/sortedSample.js'),
+  'manifolds': () => import('./sims/manifoldUnroll.js'),
 };

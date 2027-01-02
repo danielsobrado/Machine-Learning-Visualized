@@ -1811,3 +1811,12 @@ order-statistics:
     seed: 67
     aspect: 1.7
     seconds: 7
+manifolds:
+  title: Curved data, flat charts - distance lives on the surface
+  caption: "One seeded Swiss roll (n = 600, seed 71) from the lesson model unrolling into its exact isometric rectangle (arc length s(theta) by height h, 33.0985 by 3 at shipped b = 0.08): colour is theta along the sheet, so layers that sit 0.5027 apart in 3D land 11.0321 apart geodesically, a ratio of 21.95. Unrolling error is zero by construction because the generating coordinates are known; estimating them from neighbours is the real manifold-learning task, and only 68.9% of 10 Euclidean nearest neighbours are geodesic neighbours at shipped settings while global PCA variance is 42.40/39.13/18.47% for a 2D sheet. Drag b smaller so layers sit closer and watch the shortcut ratio and neighbour contamination grow; watch same-colour bands separate as the sheet flattens."
+  controls:
+    - { id: b, type: range, label: Roll growth b (layer gap 2 pi b), min: 0.04, max: 0.16, step: 0.01, value: 0.08, digits: 2 }
+  sim:
+    seed: 71
+    aspect: 1.7
+    seconds: 7
