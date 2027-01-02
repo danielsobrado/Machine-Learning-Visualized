@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'generating-functions-vs-clt-vs-concentration',
+    lessonIds: ['generating-functions', 'central-limit-theorem', 'concentration-inequalities'],
+    title: 'Generating functions vs CLT vs concentration: one transform, centre and tail?',
+    left: 'The characteristic function product phi(t/sqrt(n))^n converges to e^{-t^2/2} (measured max error 0.379 at n = 1, 0.019 at n = 400 for centred exponentials), which is the CLT; minimising e^{-tna} M(t)^n over t gives the Chernoff exponent e^{-n D(a||p)} (bound 0.08655 vs exact tail 0.01633 at n = 200), which is concentration. Same transform family, centre versus tail.',
+    right: 'CLT describes typical fluctuations at scale 1/sqrt(n) and needs finite variance (Cauchy CF e^{-|t|} has a cusp and never concentrates); concentration prices rare deviations exponentially and needs an MGF or boundedness. Generating functions supply both proofs and mark exactly where each hypothesis fails.',
+    leftSummary: 'CF product to Gaussian (centre); MGF optimisation to Chernoff exponent (tail).',
+    rightSummary: 'Typical scale needs variance; rare-event scale needs exponential moments.',
+    commonMistake: 'Using the Gaussian approximation for far tails, or Chernoff where the MGF diverges.',
+    diagnostic: 'Ask centre or tail, then check variance for CLT and MGF existence for Chernoff.',
+    glossaryTerms: [],
+  },
+  {
     id: 'fdr-vs-fwer-vs-peeking',
     lessonIds: ['fdr-benjamini-hochberg', 'hypothesis-testing-intuition', 'sequential-testing-peeking'],
     title: 'FDR vs FWER vs peeking: multiplicity across hypotheses, or across time?',

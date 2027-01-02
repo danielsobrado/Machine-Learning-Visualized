@@ -39466,6 +39466,100 @@ CONCEPT_MAPS['fdr-benjamini-hochberg'] = makeTargetedConceptMap('fdr-benjamini-h
   ],
 });
 
+CONCEPT_MAPS['generating-functions'] = makeTargetedConceptMap('generating-functions', {
+  short: 'Coefficients store the law: two dice P(7) = 6/36, Bin(10,.3) mean 3 var 2.1 from derivatives at z=1, CF always exists (CLT error 0.379 to 0.019), MGF may diverge, Chernoff 0.08655 vs exact 0.01633.',
+  intuition: 'Polynomial arithmetic is probability arithmetic: multiply to add independent variables, differentiate to read moments, compose for random counts.',
+  formula: 'G(z) = E[z^X]; G_{X+Y} = G_X G_Y; G\'(1) = E[X]; phi(t) = E[e^{itX}]',
+  why: 'Sums, moments, recurrences, tails and limits all become algebra on one function instead of separate summation tricks.',
+  trap: 'Finite moments do not imply an MGF: lognormal terms grow (7.7e6 at k=8, t=0.5); G\'\'(1) is E[X(X-1)], not variance.',
+  practice: 'Compute two-dice P(7) and Bin(10, 0.3) variance from derivatives, then price a Chernoff tail.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('generating-functions', 'counting-prereq', 'Coefficients count first', 'combinatorics', {
+      short: 'Ordinary generating functions store counts as coefficients: (1+x+x^2+...)^k coefficients are stars-and-bars numbers, and (1-p+pz)^n coefficients are binomial probabilities.',
+      intuition: 'Counting choices and weighting outcomes are the same coefficient extraction.',
+      trap: 'Treating the variable z as a number to plug in first; coefficients are the content.',
+      practice: 'Extract the z^7 coefficient of two dice by hand (6/36).',
+    }),
+    linkedSimpleNode('generating-functions', 'fourier-prereq', 'CF is a Fourier transform', 'complex-fourier', {
+      short: 'phi(t) = E[e^{itX}] is the Fourier transform of the law; convolution becomes multiplication exactly as in the convolution theorem.',
+      intuition: 'Frequency domain turns sums into products.',
+      trap: 'Confusing CF with MGF: the i is what bounds |phi| <= 1 and guarantees existence.',
+      practice: 'State Cauchy phi(t) = e^{-|t|} and why no MGF exists.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('generating-functions', 'product-mechanism', 'Product means independent sum', {
+      short: 'G_{X+Y} = G_X G_Y for independent X, Y; multiplying convolves coefficients. Bin(4,.3) x Bin(6,.3) = Bin(10,.3) to 1e-12; Poisson exponents add.',
+      intuition: 'Expectation of z^{X+Y} factors only under independence.',
+      formula: 'P(X+Y=k) = sum_j P(X=j) P(Y=k-j)',
+      trap: 'Applying the product to dependent sums; no algebra rescues missing independence.',
+      practice: 'Convolve two dice and read P(7) = 6/36.',
+    }),
+    simpleNode('generating-functions', 'derivative-mechanism', 'Derivatives at 1 are factorial moments', {
+      short: 'G\'(1) = E[X], G\'\'(1) = E[X(X-1)]; Bin(10,.3): 3 and 8.1, variance 8.1 + 3 - 9 = 2.1 matching direct summation.',
+      intuition: 'Differentiation brings down falling factorials, natural for counting.',
+      formula: 'Var = G\'\'(1) + G\'(1) - G\'(1)^2',
+      trap: 'Reading G\'\'(1) as variance or E[X^2]; it differs from E[X^2] by the mean.',
+      practice: 'Derive Poisson(lambda) mean and variance from exp(lambda(z-1)).',
+    }),
+  ],
+  intuitions: [
+    simpleNode('generating-functions', 'existence-intuition', 'Existence separates the transforms', {
+      short: 'PGF exists for nonnegative integer X; MGF needs exponential tails (Cauchy never, lognormal t>0 never despite all moments); CF always exists and determines the law.',
+      intuition: 'e^{tX} punishes tails, e^{itX} only rotates.',
+      formula: '|phi(t)| <= 1; Cauchy phi = e^{-|t|}',
+      trap: 'Quoting MGF uniqueness without existence in an interval around 0.',
+      practice: 'Classify Cauchy, lognormal, normal by which transforms exist.',
+    }),
+    simpleNode('generating-functions', 'singularity-intuition', 'Singularities set growth and radius', {
+      short: '1/(1+x^2) radius 1 from poles at +/-i: series at x=2 partials 1,-3,13,-51,-819 vs function 0.2. Fibonacci growth phi^n from pole at 1/phi; Binet float error 60 at n=80.',
+      intuition: 'Nearest singularity is the fence; coefficient growth reads its distance.',
+      formula: 'radius = distance to nearest singularity',
+      trap: 'Evaluating a series outside its radius because the function is fine there (analytic continuation is not the series).',
+      practice: 'Give radius and coefficients of 1/(1-2x) (1/2, 2^k).',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('generating-functions', 'chernoff-code', 'Chernoff is MGF optimisation', {
+      short: 'min over t>0 of e^{-tna} M(t)^n = e^{-n D(a||p)}; n=200 p=.1 a=.15 bound 0.08655 vs exact tail 0.01633, t* = 0.4626. KL is the Legendre transform of log MGF.',
+      intuition: 'Exponential tilting prices rare events at their cheapest tilt.',
+      code: 'bound = exp(-n * kl(a, p)); tStar = log(a(1-p)/(p(1-a)))',
+      trap: 'Using Chernoff where the MGF diverges, or below the mean for an upper tail.',
+      practice: 'Recompute the shipped bound and ratio 5.30x.',
+    }),
+  ],
+  traps: [
+    simpleNode('generating-functions', 'moments-trap', 'Moments are weaker than they look', {
+      short: 'Lognormal: all moments finite, MGF diverges for t>0, law not determined by moments. Series at t=0.5, sigma=1: k=8 term 7.7e6 and growing.',
+      intuition: 'Factorial growth in denominators loses to e^{k^2/2} moment growth.',
+      trap: 'Assuming finite moments imply MGF existence or moment determinacy.',
+      practice: 'Compute lognormal series terms k=0,2,4,6 at t=0.5.',
+    }),
+    simpleNode('generating-functions', 'clt-trap', 'CLT needs the CF expansion to exist', {
+      short: 'Centred exponential CF error 0.379 (n=1), 0.087 (n=20), 0.019 (n=400); Cauchy phi e^{-|t|} cusp at 0 blocks the expansion and its mean never concentrates.',
+      intuition: 'Variance is curvature of log phi at 0; no curvature, no Gaussian limit.',
+      trap: 'Applying CLT or Gaussian tails to infinite-variance or far-tail questions.',
+      practice: 'Explain the 1/sqrt(n) CF error rate from skewness.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('generating-functions', 'clt-link', 'The limit the CF proves', 'central-limit-theorem', {
+      short: 'phi(t/sqrt(n))^n -> e^{-t^2/2} is the CLT proof; measured CF errors here match the KS-distance story there.',
+      intuition: 'Centre fluctuations are Gaussian when variance is finite.',
+      trap: 'Gaussian approximation for far tails where Chernoff pricing differs.',
+      practice: 'State Levy continuity in one sentence.',
+    }),
+    linkedSimpleNode('generating-functions', 'concentration-link', 'Chernoff exponents in use', 'concentration-inequalities', {
+      short: 'The n=200, p=0.1, eps=0.05 toy: Chernoff 0.0866 vs exact 0.01633 there, derived here as MGF optimisation with t* = 0.4626.',
+      intuition: 'Concentration bounds are transform bounds with the optimisation done.',
+      trap: 'Paying Hoeffding prices when the exact MGF exponent is available, or vice versa.',
+      practice: 'Compare Chernoff, Bernstein and Hoeffding on that toy.',
+    }),
+  ],
+});
+
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

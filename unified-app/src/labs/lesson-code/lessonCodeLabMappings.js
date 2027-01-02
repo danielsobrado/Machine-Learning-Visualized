@@ -116,6 +116,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'combinatorics': { source: 'prob', groups: ['Combinatorics step'] },
   'fisher-information': { source: 'prob', groups: ['Fisher step'] },
   'fdr-benjamini-hochberg': { source: 'prob', groups: ['FDR step'] },
+  'generating-functions': { source: 'prob', groups: ['Generating functions step'] },
   'sampling-confidence-intervals': {
     source: 'exp',
     groups: ['Standard error and confidence intervals'],

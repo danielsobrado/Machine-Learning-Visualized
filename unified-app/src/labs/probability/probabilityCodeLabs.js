@@ -2224,4 +2224,115 @@ return results;`,
     hints: ['7 of 20 above 0.5 gives 0.7, not 0.35.', 'Under the null only half the p-values sit above 0.5, so double the tail fraction there.'],
     explanation: 'pi0hat 0.592 against true 0.5 in the many-signal toy: alternatives above lambda inflate it, erring conservative.',
   },
+  {
+    id: 'pgf-mean-binomial',
+    stepLabel: '97.1',
+    group: 'Generating functions step',
+    title: 'Binomial mean from PGF derivative',
+    description: 'n and p describe a binomial. Return its mean, as read from the PGF derivative at z = 1.',
+    concept: 'G(z) = (1-p+pz)^n, G\'(1) = np: each factor contributes p to the mean.',
+    objective: 'Read the mean off the derivative.',
+    difficulty: 'warmup',
+    starterCode: `function pgfMeanBinomial(n, p) {
+  // TODO: each trial contributes; this is one trial only.
+  return p;
+}`,
+    solution: `function pgfMeanBinomial(n, p) {
+  return n * p;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('lesson binomial', pgfMeanBinomial(10, 0.3), 3);
+check('shipped bench', pgfMeanBinomial(20, 0.3), 6);
+check('single trial', pgfMeanBinomial(1, 0.5), 0.5);
+return results;`,
+    hints: ['Bin(10, 0.3) gives 3, shipped Bin(20, 0.3) gives 6.', 'Derivative of a product of n identical factors at z = 1 sums n contributions.'],
+    explanation: 'Mean 6 shipped is where the coefficient bars centre; G\'(1) reads it without summing coefficients.',
+  },
+  {
+    id: 'factorial-moment-binomial',
+    stepLabel: '97.2',
+    group: 'Generating functions step',
+    title: 'Second factorial moment',
+    description: 'n and p describe a binomial. Return E[X(X-1)], the second factorial moment.',
+    concept: 'G\'\'(1) counts ordered pairs of distinct successful trials: n(n-1)p^2, not variance.',
+    objective: 'Count ordered distinct pairs.',
+    difficulty: 'warmup',
+    starterCode: `function factorialMomentBinomial(n, p) {
+  // TODO: ordered distinct trials; this is the variance.
+  return n * p * (1 - p);
+}`,
+    solution: `function factorialMomentBinomial(n, p) {
+  return n * (n - 1) * p * p;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('lesson binomial', factorialMomentBinomial(10, 0.3), 8.1);
+check('fair coin pair', factorialMomentBinomial(2, 0.5), 0.5);
+check('single trial', factorialMomentBinomial(1, 0.9), 0);
+return results;`,
+    hints: ['Bin(10, 0.3) gives 8.1, while variance is 2.1.', 'First success n choices, second distinct success n-1 choices, each with probability p.'],
+    explanation: 'Variance follows as 8.1 + 3 - 9 = 2.1; confusing factorial moment with variance is the named trap.',
+  },
+  {
+    id: 'poisson-pgf-coeff',
+    stepLabel: '97.3',
+    group: 'Generating functions step',
+    title: 'Poisson coefficient extraction',
+    description: 'lambda and k describe a Poisson law. Return P(X = k), the coefficient in its PGF expansion.',
+    concept: 'exp(lambda(z-1)) expands to coefficients e^{-lambda} lambda^k / k!; iterate terms to avoid factorials.',
+    objective: 'Extract one coefficient iteratively.',
+    difficulty: 'core',
+    starterCode: `function poissonPgfCoeff(lambda, k) {
+  // TODO: build the k-th term; this is only k = 0.
+  return Math.exp(-lambda);
+}`,
+    solution: `function poissonPgfCoeff(lambda, k) {
+  let term = Math.exp(-lambda);
+  for (let i = 1; i <= k; i += 1) term *= lambda / i;
+  return term;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('lesson poisson', poissonPgfCoeff(2, 3), Math.exp(-2) * 8 / 6);
+check('zero count', poissonPgfCoeff(2, 0), Math.exp(-2));
+check('mean count', poissonPgfCoeff(3, 3), Math.exp(-3) * 27 / 6);
+return results;`,
+    hints: ['Poisson(2) at k = 3 gives about 0.18045.', 'Each step multiplies by lambda over the new index; start from the zero-count term.'],
+    explanation: 'Coefficient 0.18045 is read off exp(2(z-1)); iterative terms never form k! directly.',
+  },
+  {
+    id: 'chernoff-exponent',
+    stepLabel: '97.4',
+    group: 'Generating functions step',
+    title: 'Chernoff bound from MGF optimisation',
+    description: 'n, p and a with a above p describe a Bernoulli upper tail. Return the Chernoff bound value.',
+    concept: 'Minimising e^{-tna} M(t)^n over t gives e^{-n D(a||p)}: KL divergence is the optimised exponent.',
+    objective: 'Evaluate the optimised exponent.',
+    difficulty: 'core',
+    starterCode: `function chernoffExponent(n, p, a) {
+  // TODO: optimised exponent, not the mean tail guess.
+  return Math.exp(-n * (a - p));
+}`,
+    solution: `function chernoffExponent(n, p, a) {
+  const kl = a * Math.log(a / p) + (1 - a) * Math.log((1 - a) / (1 - p));
+  return Math.exp(-n * kl);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('concentration toy', chernoffExponent(200, 0.1, 0.15), 0.08655087475715742);
+check('shipped bench shape', chernoffExponent(20, 0.3, 0.5), 0.1749012287659808);
+check('larger n tighter', chernoffExponent(400, 0.1, 0.15), 0.08655087475715742 ** 2);
+return results;`,
+    hints: ['n = 200, p = 0.1, a = 0.15 gives about 0.08655, exact tail 0.01633.', 'Exponent is n times KL(a||p), both outcome terms included.'],
+    explanation: 'Bound 0.08655 is 5.30x the exact tail; the gap is the price of the exponential tilt bound.',
+  },
 ];

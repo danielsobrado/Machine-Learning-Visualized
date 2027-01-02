@@ -68,6 +68,7 @@ const EQUATION_OVERRIDES = {
   'matrix-calculus': 'J_{ij}=\\frac{\\partial y_i}{\\partial x_j},\\quad \\text{JVP}=Jv,\\quad \\text{VJP}=J^Tu,\\quad dW=X^T\\Delta',
   'combinatorics': 'P(n,k)=\\frac{n!}{(n-k)!},\\quad C(n,k)=\\frac{P(n,k)}{k!},\\quad \\log_2 C(n,k)\\approx nH(k/n)',
   'fisher-information': 'I(\\theta)=\\mathrm{Var}(\\partial_\\theta\\log f)=E[-\\partial_\\theta^2\\log f],\\quad \\mathrm{Var}(\\hat\\theta)\\ge\\frac{1}{nI(\\theta)}',
+  'generating-functions': 'G(z)=E[z^X],\\quad G_{X+Y}=G_XG_Y,\\quad G\'(1)=E[X],\\quad \\phi(t)=E[e^{itX}]',
   'fdr-benjamini-hochberg': 'k^*=\\max\\{k:p_{(k)}\\le kq/m\\},\\quad \\mathrm{FDR}=E[\\mathrm{FDP}]\\le\\pi_0 q,\\quad q_{(i)}=\\min_{k\\ge i} m p_{(k)}/k',
   'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
@@ -391,6 +392,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag p and watch curvature sharpen for rarer events, then drag delta and watch the quadratic KL approximation drift.',
     'Mistake to avoid: quoting the CRLB where regularity fails (support depending on theta, boundary or singular information), or treating observed and expected information as interchangeable.',
     'Check understanding by computing I(p) and the CRLB sd at p = 0.5, n = 100 before touching the sliders.',
+  ),
+  'generating-functions': cardSet(
+    'A generating function stores a distribution or count sequence as coefficients: products convolve (independent sums), derivatives at z = 1 give factorial moments, and singularities set coefficient growth.',
+    'Think polynomial arithmetic as probability: multiplying PGFs adds independent variables, differentiating reads moments, composing handles random counts, and the Fourier-flavoured characteristic function exists even when the MGF diverges.',
+    'Two dice P(7) = 6/36; Bin(10, 0.3) mean 3 variance 2.1 from G\'(1), G\'\'(1); CLT CF error 0.379 at n = 1 to 0.019 at n = 400; Binet error 60 at n = 80; Chernoff 0.08655 vs exact tail 0.01633.',
+    'Drag n, p and threshold and watch coefficients, derivative moments, exact tail and Chernoff bound move together.',
+    'Mistake to avoid: reading G\'\'(1) as variance (it is E[X(X-1)]), or assuming finite moments imply an MGF (lognormal refutes it).',
+    'Check understanding by computing two-dice P(7) and Bin(10, 0.3) variance from derivatives before touching sliders.',
   ),
   'fdr-benjamini-hochberg': cardSet(
     'FDR control budgets the expected false fraction of a discovery list: BH rejects ranks 1..k* where the sorted p-value staircase last touches the line rank q/m, so the threshold adapts to how many discoveries are being claimed.',

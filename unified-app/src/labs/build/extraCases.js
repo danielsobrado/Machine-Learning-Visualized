@@ -606,4 +606,20 @@ export const EXTRA_CASES = Object.freeze({
     [[30, 100, 0.5], 0.6],
     [[90, 200, 0.25], 0.6],
   ],
+  'generating-functions--pgf-mean-binomial': [
+    [[5, 0.4], 2],
+    [[100, 0.1], 10],
+  ],
+  'generating-functions--factorial-moment-binomial': [
+    [[5, 0.4], 3.2],
+    [[20, 0.3], 34.2],
+  ],
+  'generating-functions--poisson-pgf-coeff': [
+    [[1, 1], 0.36787944117144233],
+    [[5, 0], 0.006737946999085467],
+  ],
+  'generating-functions--chernoff-exponent': [
+    [[100, 0.5, 0.6], 0.13351367725131674],
+    [[50, 0.2, 0.4], 0.005340257332066906],
+  ],
 });

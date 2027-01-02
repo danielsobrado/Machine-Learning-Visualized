@@ -2688,3 +2688,108 @@ fdr-benjamini-hochberg:
           return falseCount / rejectedIndices.length;
         hint: "Truth is for scoring only; the empty-list convention is what makes FDR an expectation over all runs."
         learned: "Shipped BH FDP is 6/60 = 0.100 in that run, while replicate mean FDP 0.0896 is the quantity q bounds."
+generating-functions:
+  recall:
+    - ["What is a probability generating function and where is P(X = k)?", "G(z) = E[z^X] = sum_k P(X = k) z^k for nonnegative integer X; P(X = k) is the coefficient of z^k and G(1) = 1. Two dice: coefficient of z^7 is 6/36."]
+    - ["Why does multiplying PGFs add independent variables?", "E[z^{X+Y}] = E[z^X]E[z^Y] under independence, and polynomial multiplication convolves coefficients: P(X+Y=k) = sum_j P(X=j)P(Y=k-j). Bin(4,.3) x Bin(6,.3) = Bin(10,.3)."]
+    - ["Moments from PGF derivatives at z = 1?", "G'(1) = E[X] and G''(1) = E[X(X-1)], so Var = G''(1) + G'(1) - G'(1)^2. Bin(10, 0.3): 3, 8.1, variance 2.1. G''(1) alone is neither variance nor E[X^2]."]
+    - ["PGF vs MGF vs characteristic function?", "PGF G(z)=E[z^X] for counts; MGF M(t)=E[e^{tX}] gives moments and uniqueness where it exists near 0; CF phi(t)=E[exp(itX)] always exists, |phi| <= 1, and always determines the law. Cauchy has only the CF, exp(-|t|)."]
+    - ["Can all moments exist while the MGF diverges?", "Yes: lognormal E[X^k] = exp(k^2/2) at sigma = 1, but series terms t^k E[X^k]/k! grow (7.7e6 at k = 8, t = 0.5), so MGF diverges for t > 0 and moments do not determine the law."]
+    - ["CLT proof via characteristic functions?", "Standardise, expand log phi(t/sqrt(n)) = -t^2/(2n) + o(1/n) from mean 0 variance 1, raise to n to get exp(-t^2/2); Levy continuity converts CF convergence to distribution convergence. Measured centred-exponential CF error 0.379 at n = 1, 0.019 at n = 400."]
+    - ["Fibonacci generating function and Binet caveat?", "OGF x/(1-x-x^2); partial fractions give Binet (phi^n-psi^n)/sqrt(5). Exact in algebra, float error grows: 1.9e-5 at n = 50, 60 at n = 80 vs BigInt, so rounding fails past about n = 70."]
+    - ["Radius of convergence and analytic continuation?", "Radius is distance to nearest singularity. 1/(1+x^2) has poles at +/-i, radius 1: series at x = 2 partials reach -819 while f(2) = 0.2. The function continues beyond the disc; the series does not."]
+    - ["Chernoff bound as MGF optimisation?", "P(S_n >= na) <= min over t>0 of exp(-tna) M(t)^n = exp(-n D(a||p)) for Bernoulli. n = 200, p = 0.1, a = 0.15: bound 0.08655 at t* = 0.4626 vs exact tail 0.01633."]
+    - ["Random sums and Wald?", "Composition G_S(z) = G_N(G_X(z)); E[S] = E[N]E[X]. Poisson(3) fair dice: mean 10.5, variance lambda E[X^2] = 45.5 exactly."]
+    - ["Coefficient growth from singularities?", "Growth rate is reciprocal radius: 1/(1-2x) coefficients 2^k radius 1/2; Fibonacci grows like phi^n from pole at 1/phi. Nearest singularity sets both."]
+  path:
+    - ask: 'X and Y are independent fair dice. Their PGFs are multiplied. What does the coefficient of z^7 in the product represent, and its value?'
+      pick: 'P(X + Y = 7), equal to 6/36 from the six splits'
+      not:
+        - ['P(X = 7 and Y = 7), equal to zero since dice cap at six', 'The product coefficient sums over splits j + (7-j), it is not a joint point probability. Six splits each contribute 1/36.']
+        - ['E[(X + Y)^7], a seventh moment of the dice total', 'Moments come from derivatives at z = 1, not coefficients. Coefficients are probabilities; derivatives are factorial moments.']
+      why: 'Product of PGFs is the PGF of the independent sum; coefficient extraction gives P(sum = 7) = 6/36 = 0.1667.'
+    - ask: 'Binomial(n = {n}, p = {p}) has PGF (1-p+pz)^n. What is G″(1), the second factorial moment?'
+      with: { n: [10, 20, 5], p: [0.3, 0.5, 0.4] }
+      answer: n * (n - 1) * p * p
+      digits: 4
+      traps: { 'n * p * (1 - p)': 'That is the variance. G″(1) = E[X(X-1)] is larger; variance subtracts and adds mean terms: Var = G″(1)+G′(1)-G′(1)^2.', 'n * n * p * p': 'That is (E X)^2 territory, treating both factors as the full n. Factorial moments count ordered distinct trials: n(n-1), not n^2.' }
+      steps: ['Differentiate the PGF twice; falling factorials appear.', 'Ordered pairs of distinct successful trials are counted.', 'G″(1) = {= n * (n - 1) * p * p} at n = {n}, p = {p}.']
+      why: 'Bin(10, 0.3): G″(1) = 8.1, and variance 8.1 + 3 - 9 = 2.1 matches direct summation.'
+    - ask: 'Poisson(lambda = {lam}) PGF is exp(lambda(z-1)). Using derivatives at z = 1, what is Var(X)?'
+      with: { lam: [2, 3, 5] }
+      answer: lam
+      digits: 4
+      traps: { 'lam * lam': 'That is (E X)^2, or G″(1) plus lambda confusion: G″(1) = lambda^2, then Var = lambda^2 + lambda - lambda^2.', 'lam * (lam + 1)': 'That is E[X^2] for Poisson, not variance. Subtract (E X)^2 = lambda^2 to centre it.' }
+      steps: ['First derivative at 1 gives the mean.', 'Second derivative gives the factorial moment; combine with mean terms.', 'Var = {= lam} at lambda = {lam}: Poisson mean equals variance.']
+      why: 'Poisson(2): mean 2, G″(1) = 4, Var = 4 + 2 - 4 = 2; P(X=3) = 0.18045 from coefficient extraction.'
+    - ask: 'A heavy-tailed law has every moment finite. A colleague computes moments, declares the MGF exists near 0 and the law moment-determined. Diagnosis?'
+      pick: 'Unsound: lognormal refutes both, reach for the CF instead'
+      not:
+        - ['Sound: finite moments always sum to a convergent MGF series', 'Lognormal terms t^k E[X^k]/k! grow (7.7e6 at k = 8, t = 0.5, sigma = 1) because exp(k^2/2) beats k!. Finite each term, divergent series.']
+        - ['Sound if moments grow slower than exponential in k alone', 'The comparison is against k! with the t^k factor; lognormal moments exp(k^2/2) outgrow any exponential, and other laws share its moments.']
+      why: 'MGF existence needs exponential tails; CF phi(t) = E[exp(itX)] always exists and determines the law, Cauchy exp(-|t|) included.'
+    - ask: 'You need a far-tail bound for a sum of independent bounded variables, and separately a typical-fluctuation interval. Which transform tool for each?'
+      pick: 'Chernoff MGF optimisation for tail, CF/CLT for centre'
+      not:
+        - ['Gaussian CLT approximation for both, tails included', 'CLT prices centre scale 1/sqrt(n); far tails are exponential with Chernoff rate D(a||p): bound 0.08655 vs Gaussian-style guesses miss the exponent.']
+        - ['Chernoff bound for both, centre included as a tail event', 'Chernoff bounds are loose near the mean (5.30x on the shipped toy) and say nothing about typical shape; CF convergence to exp(-t^2/2) is the centre tool.']
+      why: 'Same transform family, different regimes: CF product to Gaussian at centre, MGF optimisation to KL exponent in the tail.'
+  build:
+    title: 'Convolution of two distributions'
+    task: 'a and b are probability arrays for independent nonnegative integer variables. Return the probability array of their sum.'
+    fn: convolvePmf(a, b)
+    example: [[[0.5, 0.5], [0.5, 0.5]], [0.25, 0.5, 0.25]]
+    more: [[[1], [0.2, 0.8]], [[0, 1], [0, 1]]]
+    hints: ['Every pair of indices contributes to exactly one output index, their sum.', 'Output length is one less than the sum of input lengths; accumulate products there.']
+    solution: |
+      const out = new Array(a.length + b.length - 1).fill(0);
+      a.forEach((av, i) => b.forEach((bv, j) => { out[i + j] += av * bv; }));
+      return out;
+  drills:
+    warmups:
+      pgf-mean-binomial:
+        task: "n and p describe a binomial. Return its mean, as read from the PGF derivative at z = 1."
+        hint: "Bin(10, 0.3) gives 3; each of the n factors contributes p."
+      factorial-moment-binomial:
+        task: "n and p describe a binomial. Return E[X(X-1)], the second factorial moment."
+        hint: "Bin(10, 0.3) gives 8.1; ordered distinct trials, not variance."
+      poisson-pgf-coeff:
+        task: "lambda and k describe a Poisson law. Return P(X = k), the coefficient in its PGF expansion."
+        hint: "Poisson(2) at k = 3 gives about 0.18045; build the term iteratively to avoid factorials."
+      chernoff-exponent:
+        task: "n, p and a with a above p describe a Bernoulli upper tail. Return the Chernoff bound value."
+        hint: "n = 200, p = 0.1, a = 0.15 gives about 0.08655; the exponent is n times a KL divergence."
+    steps:
+      - title: "Moments from coefficients"
+        task: "pmf is a probability array over 0, 1, 2, ... Return an object with mean and variance computed via factorial moments."
+        fn: "pgfMoments(pmf)"
+        example: [[[0.25, 0.5, 0.25]], { mean: 1, variance: 0.5 }]
+        more: [[[1]], [[0, 0, 1]]]
+        solution: |
+          const mean = pmf.reduce((s, v, k) => s + k * v, 0);
+          const fact2 = pmf.reduce((s, v, k) => s + k * (k - 1) * v, 0);
+          return { mean, variance: fact2 + mean - mean * mean };
+        hint: "Two weighted sums over indices: one with k, one with k times k minus one; combine them, do not centre each term."
+        learned: "Bin(10, 0.3): factorial moment 8.1 plus mean 3 minus 9 gives variance 2.1, matching direct summation."
+      - title: "The variance impostor"
+        task: "varianceOf(pmf) should return the variance of a probability array. It currently returns the second factorial moment. Find and fix the bug."
+        fn: "varianceOf(pmf)"
+        example: [[[0.25, 0.5, 0.25]], 0.5]
+        more: [[[0.5, 0.5]], [[0, 1]]]
+        broken: |
+          return pmf.reduce((s, v, k) => s + k * (k - 1) * v, 0);
+        solution: |
+          const mean = pmf.reduce((s, v, k) => s + k * v, 0);
+          const fact2 = pmf.reduce((s, v, k) => s + k * (k - 1) * v, 0);
+          return fact2 + mean - mean * mean;
+        hint: "G''(1) counts ordered distinct pairs; variance needs the mean terms added and subtracted back."
+        learned: "Bin(10, 0.3) broken version returns 8.1, nearly four times the true variance 2.1."
+      - title: "Tail mass from coefficients"
+        task: "pmf is a probability array and threshold an index. Return P(X >= threshold) by summing coefficients."
+        fn: "tailMass(pmf, threshold)"
+        example: [[[0.25, 0.5, 0.25], 2], 0.25]
+        more: [[[0.5, 0.5], 0], [[0.1, 0.2, 0.7], 1]]
+        solution: |
+          return pmf.slice(threshold).reduce((s, v) => s + v, 0);
+        hint: "Coefficients from the threshold onward are exactly the tail events; no renormalisation."
+        learned: "Shipped Bin(20, 0.3) tail at 10 is 0.04796 exact, the number Chernoff bounds from above."

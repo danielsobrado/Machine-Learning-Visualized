@@ -1790,3 +1790,14 @@ fdr-benjamini-hochberg:
     seed: 59
     aspect: 1.7
     seconds: 7
+generating-functions:
+  title: One function, every coefficient - sums become products
+  caption: "Exact binomial coefficients of (1-p+pz)^n by convolution from the lesson model, no sampling. Gold bars are centre coefficients and rose bars the tail past the threshold, priced exactly against the Chernoff bound from minimising the MGF. At shipped settings n = 20, p = 0.3, threshold 10: mean G'(1) = 6, variance 4.2, exact tail 0.04796, Chernoff bound above it, and the centred-exponential characteristic function sits 0.087 from the Gaussian at this n. Drag n and watch bars narrow like 1/sqrt(n) while the CF error falls; Cauchy, whose MGF diverges, never joins this picture."
+  controls:
+    - { id: n, type: range, label: Trials n, min: 1, max: 60, step: 1, value: 20, digits: 0 }
+    - { id: p, type: range, label: Success p, min: 0.05, max: 0.9, step: 0.05, value: 0.3, digits: 2 }
+    - { id: threshold, type: range, label: Tail threshold k, min: 1, max: 60, step: 1, value: 10, digits: 0 }
+  sim:
+    seed: 61
+    aspect: 1.7
+    seconds: 7

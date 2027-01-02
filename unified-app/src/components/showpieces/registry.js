@@ -116,4 +116,5 @@ export const SHOWPIECE_SIMS = {
   'combinatorics': () => import('./sims/countingTree.js'),
   'fisher-information': () => import('./sims/likelihoodCurvature.js'),
   'fdr-benjamini-hochberg': () => import('./sims/pValueStaircase.js'),
+  'generating-functions': () => import('./sims/coefficientBars.js'),
 };
