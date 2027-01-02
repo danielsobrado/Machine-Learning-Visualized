@@ -117,4 +117,5 @@ export const SHOWPIECE_SIMS = {
   'fisher-information': () => import('./sims/likelihoodCurvature.js'),
   'fdr-benjamini-hochberg': () => import('./sims/pValueStaircase.js'),
   'generating-functions': () => import('./sims/coefficientBars.js'),
+  'order-statistics': () => import('./sims/sortedSample.js'),
 };

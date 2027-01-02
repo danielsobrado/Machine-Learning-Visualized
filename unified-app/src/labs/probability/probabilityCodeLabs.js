@@ -2335,4 +2335,113 @@ return results;`,
     hints: ['n = 200, p = 0.1, a = 0.15 gives about 0.08655, exact tail 0.01633.', 'Exponent is n times KL(a||p), both outcome terms included.'],
     explanation: 'Bound 0.08655 is 5.30x the exact tail; the gap is the price of the exponential tilt bound.',
   },
+
+  {
+    id: 'expected-order-statistic',
+    stepLabel: '98.1',
+    group: 'Order statistics step',
+    title: 'Expected position of rank k',
+    description: 'n and k describe a sorted uniform sample. Return the expected value of the k-th smallest.',
+    concept: 'X_(k) is Beta(k, n+1-k) with mean k/(n+1): k exchangeable spacings summed.',
+    objective: 'Use the n+1 denominator.',
+    difficulty: 'warmup',
+    starterCode: `function expectedOrderStatistic(n, k) {
+  // TODO: spacings, not points; this divides by n.
+  return k / n;
+}`,
+    solution: `function expectedOrderStatistic(n, k) {
+  return k / (n + 1);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped median', expectedOrderStatistic(9, 5), 0.5);
+check('expected max', expectedOrderStatistic(9, 9), 0.9);
+check('expected min', expectedOrderStatistic(19, 1), 0.05);
+return results;`,
+    hints: ['n = 9, k = 5 gives 0.5 and the max averages 0.9, not 1.', 'n points create n+1 spacings including both edges.'],
+    explanation: 'Mean k/(n+1) is gap arithmetic: each of the k spacings below X_(k) averages 1/(n+1).',
+  },
+  {
+    id: 'spacing-mean',
+    stepLabel: '98.2',
+    group: 'Order statistics step',
+    title: 'Mean spacing including edges',
+    description: 'n describes a sorted uniform sample. Return the expected length of one spacing, edges included.',
+    concept: 'Spacings are Dirichlet(1,...,1), exchangeable, each mean 1/(n+1) including edge gaps.',
+    objective: 'Count gaps, not points.',
+    difficulty: 'warmup',
+    starterCode: `function spacingMean(n) {
+  // TODO: edges count as gaps too; this splits by points.
+  return 1 / n;
+}`,
+    solution: `function spacingMean(n) {
+  return 1 / (n + 1);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped sample', spacingMean(9), 0.1);
+check('single point', spacingMean(1), 0.5);
+check('ninety-nine points', spacingMean(99), 0.01);
+return results;`,
+    hints: ['n = 9 gives 0.1 across ten gaps, edges included.', 'Gaps sum to 1 and share the mean equally by exchangeability.'],
+    explanation: 'Edge gaps have the same Beta(1,n) law as middle gaps; largest seeded gap 0.3204 vs mean 0.1 shows exchangeable is not equal.',
+  },
+  {
+    id: 'quantile-variance',
+    stepLabel: '98.3',
+    group: 'Order statistics step',
+    title: 'Quantile variance from density',
+    description: 'p, n and f describe a sample quantile with density f at the population quantile. Return its asymptotic variance.',
+    concept: 'Var approx p(1-p)/(n f^2): binomial rank wobble converted to value units by local density.',
+    objective: 'Square the density conversion.',
+    difficulty: 'core',
+    starterCode: `function quantileVariance(p, n, f) {
+  // TODO: density conversion is squared in variance; this is linear.
+  return p * (1 - p) / (n * f);
+}`,
+    solution: `function quantileVariance(p, n, f) {
+  return p * (1 - p) / (n * f * f);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('laplace median', quantileVariance(0.5, 100, 0.5), 0.01);
+check('uniform median', quantileVariance(0.5, 100, 1), 0.0025);
+check('cauchy median', quantileVariance(0.5, 100, 1 / Math.PI), Math.PI ** 2 / 400);
+return results;`,
+    hints: ['Median n = 100, f = 0.5 gives 0.01, sd 0.1.', 'Numerator is the binomial factor; denominator converts probability to value, squared.'],
+    explanation: 'Same n and p, median sd runs 0.05 Uniform to 0.1571 Cauchy purely through density at the quantile.',
+  },
+  {
+    id: 'german-tank-estimate',
+    stepLabel: '98.4',
+    group: 'Order statistics step',
+    title: 'German tank unbiased estimate',
+    description: 'm is the largest serial seen in a sample of n from 1..N. Return the unbiased estimate of N.',
+    concept: 'E[m] = n(N+1)/(n+1), so (n+1)/n m - 1 is unbiased; the max alone is biased low.',
+    objective: 'Inflate for the unseen top spacing.',
+    difficulty: 'core',
+    starterCode: `function germanTankEstimate(m, n) {
+  // TODO: max is biased low; this reports it raw.
+  return m;
+}`,
+    solution: `function germanTankEstimate(m, n) {
+  return ((n + 1) / n) * m - 1;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped tank', germanTankEstimate(910, 10), 1000);
+check('nine sampled', germanTankEstimate(450, 9), 499);
+check('single serial', germanTankEstimate(100, 1), 199);
+return results;`,
+    hints: ['m = 910, n = 10 gives 1000, not 910.', 'Scale by (n+1)/n for the unseen top spacing, shift by 1 for serials from 1.'],
+    explanation: 'At N=1000, n=10 bias is -90 and RMSE falls 122.2 to 90.9 after correction: bias correction wins on MSE too.',
+  },
 ];

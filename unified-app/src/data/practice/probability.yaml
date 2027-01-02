@@ -2793,3 +2793,106 @@ generating-functions:
           return pmf.slice(threshold).reduce((s, v) => s + v, 0);
         hint: "Coefficients from the threshold onward are exactly the tail events; no renormalisation."
         learned: "Shipped Bin(20, 0.3) tail at 10 is 0.04796 exact, the number Chernoff bounds from above."
+order-statistics:
+  recall:
+    - ["Distribution of the k-th smallest of n Uniform(0,1) draws?", "X_(k) is Beta(k, n+1-k): density n!/((k-1)!(n-k)!) x^(k-1)(1-x)^(n-k), mean k/(n+1), variance k(n+1-k)/((n+1)^2(n+2)). n=9 median Beta(5,5), sd 0.1508."]
+    - ["Why k/(n+1) and not k/n for expected position?", "n points split [0,1] into n+1 spacings including both edges, each mean 1/(n+1) by Dirichlet exchangeability; X_(k) sums k gaps, so E[X_(k)] = k/(n+1). Max at n=9 averages 0.9, not 1."]
+    - ["Spacings joint law and dependence?", "Dirichlet(1,...,1) on the simplex: exchangeable, each Beta(1,n) mean 1/(n+1), variance n/((n+1)^2(n+2)), pairwise covariance -1/((n+1)^2(n+2)) because gaps sum to exactly 1. Equal in expectation, unequal per sample: seeded largest gap 0.3204 vs mean 0.1 at n=9."]
+    - ["CDF of an order statistic for a general continuous law?", "P(X_(k) <= x) = P(Bin(n, F(x)) >= k); density n!/((k-1)!(n-k)!) F^(k-1)(1-F)^(n-k) f(x). U=F(X) is uniform only for continuous laws; ties and atoms break exact Beta statements."]
+    - ["Quantile estimator variance and the density trap?", "Asymptotic Var = p(1-p)/(n f(q_p)^2). Median n=100 sd: Uniform 0.05, Laplace 0.1, Normal 0.1253, Cauchy 0.1571, same n and p. At f(q_p)=0 the sqrt(n) formula fails outright, not merely grows."]
+    - ["German tank estimator and why the max is biased?", "Serials 1..N, sample n, max m: E[m]=n(N+1)/(n+1) below N. Unbiased (n+1)/n m - 1, variance (N-n)(N+1)/(n(n+2)). N=1000 n=10: bias -90, RMSE 122.2 naive vs 90.9 unbiased."]
+    - ["Uniform(0,theta) endpoint estimation rate?", "MLE is the max, E[max]=n theta/(n+1) biased low; (n+1)/n max unbiased with variance theta^2/(n(n+2)), rate 1/n. Support depending on theta breaks Fisher regularity, so no 1/sqrt(n) bound applies."]
+    - ["Record probability and expected record count?", "k-th iid continuous draw is a record with probability 1/k by symmetry among the first k; indicators independent, expected count H_n: 2.929 at n=10, 5.187 at n=100, sd 1.885. Ties inflate records."]
+    - ["Maximum of n Exp(1) draws and Gumbel limit?", "CDF (1-e^-x)^n, mean H_n, variance sum 1/k^2 from independent exponential spacings. M_n - ln n tends to Gumbel; at n=100 exact CDF at ln n is 0.366032 vs Gumbel 0.367879, error -0.001847, sd settles at pi/sqrt(6)."]
+    - ["Rank-only coverage: min-max and conformal?", "Fresh exchangeable draw lands in [X_(1),X_(n)] with probability (n-1)/(n+1), 0.8 at n=9. Split conformal rank ceil((n+1)(1-alpha)): n=99 alpha=0.1 rank 90, expected coverage 0.9; rank beyond n means infinite quantile, collect more calibration data."]
+    - ["Distribution-free median interval example?", "[X_(6), X_(15)] at n=20 covers the population median with exact probability 0.9586, sum of Bin(20,0.5) counts 6..14. Exact coverage from ranks; width is whatever the density gives."]
+  path:
+    - ask: 'n = {n} iid Uniform(0,1) draws are sorted. What is the expected value of the k-th smallest, k = {k}?'
+      with: { n: [9, 19, 4], k: [3, 5, 2] }
+      answer: k / (n + 1)
+      digits: 4
+      traps: { 'k / n': 'That forgets one spacing: n points make n+1 gaps including both edges, so the denominator is n+1. At n=9 the max averages 0.9, not 1.', '(k - 1) / n': 'That counts gaps before the point but drops the edge spacing logic; X_(k) is a sum of k exchangeable gaps each averaging 1/(n+1).' }
+      steps: ['Count the spacings the sorted points create, edges included.', 'Each spacing has the same expected length by exchangeability.', 'E[X_(k)] = {= k / (n + 1)} at n = {n}, k = {k}.']
+      why: 'Shipped n=9: expected positions are 0.1, 0.2, ..., 0.9, median Beta(5,5) mean 0.5 sd 0.1508.'
+    - ask: 'The n+1 spacings of a sorted uniform sample, edges included, are compared: left edge gap versus a middle gap. What is true of their distributions?'
+      pick: 'Identical laws, exchangeable, but negatively correlated'
+      not:
+        - ['Edge gaps are smaller, since extremes hug the boundary', 'Dirichlet(1,...,1) spacings are exchangeable: edge and middle gaps share the Beta(1,n) law, mean 1/(n+1). Seeded n=9 left gap 0.3204 was the largest.']
+        - ['All gaps independent, each uniform on the unit interval', 'Gaps sum to exactly 1, so covariance is -1/((n+1)^2(n+2)), and each marginal is Beta(1,n), not uniform. Independence would let the sum wander.']
+      why: 'Exchangeability gives E[X_(k)] = k/(n+1); negative covariance is the simplex constraint, gaps summing to 1.'
+    - ask: 'A sample median from n = {n} draws, density at the population median f = {f}. What is its asymptotic variance?'
+      with: { n: [100, 400, 25], f: [0.5, 0.25, 1] }
+      answer: 0.25 / (n * f * f)
+      digits: 6
+      traps: { '0.25 / (n * f)': 'Density enters squared: rank wobble in probability space converts to value wobble by dividing by f, and variance squares that conversion.', '1 / (n * f * f)': 'That drops the binomial factor p(1-p), which is 0.25 at the median. Rank counts wobble with variance np(1-p), not n.' }
+      steps: ['Rank count near the median wobbles binomially in probability space.', 'Converting probability wobble to value wobble divides by local density; variance squares it.', 'Var = {= 0.25 / (n * f * f)} at n = {n}, f = {f}.']
+      why: 'Median n=100: Laplace f=0.5 variance 0.01 sd 0.1; Cauchy f=1/pi sd 0.1571; Uniform f=1 sd 0.05. Density, not n alone, sets precision.'
+    - ask: 'Ten tanks sampled from serials 1..N show max m = 910. A colleague reports N = 910. Diagnosis?'
+      pick: 'Biased low: correct to 1.1 m - 1 = 1000 in expectation'
+      not:
+        - ['Unbiased: the max is the maximum likelihood estimate here', 'MLE is not unbiased for endpoints: E[m] = n(N+1)/(n+1), at N=1000 n=10 exactly 910, bias -90. Likelihood maximisation ignores the unseen top spacing.']
+        - ['Biased high: selection inflates the largest serial seen', 'That is winner curse on noisy scores. Here m cannot exceed N and averages below it; the missing top spacing biases the max down, RMSE 122.2 vs 90.9 corrected.']
+      why: 'German tank estimator (n+1)/n m - 1 is unbiased with variance (N-n)(N+1)/(n(n+2)); correcting bias also wins on MSE at shipped settings.'
+    - ask: 'You need a 90% prediction interval for a fresh score, 99 exchangeable calibration scores, no distributional assumption allowed. Design?'
+      pick: 'Conformal rank 90 of 99: exact expected coverage 0.9'
+      not:
+        - ['Calibration min to max: observed range must contain it', 'Min-max coverage is (n-1)/(n+1): at n=99 that is 0.98, wider than asked, and at n=9 only 0.8. Observed range is an interval with a rank price, not a bound.']
+        - ['Mean plus/minus 1.645 sd: Gaussian interval by default', 'That assumes a shape the problem forbids; heavy tails break it silently. Rank 90 of 99 needs only exchangeability, ceil(100 x 0.9), coverage exactly 0.9 in expectation.']
+      why: 'Split conformal is order statistics: fresh score rank among n+1 exchangeable values is uniform, so rank choice is coverage choice. Rank beyond n means infinite quantile, not cap at max.'
+  build:
+    title: 'Spacings of a sorted sample'
+    task: 'sorted is an ascending array of values in [0, 1]. Return the n+1 spacings including both edge gaps to 0 and 1.'
+    fn: spacingsOf(sorted)
+    example: [[[0.2, 0.5, 0.9]], [0.2, 0.3, 0.4, 0.1]]
+    more: [[[0.5]], [[0.1, 0.9]]]
+    hints: ['Edges count: first gap starts at 0, last gap ends at 1.', 'Output has one more entry than input and sums to 1.']
+    solution: |
+      const out = [];
+      let prev = 0;
+      for (const v of sorted) { out.push(v - prev); prev = v; }
+      out.push(1 - prev);
+      return out;
+  drills:
+    warmups:
+      expected-order-statistic:
+        task: "n and k describe a sorted uniform sample. Return the expected value of the k-th smallest."
+        hint: "n = 9, k = 5 gives 0.5; denominator counts spacings, not points."
+      spacing-mean:
+        task: "n describes a sorted uniform sample. Return the expected length of one spacing, edges included."
+        hint: "n = 9 gives 0.1; there are n+1 gaps sharing the unit interval."
+      quantile-variance:
+        task: "p, n and f describe a sample quantile with density f at the population quantile. Return its asymptotic variance."
+        hint: "Median n = 100, f = 0.5 gives 0.01; density enters squared."
+      german-tank-estimate:
+        task: "m is the largest serial seen in a sample of n from 1..N. Return the unbiased estimate of N."
+        hint: "m = 910, n = 10 gives 1000; inflate for the unseen top spacing."
+    steps:
+      - title: "Expected positions of every rank"
+        task: "n is a sample size. Return the array of expected positions of ranks 1..n in a sorted uniform sample."
+        fn: "expectedPositions(n)"
+        example: [[3], [0.25, 0.5, 0.75]]
+        more: [[1], [9]]
+        solution: |
+          return Array.from({ length: n }, (_, i) => (i + 1) / (n + 1));
+        hint: "Rank k averages k gaps of mean length one over n plus one."
+        learned: "n=9 positions are 0.1..0.9 exactly; k/n would put the max at 1, forgetting the top spacing."
+      - title: "The max-as-endpoint bug"
+        task: "tankEstimate(m, n) should return the unbiased German tank estimate. It currently returns the observed max. Find and fix the bug."
+        fn: "tankEstimate(m, n)"
+        example: [[910, 10], 1000]
+        more: [[450, 9], [100, 4]]
+        broken: |
+          return m;
+        solution: |
+          return ((n + 1) / n) * m - 1;
+        hint: "The unseen top spacing averages like every other spacing; scale up, then shift for serials starting at 1."
+        learned: "At N=1000, n=10 the broken version is biased by -90 with RMSE 122.2 against 90.9 corrected."
+      - title: "Conformal rank from coverage"
+        task: "n calibration scores and alpha miscoverage. Return the split-conformal rank to take, assuming it does not exceed n."
+        fn: "conformalRankOf(n, alpha)"
+        example: [[99, 0.1], 90]
+        more: [[49, 0.1], [19, 0.05]]
+        solution: |
+          return Math.ceil((n + 1) * (1 - alpha));
+        hint: "The fresh score is uniform over n+1 ranks; coverage is rank over n+1, rounded up."
+        learned: "n=99, alpha=0.1 rank 90 covers exactly 0.9 in expectation; rank beyond n is infinite quantile, never cap at max."

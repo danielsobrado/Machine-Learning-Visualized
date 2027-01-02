@@ -39560,6 +39560,100 @@ CONCEPT_MAPS['generating-functions'] = makeTargetedConceptMap('generating-functi
 });
 
 
+CONCEPT_MAPS['order-statistics'] = makeTargetedConceptMap('order-statistics', {
+  short: 'Sorted Uniform n=9: X_(k) Beta(k,n+1-k), mean k/10, median sd 0.1508; spacings Dirichlet mean 0.1, largest seeded 0.3204; tank bias -90 RMSE 122.2 vs 90.9; records H_100=5.187; conformal rank 90/99.',
+  intuition: 'Think gaps, not points: ranks split [0,1] into n+1 exchangeable spacings, and every order-statistic fact is gap arithmetic plus a density conversion.',
+  formula: 'E[X_(k)] = k/(n+1); Var(quantile) approx p(1-p)/(n f(q_p)^2); tank (n+1)/n m - 1',
+  why: 'Quantiles, extremes, records, prediction intervals and conformal ranks are all the same sorted sample read at different ranks.',
+  trap: 'k/n instead of k/(n+1), max read as endpoint, quantile precision quoted from n without density at the quantile.',
+  practice: 'Compute E[X_(3)] at n=9, the tank estimate for m=910 n=10, and median sd for Cauchy at n=100.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('order-statistics', 'distributions-prereq', 'Laws being sorted', 'probability-distributions', {
+      short: 'Beta, Uniform, Laplace, Normal and Cauchy densities supply F and f; the uniform toy is exact and general laws enter through the probability integral transform U = F(X).',
+      intuition: 'Ranks live in probability space; F maps values there, f is the exchange rate back.',
+      trap: 'Applying Beta rank laws to tied or discrete data where U is not uniform.',
+      practice: 'State F and f at the median for Normal and Cauchy and compare quantile sd.',
+    }),
+    linkedSimpleNode('order-statistics', 'fisher-prereq', 'Endpoint breaks regularity', 'fisher-information', {
+      short: 'Uniform(0,theta) support depends on theta: max converges at rate 1/n, biased low, beating the naive Cramer-Rao bound; German tank is the discrete twin.',
+      intuition: 'Endpoint information sits in the extreme spacing, not in curvature.',
+      trap: 'Quoting 1/sqrt(n) Fisher standard errors for an endpoint estimand.',
+      practice: 'Price max bias at theta=100, n=9 (mean 90) against the unbiased correction.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('order-statistics', 'beta-mechanism', 'Beta law from counting sides', {
+      short: 'X_(k) needs k-1 draws below and n-k above: density n!/((k-1)!(n-k)!) x^(k-1)(1-x)^(n-k) = Beta(k,n+1-k); CDF is P(Bin(n,x) >= k), median band probability 0.4669 at n=9.',
+      intuition: 'A rank is a binomial count thresholded at k.',
+      formula: 'P(X_(k) <= x) = P(Bin(n,x) >= k)',
+      trap: 'Treating X_(k) as uniform because each draw is; sorting changes the law.',
+      practice: 'Derive P(max < 0.9) = 0.9^9 = 0.3874 at n=9.',
+    }),
+    simpleNode('order-statistics', 'spacing-mechanism', 'Dirichlet spacings, exchangeable', {
+      short: 'n+1 gaps including edges are Dirichlet(1,...,1): mean 1/(n+1), variance n/((n+1)^2(n+2)), covariance -1/((n+1)^2(n+2)); seeded largest gap 0.3204 vs mean 0.1 at n=9.',
+      intuition: 'E[X_(k)] = k/(n+1) is k exchangeable gaps summed.',
+      formula: 'E[gap] = 1/(n+1); gaps sum to 1',
+      trap: 'Assuming gaps are independent or equal; they are exchangeable and negatively correlated.',
+      practice: 'Show variance of the sum of all gaps is zero from variance plus covariance.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('order-statistics', 'quantile-intuition', 'Density prices quantile precision', {
+      short: 'Median sd at n=100: Uniform 0.05, Laplace 0.1, Normal 0.1253, Cauchy 0.1571, purely through f at the median in p(1-p)/(n f^2); f=0 breaks sqrt(n) theory.',
+      intuition: 'Rank wobble in probability space divided by local density is value wobble.',
+      formula: 'Var approx p(1-p)/(n f(q_p)^2)',
+      trap: 'Comparing quantile precision across distributions by n alone.',
+      practice: 'Recompute Cauchy median sd pi/20 at n=100 from f=1/pi.',
+    }),
+    simpleNode('order-statistics', 'records-intuition', 'Records thin like 1/k', {
+      short: 'k-th draw is a record with probability 1/k for any continuous law, indicators independent, expected H_n: 2.929 at n=10, 5.187 at n=100, sd 1.885.',
+      intuition: 'Symmetry among the first k draws; distribution never enters.',
+      formula: 'E[records] = H_n',
+      trap: 'Reading a long record drought as a regime change; logarithmic thinning is the null.',
+      practice: 'Give P(50th draw is a record) and expected records by n=100.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('order-statistics', 'tank-code', 'German tank correction', {
+      short: 'E[m] = n(N+1)/(n+1); unbiased (n+1)/n m - 1. N=1000, n=10: bias -90, RMSE naive 122.2 vs unbiased 90.9; m=910 maps to exactly 1000.',
+      intuition: 'The unseen top spacing averages the same as every other spacing: inflate by (n+1)/n.',
+      code: 'estimate = (n + 1) / n * m - 1',
+      trap: 'Reporting the observed max as the population size or endpoint.',
+      practice: 'Estimate N from m=450, n=9 and state the naive bias direction.',
+    }),
+  ],
+  traps: [
+    simpleNode('order-statistics', 'kn-trap', 'k/n forgets the last spacing', {
+      short: 'Expected position is k/(n+1), not k/n: at n=9 the max averages 0.9, not 1, and min-max coverage of a fresh draw is 0.8, not 1.',
+      intuition: 'There are n+1 gaps for n points; edges count.',
+      trap: 'Plotting positions, coverage claims or endpoint estimates built on k/n.',
+      practice: 'Compute E[min], E[max] and min-max coverage at n=9.',
+    }),
+    simpleNode('order-statistics', 'extreme-trap', 'Extremes do not concentrate like means', {
+      short: 'Exp(1) max at n=100: mean H_100=5.187, sd 1.279 settling at pi/sqrt(6); Gumbel CDF error -0.001847 measured. Uniform max sd shrinks 1/n, median 1/sqrt(n).',
+      intuition: 'Each rank has its own asymptotics; the tail family picks Gumbel, Frechet or Weibull.',
+      trap: 'Applying CLT intuition or Gaussian intervals to maxima and winner scores.',
+      practice: 'State which extreme-value family fits bounded, exponential and power tails.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('order-statistics', 'intervals-link', 'Coverage from ranks', 'sampling-confidence-intervals', {
+      short: 'Median interval [X_(6),X_(15)] at n=20 covers exactly 0.9586 from binomial counts; rank intervals trade density-free coverage against width.',
+      intuition: 'Exact coverage needs counts; narrow width needs density.',
+      trap: 'Calling min-max a bound: coverage is (n-1)/(n+1), 0.8 at n=9.',
+      practice: 'Choose ranks for a median interval at n=20 and compute exact coverage.',
+    }),
+    linkedSimpleNode('order-statistics', 'uncertainty-link', 'Conformal ranks', 'uncertainty-estimation', {
+      short: 'Split conformal is rank arithmetic: n=99, alpha=0.1, rank ceil(100x0.9)=90, expected coverage exactly 0.9; rank beyond n means infinite quantile, collect more calibration data.',
+      intuition: 'Exchangeability makes the fresh score uniform over n+1 ranks.',
+      trap: 'Capping the conformal quantile at the calibration max when the rank exceeds n.',
+      practice: 'Compute the conformal rank at n=49, alpha=0.1 and its expected coverage.',
+    }),
+  ],
+});
+
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

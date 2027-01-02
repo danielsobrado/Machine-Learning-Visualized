@@ -69,6 +69,7 @@ const EQUATION_OVERRIDES = {
   'combinatorics': 'P(n,k)=\\frac{n!}{(n-k)!},\\quad C(n,k)=\\frac{P(n,k)}{k!},\\quad \\log_2 C(n,k)\\approx nH(k/n)',
   'fisher-information': 'I(\\theta)=\\mathrm{Var}(\\partial_\\theta\\log f)=E[-\\partial_\\theta^2\\log f],\\quad \\mathrm{Var}(\\hat\\theta)\\ge\\frac{1}{nI(\\theta)}',
   'generating-functions': 'G(z)=E[z^X],\\quad G_{X+Y}=G_XG_Y,\\quad G\'(1)=E[X],\\quad \\phi(t)=E[e^{itX}]',
+  'order-statistics': 'X_{(k)}\\sim\\mathrm{Beta}(k,n+1-k),\\quad E[X_{(k)}]=\\frac{k}{n+1},\\quad \\mathrm{Var}(\\hat q_p)\\approx\\frac{p(1-p)}{n f(q_p)^2}',
   'fdr-benjamini-hochberg': 'k^*=\\max\\{k:p_{(k)}\\le kq/m\\},\\quad \\mathrm{FDR}=E[\\mathrm{FDP}]\\le\\pi_0 q,\\quad q_{(i)}=\\min_{k\\ge i} m p_{(k)}/k',
   'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
@@ -400,6 +401,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag n, p and threshold and watch coefficients, derivative moments, exact tail and Chernoff bound move together.',
     'Mistake to avoid: reading G\'\'(1) as variance (it is E[X(X-1)]), or assuming finite moments imply an MGF (lognormal refutes it).',
     'Check understanding by computing two-dice P(7) and Bin(10, 0.3) variance from derivatives before touching sliders.',
+  ),
+  'order-statistics': cardSet(
+    'Sorting iid draws creates exact structure: uniform X_(k) is Beta(k, n+1-k) with mean k/(n+1), the n+1 spacings including edges are Dirichlet and exchangeable, and ranks alone give distribution-free coverage.',
+    'Think gaps, not points: k/(n+1) is k gaps averaging 1/(n+1); quantile precision divides binomial rank wobble by local density; the maximum is biased low by construction and records thin like 1/k.',
+    'Shipped n = 9: median Beta(5,5) mean 0.5 sd 0.1508, P(0.4<median<0.6) = 0.4669, largest seeded gap 0.3204 vs mean gap 0.1; German tank N=1000 n=10 bias -90, RMSE 122.2 naive vs 90.9 unbiased; median sd n=100 from 0.05 Uniform to 0.1571 Cauchy; records H_100 = 5.187.',
+    'Drag n, rank k and tank sample size and watch Beta mean, spacing bars and max bias move together.',
+    'Mistake to avoid: k/n instead of k/(n+1), reporting the max as the endpoint, or quoting quantile precision from n alone without the density at the quantile.',
+    'Check understanding by computing E[X_(3)] and the spacing mean at n = 9, and the German tank estimate for m = 910, n = 10, before touching sliders.',
   ),
   'fdr-benjamini-hochberg': cardSet(
     'FDR control budgets the expected false fraction of a discovery list: BH rejects ranks 1..k* where the sorted p-value staircase last touches the line rank q/m, so the threshold adapts to how many discoveries are being claimed.',

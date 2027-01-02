@@ -117,6 +117,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'fisher-information': { source: 'prob', groups: ['Fisher step'] },
   'fdr-benjamini-hochberg': { source: 'prob', groups: ['FDR step'] },
   'generating-functions': { source: 'prob', groups: ['Generating functions step'] },
+  'order-statistics': { source: 'prob', groups: ['Order statistics step'] },
   'sampling-confidence-intervals': {
     source: 'exp',
     groups: ['Standard error and confidence intervals'],

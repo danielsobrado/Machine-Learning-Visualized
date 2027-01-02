@@ -1801,3 +1801,13 @@ generating-functions:
     seed: 61
     aspect: 1.7
     seconds: 7
+order-statistics:
+  title: Sorting creates structure - every rank has a distribution
+  caption: "One seeded sorted Uniform(0,1) sample (n = 9, seed 67) from the lesson model: points are the draws, dashed ticks the exact expected positions k/(n+1), and the bars beneath are the n+1 spacings including both edges, which are Dirichlet(1,...,1) and exchangeable. At shipped settings rank k = 5 is Beta(5,5) with exact mean 0.5 and sd 0.1508 (seeded observed median 0.5158, one sample, not an estimate), each spacing has exact mean 0.1 while the largest observed gap is 0.3204, and a fresh draw lands in [min, max] with exact probability 0.8. Drag n and watch gaps shrink like 1/(n+1); drag k from min to max and watch the Beta mean walk k/(n+1)."
+  controls:
+    - { id: n, type: range, label: Sample size n, min: 9, max: 40, step: 1, value: 9, digits: 0 }
+    - { id: k, type: range, label: Rank k, min: 1, max: 9, step: 1, value: 5, digits: 0 }
+  sim:
+    seed: 67
+    aspect: 1.7
+    seconds: 7

@@ -622,4 +622,20 @@ export const EXTRA_CASES = Object.freeze({
     [[100, 0.5, 0.6], 0.13351367725131674],
     [[50, 0.2, 0.4], 0.005340257332066906],
   ],
+  'order-statistics--expected-order-statistic': [
+    [[4, 2], 0.4],
+    [[99, 90], 0.9],
+  ],
+  'order-statistics--spacing-mean': [
+    [[4], 0.2],
+    [[19], 0.05],
+  ],
+  'order-statistics--quantile-variance': [
+    [[0.9, 100, 0.5], 0.0036],
+    [[0.5, 400, 0.25], 0.01],
+  ],
+  'order-statistics--german-tank-estimate': [
+    [[100, 4], 124],
+    [[60, 5], 71],
+  ],
 });

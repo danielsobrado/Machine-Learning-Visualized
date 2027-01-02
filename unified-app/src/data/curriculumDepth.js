@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'order-statistics-vs-fisher-vs-intervals',
+    lessonIds: ['order-statistics', 'fisher-information', 'sampling-confidence-intervals'],
+    title: 'Order statistics vs Fisher vs intervals: rank, curvature, or coverage?',
+    left: 'Ranks give exact finite-sample laws with no density estimate: uniform X_(k) is Beta(k, n+1-k), spacings are Dirichlet with mean 1/(n+1), min-max coverage is (n-1)/(n+1) = 0.8 at n = 9, and conformal rank 90 of 99 covers exactly 0.9 in expectation. Quantile width, though, is density-priced: median sd at n = 100 runs 0.05 (Uniform) to 0.1571 (Cauchy) through p(1-p)/(n f^2)',
+    right: 'Fisher information prices regular parametric estimation at rate 1/sqrt(n) and fails exactly where order statistics shine: the Uniform endpoint, where the max converges at rate 1/n, is biased by -90 at N = 1000, n = 10, and the corrected German tank estimator beats it RMSE 90.9 vs 122.2. Intervals then ask which promise is being made: exact rank coverage, asymptotic density-based width, or a parametric bound whose hypotheses may not hold',
+    leftSummary: 'Ranks: exact Beta/Dirichlet laws and distribution-free coverage; width needs density.',
+    rightSummary: 'Fisher/intervals: regular 1/sqrt(n) pricing, void at endpoints and boundaries.',
+    commonMistake: 'Quoting Fisher standard errors or k/n plotting positions where the endpoint or the n+1-th spacing is the whole effect.',
+    diagnostic: 'Ask whether the estimand is a rank, a quantile width or an endpoint, then check density at the quantile and support dependence before choosing the formula.',
+    glossaryTerms: [],
+  },
+  {
     id: 'generating-functions-vs-clt-vs-concentration',
     lessonIds: ['generating-functions', 'central-limit-theorem', 'concentration-inequalities'],
     title: 'Generating functions vs CLT vs concentration: one transform, centre and tail?',
