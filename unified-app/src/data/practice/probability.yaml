@@ -2561,3 +2561,130 @@ fisher-information:
           return (theta * theta) / (n * (n + 2));
         hint: "Variance falls like 1/n^2 here because the maximum pins the boundary; compare against theta squared over n."
         learned: "0.0333 against naive bound 0.4 shipped: regularity failure, beaten by exactly n + 2."
+fdr-benjamini-hochberg:
+  recall:
+    - ["What does BH at level q actually guarantee?", "FDR = E[FDP] <= pi0 q under independence or PRDS positive dependence, where FDP is the false fraction among rejections (0 if none). It does not bound one run's FDP: the hand toy FDP is 1/6 at q = 0.1."]
+    - ["State the BH step-up procedure.", "Sort p-values, draw the line rank q/m, find k* = largest rank with p_(k) <= k q/m, reject ranks 1..k*. Hand toy q = 0.1, m = 20: k* = 6 because p_(6) = 0.029 <= 0.030, reaching back over ranks 4-5 above their own lines."]
+    - ["Why does the BH threshold rise with rank?", "Rank 1 faces q/m (Bonferroni) because a lone false discovery is FDP 1; rank k faces kq/m because k discoveries can afford a q fraction false, and about kq null p-values are expected below that line. The budget scales with list size."]
+    - ["FDR vs FWER vs per-comparison error?", "Per-comparison: each test at alpha (1000 null tests at 0.05 expect 50 false positives). FWER: P(at least one false) <= q. FDR: E[false fraction] <= pi0 q. Shipped m = 1000: BH 60 rejections power 0.54, Bonferroni/Holm 25 power 0.25."]
+    - ["Bonferroni vs Holm?", "Bonferroni uses flat q/m; Holm step-down uses q/(m-rank+1) and stops at first failure, same FWER guarantee, never fewer rejections. Hand toy: Holm 3 vs Bonferroni 2. Plain Bonferroni is dominated."]
+    - ["What is a q-value?", "Smallest FDR level at which BH rejects the hypothesis: q_(i) = min_{k>=i} m p_(k)/k capped at 1, monotone so ties agree. Hand ranks 4-6 share 0.0967. Not P(null|data), and it changes if the list changes."]
+    - ["When does BH fail, and what fixes it?", "Under arbitrary dependence BH FDR can be exactly q H_m: all-null m = 3 construction with uniform marginals gives 0.1833 at q = 0.1. Benjamini-Yekutieli at q/H_m controls any dependence; H_1000 = 7.4855 is the price."]
+    - ["Storey pi0 estimation and adaptive BH?", "pi0hat = #{p > lambda}/(m(1-lambda)) capped at 1, then BH at q/pi0hat. Many-signal toy pi0hat 0.592 vs true 0.5 (alternatives above lambda inflate it, conservative), adaptive 308 vs BH 273 rejections."]
+    - ["FDP variability around q?", "Mean FDP is controlled, spread is not: large toy mean 0.0896 sd 0.045; few-rejection mean 0.0917 sd 0.234 with P(FDP > 0.2) = 15.9% and 46.1% rejecting nothing; dependent m = 200 p99 FDP 0.904 vs independent 0.364."]
+    - ["Common-shock limit case?", "All 100 nulls sharing one uniform p-value: BH rejects all with probability q (FDP 1) or none (FDP 0), so FDR is exactly q and realised FDP is never near q. Marginals are perfectly valid throughout."]
+    - ["Choose BH, BY or Holm for a scenario?", "Exploratory screen, cheap follow-up, positive dependence: BH. Adversarial or unknown dependence with a must-hold claim: BY, paying H_m. Confirmatory claim where one false discovery sinks it: Holm FWER. Shipped powers 0.54, 0.33, 0.25 price the choice."]
+  path:
+    - ask: 'A BH screen at q = 0.1 over m = 1000 hypotheses with pi0 = 0.9 returns 60 discoveries. What exactly has been promised about false discoveries?'
+      pick: 'E[FDP] over repeated runs is at most pi0 q, here 0.09'
+      not:
+        - ['At most 10% of these 60 discoveries are false, guaranteed', 'That bounds one run FDP, which BH never promises: the hand toy FDP is 1/6 at q = 0.1 and shipped replicates exceed FDP 0.2 in 15.9% of few-rejection runs. The promise is on the average.']
+        - ['Each discovery is false with probability at most 0.1 each', 'That is a per-hypothesis posterior claim BH does not make. q-values are list properties, not P(null | data) for individual hypotheses.']
+      why: 'FDR = E[FDP] <= pi0 q = 0.09 shipped; measured replicate mean FDP is 0.0896, while single runs stray with sd 0.045 even in the large toy.'
+    - ask: 'BH at level q = {q} over m = {m} hypotheses: what p-value threshold does rank k = {k} face on the critical line?'
+      with: { k: [6, 10, 3], m: [20, 100, 50], q: [0.1, 0.1, 0.05] }
+      answer: k * q / m
+      digits: 5
+      traps: { 'q / m': 'That is the rank-1 line, identical to Bonferroni. The BH line rises with rank because k discoveries can afford k times the false budget of a lone discovery.', 'k / m': 'That drops the level q entirely, as if the budget were 100% false discoveries. The line is the rank fraction scaled by q.' }
+      steps: ['The critical line is rank fraction of the family, scaled by the level.', 'Rank k of m is the fraction k/m of the list being claimed.', 'Threshold = {= k * q / m} at k = {k}, m = {m}, q = {q}.']
+      why: 'Hand toy rank 6 of 20 at q = 0.1 faces 0.030 and p_(6) = 0.029 passes, rejecting ranks 1..6 including two above their own lines.'
+    - ask: 'A hypothesis sits at rank k = {k} of m = {m} with p = {p}, and every later rank gives a larger value of m p_(j)/j. What is its q-value?'
+      with: { k: [6, 10, 5], m: [20, 100, 50], p: [0.029, 0.004, 0.01] }
+      answer: m * p / k
+      digits: 5
+      traps: { 'm * p': 'That is the Bonferroni adjusted p-value, pricing this hypothesis as if it were the whole family. The q-value divides by rank because the discovery list shares the budget.', 'p / k': 'That divides by rank but forgets the family size m. Both factors enter: m scales for multiplicity, k credits the list size.' }
+      steps: ['The q-value is the smallest level at which BH would reject this rank.', 'With later ranks non-binding, the right-to-left minimum is attained at this rank.', 'q-value = {= m * p / k} at m = {m}, p = {p}, k = {k}.']
+      why: 'Hand toy rank 6: 20 x 0.029 / 6 = 0.0967, shared by ranks 4-6 through monotonicity, and q-value <= 0.1 exactly marks the BH rejections.'
+    - ask: 'Correlated tests, BH at q = 0.1, follow-up shows FDP = 0.25 in this run. A colleague declares BH broken and the p-values invalid. What is sound?'
+      pick: 'Mean may hold; dependence spreads FDP, BY if arbitrary'
+      not:
+        - ['Procedure broken: FDP above q proves FDR control failed', 'q bounds E[FDP], not one run: few-rejection replicates exceed FDP 0.2 in 15.9% of runs at mean 0.0917. A high average across runs would indict it, one run does not.']
+        - ['P-values invalid: valid marginals rule out FDP above q', 'Marginals can be exactly uniform while FDP swings: common-shock nulls give FDP 1 with probability q, and the arbitrary-dependence construction has uniform marginals with BH FDR exactly q H_m.']
+      why: 'Dependence mainly explodes FDP spread (m = 200 p99 0.904 dependent vs 0.364 independent, means near 0.09); arbitrary dependence breaks the mean itself by H_m, which BY fixes.'
+    - ask: 'Screening 1000 candidate features, follow-up is cheap, dependence is positive, and you want a list that is mostly true with maximum discoveries. Which procedure?'
+      pick: 'BH at q = 0.1: budget the false fraction, keep power'
+      not:
+        - ['Bonferroni at 0.1: any false feature ruins the whole list', 'FWER pricing shipped rejects 25 at power 0.25 against BH 60 at power 0.54. With cheap follow-up that insurance buys protection the screen does not need; Holm would dominate Bonferroni anyway.']
+        - ['BY at 0.1: dependence of any kind must always be paid for', 'BY pays H_1000 = 7.4855 against arbitrary dependence, shipped 34 rejections power 0.33. Positive dependence is the case BH already handles; pay BY when dependence is adversarial or unknown.']
+      why: 'Match the guarantee to the cost structure: fraction budget for screens (BH), harmonic insurance for arbitrary dependence (BY), any-false protection for confirmatory claims (Holm).'
+  build:
+    title: 'BH report: rejections and cutoff'
+    task: 'pValues is an array of p-values and q an FDR level. Return an object with rejections (how many hypotheses BH rejects) and cutoff (the largest rejected p-value, or 0 when nothing is rejected).'
+    fn: bhReport(pValues, q)
+    example: [[[0.001, 0.01, 0.04, 0.5], 0.1], { rejections: 3, cutoff: 0.04 }]
+    more: [[[0.5, 0.6], 0.1], [[0.001, 0.002, 0.9], 0.05]]
+    hints: ['Sort a copy first; the decision is made on ranks, and the answer is a prefix of the sorted list.', 'Do not stop at the first rank above its line: a later rank can pass and pull earlier ranks in with it.']
+    solution: |
+      const sorted = [...pValues].sort((a, b) => a - b);
+      const m = sorted.length;
+      let kStar = 0;
+      sorted.forEach((p, i) => {
+        if (p <= ((i + 1) / m) * q) kStar = i + 1;
+      });
+      return { rejections: kStar, cutoff: kStar > 0 ? sorted[kStar - 1] : 0 };
+  drills:
+    warmups:
+      bh-threshold:
+        task: "rank, m and q describe a BH critical line. Return the threshold rank faces."
+        hint: "Rank 6 of 20 at q = 0.1 faces 0.03; rank 1 faces the Bonferroni value."
+      bonferroni-threshold:
+        task: "m hypotheses at family-wise level q. Return the Bonferroni per-test threshold."
+        hint: "m = 20 at q = 0.1 gives 0.005, flat for every rank."
+      harmonic-factor:
+        task: "m is a family size. Return the Benjamini-Yekutieli harmonic factor H_m."
+        hint: "H_20 is about 3.5977 and H_1000 about 7.4855; it grows like log m."
+      storey-pi0:
+        task: "countAbove of m p-values exceed lambda. Return the Storey pi0 estimate before capping."
+        hint: "7 of 20 above 0.5 gives 0.7; only the fraction above lambda, rescaled, speaks."
+    steps:
+      - title: "q-values from a sorted list"
+        task: "sortedP is p-values sorted ascending. Return their BH q-values in the same order, enforcing monotonicity and capping at 1."
+        fn: "qValuesSorted(sortedP)"
+        example: [[[0.0005, 0.002, 0.0055, 0.024]], [0.002, 0.004, 0.007333333333333333, 0.024]]
+        more: [[[0.01, 0.01, 0.5]], [[0.001, 0.04, 0.04, 0.9]]]
+        solution: |
+          const m = sortedP.length;
+          const out = new Array(m);
+          let running = Infinity;
+          for (let i = m - 1; i >= 0; i -= 1) {
+            running = Math.min(running, (m * sortedP[i]) / (i + 1));
+            out[i] = Math.min(1, running);
+          }
+          return out;
+        hint: "Work from the largest p-value backwards, carrying the smallest value seen so far; that is what makes ties agree."
+        learned: "Hand ranks 4-6 share q-value 0.0967 because rank 6 binds; monotonicity is the reach-back in adjusted form."
+      - title: "The step-down impostor"
+        task: "bhCount(pValues, q) should return how many hypotheses BH rejects. It currently stops at the first rank above its line. Find and fix the bug."
+        fn: "bhCount(pValues, q)"
+        example: [[[0.001, 0.004, 0.032, 0.035, 0.04, 0.5, 0.6, 0.7, 0.8, 0.9], 0.1], 5]
+        more: [[[0.5, 0.6, 0.9], 0.1], [[0.001, 0.01, 0.04, 0.5], 0.1]]
+        broken: |
+          const sorted = [...pValues].sort((a, b) => a - b);
+          const m = sorted.length;
+          let count = 0;
+          for (let i = 0; i < m; i += 1) {
+            if (sorted[i] <= ((i + 1) / m) * q) count += 1;
+            else break;
+          }
+          return count;
+        solution: |
+          const sorted = [...pValues].sort((a, b) => a - b);
+          const m = sorted.length;
+          let kStar = 0;
+          sorted.forEach((p, i) => {
+            if (p <= ((i + 1) / m) * q) kStar = i + 1;
+          });
+          return kStar;
+        hint: "BH is step-up: scan every rank and remember the last one that passes, instead of breaking at the first failure."
+        learned: "Hand toy ranks 4-5 fail their own lines yet reject via rank 6; the broken version returns 3 there instead of 6."
+      - title: "Score a discovery list against truth"
+        task: "rejectedIndices lists rejected positions and isNull gives planted truth. Return the false discovery proportion, defined as 0 when nothing is rejected."
+        fn: "fdpOf(rejectedIndices, isNull)"
+        example: [[[0, 1, 2], [false, false, true]], 0.3333333333333333]
+        more: [[[], [true]], [[0, 1], [true, true]]]
+        solution: |
+          if (rejectedIndices.length === 0) return 0;
+          const falseCount = rejectedIndices.filter((i) => isNull[i]).length;
+          return falseCount / rejectedIndices.length;
+        hint: "Truth is for scoring only; the empty-list convention is what makes FDR an expectation over all runs."
+        learned: "Shipped BH FDP is 6/60 = 0.100 in that run, while replicate mean FDP 0.0896 is the quantity q bounds."

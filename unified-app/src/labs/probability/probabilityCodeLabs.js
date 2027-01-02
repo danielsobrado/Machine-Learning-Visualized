@@ -2114,4 +2114,114 @@ return results;`,
     hints: ['Raw gradient 10 at p = 0.3 becomes 2.1.', 'Inverse of I(p) = 1/(p(1-p)) is p(1-p).'],
     explanation: 'Natural step 2.1 shipped; near p = 0.01 it shrinks below 0.1 because distribution geometry stretches there.',
   },
+  {
+    id: 'bh-threshold',
+    stepLabel: '96.1',
+    group: 'FDR step',
+    title: 'BH critical line at a rank',
+    description: 'rank, m and q describe a BH critical line. Return the threshold rank faces.',
+    concept: 'The BH line rises with rank: rank 1 faces Bonferroni q/m, rank k faces k times that, because k discoveries can afford a q fraction false.',
+    objective: 'Scale the rank fraction by the level.',
+    difficulty: 'warmup',
+    starterCode: `function bhThreshold(rank, m, q) {
+  // TODO: the line rises with rank; this is the rank-1 value.
+  return q / m;
+}`,
+    solution: `function bhThreshold(rank, m, q) {
+  return (rank / m) * q;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('hand rank 6', bhThreshold(6, 20, 0.1), 0.03);
+check('rank 1 is Bonferroni', bhThreshold(1, 20, 0.1), 0.005);
+check('last rank', bhThreshold(20, 20, 0.1), 0.1);
+return results;`,
+    hints: ['Rank 6 of 20 at q = 0.1 faces 0.03.', 'The starter returns 0.005 for every rank, which is Bonferroni, not BH.'],
+    explanation: 'Threshold 0.03 at hand rank 6 is what p_(6) = 0.029 passes, pulling ranks 4-5 in by reach-back.',
+  },
+  {
+    id: 'bonferroni-threshold',
+    stepLabel: '96.2',
+    group: 'FDR step',
+    title: 'Bonferroni per-test threshold',
+    description: 'm hypotheses at family-wise level q. Return the Bonferroni per-test threshold.',
+    concept: 'FWER control splits the level evenly across the family, flat for every rank, which is why it costs power against BH.',
+    objective: 'Split the level across the family.',
+    difficulty: 'warmup',
+    starterCode: `function bonferroniThreshold(m, q) {
+  // TODO: split q across the family; this spends it all per test.
+  return q;
+}`,
+    solution: `function bonferroniThreshold(m, q) {
+  return q / m;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('hand family', bonferroniThreshold(20, 0.1), 0.005);
+check('shipped family', bonferroniThreshold(1000, 0.1), 0.0001);
+check('single test', bonferroniThreshold(1, 0.05), 0.05);
+return results;`,
+    hints: ['m = 20 at q = 0.1 gives 0.005.', 'Union bound: m chances to err, so each gets an m-th of the budget.'],
+    explanation: 'Threshold 0.0001 shipped is why Bonferroni rejects 25 where BH, whose line rises to 0.006 at rank 60, rejects 60.',
+  },
+  {
+    id: 'harmonic-factor',
+    stepLabel: '96.3',
+    group: 'FDR step',
+    title: 'Benjamini-Yekutieli harmonic factor',
+    description: 'm is a family size. Return the Benjamini-Yekutieli harmonic factor H_m.',
+    concept: 'BY runs BH at q/H_m to survive arbitrary dependence; H_m grows like log m, so the insurance price rises slowly with family size.',
+    objective: 'Sum the reciprocals.',
+    difficulty: 'core',
+    starterCode: `function harmonicFactor(m) {
+  // TODO: sum of reciprocals, not log m itself.
+  return Math.log(m);
+}`,
+    solution: `function harmonicFactor(m) {
+  let h = 0;
+  for (let i = 1; i <= m; i += 1) h += 1 / i;
+  return h;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('hand family', harmonicFactor(20), 3.597739657143682);
+check('m = 3 counterexample', harmonicFactor(3), 11 / 6);
+check('single', harmonicFactor(1), 1);
+return results;`,
+    hints: ['H_20 is about 3.5977, H_3 is 11/6.', 'log m is the growth rate, not the value; add the reciprocals.'],
+    explanation: 'H_1000 = 7.4855 shipped is the BY price: 34 rejections against BH 60, buying validity under any dependence.',
+  },
+  {
+    id: 'storey-pi0',
+    stepLabel: '96.4',
+    group: 'FDR step',
+    title: 'Storey pi0 estimate',
+    description: 'countAbove of m p-values exceed lambda. Return the Storey pi0 estimate before capping.',
+    concept: 'Null p-values are uniform, so the tail fraction above lambda, rescaled by the tail width, estimates the null fraction pi0.',
+    objective: 'Rescale the tail fraction.',
+    difficulty: 'core',
+    starterCode: `function storeyPi0(countAbove, m, lambda) {
+  // TODO: rescale by the tail width; this is the raw fraction.
+  return countAbove / m;
+}`,
+    solution: `function storeyPi0(countAbove, m, lambda) {
+  return countAbove / (m * (1 - lambda));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('hand toy', storeyPi0(7, 20, 0.5), 0.7);
+check('many-signal shape', storeyPi0(296, 1000, 0.5), 0.592);
+check('all null expectation', storeyPi0(50, 100, 0.5), 1);
+return results;`,
+    hints: ['7 of 20 above 0.5 gives 0.7, not 0.35.', 'Under the null only half the p-values sit above 0.5, so double the tail fraction there.'],
+    explanation: 'pi0hat 0.592 against true 0.5 in the many-signal toy: alternatives above lambda inflate it, erring conservative.',
+  },
 ];

@@ -39373,6 +39373,99 @@ CONCEPT_MAPS['fisher-information'] = makeTargetedConceptMap('fisher-information'
   ],
 });
 
+CONCEPT_MAPS['fdr-benjamini-hochberg'] = makeTargetedConceptMap('fdr-benjamini-hochberg', {
+  short: 'm = 1000, pi0 = 0.9, q = 0.1: BH 60 rejections FDP 0.100 power 0.54 vs Bonferroni/Holm 25 power 0.25; hand FDP 1/6; arbitrary-dependence BH FDR exactly q H_m.',
+  intuition: 'Budget the false fraction of the list you claim, in proportion to how long the list is.',
+  formula: 'k* = max{k : p_(k) <= k q / m}; reject 1..k*; FDR = E[FDP] <= pi0 q',
+  why: 'Screens, genomics, feature selection and experiment portfolios claim lists, not single hypotheses, and FWER pricing wastes most of the signal in them.',
+  trap: 'Reading q as a bound on this run FDP: hand toy 1/6, few-rejection P(FDP > 0.2) = 15.9% at q = 0.1, mean still controlled.',
+  practice: 'Run BH, Holm and BY by hand on the m = 20 toy and explain the rank 4-5 reach-back.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('fdr-benjamini-hochberg', 'single-test-prereq', 'One test before a family', 'hypothesis-testing-intuition', {
+      short: 'A single p-value at alpha = 0.05 is a per-comparison promise; 1000 null tests at 0.05 expect 50 false positives and at least one with probability 1 - 0.95^1000 under independence.',
+      intuition: 'Multiplicity is what changes when the family, not the test, is the claim.',
+      trap: 'Reporting the smallest of 1000 p-values at single-test confidence.',
+      practice: 'Price expected false positives for m = 500 at alpha = 0.01.',
+    }),
+    linkedSimpleNode('fdr-benjamini-hochberg', 'power-prereq', 'Power is the currency thresholds spend', 'power-sample-size', {
+      short: 'Shipped BH power 0.54 against Bonferroni/Holm 0.25 at the same q: every error guarantee is bought with discoveries, and sample size is the other way to buy them back.',
+      intuition: 'Threshold choice and sample size trade against the same power budget.',
+      trap: 'Choosing FWER control by default without pricing the discoveries it refuses.',
+      practice: 'Compare BH and Holm power on the hand toy (1.00 vs 0.60).',
+    }),
+  ],
+  mechanism: [
+    simpleNode('fdr-benjamini-hochberg', 'step-up-mechanism', 'Step-up line rises with rank', {
+      short: 'Line rank q/m: rank 1 faces Bonferroni q/m, rank k faces kq/m. Hand toy ranks 4-5 (p = 0.024, 0.026) sit above their lines (0.020, 0.025) yet reject because rank 6 passes 0.030.',
+      intuition: 'k discoveries can afford a q fraction false; a lone discovery cannot afford any.',
+      formula: 'k* = max{k : p_(k) <= k q / m}',
+      trap: 'Stopping at the first p-value above the line: that is step-down thinking and loses the reach-back.',
+      practice: 'Find k* for p = [0.001, 0.02, 0.03, 0.5] at q = 0.1.',
+    }),
+    simpleNode('fdr-benjamini-hochberg', 'qvalue-mechanism', 'q-values are re-thresholdable lists', {
+      short: 'q_(i) = min_{k >= i} m p_(k)/k capped at 1; hand ranks 4-6 share 0.0967 and q-value <= q exactly marks BH rejections. Equal p-values get equal q-values by monotonicity.',
+      intuition: 'Smallest FDR level at which this hypothesis joins the list.',
+      formula: 'q_(i) = min_{k >= i} m p_(k) / k',
+      trap: 'Reading a q-value as P(null | data) for this hypothesis; it is a list property.',
+      practice: 'Compute q-values for the hand toy top six.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('fdr-benjamini-hochberg', 'fwer-intuition', 'FWER promises none, FDR promises a fraction', {
+      short: 'Bonferroni q/m and Holm step-down q/(m-rank+1) bound P(any false); shipped both reject 25 power 0.25 vs BH 60 power 0.54. Holm dominates Bonferroni free (hand 3 vs 2).',
+      intuition: 'Confirmatory claims want none false; screens want most of the list true.',
+      formula: 'Holm threshold rank i: q / (m - i + 1), stop at first failure',
+      trap: 'Paying FWER prices for an exploratory screen, or FDR prices for a confirmatory claim.',
+      practice: 'Choose the guarantee for a drug approval vs a gene screen and defend it.',
+    }),
+    simpleNode('fdr-benjamini-hochberg', 'pi0-intuition', 'pi0 is unspent budget', {
+      short: 'Bound is pi0 q, so many-signal lists are conservative under plain BH. Storey pi0hat at lambda = 0.5: 0.592 vs true 0.5 (alternatives above lambda inflate it), adaptive BH 308 vs 273 rejections, FDP 0.075 vs 0.055.',
+      intuition: 'Estimate the null fraction from the flat tail, then spend the whole budget.',
+      formula: 'pi0hat = #{p > lambda} / (m (1 - lambda)), level q / pi0hat',
+      trap: 'Treating lambda as free: small lambda biases pi0hat up, large lambda makes it noisy.',
+      practice: 'Compute pi0hat on the hand toy (7 above 0.5, pi0hat 0.7 vs true 0.75).',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('fdr-benjamini-hochberg', 'by-code', 'BY pays the harmonic factor', {
+      short: 'BH at q/H_m controls FDR under arbitrary dependence; H_20 = 3.5977, H_1000 = 7.4855. Shipped BY 34 rejections power 0.33, between Holm 25 and BH 60.',
+      intuition: 'Insurance against adversarial dependence, priced exactly.',
+      code: 'byLevel = q / harmonic(m); run BH step-up at byLevel',
+      trap: 'Paying H_m by default for positively correlated screens BH already handles.',
+      practice: 'Compute BY rejections on the hand toy (2) and compare BH (6).',
+    }),
+  ],
+  traps: [
+    simpleNode('fdr-benjamini-hochberg', 'fdp-variability-trap', 'Expectation is not your run', {
+      short: 'Replicates q = 0.1: large mean FDP 0.0896 sd 0.045; few-rejection mean 0.0917 sd 0.234, P(FDP > 0.2) 15.9%, 46.1% reject nothing; dependent m = 200 p99 0.904 vs independent 0.364. Common shock FDP is 1 w.p. q, FDR exactly q.',
+      intuition: 'Averages hide coarse fractions and correlated swings.',
+      trap: 'Declaring BH broken from one FDP of 0.25, or safe from one FDP of 0.',
+      practice: 'Explain why FDP = 0 convention when R = 0 is load-bearing for the mean.',
+    }),
+    simpleNode('fdr-benjamini-hochberg', 'dependence-trap', 'Arbitrary dependence breaks BH exactly', {
+      short: 'All-null m = 3 construction, marginals exactly uniform, BH FDR 0.1833 = q H_3 at q = 0.1; BY FDR 0, Bonferroni FWER 0.1. Positive dependence keeps the mean and explodes the spread instead.',
+      intuition: 'Marginal validity is not joint validity.',
+      trap: 'Assuming valid p-values alone make BH valid under any dependence.',
+      practice: 'Verify the m = 2 case: BH FDR 0.15 = 1.5 q by enumerating states.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('fdr-benjamini-hochberg', 'peeking-link', 'Peeking is multiplicity in time', 'sequential-testing-peeking', {
+      short: 'BH spends false-discovery budget across ranks; alpha-spending spends type-I budget across looks. Both fail silently when each test or look is priced as if it were the only one.',
+      intuition: 'Name the family: hypotheses, or looks, or both.',
+      trap: 'BH across metrics while peeking daily at each one uncontrolled.',
+      practice: 'State which budget a weekly experiment readout is spending.',
+    }),
+    linkedSimpleNode('fdr-benjamini-hochberg', 'intervals-link', 'Testing error beside estimation error', 'sampling-confidence-intervals', {
+      short: 'FDR says what fraction of a discovery list is false on average; intervals say how precisely each effect is estimated. A true discovery can still have a uselessly wide interval.',
+      intuition: 'Discovery and estimation are separate promises about the same data.',
+      trap: 'Treating q-value <= 0.1 as evidence the effect size is large or precise.',
+      practice: 'Pair one BH discovery with its interval and read both claims aloud.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

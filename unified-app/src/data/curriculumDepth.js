@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'fdr-vs-fwer-vs-peeking',
+    lessonIds: ['fdr-benjamini-hochberg', 'hypothesis-testing-intuition', 'sequential-testing-peeking'],
+    title: 'FDR vs FWER vs peeking: multiplicity across hypotheses, or across time?',
+    left: 'BH budgets the expected false fraction of a list: shipped m = 1000, q = 0.1 rejects 60 at FDP 0.100 and power 0.54, where Bonferroni/Holm FWER control rejects 25 at power 0.25. The line rank q/m adapts the threshold to list size, q-values make the list re-thresholdable, and BY pays H_1000 = 7.4855 when dependence is arbitrary (exact BH failure FDR = q H_m = 0.1833 at m = 3)',
+    right: 'Hypothesis testing prices one test; sequential peeking is the same multiplicity rotated into time, where repeated looks inflate error unless alpha is spent across looks. Both are budget-allocation problems: BH spends false-discovery budget across ranks, alpha-spending spends type-I budget across looks, and in both the naive per-look or per-test rate silently overspends (1000 null tests at 0.05 expect 50 false positives)',
+    leftSummary: 'FDR: expected false fraction across a discovery list, threshold adapts to rank.',
+    rightSummary: 'FWER and peeking: probability of any false claim, across tests or across looks.',
+    commonMistake: 'Reading q = 0.1 as at most 10% false in this run, or peeking at p < 0.05 repeatedly as if each look were the only one.',
+    diagnostic: 'Name the family (hypotheses or looks), the promise (any-false vs false-fraction), and the dependence before choosing BH, Holm, BY or alpha-spending.',
+    glossaryTerms: [],
+  },
+  {
     id: 'fisher-bound-vs-mle-variance-vs-second-order',
     lessonIds: ['fisher-information', 'maximum-likelihood-estimation', 'second-order-optimization'],
     title: 'Fisher bound vs MLE variance vs expected Hessian: one curvature, three jobs?',

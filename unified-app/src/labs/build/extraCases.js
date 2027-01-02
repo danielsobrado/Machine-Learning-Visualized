@@ -590,4 +590,20 @@ export const EXTRA_CASES = Object.freeze({
     [[0.5, 4], 1],
     [[0.2, 10], 1.6],
   ],
+  'fdr-benjamini-hochberg--bh-threshold': [
+    [[3, 50, 0.1], 0.006],
+    [[10, 100, 0.05], 0.005],
+  ],
+  'fdr-benjamini-hochberg--bonferroni-threshold': [
+    [[50, 0.1], 0.002],
+    [[1000, 0.05], 0.00005],
+  ],
+  'fdr-benjamini-hochberg--harmonic-factor': [
+    [[4], 2.0833333333333335],
+    [[1], 1],
+  ],
+  'fdr-benjamini-hochberg--storey-pi0': [
+    [[30, 100, 0.5], 0.6],
+    [[90, 200, 0.25], 0.6],
+  ],
 });

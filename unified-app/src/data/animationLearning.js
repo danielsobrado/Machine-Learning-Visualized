@@ -68,6 +68,7 @@ const EQUATION_OVERRIDES = {
   'matrix-calculus': 'J_{ij}=\\frac{\\partial y_i}{\\partial x_j},\\quad \\text{JVP}=Jv,\\quad \\text{VJP}=J^Tu,\\quad dW=X^T\\Delta',
   'combinatorics': 'P(n,k)=\\frac{n!}{(n-k)!},\\quad C(n,k)=\\frac{P(n,k)}{k!},\\quad \\log_2 C(n,k)\\approx nH(k/n)',
   'fisher-information': 'I(\\theta)=\\mathrm{Var}(\\partial_\\theta\\log f)=E[-\\partial_\\theta^2\\log f],\\quad \\mathrm{Var}(\\hat\\theta)\\ge\\frac{1}{nI(\\theta)}',
+  'fdr-benjamini-hochberg': 'k^*=\\max\\{k:p_{(k)}\\le kq/m\\},\\quad \\mathrm{FDR}=E[\\mathrm{FDP}]\\le\\pi_0 q,\\quad q_{(i)}=\\min_{k\\ge i} m p_{(k)}/k',
   'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
@@ -390,6 +391,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag p and watch curvature sharpen for rarer events, then drag delta and watch the quadratic KL approximation drift.',
     'Mistake to avoid: quoting the CRLB where regularity fails (support depending on theta, boundary or singular information), or treating observed and expected information as interchangeable.',
     'Check understanding by computing I(p) and the CRLB sd at p = 0.5, n = 100 before touching the sliders.',
+  ),
+  'fdr-benjamini-hochberg': cardSet(
+    'FDR control budgets the expected false fraction of a discovery list: BH rejects ranks 1..k* where the sorted p-value staircase last touches the line rank q/m, so the threshold adapts to how many discoveries are being claimed.',
+    'Think budget per discovery: rank 1 faces Bonferroni q/m because a lone false discovery is FDP 1; rank k faces kq/m because k discoveries can afford a q fraction false. FWER promises no false discovery at all and pays for it in power.',
+    'Shipped m = 1000, pi0 = 0.9, q = 0.1: BH 60 rejections, FDP 0.100, power 0.54; Bonferroni/Holm 25, power 0.25; BY 34 (H_1000 = 7.4855); hand toy FDP 1/6 in one run; exact arbitrary-dependence BH FDR q H_m = 0.1833 at m = 3.',
+    'Drag q and signals and watch the staircase cutoff move, then drag dependence and watch nulls move together while marginals stay uniform.',
+    'Mistake to avoid: reading q as a bound on this run\'s FDP, or a q-value as the probability this hypothesis is null; q bounds E[FDP] and q-values are list properties.',
+    'Check understanding by running BH by hand on the m = 20 toy and naming why ranks 4-5 are rejected from above their own line.',
   ),
   'lagrange-kkt': cardSet(
     'A constrained optimum is a tangency: the objective gradient is parallel to the constraint gradient, and the multiplier lambda is the shadow price of the budget, df*/dc = -lambda under the L = f + lambda g, g <= 0 convention.',

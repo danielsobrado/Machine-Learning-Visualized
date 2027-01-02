@@ -115,4 +115,5 @@ export const SHOWPIECE_SIMS = {
   'matrix-calculus': () => import('./sims/gradientFlow.js'),
   'combinatorics': () => import('./sims/countingTree.js'),
   'fisher-information': () => import('./sims/likelihoodCurvature.js'),
+  'fdr-benjamini-hochberg': () => import('./sims/pValueStaircase.js'),
 };

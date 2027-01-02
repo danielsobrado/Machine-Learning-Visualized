@@ -130,6 +130,7 @@ const animationRegistry = {
   'matrix-calculus': lazy(() => import('./matrix-calculus')),
   'combinatorics': lazy(() => import('./combinatorics')),
   'fisher-information': lazy(() => import('./fisher-information')),
+  'fdr-benjamini-hochberg': lazy(() => import('./fdr-benjamini-hochberg')),
   'linear-regression': lazy(() => import('./linear-regression')),
   'gradient-descent': lazy(() => import('./gradient-descent')),
   'optimization': lazy(() => import('./optimization')),
