@@ -1746,3 +1746,14 @@ floating-point:
     seed: 31
     aspect: 1.7
     seconds: 7
+matrix-calculus:
+  title: Shapes are the contract
+  caption: "Gradient flow through a small computation graph from the lesson model: x to h = W1 x to a = tanh(h) to y = W2 a to a scalar loss, gold activations forward then mint cotangents back, seeded gold dots decoration only. Watch the backward shapes mirror the forward shapes and dW match W exactly; drag the dimensions and compare forward against reverse passes. At shipped settings n = 4, hidden = 6, m = 3: 42 parameters, full Jacobian 3x4 costs 4 forward or 3 reverse passes, and the scalar-loss gradient costs 1 reverse pass against 4 forward. The failure mode: a square 3x3 layer whose transposed gradient has the right shape and cosine 0 with the true gradient, so shape checks pass and the loss stalls."
+  controls:
+    - { id: inputs, type: range, label: Input dimension n, min: 2, max: 16, step: 1, value: 4, digits: 0 }
+    - { id: hidden, type: range, label: Hidden dimension, min: 2, max: 16, step: 1, value: 6, digits: 0 }
+    - { id: outputs, type: range, label: Output dimension m, min: 1, max: 12, step: 1, value: 3, digits: 0 }
+  sim:
+    seed: 37
+    aspect: 1.7
+    seconds: 7

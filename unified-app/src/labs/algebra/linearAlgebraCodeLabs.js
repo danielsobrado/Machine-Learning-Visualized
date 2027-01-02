@@ -5637,4 +5637,114 @@ return results;`,
     hints: ['At scale 8192 the answer is just under 8.', 'Doubling the scale halves the headroom; dynamic scaling moves it for you.'],
     explanation: 'Dynamic loss scaling halves the scale and skips the step when a spike overflows, then doubles after a clean streak: range rented, resolution unchanged.',
   },
+  {
+    id: 'quadratic-gradient',
+    stepLabel: '31.1',
+    group: 'Matrix calculus step',
+    title: 'Quadratic form gradient',
+    description: 'A is a square matrix and x a matching vector. Return the gradient of x^T A x as an array, correct whether or not A is symmetric.',
+    concept: 'Gradient is (A + A^T)x; 2Ax only for symmetric A. Shipped [5,-1,3] against naive [2,2,6].',
+    objective: 'Apply both A and its transpose to x and add.',
+    difficulty: 'warmup',
+    starterCode: `function quadraticGradient(A, x) {
+  // TODO: 2Ax assumes A is symmetric.
+  return A.map((row) => 2 * row.reduce((s, v, j) => s + v * x[j], 0));
+}`,
+    solution: `function quadraticGradient(A, x) {
+  return A.map((row, i) => row.reduce((s, v, j) => s + v * x[j], 0)
+    + A.reduce((s, r, j) => s + r[i] * x[j], 0));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: JSON.stringify(actual) === JSON.stringify(expected) });
+}
+check('non-symmetric', quadraticGradient([[2, 1, 0], [0, 3, 2], [1, 0, 1]], [1, -1, 2]), [5, -1, 3]);
+check('symmetric', quadraticGradient([[2, 1], [1, 2]], [1, 1]), [6, 6]);
+check('zero', quadraticGradient([[1, 2], [3, 4]], [0, 0]), [0, 0]);
+return results;`,
+    hints: ['Both A and its transpose act on x.', 'Only the symmetric part of A survives in the value, and the gradient shows it.'],
+    explanation: 'Error norm of 2Ax shipped is 5.196 against gradient norm 5.916: a different direction, not a rounding issue.',
+  },
+  {
+    id: 'linear-layer-vjp',
+    stepLabel: '31.2',
+    group: 'Matrix calculus step',
+    title: 'Linear layer VJP',
+    description: 'W is an m x n matrix and u a cotangent of length m. Return the vector-Jacobian product that pulls u back to input space.',
+    concept: 'VJP of y = Wx is W^T u, length n; JVP is Wv, length m. They are adjoints.',
+    objective: 'Contract u with the columns of W.',
+    difficulty: 'warmup',
+    starterCode: `function linearLayerVjp(W, u) {
+  // TODO: this pushes forward like a JVP and returns length m.
+  return W.map((row) => row.reduce((s, v, j) => s + v * (u[j] ?? 0), 0));
+}`,
+    solution: `function linearLayerVjp(W, u) {
+  return W[0].map((_, j) => W.reduce((s, row, i) => s + row[j] * u[i], 0));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: JSON.stringify(actual) === JSON.stringify(expected) });
+}
+check('shipped W', linearLayerVjp([[1, -1], [0, 2], [3, 1]], [1, 0, 2]), [7, 1]);
+check('identity', linearLayerVjp([[1, 0], [0, 1]], [3, 4]), [3, 4]);
+return results;`,
+    hints: ['The result has length n, one entry per input.', 'Each output entry sums over output units, weighted by u.'],
+    explanation: 'Adjoint identity shipped: <u, Jv> = <J^T u, v> = 5, the identity reverse mode is built on.',
+  },
+  {
+    id: 'cheaper-mode',
+    stepLabel: '31.3',
+    group: 'Matrix calculus step',
+    title: 'Forward or reverse mode',
+    description: 'inputs and outputs are positive integers describing f from R^inputs to R^outputs. Return which autodiff mode builds the full Jacobian in fewer passes: forward, reverse, or tie.',
+    concept: 'Forward costs inputs passes, reverse costs outputs passes; scalar loss makes reverse win 1 against 1000.',
+    objective: 'Compare the two dimension counts.',
+    difficulty: 'warmup',
+    starterCode: `function cheaperMode(inputs, outputs) {
+  // TODO: reverse is not always cheaper.
+  return 'reverse';
+}`,
+    solution: `function cheaperMode(inputs, outputs) {
+  if (inputs < outputs) return 'forward';
+  if (outputs < inputs) return 'reverse';
+  return 'tie';
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual === expected });
+}
+check('scalar loss', cheaperMode(1000, 1), 'reverse');
+check('sensitivities', cheaperMode(3, 1000), 'forward');
+check('square', cheaperMode(4, 4), 'tie');
+return results;`,
+    hints: ['Forward seeds input directions, reverse seeds output directions.', 'Seed the smaller side.'],
+    explanation: 'Mode choice is a dimension count: 1 against 1000 shipped one way, 3 against 1000 the other.',
+  },
+  {
+    id: 'softmax-vjp',
+    stepLabel: '31.4',
+    group: 'Matrix calculus step',
+    title: 'Softmax VJP without the Jacobian',
+    description: 'p is a probability vector and u a cotangent of the same length. Return the softmax vector-Jacobian product without forming the Jacobian matrix.',
+    concept: 'VJP is p * (u - <p,u>) in O(n); forming diag(p) - pp^T at n = 50000 is 10 GB in fp32.',
+    objective: 'Subtract the p-weighted average of u, then scale by p.',
+    difficulty: 'core',
+    starterCode: `function softmaxVjp(p, u) {
+  // TODO: elementwise product ignores the coupling between classes.
+  return p.map((pi, i) => pi * u[i]);
+}`,
+    solution: `function softmaxVjp(p, u) {
+  const pu = p.reduce((s, pi, i) => s + pi * u[i], 0);
+  return p.map((pi, i) => pi * (u[i] - pu));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: actual.every((v, i) => Math.abs(v - expected[i]) < 1e-12) });
+}
+check('uniform', softmaxVjp([0.5, 0.5], [1, 0]), [0.25, -0.25]);
+check('constant u', softmaxVjp([0.2, 0.8], [3, 3]), [0, 0]);
+return results;`,
+    hints: ['Each entry scales by its own probability after subtracting a shared weighted average.', 'Entries sum to zero: shifting all logits changes nothing.'],
+    explanation: 'Shipped VJP [0.283,-0.141,-0.142] sums to 0, the shift-invariance of softmax in gradient form.',
+  },
 ];

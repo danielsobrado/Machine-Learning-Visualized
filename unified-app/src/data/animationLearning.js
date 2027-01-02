@@ -65,6 +65,7 @@ const EQUATION_OVERRIDES = {
   'taylor-series': 'f(a+h)\\approx f(a)+f\\prime(a)h+\\frac{f\\prime\\prime(a)}{2}h^2,\\quad |R_n|\\le \\frac{M|h|^{n+1}}{(n+1)!}',
   'graph-theory-basics': '(A^k)_{ij}=\\#\\text{walks }i\\to j,\\quad L=D-A,\\quad \\lambda_2>0\\iff\\text{connected}',
   'floating-point': '\\text{spacing in }[2^e,2^{e+1})=2^{e-m},\\quad \\epsilon=2^{-m},\\quad \\text{LSE}=\\max z+\\log\\sum e^{z-\\max z}',
+  'matrix-calculus': 'J_{ij}=\\frac{\\partial y_i}{\\partial x_j},\\quad \\text{JVP}=Jv,\\quad \\text{VJP}=J^Tu,\\quad dW=X^T\\Delta',
   'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
@@ -363,6 +364,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag magnitude and increment across the half-spacing cliff, then push the variance offset until the naive formula goes negative.',
     'Mistake to avoid: loss scaling for bf16 stalls (range is fine, resolution is not), naive E[x^2]-(E x)^2 variance, or exponentiating unshifted logits.',
     'Check understanding by predicting whether adding 0.5 at magnitude 1024 survives in fp16, bf16 and fp32 before touching the sliders.',
+  ),
+  'matrix-calculus': cardSet(
+    'Derivative shapes are the contract: in numerator layout J is m x n, a scalar-loss gradient is shaped like its variable, JVP pushes tangents forward and VJP pulls cotangents back, and mode cost is a dimension count.',
+    'Think shapes first, numbers second: each gradient is the unique product of the other factors with the right shape, and the silent failures are the ones whose wrong answer also fits.',
+    'Square-layer transpose trap: right 3x3 shape, cosine 0 with the true gradient. Quadratic grad (A+A^T)x = [5,-1,3] vs 2Ax = [2,2,6]. Scalar loss reverse 1 pass vs forward 1000. Softmax VJP O(n) vs 10 GB Jacobian at n = 50000. Gradcheck error 5.1e-11 at h = 1e-5, 6.0e-4 at h = 1e-12.',
+    'Drag n, hidden and m and watch forward/reverse pass counts flip, then sweep gradcheck h across the U-curve floor.',
+    'Mistake to avoid: copying a denominator-layout formula into numerator-layout code, using 2Ax for non-symmetric A, A^-1 for the logdet gradient, or forming a softmax Jacobian.',
+    'Check understanding by computing dW, dX and db shapes for X 4x3, W 3x2 before touching the sliders.',
   ),
   'lagrange-kkt': cardSet(
     'A constrained optimum is a tangency: the objective gradient is parallel to the constraint gradient, and the multiplier lambda is the shadow price of the budget, df*/dc = -lambda under the L = f + lambda g, g <= 0 convention.',

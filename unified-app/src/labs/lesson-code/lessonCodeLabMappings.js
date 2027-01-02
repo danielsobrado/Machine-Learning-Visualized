@@ -86,6 +86,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'lagrange-kkt': { source: 'linear', groups: ['Lagrange KKT step'] },
   'graph-theory-basics': { source: 'linear', groups: ['Graph theory step'] },
   'floating-point': { source: 'linear', groups: ['Floating point step'] },
+  'matrix-calculus': { source: 'linear', groups: ['Matrix calculus step'] },
   'gradient-descent': [
     { source: 'nn', groups: ['Derivative basics'] },
     { source: 'nn', groups: ['Gradient descent least squares'] },

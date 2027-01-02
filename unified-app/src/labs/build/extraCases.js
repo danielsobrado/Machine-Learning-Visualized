@@ -540,4 +540,20 @@ export const EXTRA_CASES = Object.freeze({
     [[1], 65504],
     [[16384], 3.998046875],
   ],
+  'matrix-calculus--quadratic-gradient': [
+    [[[[0, 2], [0, 0]], [1, 1]], [2, 2]],
+    [[[[1, 0], [0, 3]], [2, -1]], [4, -6]],
+  ],
+  'matrix-calculus--linear-layer-vjp': [
+    [[[[2, 0], [0, 3]], [1, 1]], [2, 3]],
+    [[[[1, 2, 3]], [4]], [4, 8, 12]],
+  ],
+  'matrix-calculus--cheaper-mode': [
+    [[5, 5], 'tie'],
+    [[2, 9], 'forward'],
+  ],
+  'matrix-calculus--softmax-vjp': [
+    [[[0.25, 0.75], [1, 0]], [0.1875, -0.1875]],
+    [[[1], [7]], [0]],
+  ],
 });

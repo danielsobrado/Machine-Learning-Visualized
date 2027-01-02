@@ -112,4 +112,5 @@ export const SHOWPIECE_SIMS = {
   'graph-theory-basics': () => import('./sims/graphWalks.js'),
   'concentration-inequalities': () => import('./sims/tailCurves.js'),
   'floating-point': () => import('./sims/numberLineGaps.js'),
+  'matrix-calculus': () => import('./sims/gradientFlow.js'),
 };

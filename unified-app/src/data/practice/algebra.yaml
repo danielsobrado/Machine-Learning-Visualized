@@ -2045,3 +2045,105 @@ floating-point:
           return sum;
         hint: "Keep a second variable for what each addition rounded away, and subtract it from the next term before adding."
         learned: "A thousand 1s added to 2^24 in fp32 are all lost naively, error -1000; compensation, pairwise splitting and sorting each recover the exact sum."
+matrix-calculus:
+  recall:
+    - ["State the numerator-layout Jacobian shape and the gradient shape rule.", "For y = f(x), x in R^n, y in R^m, numerator layout J[i][j] = dy_i/dx_j is m x n and dy = J dx; denominator layout is the transpose. A scalar-loss gradient has exactly the shape of its variable, so dW matches W and dL/dx = J^T (dL/dy)."]
+    - ["Why is a transposed gradient silent in a square layer?", "dW = delta x^T and x delta^T have the same square shape. Shipped x = [1,2,0], delta = [2,-1,1] are orthogonal, so the wrong gradient has cosine 0 with the true one and difference norm 7.746: shape checks pass and steps do not decrease the loss to first order."]
+    - ["Compare JVP and VJP and their pass costs.", "JVP = Jv pushes a tangent forward (one pass per input direction); VJP = J^T u pulls a cotangent back (one per output direction). Full Jacobian: n forward or m reverse passes; scalar loss: 1 reverse against 1000 forward shipped."]
+    - ["Derive backprop through Y = XW + b by shapes.", "dW = X^T Delta (shape of W), dX = Delta W^T (shape of X), db = column sums of Delta because b broadcast over rows. Shipped X 4x3, W 3x2: dW = [[1,3],[5,0],[4,-2]], db = [4,1]. Single example: dW = delta x^T, dx = W^T delta."]
+    - ["When is the quadratic gradient 2Ax, and what is it otherwise?", "Only when A is symmetric. In general d(x^T A x)/dx = (A + A^T)x with Hessian A + A^T. Shipped non-symmetric A at x = [1,-1,2]: true gradient [5,-1,3], naive 2Ax = [2,2,6], error norm 5.196. Only the symmetric part of A survives in f."]
+    - ["State the trace and logdet gradients.", "d tr(W^T M)/dW = M, so d||W||_F^2/dW = 2W; d tr(X^T A X)/dX = (A + A^T)X. d log|det A|/dA = A^-T, not A^-1: shipped A = [[2,1],[0,3]] gives [[0.5,0],[-0.167,0.333]] against the transposed wrong answer, difference norm 0.236."]
+    - ["Why never form the softmax Jacobian at vocabulary scale?", "J = diag(p) - pp^T is n x n: at n = 50000 that is 2.5 billion entries, 10 GB in fp32. Its VJP p * (u - <p,u>) is O(n) and shipped gives [0.283,-0.141,-0.142] for u = [1,0,-1]. Ask for the product, not the matrix."]
+    - ["What is unbroadcast, with the bias example?", "A broadcast variable receives the upstream gradient summed over every axis it was broadcast along, because each copy contributed to the loss. Bias b broadcast over batch rows: db = column sums of Delta, shipped [4,1]; a per-row scale broadcast over columns sums across columns instead."]
+    - ["How do you gradcheck, and where is the floor?", "Central differences (f(x+h e_i) - f(x-h e_i))/2h in fp64 near h = 1e-5: shipped max error 5.1e-11. Larger h truncates as O(h^2) (9.0e-6 at 1e-2); smaller h cancels as O(eps/h) (6.0e-4 at 1e-12). A transposed gradient fails at every h with O(1) relative error."]
+  path:
+    - ask: 'X is 4x3, W is 3x2, Y = XW + b and Delta = dL/dY is 4x2. What are the shapes of dW, dX and db?'
+      pick: 'dW 3x2, dX 4x3, db length 2, each shaped like its variable'
+      not:
+        - ['dW 2x3, dX 3x4, db length 4, each shaped like its transpose', 'That is denominator layout applied to stored gradients. Frameworks store dW shaped like W (3x2); the transposed shapes are the layout mix-up this lesson warns about.']
+        - ['dW 4x2, dX 4x2, db length 2, each shaped like the output Y', 'Gradients match their own variable, not the output. Only db coincidentally shares the output width; dW must be addable to W, so 3x2.']
+      why: 'Shape audit: dW = X^T Delta is 3x4 times 4x2 = 3x2, dX = Delta W^T is 4x2 times 2x3 = 4x3, db sums Delta over the 4 broadcast rows to length 2, shipped db = [4,1].'
+    - ask: 'You need dL/dx for a scalar loss L of a model with 1000 inputs, and separately the sensitivity of 1000 outputs to 3 parameters. Which modes, and why?'
+      pick: 'Reverse for the scalar loss (1 pass), forward for the sensitivities (3 passes)'
+      not:
+        - ['Reverse for both, because backprop is always the efficient mode', 'Reverse costs one pass per output direction: 1000 passes for the sensitivity Jacobian against 3 forward. Mode choice is a dimension count, not a habit.']
+        - ['Forward for both, because it needs no stored activations at all', 'Forward indeed stores no graph, but the scalar-loss gradient costs 1000 forward passes against 1 reverse. Memory saved, a thousandfold compute spent.']
+      why: 'Full Jacobian costs n forward JVP passes or m reverse VJP passes. Scalar loss m = 1 makes reverse win 1 against 1000; 3 inputs and 1000 outputs makes forward win 3 against 1000.'
+    - ask: 'A = [[a, 1], [0, 2]] and x = [1, 1]. For f(x) = x^T A x, what is the first component of the gradient?'
+      with: { a: [2, 3, 5] }
+      answer: 2 * a + 1
+      digits: 6
+      traps: { '2 * a + 2': 'That is the first component of 2Ax, the symmetric-only rule. A here is not symmetric, so the gradient is (A + A^T)x and the off-diagonal contributes once, not twice.', 'a + 1': 'That is the first component of Ax alone, missing the A^T x half. Both A and its transpose act on x in the derivative of x^T A x.' }
+      steps: ['Write A + A^T: the diagonal doubles, the off-diagonals add.', 'Multiply by x = [1, 1] and take the first component.', 'Gradient first component = {= 2 * a + 1} at a = {a}.']
+      why: 'Shipped 3x3 case: true gradient [5,-1,3] against naive 2Ax = [2,2,6], error norm 5.196. Only the symmetric part of A survives in f, and 2Ax is exact only after symmetrising.'
+    - ask: 'A square projection layer passes every shape check but the loss stalls, and fp64 gradcheck at h = 1e-5 shows O(1) relative error that persists at h = 1e-4 and 1e-6. Sound diagnosis?'
+      pick: 'Transposed gradient from a layout mix-up, invisible to shape checks'
+      not:
+        - ['Gradcheck step too small, so cancellation is faking the mismatch', 'Cancellation grows as h shrinks and is negligible near 1e-5 in fp64, shipped error 5.1e-11. An O(1) error stable across h is a wrong gradient, not arithmetic.']
+        - ['Learning rate too small, so correct gradients barely move the loss', 'A small rate scales steps but gradcheck would still agree with finite differences. Here the analytic gradient itself disagrees, so the direction is wrong, not just short.']
+      why: 'Square layers make x delta^T shape-compatible with delta x^T; shipped wrong gradient has cosine 0 with the true one. Gradcheck across h separates a transpose (fails everywhere) from the cancellation floor (fails only at tiny h).'
+    - ask: 'You must add gradients to a custom softmax over a 50000-token vocabulary and a logdet term for a general matrix A. Which design is defensible?'
+      pick: 'Softmax VJP p * (u - <p,u>) in O(n), logdet gradient A^-T, both gradchecked'
+      not:
+        - ['Form diag(p) - pp^T once and reuse it, logdet gradient A^-1', 'The Jacobian is 2.5 billion entries, 10 GB in fp32, to multiply by one vector. And A^-1 is the transposed logdet gradient, wrong whenever A is not symmetric.']
+        - ['Finite-difference every gradient entry at h = 1e-12 for safety', 'That is 50000 function evaluations per step, and h = 1e-12 sits under the cancellation floor, shipped error 6.0e-4. Gradcheck verifies formulas; it does not replace them.']
+      why: 'Ask for products, not matrices: VJP in O(n), A^-T for logdet, verified once by central differences near h = 1e-5 in fp64 where shipped agreement is 5.1e-11.'
+  build:
+    title: 'Unbroadcast: sum over broadcast axes'
+    task: 'delta is a rectangular matrix of upstream gradients and targetShape is [rows, cols], where each entry is either 1 (that axis was broadcast) or equal to the matching delta dimension. Return the gradient shaped like the original variable, summing delta over every broadcast axis.'
+    fn: unbroadcast(delta, targetShape)
+    example: [[[[1, 0], [0, 1], [1, 1], [2, -1]], [1, 2]], [[4, 1]]]
+    more: [[[[1, 0], [0, 1], [1, 1], [2, -1]], [4, 1]], [[[1, 2], [3, 4]], [1, 1]]]
+    hints: ['Each broadcast copy contributed to the loss, so its gradient contributions add.', 'An axis with target size 1 collapses by summation; an axis matching delta keeps its index.']
+    solution: |
+      const [tRows, tCols] = targetShape;
+      const out = Array.from({ length: tRows }, () => Array(tCols).fill(0));
+      delta.forEach((row, i) => row.forEach((v, j) => {
+        out[tRows === 1 ? 0 : i][tCols === 1 ? 0 : j] += v;
+      }));
+      return out;
+  drills:
+    warmups:
+      quadratic-gradient:
+        task: "A is a square matrix and x a matching vector. Return the gradient of x^T A x as an array, correct whether or not A is symmetric."
+        hint: "Both A and its transpose act on x; the shipped answer is [5, -1, 3], not [2, 2, 6]."
+      linear-layer-vjp:
+        task: "W is an m x n matrix and u a cotangent of length m. Return the vector-Jacobian product that pulls u back to input space."
+        hint: "The result has length n; think about which orientation of W maps m back to n."
+      cheaper-mode:
+        task: "inputs and outputs are positive integers describing f from R^inputs to R^outputs. Return which autodiff mode builds the full Jacobian in fewer passes: forward, reverse, or tie."
+        hint: "Forward seeds input directions, reverse seeds output directions; compare the two counts."
+      softmax-vjp:
+        task: "p is a probability vector and u a cotangent of the same length. Return the softmax vector-Jacobian product without forming the Jacobian matrix."
+        hint: "Each entry scales by its own probability after subtracting a shared weighted average of u."
+    steps:
+      - title: "Weight gradient of a batch linear layer"
+        task: "X is an n x dIn batch and Delta the n x dOut upstream gradient for Y = XW. Return dW, shaped like W."
+        fn: "linearLayerDW(X, Delta)"
+        example: [[[[1, 0, 2], [0, 1, -1], [2, 1, 0], [-1, 2, 1]], [[1, 0], [0, 1], [1, 1], [2, -1]]], [[1, 3], [5, 0], [4, -2]]]
+        more: [[[[1, 2]], [[3]]], [[[1], [0]], [[1, 1], [2, 2]]]]
+        solution: |
+          return X[0].map((_, i) => Delta[0].map((_, j) =>
+            X.reduce((s, row, n) => s + row[i] * Delta[n][j], 0)));
+        hint: "dW must be dIn x dOut, built from X and Delta with the batch axis summed away."
+        learned: "Shipped dW = [[1,3],[5,0],[4,-2]]; the batch axis is contracted, exactly as db sums it for the broadcast bias."
+      - title: "The transposed outer product"
+        task: "outerGradient(x, delta) should return dW for a single-example square layer. It currently returns a shape-compatible but transposed matrix. Find and fix the bug."
+        fn: "outerGradient(x, delta)"
+        example: [[[1, 2, 0], [2, -1, 1]], [[2, 4, 0], [-1, -2, 0], [1, 2, 0]]]
+        more: [[[1, 0], [0, 1]], [[2, 3], [1, -1]]]
+        broken: |
+          return x.map((xi) => delta.map((dj) => xi * dj));
+        solution: |
+          return delta.map((di) => x.map((xj) => di * xj));
+        hint: "Rows of dW are indexed by output units, columns by input units; ask which vector supplies each."
+        learned: "The broken version has the right 3x3 shape and cosine 0 with the true gradient shipped, so only gradcheck or the row/column audit catches it."
+      - title: "Bias gradient as unbroadcast"
+        task: "Delta is the n x dOut upstream gradient for Y = XW + b with b broadcast over rows. Return db."
+        fn: "biasGradient(Delta)"
+        example: [[[[1, 0], [0, 1], [1, 1], [2, -1]]], [4, 1]]
+        more: [[[[1, 2, 3]]], [[[1], [2], [3]]]]
+        solution: |
+          return Delta[0].map((_, j) => Delta.reduce((s, row) => s + row[j], 0));
+        hint: "Every row used the same b, so every row contribution to db adds."
+        learned: "db = [4,1] shipped is unbroadcast over the batch axis, the special case the build generalises to either axis."

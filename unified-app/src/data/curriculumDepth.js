@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'forward-jvp-vs-reverse-vjp-vs-forming-jacobian',
+    lessonIds: ['matrix-calculus', 'computation-graph-backprop', 'second-order-optimization'],
+    title: 'Forward JVP vs reverse VJP vs forming the Jacobian: which product do you need?',
+    left: 'Forward mode pushes one input tangent per pass: the full Jacobian of f: R^n to R^m costs n JVP passes, ideal when inputs are few and outputs many (3 inputs, 1000 outputs: 3 passes against 1000 reverse). It stores no activations, but a scalar-loss gradient at n = 1000 costs 1000 passes. Forming the Jacobian explicitly is worse still when only a product is needed: softmax at n = 50000 is 2.5 billion entries, 10 GB in fp32',
+    right: 'Reverse mode pulls one output cotangent per pass: m VJP passes for the full Jacobian, and exactly 1 for a scalar loss however large n grows, which is why backprop trains networks. Its price is stored activations and the checkpointing trade. The VJP formulas themselves are shape bookkeeping: dW = X^T Delta, db column sums, softmax p * (u - <p,u>) in O(n), logdet A^-T, quadratic (A+A^T)x',
+    leftSummary: 'Forward: cheap per input direction, no stored graph, ruinous for scalar losses at large n.',
+    rightSummary: 'Reverse: one pass per output direction, one total for a scalar loss, paid in activation memory.',
+    commonMistake: 'Choosing the mode by framework habit, or forming an n x n Jacobian to multiply it by one vector.',
+    diagnostic: 'Compare n with m, and ask whether you need J itself or only Jv or J^T u.',
+    glossaryTerms: [],
+  },
+  {
     id: 'fp16-range-vs-bf16-resolution-vs-fp32-accumulation',
     lessonIds: ['floating-point', 'quantization-aware-training', 'softmax'],
     title: 'fp16 range vs bf16 resolution vs fp32 accumulation: which budget is starved?',

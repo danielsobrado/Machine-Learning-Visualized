@@ -39117,6 +39117,87 @@ CONCEPT_MAPS['floating-point'] = makeTargetedConceptMap('floating-point', {
   ],
 });
 
+
+CONCEPT_MAPS['matrix-calculus'] = makeTargetedConceptMap('matrix-calculus', {
+  short: 'Numerator layout: J is m x n, gradients shaped like variables; square transpose trap cosine 0, quadratic (A+A^T)x = [5,-1,3] vs 2Ax = [2,2,6], scalar loss reverse 1 pass vs forward 1000, softmax VJP O(n) vs 10 GB Jacobian.',
+  intuition: 'Shapes are the contract: each gradient is the unique product of the other factors that fits its variable.',
+  formula: 'J[i][j] = dy_i/dx_j; JVP = Jv; VJP = J^T u; dW = X^T Delta; d(x^T A x) = (A + A^T)x; d log|det A| = A^-T',
+  why: 'Backprop, autodiff mode choice, attention and flow Jacobians, and every silent transpose bug are this bookkeeping.',
+  trap: 'Right shape, wrong matrix: square layers and non-symmetric quadratics hide transposes shape checks cannot see.',
+  practice: 'Derive dW, dX, db shapes for X 4x3 and W 3x2, then price forward vs reverse at n = 1000, m = 1.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('matrix-calculus', 'backprop-prereq', 'The graph whose passes this prices', 'computation-graph-backprop', {
+      short: 'Backprop is reverse mode on a computation graph: one VJP per node from a scalar loss, 1 pass total against n forward passes at n inputs (1000 against 1 shipped). Fan-out accumulation and broadcasting sums are unbroadcast in graph form.',
+      intuition: 'Matrix calculus is the per-node shape algebra; backprop is the traversal that applies it.',
+      trap: 'Treating backprop as a different derivative rule rather than VJPs composed.',
+      practice: 'Price forward and reverse for 3 inputs and 1000 outputs.',
+    }),
+    linkedSimpleNode('matrix-calculus', 'taylor-prereq', 'Jacobian as local linear model', 'taylor-series', {
+      short: 'dy = J dx is the first-order Taylor model in several variables; the Hessian A + A^T of the shipped quadratic is its second-order term. Finite-difference gradcheck inherits the Taylor truncation-versus-roundoff U-curve, best at h = 1e-5 shipped.',
+      intuition: 'A Jacobian is a tangent plane; gradcheck probes it with secants.',
+      trap: 'Shrinking h forever: error rises from 5.1e-11 at 1e-5 to 6.0e-4 at 1e-12.',
+      practice: 'State the two gradcheck error terms and their h scaling.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('matrix-calculus', 'layout-mechanism', 'Numerator layout, stated once', {
+      short: 'J[i][j] = dy_i/dx_j is m x n; denominator layout is its transpose. For y = Wx the numerator Jacobian is W, denominator W^T. Mixing conventions transposes every gradient; square W makes that shape-compatible and silent.',
+      intuition: 'A convention is harmless until two conventions meet in one derivation.',
+      formula: 'dy = J dx; dL/dx = J^T dL/dy',
+      trap: 'Copying a formula without checking which layout its source used.',
+      practice: 'Write both layouts for y = Wx, W 3x2, with shapes.',
+    }),
+    simpleNode('matrix-calculus', 'mode-mechanism', 'JVP forward, VJP reverse, cost by dimension', {
+      short: 'Full Jacobian costs n forward JVP passes or m reverse VJP passes. Scalar loss: 1 reverse against 1000 forward shipped. Three inputs, 1000 outputs: 3 forward against 1000 reverse. Adjoint identity <u, Jv> = <J^T u, v> = 5 on the shipped W.',
+      intuition: 'Seed the smaller side: inputs for forward, outputs for reverse.',
+      formula: 'JVP = Jv; VJP = J^T u',
+      trap: 'Choosing reverse mode for few-input sensitivity analysis out of habit.',
+      practice: 'Choose a mode for n = 5, m = 10000 and price both.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('matrix-calculus', 'shape-intuition', 'Gradients match variable shapes', {
+      short: 'Batch layer X 4x3, W 3x2: dW = X^T Delta is 3x2 = [[1,3],[5,0],[4,-2]], dX = Delta W^T is 4x3, db = column sums [4,1]. Each gradient is built from the other factors in the only order that fits.',
+      intuition: 'Derive by shape first; the numbers follow.',
+      formula: 'dW = X^T Delta; dX = Delta W^T; db = sum_rows Delta',
+      trap: 'Memorising formulas without the shape audit that regenerates them.',
+      practice: 'Derive dW shape for X 8x16, W 16x4 without writing numbers.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('matrix-calculus', 'vjp-code', 'Never form the Jacobian you only multiply', {
+      short: 'Softmax J = diag(p) - pp^T has VJP p * (u - <p,u>) = [0.283,-0.141,-0.142] shipped in O(n); forming J at n = 50000 is 2.5 billion entries, 10 GB fp32. Logdet gradient A^-T and trace gradients are the same discipline.',
+      intuition: 'Ask for the product, not the matrix.',
+      code: 'vjp = p * (u - dot(p, u))',
+      trap: 'Materialising diag(p) - pp^T at vocabulary scale.',
+      practice: 'Price the fp32 Jacobian at n = 32000.',
+    }),
+  ],
+  traps: [
+    simpleNode('matrix-calculus', 'transpose-trap', 'The silent square transpose', {
+      short: 'x = [1,2,0], delta = [2,-1,1]: correct dW = delta x^T, transposed x delta^T same 3x3 shape, cosine exactly 0, difference norm 7.746. Quadratic 2Ax = [2,2,6] vs true [5,-1,3] and logdet A^-1 vs A^-T are the same trap in formula form.',
+      intuition: 'Shape checks catch rectangular mistakes; square ones need gradcheck.',
+      trap: 'Trusting passing shapes as proof of a correct gradient.',
+      practice: 'Gradcheck one entry at h = 1e-5 and state the expected agreement.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('matrix-calculus', 'second-order-link', 'Hessians are Jacobians of gradients', 'second-order-optimization', {
+      short: 'The shipped quadratic Hessian A + A^T = [[4,1,1],[1,6,2],[1,2,2]] is symmetric because mixed partials commute; Newton and Fisher methods price curvature built from these Jacobians, usually via Hessian-vector products, the second-order JVP.',
+      intuition: 'First order moves along the gradient; second order rescales by curvature.',
+      trap: 'Assuming a non-symmetric A gives a non-symmetric Hessian; only its symmetric part survives.',
+      practice: 'Symmetrise A and check f and gradient are unchanged.',
+    }),
+    linkedSimpleNode('matrix-calculus', 'floating-point-link', 'The gradcheck floor is arithmetic', 'floating-point', {
+      short: 'Central-difference error shipped: 9.0e-6 at h = 1e-2, 5.1e-11 at 1e-5, 1.2e-8 at 1e-8, 6.0e-4 at 1e-12. Truncation falls as h^2, cancellation grows as eps/h; gradcheck in fp64 near 1e-5.',
+      intuition: 'A verification tool has its own error budget; spend it knowingly.',
+      trap: 'Declaring a correct gradient buggy from disagreement at h = 1e-12.',
+      practice: 'Pick h for fp32 gradcheck and justify the floor.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

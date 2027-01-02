@@ -127,6 +127,7 @@ const animationRegistry = {
   'complex-fourier': lazy(() => import('./complex-fourier')),
   'graph-theory-basics': lazy(() => import('./graph-theory-basics')),
   'floating-point': lazy(() => import('./floating-point')),
+  'matrix-calculus': lazy(() => import('./matrix-calculus')),
   'linear-regression': lazy(() => import('./linear-regression')),
   'gradient-descent': lazy(() => import('./gradient-descent')),
   'optimization': lazy(() => import('./optimization')),
