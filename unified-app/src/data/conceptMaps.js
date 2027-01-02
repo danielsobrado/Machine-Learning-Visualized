@@ -39286,6 +39286,93 @@ CONCEPT_MAPS['combinatorics'] = makeTargetedConceptMap('combinatorics', {
   ],
 });
 
+CONCEPT_MAPS['fisher-information'] = makeTargetedConceptMap('fisher-information', {
+  short: 'Bernoulli p = 0.3, n = 100: I = 4.7619 per draw, CRLB variance 0.0021 attained by p-hat; logit I = 0.21; observed 416.7 vs expected 476.2; Uniform beats naive bound 12x.',
+  intuition: 'Curvature of expected log-likelihood at the truth is how precisely data can locate a parameter.',
+  formula: 'I(theta) = Var(score) = E[-second derivative log f]; Var(unbiased) >= 1/(nI)',
+  why: 'Sample-size pricing, standard errors, natural gradient, KL geometry and estimator efficiency all read the same matrix.',
+  trap: 'Quoting the CRLB where regularity fails: Uniform(0, theta) beats theta^2/n by exactly n + 2.',
+  practice: 'Compute I(p) and CRLB sd at p = 0.5, n = 100, then in logit coordinates.',
+}, {
+  prerequisites: [
+    linkedSimpleNode('fisher-information', 'mle-prereq', 'MLE is the estimator being priced', 'maximum-likelihood-estimation', {
+      short: 'The score equation total score = 0 defines the MLE; Fisher information bounds its variance and, under regularity, the MLE attains the bound asymptotically. Boundary MLEs are where Fisher standard errors break.',
+      intuition: 'First find the estimator, then ask how precise it can be.',
+      trap: 'Reading a Fisher standard error off a boundary optimum.',
+      practice: 'State when p-hat attains the bound exactly.',
+    }),
+    linkedSimpleNode('fisher-information', 'distributions-prereq', 'Expectations under the truth', 'probability-distributions', {
+      short: 'Score mean zero and variance I(p) are expectations under the true distribution: Bernoulli score values 3.3333 and -1.4286 at p = 0.3 average to exactly 0.',
+      intuition: 'Information is a property of the family at the truth, before sampling.',
+      trap: 'Computing score variance under p-hat and calling it expected information at the truth.',
+      practice: 'Verify E[score] = 0 at p = 0.3 by hand.',
+    }),
+  ],
+  mechanism: [
+    simpleNode('fisher-information', 'score-mechanism', 'Score variance equals expected curvature', {
+      short: 'Var(score) = E[-d2 log f] = 1/(p(1-p)) = 4.7619 shipped, an identity regularity buys. Observed information at k = 40/100 is 416.7 against expected-at-truth 476.2.',
+      intuition: 'How much the score swings is how sharply likelihood bends.',
+      formula: 'I(p) = 1/(p(1-p))',
+      trap: 'Treating observed and expected information as interchangeable in general.',
+      practice: 'Compute observed information at k = 30/100 and compare.',
+    }),
+    simpleNode('fisher-information', 'crlb-mechanism', 'Cramer-Rao floors unbiased variance', {
+      short: 'Var >= 1/(nI) = 0.0021 shipped, sd floor 0.0458, attained by p-hat. Normal median efficiency 2/pi = 0.6366 prices robustness when the model is exact.',
+      intuition: 'Information adds over draws; precision is bought at 1/sqrt(n).',
+      formula: 'Var >= p(1-p)/n',
+      trap: 'Applying the bound to biased estimators or non-regular families without checking.',
+      practice: 'Price n for sd 0.01 at p = 0.3.',
+    }),
+  ],
+  intuitions: [
+    simpleNode('fisher-information', 'reparam-intuition', 'Coordinates relabel precision', {
+      short: 'Logit I = p(1-p) = 0.21, CRLB var 0.0476; theta = p^2 bound 0.000756 equals delta method exactly. Same uncertainty, different ruler.',
+      intuition: 'Information transforms by squared Jacobian; geometry does not change.',
+      formula: 'I(phi) = I(p) (dp/dphi)^2',
+      trap: 'Comparing standard errors across parametrisations as if one were more precise.',
+      practice: 'Transform the bound to odds coordinates.',
+    }),
+    simpleNode('fisher-information', 'kl-intuition', 'KL curvature is Fisher, locally', {
+      short: 'KL(p || p+0.05) exact 0.005630 vs quadratic delta^2 I/2 = 0.005952; reverse KL 0.005989. Fisher is the infinitesimal metric, asymmetry is finite-distance reality.',
+      intuition: 'Distributions have a local geometry; Fisher is its ruler.',
+      formula: 'KL ~ delta^2 I(p)/2',
+      trap: 'Using the quadratic at large delta or assuming KL symmetry.',
+      practice: 'Compare exact and quadratic KL at delta = 0.01 and 0.1.',
+    }),
+  ],
+  'formula-code': [
+    simpleNode('fisher-information', 'sufficiency-code', 'Sufficiency keeps all information', {
+      short: 'Bernoulli likelihood depends only on count k: 120 of 1024 sequences of 10 draws share k = 3 and the identical likelihood. Order is noise for p.',
+      intuition: 'Compression with a proof, relative to the model.',
+      code: 'logLik(k, n, p) = k log p + (n-k) log(1-p)',
+      trap: 'Assuming sufficiency survives correlation or drifting p.',
+      practice: 'Name sufficient statistics for normal mean and Uniform theta.',
+    }),
+  ],
+  traps: [
+    simpleNode('fisher-information', 'uniform-trap', 'Uniform breaks regularity', {
+      short: 'Support [0, theta] depends on theta; unbiased max variance theta^2/(n(n+2)) = 0.0333 at theta = 2, n = 10 beats naive bound 0.4 by exactly n + 2 = 12x, variance like 1/n^2.',
+      intuition: 'Bounds are theorems with hypotheses.',
+      trap: 'Quoting theta^2/n as a floor for Uniform estimation.',
+      practice: 'Explain which regularity condition fails and why max wins.',
+    }),
+  ],
+  'used-later': [
+    linkedSimpleNode('fisher-information', 'second-order-link', 'Natural gradient steps in Fisher geometry', 'second-order-optimization', {
+      short: 'Premultiplying gradients by I^-1 rescales steps by p(1-p) = 0.21 shipped; K-FAC/Shampoo approximate this at network scale, Gauss-Newton drops the same residual term Fisher expectation removes.',
+      intuition: 'Steepest descent depends on the metric; Fisher is the distribution metric.',
+      trap: 'Euclidean steps near boundaries where distribution geometry stretches.',
+      practice: 'Compare natural and raw steps at p = 0.01 and 0.5.',
+    }),
+    linkedSimpleNode('fisher-information', 'cross-entropy-link', 'Cross-entropy excess is KL', 'cross-entropy', {
+      short: 'Expected excess cross-entropy over truth is KL, whose curvature at optimum is Fisher: training geometry and estimation precision are one matrix read two ways.',
+      intuition: 'Loss curvature at the truth prices parameter uncertainty.',
+      trap: 'Treating Hessian of realised loss and Fisher expectation as identical far from optimum.',
+      practice: 'Relate quadratic KL approximation to a Taylor step in cross-entropy.',
+    }),
+  ],
+});
+
 export function isConceptMap(mindmap) {
   return Boolean(mindmap?.center && mindmap?.branches);
 }

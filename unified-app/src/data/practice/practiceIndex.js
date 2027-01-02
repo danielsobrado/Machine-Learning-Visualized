@@ -62,7 +62,7 @@ export const PRACTICE_FILES = Object.freeze({
       'probability-distributions', 'conditional-probability', 'bayes-rule-ml', 'sampling-confidence-intervals',
       'hypothesis-testing-intuition', 'maximum-likelihood-estimation', 'loss-functions-likelihoods',
       'expected-value-variance', 'entropy', 'cross-entropy', 'cosine-similarity', 'spearman-correlation',
-      'markov-chains', 'bloom-filter', 'pagerank', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models', 'conditional-random-fields', 'particle-filters', 'central-limit-theorem', 'concentration-inequalities', 'combinatorics',
+      'markov-chains', 'bloom-filter', 'pagerank', 'gaussian-processes', 'mcmc', 'kalman-filter', 'hidden-markov-models', 'conditional-random-fields', 'particle-filters', 'central-limit-theorem', 'concentration-inequalities', 'combinatorics', 'fisher-information',
     ],
   },
   reinforcement: {

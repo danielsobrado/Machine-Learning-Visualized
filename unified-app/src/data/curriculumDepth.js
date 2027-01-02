@@ -1,6 +1,18 @@
 import { chapters as qwenChapters, QWEN_SOURCE } from './qwenNext.js';
 export const conceptComparisons = [
   {
+    id: 'fisher-bound-vs-mle-variance-vs-second-order',
+    lessonIds: ['fisher-information', 'maximum-likelihood-estimation', 'second-order-optimization'],
+    title: 'Fisher bound vs MLE variance vs expected Hessian: one curvature, three jobs?',
+    left: 'Fisher information prices estimation before data: Bernoulli p = 0.3, n = 100 gives I = 4.7619 per draw and CRLB variance 0.0021, attained exactly by p-hat. Reparametrisation relabels it (logit I = 0.21) without changing precision, and KL curvature is the same matrix locally (exact 0.005630 vs quadratic 0.005952 at delta = 0.05)',
+    right: 'Maximum likelihood supplies the estimator whose variance the bound floors, including boundary cases where Fisher standard errors fail; second-order optimization reuses Fisher as expected Hessian, dropping the residual term Gauss-Newton also drops, and natural-gradient/K-FAC steps premultiply by its inverse. Uniform(0, theta) beats the naive bound 12x at n = 10 in all three readings when regularity fails',
+    leftSummary: 'Fisher: the precision budget and the local metric on distributions.',
+    rightSummary: 'MLE and second-order: the estimator attaining it, and the geometry stepped in.',
+    commonMistake: 'Quoting CRLB or Fisher standard errors at boundaries or where support depends on the parameter.',
+    diagnostic: 'Check regularity, identifiability and interior optimum before treating 1/(nI) as a floor or a standard error.',
+    glossaryTerms: [],
+  },
+  {
     id: 'counting-class-vs-concentration-vs-overfitting',
     lessonIds: ['combinatorics', 'concentration-inequalities', 'overfitting'],
     title: 'Counting the class vs bounding the tail vs seeing the gap: where is generalization priced?',

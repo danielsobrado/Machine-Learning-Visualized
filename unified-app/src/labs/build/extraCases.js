@@ -573,4 +573,21 @@ export const EXTRA_CASES = Object.freeze({
     [[0], 1],
     [[30], 1073741824],
   ],
+
+  'fisher-information--fisher-bernoulli': [
+    [[0.25], 5.333333333333333],
+    [[0.2], 6.25],
+  ],
+  'fisher-information--crlb-variance': [
+    [[0.5, 25], 0.01],
+    [[0.2, 80], 0.002],
+  ],
+  'fisher-information--logit-info': [
+    [[0.25], 0.1875],
+    [[0.2], 0.16],
+  ],
+  'fisher-information--natural-gradient-step': [
+    [[0.5, 4], 1],
+    [[0.2, 10], 1.6],
+  ],
 });

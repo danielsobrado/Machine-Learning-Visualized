@@ -2457,3 +2457,107 @@ combinatorics:
           return Math.ceil(logTerm / (2 * eps * eps));
         hint: "The class enters through its logarithm, so features add a constant each; fractional samples do not exist."
         learned: "3,833 against 1,060 single shipped: exponential class, linear price, about 138.6 samples per feature."
+fisher-information:
+  recall:
+    - ["Define Fisher information two ways.", "I(theta) = Var(score) where score = d/dtheta log f, and under regularity also E[-d2/dtheta2 log f], expected curvature of log-likelihood at the truth. Bernoulli shipped: both equal 1/(p(1-p)) = 4.7619 per draw at p = 0.3."]
+    - ["Score values and mean for Bernoulli p = 0.3?", "Score is 1/p = 3.3333 when x = 1 and -1/(1-p) = -1.4286 when x = 0. Expectation under truth is exactly 0, variance is I(p) = 4.7619."]
+    - ["State the Cramer-Rao bound with shipped numbers.", "Any unbiased estimator has Var >= 1/(nI). Bernoulli p = 0.3, n = 100: bound p(1-p)/n = 0.0021, sd floor 0.0458, attained exactly by the sample mean p-hat."]
+    - ["How does information transform under reparametrisation?", "By the squared Jacobian: I(phi) = I(p) (dp/dphi)^2. Logit coordinates give I = p(1-p) = 0.21 per draw shipped, CRLB variance 0.0476; precision is unchanged, only the ruler."]
+    - ["Observed vs expected information, shipped sample?", "Observed uses the realised sample, expected averages under a parameter value. At k = 40/100 observed is 416.7, equal to expected at p-hat, against expected at truth 476.2; observed SE 0.0490 vs expected 0.0458."]
+    - ["What is a sufficient statistic, Bernoulli example?", "A statistic keeping all information about the parameter: the count k. Of 1024 sequences of 10 draws, 120 share k = 3 and the identical likelihood; order carries no information about p."]
+    - ["Natural gradient in Bernoulli p-coordinates?", "Premultiply the raw gradient by I(p)^-1 = p(1-p): 0.21 shipped, so raw gradient 10 becomes 2.1. In logit coordinates the natural gradient is the plain gradient up to scale."]
+    - ["KL curvature relation and its limits?", "KL(p || p+delta) is approximately delta^2 I(p)/2 locally: delta = 0.05 exact 0.005630 vs quadratic 0.005952. KL is asymmetric (reverse 0.005989), quadratics are not, so Fisher geometry is infinitesimal."]
+    - ["Why does Uniform(0, theta) beat the naive CRLB?", "Support depends on theta, regularity and the score identity fail. Unbiased (n+1)/n max has variance theta^2/(n(n+2)) = 0.0333 at theta = 2, n = 10, beating naive theta^2/n = 0.4 by exactly n + 2 = 12x."]
+    - ["Median efficiency on normal data?", "Sample median asymptotic variance is pi/2 times the mean's, efficiency 2/pi = 0.6366. Robustness costs about 36% efficiency when the normal model is exactly right."]
+  path:
+    - ask: 'A Bernoulli parameter p = 0.3 is estimated from n = 100 draws. A colleague says Fisher information per draw is p(1-p) = 0.21 because that is the variance of one draw. What is sound?'
+      pick: 'That is logit information; I(p) itself is 4.7619'
+      not:
+        - ['Correct: information per draw always equals the draw variance itself', 'Draw variance is p(1-p) = 0.21, but I(p) = 1/(p(1-p)) = 4.7619. The reciprocal is the point: rarer, less variable draws locate p more precisely in absolute terms.']
+        - ['Information is undefined until the sample is realised and counted fully', 'Expected information is a property of the family at the truth, computed before sampling; observed information is the realised-sample version, 416.7 at k = 40/100.']
+      why: 'Score variance, not draw variance: shipped I(p) = 4.7619 per draw, while 0.21 is information in logit coordinates and the natural-gradient rescaling factor.'
+    - ask: 'For Bernoulli p = {p} estimated from n = {n} independent draws, what is the Cramer-Rao variance bound for an unbiased estimator?'
+      with: { p: [0.3, 0.5, 0.1], n: [100, 100, 50] }
+      answer: p * (1 - p) / n
+      digits: 5
+      traps: { '1 / (p * (1 - p) * n)': 'That inverts twice: I(p) = 1/(p(1-p)), so 1/(nI) = p(1-p)/n. Keeping the reciprocal gives a bound far above the sample mean variance it supposedly floors.', 'p * (1 - p) / sqrt(n)': 'Variance scales as 1/n, standard deviation as 1/sqrt(n). Mixing them overstates the variance bound by sqrt(n).' }
+      steps: ['Information per draw is the reciprocal of p(1-p), and it adds over draws.', 'The bound is one over total information.', 'Bound = {= p * (1 - p) / n} at p = {p}, n = {n}.']
+      why: 'Shipped p = 0.3, n = 100 gives 0.0021, sd floor 0.0458, attained by p-hat. Halving sd needs four times the draws.'
+    - ask: 'In logit coordinates phi = log(p/(1-p)) with p = {p} and n = {n} draws, what is the Cramer-Rao variance bound for phi?'
+      with: { p: [0.3, 0.5, 0.2], n: [100, 100, 50] }
+      answer: 1 / (n * p * (1 - p))
+      digits: 5
+      traps: { 'p * (1 - p) / n': 'That is the bound for p itself, copied into logit coordinates without the Jacobian. Reparametrisation transforms information by the squared derivative.', '1 / (n * p * p)': 'The logit derivative dp/dphi = p(1-p) involves both p and 1-p; dropping the second factor misprices information near boundaries.' }
+      steps: ['Information transforms by the squared Jacobian of the coordinate change.', 'Logit information per draw simplifies to p(1-p).', 'Bound = {= 1 / (n * p * (1 - p))} at p = {p}, n = {n}.']
+      why: 'Shipped logit bound is 0.0476, sd 0.2182: same precision as p bound 0.0021, relabelled by the delta method.'
+    - ask: 'A team estimates Uniform(0, theta) from 10 draws, quotes Fisher bound theta^2/n as the best possible variance, and discards the max estimator for beating it impossibly. What is the sound diagnosis?'
+      pick: 'Regularity fails: support depends on theta, bound is void'
+      not:
+        - ['The max estimator must be biased in a way that voids the comparison', 'The scaled max (n+1)/n x max is exactly unbiased with variance theta^2/(n(n+2)) = 0.0333 at theta = 2, beating naive 0.4 by 12x legitimately.']
+        - ['Arithmetic error: correctly computed, the bound still floors every estimator', 'The formula theta^2/n is computed correctly but the theorem hypotheses fail: support [0, theta] moves with theta and the score identity breaks, so no floor was ever proved.']
+      why: 'CRLB is a theorem with hypotheses. Boundary and support-dependent parameters are where Fisher formulas must be checked before quoting.'
+    - ask: 'You need sd 0.01 for a Bernoulli p near 0.3 and must choose a design: more draws, logit reporting, or a robust median-style estimator. Which plan is defensible?'
+      pick: 'Buy draws: n = 2100 meets the bound p-hat attains'
+      not:
+        - ['Report on logit scale: reparametrisation creates precision for free', 'Logit coordinates relabel uncertainty (bound 0.0476 shipped) without reducing it; delta method returns exactly the same precision for p.']
+        - ['Use a robust estimator: efficiency above the bound is available by cleverness', 'No unbiased estimator beats 1/(nI) under regularity, and robust choices typically pay efficiency, median 2/pi = 0.6366 on normal data.']
+      why: 'Precision is bought with information: n >= p(1-p)/0.01^2 = 2100 at p = 0.3. Coordinates and estimator choice cannot mint information the draws do not contain.'
+  build:
+    title: 'Fisher report: information, bound and logit bound'
+    task: 'p is a Bernoulli probability and n a number of independent draws. Return an object with infoPerObs (Fisher information per draw for p), crlbVariance (Cramer-Rao variance bound for p) and logitCrlbVariance (the bound in logit coordinates).'
+    fn: fisherReport(p, n)
+    example: [[0.3, 100], { infoPerObs: 4.761904761904762, crlbVariance: 0.0021, logitCrlbVariance: 0.047619047619047616 }]
+    more: [[0.5, 100], [0.1, 50]]
+    hints: ['Information per draw is a reciprocal; the bound is one over total information, and total information adds over draws.', 'Logit coordinates transform information by the squared Jacobian, which simplifies the per-draw value before inverting.']
+    solution: |
+      const infoPerObs = 1 / (p * (1 - p));
+      return {
+        infoPerObs,
+        crlbVariance: 1 / (n * infoPerObs),
+        logitCrlbVariance: 1 / (n * p * (1 - p)),
+      };
+  drills:
+    warmups:
+      fisher-bernoulli:
+        task: "p is a Bernoulli probability. Return Fisher information per draw for p."
+        hint: "At p = 0.3 the answer is about 4.76, not 0.21; rarer events inform more."
+      crlb-variance:
+        task: "p is a Bernoulli probability and n a draw count. Return the Cramer-Rao variance bound for an unbiased estimator of p."
+        hint: "Shipped p = 0.3, n = 100 gives 0.0021; variance scales as 1/n."
+      logit-info:
+        task: "p is a Bernoulli probability. Return Fisher information per draw in logit coordinates."
+        hint: "At p = 0.3 the answer is 0.21; the Jacobian simplifies the reciprocal away."
+      natural-gradient-step:
+        task: "p is a Bernoulli probability and gradP a raw gradient in p-coordinates. Return the natural gradient."
+        hint: "Rescale by the inverse information; raw gradient 10 at p = 0.3 becomes 2.1."
+    steps:
+      - title: "Observed information from a count"
+        task: "k successes in n Bernoulli draws. Return observed Fisher information evaluated at the sample proportion."
+        fn: "observedInfo(k, n)"
+        example: [[40, 100], 416.6666666666667]
+        more: [[30, 100], [50, 100]]
+        solution: |
+          const pHat = k / n;
+          return n / (pHat * (1 - pHat));
+        hint: "For Bernoulli, observed at the sample proportion equals expected information evaluated there; total information scales with n."
+        learned: "416.7 observed against 476.2 expected at truth shipped: the realised sample was less informative than average."
+      - title: "The bound that forgot to invert"
+        task: "crlb(p, n) should return the Cramer-Rao variance bound for Bernoulli p from n draws. It currently returns total information instead. Find and fix the bug."
+        fn: "crlb(p, n)"
+        example: [[0.3, 100], 0.0021]
+        more: [[0.5, 100], [0.1, 50]]
+        broken: |
+          return n / (p * (1 - p));
+        solution: |
+          return (p * (1 - p)) / n;
+        hint: "The bound is one over total information; check whether more draws should raise or lower a variance floor."
+        learned: "476.2 is total information shipped; its reciprocal 0.0021 is the variance bound p-hat attains."
+      - title: "Uniform estimator that beats the naive bound"
+        task: "theta is a Uniform upper endpoint and n a draw count. Return the variance of the unbiased scaled-maximum estimator, and note it can sit below the naive Fisher bound."
+        fn: "uniformUnbiasedVariance(theta, n)"
+        example: [[2, 10], 0.03333333333333333]
+        more: [[2, 100], [1, 10]]
+        solution: |
+          return (theta * theta) / (n * (n + 2));
+        hint: "Variance falls like 1/n^2 here because the maximum pins the boundary; compare against theta squared over n."
+        learned: "0.0333 against naive bound 0.4 shipped: regularity failure, beaten by exactly n + 2."

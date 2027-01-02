@@ -2006,4 +2006,112 @@ return results;`,
     hints: ['20 features give 1,048,576, about a million.', 'Adding a feature multiplies the class by two.'],
     explanation: '2^20 = 1,048,576 labelings shipped; the uniform sample price is only n = 3,833 because the count enters through its logarithm.',
   },
+  {
+    id: 'fisher-bernoulli',
+    stepLabel: '95.1',
+    group: 'Fisher step',
+    title: 'Fisher information per draw',
+    description: 'p is a Bernoulli probability. Return Fisher information per draw for p.',
+    concept: 'Score variance for Bernoulli is the reciprocal of draw variance: rarer events locate p more precisely in absolute terms.',
+    objective: 'Return the reciprocal form, not draw variance.',
+    difficulty: 'warmup',
+    starterCode: `function fisherBernoulli(p) {
+  // TODO: information is not draw variance.
+  return p * (1 - p);
+}`,
+    solution: `function fisherBernoulli(p) {
+  return 1 / (p * (1 - p));
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped', fisherBernoulli(0.3), 100 / 21);
+check('fair coin', fisherBernoulli(0.5), 4);
+check('rare', fisherBernoulli(0.1), 100 / 9);
+return results;`,
+    hints: ['At p = 0.3 the answer is about 4.76.', 'The starter returns 0.21, which is logit information.'],
+    explanation: 'I(p) = 4.7619 shipped. Draw variance 0.21 is its reciprocal and the logit-coordinate information.',
+  },
+  {
+    id: 'crlb-variance',
+    stepLabel: '95.2',
+    group: 'Fisher step',
+    title: 'Cramer-Rao variance bound',
+    description: 'p is a Bernoulli probability and n a draw count. Return the Cramer-Rao variance bound for an unbiased estimator of p.',
+    concept: 'Information adds over draws and the bound is one over total information, so variance falls as 1/n.',
+    objective: 'Invert total information.',
+    difficulty: 'warmup',
+    starterCode: `function crlbVariance(p, n) {
+  // TODO: bound is one over total information.
+  return n / (p * (1 - p));
+}`,
+    solution: `function crlbVariance(p, n) {
+  return (p * (1 - p)) / n;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped', crlbVariance(0.3, 100), 0.0021);
+check('fair coin', crlbVariance(0.5, 100), 0.0025);
+check('quadruple draws', crlbVariance(0.3, 400), 0.0021 / 4);
+return results;`,
+    hints: ['Shipped answer 0.0021, sd floor about 0.0458.', 'More draws must lower a variance bound, not raise it.'],
+    explanation: 'Bound 0.0021 shipped, attained by p-hat. The starter returns total information 476.2 instead.',
+  },
+  {
+    id: 'logit-info',
+    stepLabel: '95.3',
+    group: 'Fisher step',
+    title: 'Logit-coordinate information',
+    description: 'p is a Bernoulli probability. Return Fisher information per draw in logit coordinates.',
+    concept: 'Reparametrisation multiplies information by the squared Jacobian; for logit the reciprocal cancels exactly.',
+    objective: 'Apply the Jacobian transformation.',
+    difficulty: 'core',
+    starterCode: `function logitInfo(p) {
+  // TODO: transform coordinates, do not copy I(p).
+  return 1 / (p * (1 - p));
+}`,
+    solution: `function logitInfo(p) {
+  return p * (1 - p);
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped', logitInfo(0.3), 0.21);
+check('fair coin', logitInfo(0.5), 0.25);
+check('rare', logitInfo(0.1), 0.09);
+return results;`,
+    hints: ['At p = 0.3 the answer is 0.21.', 'dp/dphi for logit is p(1-p); square it against I(p).'],
+    explanation: 'Logit I = 0.21 shipped, CRLB variance 0.0476. Same precision, different ruler.',
+  },
+  {
+    id: 'natural-gradient-step',
+    stepLabel: '95.4',
+    group: 'Fisher step',
+    title: 'Natural gradient rescaling',
+    description: 'p is a Bernoulli probability and gradP a raw gradient in p-coordinates. Return the natural gradient.',
+    concept: 'Natural gradient premultiplies by inverse Fisher information, stepping in distribution geometry rather than coordinate geometry.',
+    objective: 'Rescale by inverse information.',
+    difficulty: 'core',
+    starterCode: `function naturalGradientStep(p, gradP) {
+  // TODO: rescale by inverse information.
+  return gradP / (p * (1 - p));
+}`,
+    solution: `function naturalGradientStep(p, gradP) {
+  return p * (1 - p) * gradP;
+}`,
+    testCode: `const results = [];
+function check(name, actual, expected) {
+  results.push({ name, actual, expected, passed: Math.abs(actual - expected) < 1e-12 });
+}
+check('shipped', naturalGradientStep(0.3, 10), 2.1);
+check('fair coin', naturalGradientStep(0.5, 10), 2.5);
+check('near boundary', naturalGradientStep(0.01, 10), 0.099);
+return results;`,
+    hints: ['Raw gradient 10 at p = 0.3 becomes 2.1.', 'Inverse of I(p) = 1/(p(1-p)) is p(1-p).'],
+    explanation: 'Natural step 2.1 shipped; near p = 0.01 it shrinks below 0.1 because distribution geometry stretches there.',
+  },
 ];

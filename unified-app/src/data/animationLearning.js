@@ -67,6 +67,7 @@ const EQUATION_OVERRIDES = {
   'floating-point': '\\text{spacing in }[2^e,2^{e+1})=2^{e-m},\\quad \\epsilon=2^{-m},\\quad \\text{LSE}=\\max z+\\log\\sum e^{z-\\max z}',
   'matrix-calculus': 'J_{ij}=\\frac{\\partial y_i}{\\partial x_j},\\quad \\text{JVP}=Jv,\\quad \\text{VJP}=J^Tu,\\quad dW=X^T\\Delta',
   'combinatorics': 'P(n,k)=\\frac{n!}{(n-k)!},\\quad C(n,k)=\\frac{P(n,k)}{k!},\\quad \\log_2 C(n,k)\\approx nH(k/n)',
+  'fisher-information': 'I(\\theta)=\\mathrm{Var}(\\partial_\\theta\\log f)=E[-\\partial_\\theta^2\\log f],\\quad \\mathrm{Var}(\\hat\\theta)\\ge\\frac{1}{nI(\\theta)}',
   'lagrange-kkt': '\\nabla f+\\lambda\\nabla g=0,\\ \\lambda\\ge0,\\ \\lambda g=0,\\ df^*/dc=-\\lambda',
   'complex-fourier': 'X[k]=\\sum_n x[n]e^{-2\\pi i k n/N},\\quad \\sum_n|x[n]|^2=\\frac{1}{N}\\sum_k|X[k]|^2',
   'linear-regression': '\\hat{y}=X\\beta+\\epsilon',
@@ -381,6 +382,14 @@ export const LEARNING_CARD_OVERRIDES = {
     'Drag k and watch the factorial gap, then drag features d and watch an exponential class charge a linear sample price.',
     'Mistake to avoid: reporting the best of 2^20 subsets at single-model confidence, using the birthday approximation as the exact value, or quoting nH bits as the count without the sqrt term.',
     'Check understanding by counting poker hands against ordered deals and naming the factor between them, before touching the sliders.',
+  ),
+  'fisher-information': cardSet(
+    'Fisher information is score variance and expected curvature at once: how much the log-likelihood bends at the truth prices how precisely any unbiased estimator can locate the parameter, through the Cramer-Rao bound 1/(nI).',
+    'Think geometry: KL curvature is Fisher, natural gradient steps in distribution space, reparametrisation relabels precision without changing it, and sufficiency says which summary keeps all of it.',
+    'Shipped Bernoulli p = 0.3, n = 100: I = 4.7619 per draw, CRLB variance 0.0021 attained by p-hat; logit I = 0.21; observed 416.7 vs expected 476.2; KL exact 0.005630 vs quadratic 0.005952; Uniform beats naive bound 12x.',
+    'Drag p and watch curvature sharpen for rarer events, then drag delta and watch the quadratic KL approximation drift.',
+    'Mistake to avoid: quoting the CRLB where regularity fails (support depending on theta, boundary or singular information), or treating observed and expected information as interchangeable.',
+    'Check understanding by computing I(p) and the CRLB sd at p = 0.5, n = 100 before touching the sliders.',
   ),
   'lagrange-kkt': cardSet(
     'A constrained optimum is a tangency: the objective gradient is parallel to the constraint gradient, and the multiplier lambda is the shadow price of the budget, df*/dc = -lambda under the L = f + lambda g, g <= 0 convention.',

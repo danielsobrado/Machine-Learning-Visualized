@@ -66,6 +66,7 @@ const REVIEW_COVERAGE_SOURCES = Object.freeze([
   ['floating-point'],
   ['matrix-calculus'],
   ['combinatorics'],
+  ['fisher-information'],
   ['hyperparameter-search'],
   ['spectral-clustering'],
   ['anomaly-detection'],

@@ -114,6 +114,7 @@ export const LESSON_GROUP_MAPPINGS = {
   'central-limit-theorem': { source: 'prob', groups: ['CLT LLN step'] },
   'concentration-inequalities': { source: 'prob', groups: ['Concentration step'] },
   'combinatorics': { source: 'prob', groups: ['Combinatorics step'] },
+  'fisher-information': { source: 'prob', groups: ['Fisher step'] },
   'sampling-confidence-intervals': {
     source: 'exp',
     groups: ['Standard error and confidence intervals'],

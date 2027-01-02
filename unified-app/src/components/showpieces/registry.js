@@ -114,4 +114,5 @@ export const SHOWPIECE_SIMS = {
   'floating-point': () => import('./sims/numberLineGaps.js'),
   'matrix-calculus': () => import('./sims/gradientFlow.js'),
   'combinatorics': () => import('./sims/countingTree.js'),
+  'fisher-information': () => import('./sims/likelihoodCurvature.js'),
 };
